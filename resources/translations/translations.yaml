@@ -541,6 +541,9 @@ notes:
 group_by_exercises:
   en: Group by exercise
   es: Agrupar por ejercicio
+group_by_exercises_unassigned:
+  en: Pick the exercise of every set to group them
+  es: Elige el ejercicio de todas las series para agruparlas
 duplicate:
   en: Duplicate
   es: Duplicar

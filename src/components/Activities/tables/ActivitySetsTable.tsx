@@ -1,7 +1,7 @@
 import { I18nSettingsContext } from "@/context/I18nSettingsContext";
 import { ActivityStepDto, StepType } from "@/utils/backend/models";
 import { Fragment, useContext, useState } from "react";
-import { FormControlLabel, Switch } from "@mui/material";
+import { FormControlLabel, Switch, Tooltip } from "@mui/material";
 import EmojiEventsIcon from "@mui/icons-material/EmojiEvents";
 import { AppContext, ExerciseOption } from "@/context/AppContext";
 import { ExerciseField } from "@/components/Fields/ExerciseField";
@@ -37,6 +37,11 @@ export function ActivitySetsTable({
     );
 
     const [groupedSets, setGroupedSets] = useState(false);
+    // Sets without exercise have no group, so they're only listed by set until one is picked
+    const hasUnassigned = series.some(
+        (s) => s.kind == StepType.Exercise && s.ex_cat == null,
+    );
+    const bySerie = groupedSets || hasUnassigned;
 
     const updateSerieReps = (idx: number, reps: number | null) => {
         onUpdateSerieRepsWeight(idx, "reps", reps ?? 0);
@@ -329,7 +334,7 @@ export function ActivitySetsTable({
 
     return (
         <div className="activity-sets-container">
-            {hasRests && (
+            {(hasRests || hasUnassigned) && (
                 <div
                     style={{
                         display: "flex",
@@ -337,18 +342,27 @@ export function ActivitySetsTable({
                         width: "100%",
                     }}
                 >
-                    <FormControlLabel
-                        control={
-                            <Switch
-                                size="small"
-                                checked={!groupedSets}
-                                onChange={(e) =>
-                                    setGroupedSets(!e.target.checked)
-                                }
-                            />
+                    <Tooltip
+                        title={
+                            hasUnassigned
+                                ? translate("group_by_exercises_unassigned")
+                                : ""
                         }
-                        label={translate("group_by_exercises")}
-                    />
+                    >
+                        <FormControlLabel
+                            disabled={hasUnassigned}
+                            control={
+                                <Switch
+                                    size="small"
+                                    checked={!bySerie}
+                                    onChange={(e) =>
+                                        setGroupedSets(!e.target.checked)
+                                    }
+                                />
+                            }
+                            label={translate("group_by_exercises")}
+                        />
+                    </Tooltip>
                 </div>
             )}
             <table>
@@ -356,8 +370,8 @@ export function ActivitySetsTable({
                     <col className="col-310" />
                     <col className="col-240" />
                 </colgroup>
-                {groupedSets && groupedBySerie()}
-                {!groupedSets && groupedByExercises()}
+                {bySerie && groupedBySerie()}
+                {!bySerie && groupedByExercises()}
             </table>
         </div>
     );
