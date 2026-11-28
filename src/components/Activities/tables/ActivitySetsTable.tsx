@@ -19,6 +19,10 @@ type Props = {
     onUpdateSerieExercise: (idx: number, category: number, id: number) => void;
 };
 
+// Working sets, including those of free sessions whose exercise the watch didn't recognize
+const isExerciseSet = (serie: ActivityStepDto) =>
+    serie.ex_cat != null || serie.kind == StepType.Exercise;
+
 export function ActivitySetsTable({
     series,
     onUpdateSerieRepsWeight,
@@ -97,7 +101,7 @@ export function ActivitySetsTable({
 
                                 <tbody>
                                     <tr>
-                                        {serie.ex_cat == null && (
+                                        {!isExerciseSet(serie) && (
                                             <td colSpan={2}>
                                                 <div
                                                     style={{
@@ -124,18 +128,22 @@ export function ActivitySetsTable({
                                             </td>
                                         )}
 
-                                        {serie.ex_cat != null && (
+                                        {isExerciseSet(serie) && (
                                             <>
                                                 <td>
-                                                    {!selected && (
-                                                        <>
-                                                            {exerciseName(
-                                                                serie.ex_cat,
-                                                                serie.ex_id,
-                                                            )}
-                                                        </>
-                                                    )}
-                                                    {selected && (
+                                                    {!selected &&
+                                                        serie.ex_cat !=
+                                                            null && (
+                                                            <>
+                                                                {exerciseName(
+                                                                    serie.ex_cat,
+                                                                    serie.ex_id,
+                                                                )}
+                                                            </>
+                                                        )}
+                                                    {(selected ||
+                                                        serie.ex_cat ==
+                                                            null) && (
                                                         <ExerciseField
                                                             selected={selected}
                                                             onChange={(opt) =>

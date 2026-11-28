@@ -2,7 +2,7 @@ use rustyfit::{
     DecoderEvent, StreamingIterator,
     profile::{
         mesgdef,
-        typedef::{DeviceIndex, MesgNum},
+        typedef::{DeviceIndex, ExerciseCategory, MesgNum, SetType},
     },
 };
 
@@ -111,15 +111,27 @@ impl TryFrom<FitParser> for Activity {
         let mut step_idx = 0;
         let mut steps: Vec<_> = sets_data
             .into_iter()
-            .map(|(idx, reps, weight, duration)| {
-                let wkt_step = workout_obj.as_ref().and_then(|w| w.steps.get(idx));
+            .map(|set| {
+                let wkt_step = set
+                    .step
+                    .and_then(|idx| workout_obj.as_ref().and_then(|w| w.steps.get(idx)));
                 let duration_ref = wkt_step.and_then(|s| s.time.flatten());
-                let has_exercise = matches!(exercises.get(idx), Some(Some(_)));
-                let kind = set_kind(wkt_step, has_exercise);
+                // Without a workout step behind the set (free sessions), the set tells its exercise
+                let exercise = match set.step {
+                    Some(idx) if wkt_step.is_some() => exercises.get(idx).cloned().flatten(),
+                    _ => set
+                        .exercise
+                        .map(|(category, id)| step_exercise(category, id)),
+                };
+                let kind = set_kind(wkt_step, exercise.is_some(), set.active);
+                let SetData {
+                    reps,
+                    weight,
+                    duration,
+                    ..
+                } = set;
 
-                let res = if let Some(exercise) = exercises.get(idx)
-                    && let Some(exercise) = exercise
-                {
+                let res = if let Some(exercise) = exercise {
                     ActivityStep {
                         activity: activity_data.timestamp,
                         idx: step_idx,
@@ -131,7 +143,7 @@ impl TryFrom<FitParser> for Activity {
                         // Workout steps without a target weight store it as 0
                         weight_ref: wkt_step.and_then(|s| s.weight).filter(|w| *w > 0),
                         pr: false,
-                        exercise: Some(exercise.clone()),
+                        exercise: Some(exercise),
                         duration,
                         duration_ref,
                         kind,
@@ -142,10 +154,11 @@ impl TryFrom<FitParser> for Activity {
                         idx: step_idx,
                         ex_cat: None,
                         ex_id: None,
-                        // Other kinds without exercise, like warm-ups, are still done sets
-                        reps: (kind != StepType::Rest).then_some(0),
+                        // Other kinds without exercise, like warm-ups or unrecognized sets of free
+                        // sessions, are still done sets
+                        reps: (kind != StepType::Rest).then_some(reps),
                         reps_ref: None,
-                        weight: (kind != StepType::Rest).then_some(0),
+                        weight: (kind != StepType::Rest).then_some(weight),
                         weight_ref: None,
                         pr: false,
                         exercise: None,
@@ -234,13 +247,15 @@ impl TryFrom<FitParser> for Activity {
     }
 }
 
-/// Sets of steps without exercise are rests, unless their workout step says otherwise.
-fn set_kind(wkt_step: Option<&WorkoutStep>, has_exercise: bool) -> StepType {
+/// Sets of steps without exercise are rests, unless their workout step says otherwise. Sets without
+/// workout step (free sessions) are rests only when the watch recorded them as such.
+fn set_kind(wkt_step: Option<&WorkoutStep>, has_exercise: bool, active: bool) -> StepType {
     match wkt_step.map(|s| &s.kind) {
         Some(
             kind @ (StepType::Warmup | StepType::Cooldown | StepType::Recovery | StepType::Other),
         ) => kind.clone(),
         _ if has_exercise => StepType::Exercise,
+        None if active => StepType::Exercise,
         _ => StepType::Rest,
     }
 }
@@ -257,28 +272,58 @@ fn handle_lap_message(msg: mesgdef::Lap, laps: &mut Vec<ActivityLap>) {
     });
 }
 
-fn handle_set_message(msg: mesgdef::Set, sets_data: &mut Vec<(usize, u16, u16, Option<u32>)>) {
-    let ex_idx = msg.wkt_step_index.0 as usize;
-    if msg.repetitions != u16::MAX
-        && msg.wkt_step_index.0 != u16::MAX
-        && let Some(weight) = msg.weight_scaled()
-    {
-        sets_data.push((
-            ex_idx,
-            msg.repetitions,
-            from_kg(weight as f32),
-            msg.duration_scaled().map(|d| d as u32),
-        ));
-    } else {
-        sets_data.push((ex_idx, 0, 0, msg.duration_scaled().map(|d| d as u32)));
-    }
+/// A `set` message of the activity, as read from the FIT file.
+struct SetData {
+    /// Index of the workout step the set belongs to, `None` in free sessions
+    step: Option<usize>,
+    /// Whether the watch recorded it as a working set rather than a rest
+    active: bool,
+    reps: u16,
+    weight: u16,
+    duration: Option<u32>,
+    /// Exercise (category and name) the watch recorded for the set itself
+    exercise: Option<(u16, u16)>,
+}
+
+fn handle_set_message(msg: mesgdef::Set, sets_data: &mut Vec<SetData>) {
+    let category = msg
+        .category
+        .first()
+        .filter(|c| c.0 != u16::MAX && **c != ExerciseCategory::UNKNOWN);
+    sets_data.push(SetData {
+        step: (msg.wkt_step_index.0 != u16::MAX).then_some(msg.wkt_step_index.0 as usize),
+        active: msg.set_type == SetType::ACTIVE,
+        reps: if msg.repetitions != u16::MAX {
+            msg.repetitions
+        } else {
+            0
+        },
+        weight: msg
+            .weight_scaled()
+            .map_or(0, |weight| from_kg(weight as f32)),
+        duration: msg.duration_scaled().map(|d| d as u32),
+        // An invalid name is the generic exercise of the category
+        exercise: category.map(|c| {
+            (
+                c.0,
+                msg.category_subtype.first().copied().unwrap_or(u16::MAX),
+            )
+        }),
+    });
 }
 
 fn handle_step_message(msg: &mesgdef::WorkoutStep, exercises: &mut Vec<Option<Exercise>>) {
     // An invalid name is the generic exercise of the category, stored under that same id
-    let exercise = (msg.exercise_category.0 != u16::MAX).then(|| Exercise {
-        category: msg.exercise_category.0,
-        id: msg.exercise_name,
+    let exercise = (msg.exercise_category.0 != u16::MAX)
+        .then(|| step_exercise(msg.exercise_category.0, msg.exercise_name));
+    exercises.push(exercise);
+}
+
+/// Exercise of a step, identified only by its category and id.
+fn step_exercise(category: u16, id: u16) -> Exercise {
+    Exercise {
+        category,
+        id,
         unilateral: false,
         exercise_category: None,
         progression: false,
@@ -288,8 +333,7 @@ fn handle_step_message(msg: &mesgdef::WorkoutStep, exercises: &mut Vec<Option<Ex
         notes: None,
         name: String::new(),
         dismissed_progression: None,
-    });
-    exercises.push(exercise);
+    }
 }
 
 /// Accumulates the activity-level scalar fields (from the `session`/`workout` FIT messages) in

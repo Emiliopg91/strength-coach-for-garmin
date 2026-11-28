@@ -30,6 +30,8 @@ fn garbage_file_fails_to_parse() {
 // Fixtures are real Garmin recordings anonymized with `scripts/anonymize_fit.py`: GPS tracks were
 // moved to Oslo, Buenos Aires and Kyoto respectively. `indoor_biking` was re-encoded with rustyfit
 // from a JSON dump of the original recording, as the original file was no longer available.
+// `strength_free` is `strength_1` re-encoded the same way as a free session: without its workout
+// and workout steps, the sets pointing to no step and the second one of an unrecognized exercise.
 
 /// Walking sport/sub-sport pair, as recorded by the device.
 const WALKING_SPORT: u8 = 11;
@@ -283,6 +285,29 @@ fn parses_strength_sets_in_order() {
             (Some(17), Some(27), Some(20), Some(360)),
             (None, None, None, None),
             (Some(8), Some(0), Some(8), Some(700))
+        ]
+    );
+}
+
+#[test]
+fn parses_free_strength_sets_from_the_sets_themselves() {
+    let activity = parse_fixture("strength_free");
+    assert!(activity.workout_obj.is_none());
+    let sets: Vec<_> = activity
+        .steps
+        .iter()
+        .take(4)
+        .map(|s| (s.kind.clone(), s.ex_cat, s.ex_id, s.reps, s.weight))
+        .collect();
+
+    assert_eq!(
+        sets,
+        [
+            (StepType::Exercise, Some(8), Some(0), Some(10), Some(700)),
+            // Still a done set, with no exercise to pick it from
+            (StepType::Exercise, None, None, Some(20), Some(360)),
+            (StepType::Rest, None, None, None, None),
+            (StepType::Exercise, Some(8), Some(0), Some(8), Some(700))
         ]
     );
 }
