@@ -63,11 +63,18 @@ export function ActivitySetsTable({
         onUpdateSerieExercise(idx, exerciseOption.ex_cat, exerciseOption.ex_id);
     };
 
+    // The selector of a group changes the exercise of every set in it
     const onExerciseChangeOld = (
-        idx: number,
+        idxs: number[],
         exerciseOption: ExerciseOption,
     ) => {
-        onUpdateSerieExercise(idx, exerciseOption.ex_cat, exerciseOption.ex_id);
+        idxs.forEach((idx) =>
+            onUpdateSerieExercise(
+                idx,
+                exerciseOption.ex_cat,
+                exerciseOption.ex_id,
+            ),
+        );
     };
 
     const groupedBySerie = () => {
@@ -269,7 +276,9 @@ export function ActivitySetsTable({
                                                     selected={selected}
                                                     onChange={(opt) =>
                                                         onExerciseChangeOld(
-                                                            idxS,
+                                                            groupedSeries[
+                                                                exercise
+                                                            ].map(([i]) => i),
                                                             opt,
                                                         )
                                                     }
