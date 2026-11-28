@@ -308,8 +308,8 @@ fn session_hr_zones(msg: &mesgdef::TimeInZone) -> Option<HrZones> {
     }
     zones[0] += seconds(times[0]);
     Some(HrZones {
-        boundaries,
-        times: zones,
+        boundaries: boundaries.to_vec(),
+        times: zones.to_vec(),
     })
 }
 

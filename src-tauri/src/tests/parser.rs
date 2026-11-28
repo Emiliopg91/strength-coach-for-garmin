@@ -326,9 +326,9 @@ fn parses_the_session_heart_rate_zones_and_training_effect() {
     assert_eq!(
         activity.data.as_ref().and_then(ActivityData::get_hr_zones),
         Some(HrZones {
-            boundaries: [95, 113, 132, 151, 170, 189],
+            boundaries: vec![95, 113, 132, 151, 170, 189],
             // Zone 1 also holds the time below it, none here
-            times: [245, 1529, 1292, 148, 0],
+            times: vec![245, 1529, 1292, 148, 0],
         })
     );
     assert_eq!(activity.aerobic_effect, Some(3.1));

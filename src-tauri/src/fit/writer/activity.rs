@@ -282,8 +282,8 @@ fn time_in_zone_message(activity: &Activity, hr_zones: &HrZones) -> Message {
     zones.timestamp = datetime(activity_end(activity));
     zones.reference_mesg = MesgNum::SESSION;
     zones.reference_index = MessageIndex(0);
-    zones.max_heart_rate = hr_zones.boundaries[5];
-    zones.hr_zone_high_boundary = hr_zones.boundaries.into();
+    zones.max_heart_rate = hr_zones.boundaries.last().copied().unwrap_or(u8::MAX);
+    zones.hr_zone_high_boundary = hr_zones.boundaries.clone().into();
     zones.time_in_hr_zone = std::iter::once(0)
         .chain(hr_zones.times.iter().map(|t| t * 1000))
         .chain(std::iter::once(0))

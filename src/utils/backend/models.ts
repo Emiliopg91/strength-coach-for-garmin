@@ -166,8 +166,10 @@ export interface ExerciseListItem {
   weight: number;
 }
 
-// From src-tauri/src/dao/activity_data.rs:25
+// From src-tauri/src/dao/activity_data.rs:26
 export interface HrZones {
+  boundaries: number[];
+  times: number[];
 }
 
 // From src-tauri/src/utils/translations.rs:10

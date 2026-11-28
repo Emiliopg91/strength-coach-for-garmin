@@ -20,13 +20,15 @@ pub struct ActivityData {
     pub hr_zones: Option<Vec<u8>>,
 }
 
-/// Heart rate zones of an activity, as the device computed them.
+/// Heart rate zones of an activity, as the device computed them. Vectors instead of arrays, which
+/// the TypeScript bindings generator doesn't support: `get_hr_zones` checks their lengths.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct HrZones {
-    /// Lower boundary of each zone and, last, the upper one of zone 5 (the max heart rate), in bpm
-    pub boundaries: [u8; 6],
-    /// Seconds spent in each zone; zone 1 also holds the time below it
-    pub times: [u32; 5],
+    /// Lower boundary of each of the 5 zones and, last, the upper one of zone 5 (the max heart
+    /// rate), in bpm
+    pub boundaries: Vec<u8>,
+    /// Seconds spent in each of the 5 zones; zone 1 also holds the time below it
+    pub times: Vec<u32>,
 }
 
 impl ActivityData {
@@ -48,8 +50,8 @@ impl ActivityData {
 
     /// Packs `zones` as its 6 boundaries followed by its 5 times as big-endian `u32`.
     pub fn build_hr_zones_blob(zones: &HrZones) -> Vec<u8> {
-        let mut blob = zones.boundaries.to_vec();
-        for time in zones.times {
+        let mut blob = zones.boundaries.clone();
+        for time in &zones.times {
             blob.extend_from_slice(&time.to_be_bytes());
         }
         blob
@@ -62,14 +64,9 @@ impl ActivityData {
         let (times, []) = times.as_chunks::<4>() else {
             return None;
         };
-        Some(HrZones {
-            boundaries: *boundaries,
-            times: times
-                .iter()
-                .map(|t| u32::from_be_bytes(*t))
-                .collect::<Vec<_>>()
-                .try_into()
-                .ok()?,
+        (times.len() == 5).then(|| HrZones {
+            boundaries: boundaries.to_vec(),
+            times: times.iter().map(|t| u32::from_be_bytes(*t)).collect(),
         })
     }
 
