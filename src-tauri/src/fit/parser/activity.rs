@@ -14,7 +14,7 @@ use crate::{
         activity_lap::ActivityLap,
         activity_step::ActivityStep,
         device::Device,
-        exercise::Exercise,
+        exercise::{Exercise, GENERIC_EXERCISE_ID},
         sport::Sport,
         sub_sport::SubSport,
         workout::Workout,
@@ -124,13 +124,31 @@ impl TryFrom<FitParser> for Activity {
                     .step
                     .and_then(|idx| workout_obj.as_ref().and_then(|w| w.steps.get(idx)));
                 let duration_ref = wkt_step.and_then(|s| s.time.flatten());
-                // Without a workout step behind the set (free sessions), the set tells its exercise
-                let exercise = match set.step {
-                    Some(idx) if wkt_step.is_some() => exercises.get(idx).cloned().flatten(),
-                    _ => set
-                        .exercise
-                        .map(|(category, id)| step_exercise(category, id)),
+                let planned = set
+                    .step
+                    .filter(|_| wkt_step.is_some())
+                    .and_then(|idx| exercises.get(idx).cloned().flatten());
+                // The set records the exercise done, which differs from the planned one when it was
+                // changed on the device, and is the only one in free sessions. A set that only knows
+                // the category of the planned exercise keeps that one
+                let done = set.exercise.filter(|(category, id)| {
+                    *id != GENERIC_EXERCISE_ID
+                        || planned.as_ref().is_none_or(|p| p.category != *category)
+                });
+                let exercise = match done {
+                    Some((category, id)) => Some(
+                        planned
+                            .clone()
+                            .filter(|p| (p.category, p.id) == (category, id))
+                            .unwrap_or_else(|| step_exercise(category, id)),
+                    ),
+                    None => planned.clone(),
                 };
+                // The targets of the step are those of the planned exercise
+                let wkt_targets = wkt_step.filter(|_| {
+                    exercise.as_ref().map(|e| (e.category, e.id))
+                        == planned.as_ref().map(|p| (p.category, p.id))
+                });
                 let kind = set_kind(wkt_step, exercise.is_some(), set.active);
                 let SetData {
                     reps,
@@ -146,10 +164,10 @@ impl TryFrom<FitParser> for Activity {
                         ex_cat: Some(exercise.category),
                         ex_id: Some(exercise.id),
                         reps: Some(reps),
-                        reps_ref: wkt_step.and_then(|s| s.reps.flatten()),
+                        reps_ref: wkt_targets.and_then(|s| s.reps.flatten()),
                         weight: Some(weight),
                         // Workout steps without a target weight store it as 0
-                        weight_ref: wkt_step.and_then(|s| s.weight).filter(|w| *w > 0),
+                        weight_ref: wkt_targets.and_then(|s| s.weight).filter(|w| *w > 0),
                         pr: false,
                         exercise: Some(exercise),
                         duration,

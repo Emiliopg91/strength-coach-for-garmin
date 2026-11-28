@@ -4,6 +4,7 @@ use crate::{
     dao::{
         activity::Activity,
         activity_data::{ActivityData, HrZones},
+        activity_step::ActivityStep,
         workout_step::StepType,
     },
     fit::parser::{FitParser, errors::ParseFitFileError},
@@ -36,6 +37,8 @@ fn garbage_file_fails_to_parse() {
 // from a JSON dump of the original recording, as the original file was no longer available.
 // `strength_free` is `strength_1` re-encoded the same way as a free session: without its workout
 // and workout steps, the sets pointing to no step and the second one of an unrecognized exercise.
+// `strength_swapped` is `strength_1` with its first set changed on the device to the exercise of the
+// second one, and its fourth one only knowing the category of its planned exercise.
 
 /// Walking sport/sub-sport pair, as recorded by the device.
 const WALKING_SPORT: u8 = 11;
@@ -330,6 +333,20 @@ fn parses_the_session_heart_rate_zones_and_training_effect() {
     );
     assert_eq!(activity.aerobic_effect, Some(3.1));
     assert_eq!(activity.anaerobic_effect, Some(1.6));
+}
+
+#[test]
+fn parses_the_exercise_done_over_the_planned_one() {
+    let planned = parse_fixture("strength_1");
+    let activity = parse_fixture("strength_swapped");
+    let summary = |s: &ActivityStep| (s.ex_cat, s.ex_id, s.reps_ref, s.weight_ref);
+
+    // Without the targets of the planned exercise, which was another one
+    assert_eq!(
+        summary(&activity.steps[0]),
+        (Some(17), Some(27), None, None)
+    );
+    assert_eq!(summary(&activity.steps[3]), summary(&planned.steps[3]));
 }
 
 #[test]
