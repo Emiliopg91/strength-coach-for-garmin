@@ -1,4 +1,5 @@
 import json
+import re
 import requests
 import subprocess
 import sys
@@ -6,6 +7,7 @@ import time
 
 from commons import SET_VERSION_SCRIPT, PACKAGE_JSON_PATH, CARGO_TOML_FILE, PROJ_DIR, SRC_DIR, SRC_TAURI_SRC_DIR, PKGBUILD_PATH
 from extract_dependencies import do_extract
+from rust_version import required_rust_version
 
 if __name__ == "__main__":
     if subprocess.check_output(["git", "branch", "--show-current"], text=True).strip() != "main":
@@ -61,9 +63,18 @@ if __name__ == "__main__":
     )
 
     dependencies = do_extract()
+    rust_version, rust_version_package = required_rust_version()
+    print(f"Rust {'.'.join(map(str, rust_version))} required by {rust_version_package}")
     with open(PKGBUILD_PATH, "r", encoding="utf-8") as f:
         lines = f.readlines()
     for idx,line in enumerate(lines):
+        if line.startswith("makedepends=("):
+            # Arch versions rust with epoch 1: without it any version would satisfy the constraint
+            lines[idx] = re.sub(
+                r"'rust(>=[^']*)?'",
+                f"'rust>=1:{'.'.join(map(str, rust_version))}'",
+                line,
+            )
         if line.startswith("depends=("):
             deps_str = ""
             for dep in dependencies:
