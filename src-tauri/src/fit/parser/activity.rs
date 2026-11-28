@@ -10,7 +10,7 @@ use crate::utils::weight::from_kg;
 use crate::{
     dao::{
         activity::Activity,
-        activity_data::ActivityData,
+        activity_data::{ActivityData, HrZones},
         activity_lap::ActivityLap,
         activity_step::ActivityStep,
         device::Device,
@@ -36,7 +36,9 @@ impl TryFrom<FitParser> for Activity {
         let mut sets_data = Vec::new();
         let mut laps = Vec::new();
         let mut workout = WorkoutAccumulator::default();
-        let mut max_heart_rate = None;
+        let mut hr_zones = None;
+        let mut aerobic_effect = None;
+        let mut anaerobic_effect = None;
         let mut device = None;
         let mut rpe = None;
         let mut feeling = None;
@@ -76,6 +78,9 @@ impl TryFrom<FitParser> for Activity {
                             if activity_obj.workout_feel != u8::MAX {
                                 feeling = Some(activity_obj.workout_feel / 25);
                             }
+                            aerobic_effect = training_effect(activity_obj.total_training_effect);
+                            anaerobic_effect =
+                                training_effect(activity_obj.total_anaerobic_training_effect);
                             activity_data.set_activity(activity_obj)?;
                         }
                         MesgNum::WORKOUT_STEP => {
@@ -95,9 +100,12 @@ impl TryFrom<FitParser> for Activity {
                             let lap_obj = mesgdef::Lap::from(msg);
                             handle_lap_message(lap_obj, &mut laps);
                         }
-                        MesgNum::TIME_IN_ZONE if max_heart_rate.is_none() => {
+                        MesgNum::TIME_IN_ZONE => {
                             let zones_obj = mesgdef::TimeInZone::from(msg);
-                            max_heart_rate = Some(zones_obj.max_heart_rate);
+                            // The others are the zones of each lap or set
+                            if zones_obj.reference_mesg == MesgNum::SESSION {
+                                hr_zones = session_hr_zones(&zones_obj);
+                            }
                         }
                         _ => {}
                     }
@@ -194,13 +202,13 @@ impl TryFrom<FitParser> for Activity {
 
         records.timestamp = activity_data.timestamp;
         let distance = records.distance;
-        let additional_data: Option<ActivityData> = records.into();
-        // The zones max heart rate only means something with heart rate samples
-        let max_hr = additional_data
-            .as_ref()
-            .is_some_and(|ad| ad.heart_rates.is_some())
-            .then_some(max_heart_rate)
-            .flatten();
+        let mut additional_data: Option<ActivityData> = records.into();
+        // The zones only mean something with heart rate samples
+        if let Some(data) = additional_data.as_mut()
+            && data.heart_rates.is_some()
+        {
+            data.hr_zones = hr_zones.as_ref().map(ActivityData::build_hr_zones_blob);
+        }
 
         // A workout other than a strength one has no steps to keep, just its name: stored disabled,
         // so the activity still links to it
@@ -230,6 +238,8 @@ impl TryFrom<FitParser> for Activity {
             metabolic_calories: Some(activity_data.metabolic_calories),
             steps,
             training_load: activity_data.training_load,
+            aerobic_effect,
+            anaerobic_effect,
             sport: activity_data.sub_sport_obj.sport,
             sub_sport: activity_data.sub_sport_obj.id,
             sub_sport_obj: Some(activity_data.sub_sport_obj),
@@ -242,7 +252,6 @@ impl TryFrom<FitParser> for Activity {
             feeling,
             distance,
             notes: None,
-            max_hr,
         })
     }
 }
@@ -258,6 +267,32 @@ fn set_kind(wkt_step: Option<&WorkoutStep>, has_exercise: bool, active: bool) ->
         None if active => StepType::Exercise,
         _ => StepType::Rest,
     }
+}
+
+/// Training Effect of the session (0-5), stored by the device in tenths.
+fn training_effect(value: u8) -> Option<f32> {
+    (value != u8::MAX).then(|| f32::from(value) / 10.0)
+}
+
+/// Heart rate zones of the whole session. The device records the time below zone 1 apart, as the
+/// first one of 7: it's added to zone 1, so the zones cover the whole timer time.
+fn session_hr_zones(msg: &mesgdef::TimeInZone) -> Option<HrZones> {
+    let boundaries: [u8; 6] = msg.hr_zone_high_boundary.get(..6)?.try_into().ok()?;
+    let times = msg.time_in_hr_zone.get(..6)?;
+    if boundaries.contains(&u8::MAX) || times.contains(&u32::MAX) {
+        return None;
+    }
+
+    let seconds = |ms: u32| (ms + 500) / 1000;
+    let mut zones = [0; 5];
+    for (zone, time) in zones.iter_mut().zip(&times[1..]) {
+        *zone = seconds(*time);
+    }
+    zones[0] += seconds(times[0]);
+    Some(HrZones {
+        boundaries,
+        times: zones,
+    })
 }
 
 fn handle_lap_message(msg: mesgdef::Lap, laps: &mut Vec<ActivityLap>) {
@@ -486,6 +521,7 @@ impl From<RecordAccumulator> for Option<ActivityData> {
                 heart_rates: hrs,
                 coordinates: coords.map(|coords| ActivityData::build_coordinates_blob(&coords)),
                 speeds: speeds.map(|speeds| ActivityData::build_speeds_blob(&speeds)),
+                hr_zones: None,
             })
         } else {
             None

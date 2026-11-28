@@ -37,6 +37,10 @@ pub struct Activity {
     /// Calories burnt at rest during the activity; `None` for activities imported before it was kept
     pub metabolic_calories: Option<u16>,
     pub training_load: f32,
+    /// Aerobic Training Effect (0-5); `None` for activities imported before it was kept
+    pub aerobic_effect: Option<f32>,
+    /// Anaerobic Training Effect (0-5); `None` for activities imported before it was kept
+    pub anaerobic_effect: Option<f32>,
     pub device: Option<String>,
     pub workout: Option<u16>,
     pub sport: u8,
@@ -46,7 +50,6 @@ pub struct Activity {
     pub rpe: Option<u8>,
     pub distance: Option<f64>,
     pub notes: Option<String>,
-    pub max_hr: Option<u8>,
 
     #[relationship((date, activity_step::entity::columns::ACTIVITY))]
     pub steps: Vec<ActivityStep>,

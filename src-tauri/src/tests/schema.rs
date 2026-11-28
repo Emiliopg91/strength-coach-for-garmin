@@ -170,11 +170,13 @@ async fn migration_43_moves_distance_notes_and_max_hr_to_the_activity() {
         .enable_foreign_keys()
         .build("test")
         .unwrap();
-    let before: Vec<_> = schema_ddls()
-        .into_iter()
-        .filter(|d| d.version < 43)
-        .collect();
-    db.create_schema(&before).await.unwrap();
+    let ddls = |range: std::ops::Range<u32>| -> Vec<_> {
+        schema_ddls()
+            .into_iter()
+            .filter(|d| range.contains(&(d.version as u32)))
+            .collect()
+    };
+    db.create_schema(&ddls(0..43)).await.unwrap();
 
     // Activity 1 has samples, activity 2 only had notes, activity 3 no additional data at all
     db.run_in_transaction(async move |tx| {
@@ -189,27 +191,46 @@ async fn migration_43_moves_distance_notes_and_max_hr_to_the_activity() {
     .await
     .unwrap();
 
-    db.create_schema(&schema_ddls()).await.unwrap();
+    // Up to 43 only: later migrations drop the max heart rate again
+    db.create_schema(&ddls(0..44)).await.unwrap();
 
-    let mut activities = ActivityRepository::select().fetch(&db).await.unwrap();
-    activities.sort_by_key(|a| a.date);
-    let moved: Vec<_> = activities
-        .iter()
-        .map(|a| (a.distance, a.notes.as_deref(), a.max_hr))
-        .collect();
+    let moved = db
+        .run_in_connection(async move |conn| {
+            let mut stmt =
+                conn.prepare("SELECT distance, notes, max_hr FROM ACTIVITY ORDER BY date")?;
+            let rows = stmt
+                .query_map([], |r| {
+                    Ok((
+                        r.get::<_, Option<f64>>(0)?,
+                        r.get::<_, Option<String>>(1)?,
+                        r.get::<_, Option<u8>>(2)?,
+                    ))
+                })?
+                .collect::<Result<Vec<_>, _>>()?;
+            Ok(rows)
+        })
+        .await
+        .unwrap();
     assert_eq!(
         moved,
         [
-            (Some(1500.5), Some("Felt strong"), Some(189)),
-            (None, Some("Only notes"), None),
+            (Some(1500.5), Some("Felt strong".to_string()), Some(189)),
+            (None, Some("Only notes".to_string()), None),
             (None, None, None),
         ]
     );
 
-    let data = ActivityDataRepository::select().fetch(&db).await.unwrap();
-    assert_eq!(data.len(), 1);
-    assert_eq!(data[0].activity, 1);
-    assert_eq!(data[0].heart_rates.as_deref(), Some(&[100_u8, 101][..]));
+    let data = db
+        .run_in_connection(async move |conn| {
+            let mut stmt = conn.prepare("SELECT activity, heart_rates FROM ACTIVITY_DATA")?;
+            let rows = stmt
+                .query_map([], |r| Ok((r.get::<_, u32>(0)?, r.get::<_, Vec<u8>>(1)?)))?
+                .collect::<Result<Vec<_>, _>>()?;
+            Ok(rows)
+        })
+        .await
+        .unwrap();
+    assert_eq!(data, [(1, vec![100_u8, 101])]);
 }
 
 #[tokio::test]

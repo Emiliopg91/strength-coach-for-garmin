@@ -5,8 +5,8 @@ use serde::{Deserialize, Serialize};
 use crate::utils::weight::to_kg;
 use crate::{
     dao::{
-        activity::Activity, activity_lap::ActivityLap, activity_step::ActivityStep,
-        exercise::Exercise, workout_step::StepType,
+        activity::Activity, activity_data::HrZones, activity_lap::ActivityLap,
+        activity_step::ActivityStep, exercise::Exercise, workout_step::StepType,
     },
     dto::split_muscles,
 };
@@ -115,12 +115,15 @@ pub struct ActivityDetails {
     pub active_calories: u16,
 
     pub training_load: f32,
+    pub aerobic_effect: Option<f32>,
+    pub anaerobic_effect: Option<f32>,
     pub sport: u8,
     pub sub_sport: u8,
 
     pub steps: Vec<ActivityStepDto>,
     pub heart_rates: Vec<Option<u8>>,
-    pub max_hr: u8,
+    /// Heart rate zones as the device computed them; `None` for activities without them
+    pub hr_zones: Option<HrZones>,
     pub coordinates: Vec<Option<(i32, i32)>>,
     pub laps: Vec<ActivityLapDto>,
     pub speeds: Vec<Option<f64>>,
@@ -145,9 +148,6 @@ fn round_samples(samples: Vec<Option<f64>>, scale: f64) -> Vec<Option<f64>> {
         .collect()
 }
 
-/// Max heart rate assumed for activities that don't record one.
-const DEFAULT_MAX_HR: u8 = 189;
-
 impl From<(&Activity, &[Exercise], &[ActivityStep], &[ActivityLap])> for ActivityDetails {
     fn from(
         (activity, exercises, steps, laps): (
@@ -167,11 +167,13 @@ impl From<(&Activity, &[Exercise], &[ActivityStep], &[ActivityLap])> for Activit
             active_time: activity.active_time,
             active_calories: activity.active_calories,
             training_load: activity.training_load,
+            aerobic_effect: activity.aerobic_effect,
+            anaerobic_effect: activity.anaerobic_effect,
             sport: activity.sport,
             sub_sport: activity.sub_sport,
             steps: steps.iter().map(ActivityStepDto::from).collect(),
             heart_rates: data.and_then(|d| d.get_heart_rates()).unwrap_or_default(),
-            max_hr: activity.max_hr.unwrap_or(DEFAULT_MAX_HR),
+            hr_zones: data.and_then(|d| d.get_hr_zones()),
             device: activity.device_obj.as_ref().map(|dev| dev.name.clone()),
             laps: laps.iter().map(ActivityLapDto::from).collect(),
             coordinates: data

@@ -4,14 +4,16 @@
 export interface ActivityDetails {
   active_calories: number;
   active_time: number;
+  aerobic_effect: number | null;
+  anaerobic_effect: number | null;
   connect_id: string | null;
   coordinates: ([number, number] | null)[];
   device: string | null;
   distance: number | null;
   feeling: number | null;
   heart_rates: (number | null)[];
+  hr_zones: HrZones | null;
   laps: ActivityLapDto[];
-  max_hr: number;
   name: string;
   notes: string;
   primary_muscles: string[];
@@ -46,7 +48,7 @@ export interface ActivityListItem {
   training_load: number;
 }
 
-// From src-tauri/src/dto/activities.rs:210
+// From src-tauri/src/dto/activities.rs:212
 export interface ActivityLocation {
   activity: number;
   location: string;
@@ -67,7 +69,7 @@ export interface ActivityStepDto {
   weight_ref: number | null;
 }
 
-// From src-tauri/src/dto/activities.rs:196
+// From src-tauri/src/dto/activities.rs:198
 export interface ActivityUpdate {
   notes: string | null;
   sets: ActivityStepDto[];
@@ -164,6 +166,10 @@ export interface ExerciseListItem {
   weight: number;
 }
 
+// From src-tauri/src/dao/activity_data.rs:25
+export interface HrZones {
+}
+
 // From src-tauri/src/utils/translations.rs:10
 export enum Languages {
 	Spanish = "Spanish",
@@ -184,7 +190,7 @@ export interface MuscleExercise {
   muscle_obj: Muscle | null;
 }
 
-// From src-tauri/src/dto/activities.rs:204
+// From src-tauri/src/dto/activities.rs:206
 export interface MuscleSets {
   primary: number;
   secondary: number;

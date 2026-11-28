@@ -1,7 +1,11 @@
 use std::fs;
 
 use crate::{
-    dao::{activity::Activity, activity_data::ActivityData, workout_step::StepType},
+    dao::{
+        activity::Activity,
+        activity_data::{ActivityData, HrZones},
+        workout_step::StepType,
+    },
     fit::parser::{FitParser, errors::ParseFitFileError},
     tests::common::{STRENGTH_SPORT, STRENGTH_SUB_SPORT},
 };
@@ -310,6 +314,22 @@ fn parses_free_strength_sets_from_the_sets_themselves() {
             (StepType::Exercise, Some(8), Some(0), Some(8), Some(700))
         ]
     );
+}
+
+#[test]
+fn parses_the_session_heart_rate_zones_and_training_effect() {
+    let activity = parse_fixture("strength_1");
+
+    assert_eq!(
+        activity.data.as_ref().and_then(ActivityData::get_hr_zones),
+        Some(HrZones {
+            boundaries: [95, 113, 132, 151, 170, 189],
+            // Zone 1 also holds the time below it, none here
+            times: [245, 1529, 1292, 148, 0],
+        })
+    );
+    assert_eq!(activity.aerobic_effect, Some(3.1));
+    assert_eq!(activity.anaerobic_effect, Some(1.6));
 }
 
 #[test]

@@ -9,6 +9,12 @@ import L from "leaflet";
 
 const SEMICIRCLE_TO_DEGREES = 180.0 / 2 ** 31;
 
+/** Max heart rate assumed for activities without the zones of the device. */
+const DEFAULT_MAX_HR = 189;
+
+/** Color of the heart rate curve in each zone. */
+const ZONE_COLORS = ["gray", "turquoise", "green", "orange", "red"];
+
 const startOfDay = (d: Date) =>
     new Date(d.getFullYear(), d.getMonth(), d.getDate());
 
@@ -231,34 +237,36 @@ export class ActivityUtils {
                 }
             }
 
-            const maxHr = Math.max(details.max_hr, ...validHrs);
+            // Lower boundary of zones 2 to 5: the device ones, or percentages of the max heart rate
+            // for activities imported before they were kept
+            const zones = details.hr_zones;
+            const maxHr = Math.max(DEFAULT_MAX_HR, ...validHrs);
+            const lowerBounds = zones
+                ? zones.boundaries.slice(1, 5)
+                : [0.6, 0.7, 0.8, 0.9].map((rate) => rate * maxHr);
+            const zoneOf = (hr: number) =>
+                lowerBounds.filter((bound) => hr >= bound).length;
 
-            details.zones_times = [0, 0, 0, 0, 0];
-            validHrs.forEach((hr) => {
-                const rate = hr / maxHr;
-                if (rate < 0.6) {
-                    details.zones_times[0]++;
-                } else if (rate < 0.7) {
-                    details.zones_times[1]++;
-                } else if (rate < 0.8) {
-                    details.zones_times[2]++;
-                } else if (rate < 0.9) {
-                    details.zones_times[3]++;
-                } else {
-                    details.zones_times[4]++;
-                }
-            });
+            if (zones) {
+                details.zones_times = [...zones.times];
+            } else {
+                details.zones_times = [0, 0, 0, 0, 0];
+                validHrs.forEach((hr) => {
+                    details.zones_times[zoneOf(hr)]++;
+                });
 
-            const timeFraction =
-                details.timer_time / details.heart_rates.length;
-            let accum = 0;
-            details.zones_times.forEach((count, idx) => {
-                const time_i = Math.round(count * timeFraction);
-                details.zones_times[idx] = time_i;
-                accum += time_i;
-            });
+                const timeFraction =
+                    details.timer_time / details.heart_rates.length;
+                let accum = 0;
+                details.zones_times.forEach((count, idx) => {
+                    const time_i = Math.round(count * timeFraction);
+                    details.zones_times[idx] = time_i;
+                    accum += time_i;
+                });
 
-            details.zones_times[0] += Math.round(details.timer_time) - accum;
+                details.zones_times[0] +=
+                    Math.round(details.timer_time) - accum;
+            }
 
             if (validHrs.length > 0) {
                 const nonZeroHrs = validHrs.filter((valor) => valor !== 0);
@@ -273,18 +281,7 @@ export class ActivityUtils {
                 ];
 
                 validHrs.forEach((hr, idx) => {
-                    let color = "red";
-
-                    const rateVal = (hr * 1.0) / (maxHr * 1.0);
-                    if (rateVal <= 0.6) {
-                        color = "gray";
-                    } else if (rateVal <= 0.7) {
-                        color = "turquoise";
-                    } else if (rateVal <= 0.8) {
-                        color = "green";
-                    } else if (rateVal <= 0.9) {
-                        color = "orange";
-                    }
+                    const color = ZONE_COLORS[zoneOf(hr)];
 
                     details.hrBreathData.push({
                         idx: idx,

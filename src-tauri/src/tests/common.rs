@@ -65,6 +65,8 @@ pub fn activity(date: u32) -> Activity {
         active_calories: 100,
         metabolic_calories: None,
         training_load: 80.0,
+        aerobic_effect: None,
+        anaerobic_effect: None,
         device: None,
         workout: None,
         sport: STRENGTH_SPORT,
@@ -80,7 +82,6 @@ pub fn activity(date: u32) -> Activity {
         rpe: None,
         distance: None,
         notes: None,
-        max_hr: None,
     }
 }
 
@@ -108,6 +109,7 @@ pub fn additional_data(activity: u32) -> ActivityData {
         heart_rates: None,
         coordinates: None,
         speeds: None,
+        hr_zones: None,
     }
 }
 

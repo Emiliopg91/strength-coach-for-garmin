@@ -215,7 +215,12 @@ fn activity_survives_a_fit_round_trip() {
         assert_eq!(written_data.coordinates, data.coordinates, "{name}");
         assert_eq!(written_data.speeds, data.speeds, "{name}");
         assert_eq!(written.distance, activity.distance, "{name}");
-        assert_eq!(written.max_hr, activity.max_hr, "{name}");
+        assert_eq!(written_data.hr_zones, data.hr_zones, "{name}");
+        assert_eq!(written.aerobic_effect, activity.aerobic_effect, "{name}");
+        assert_eq!(
+            written.anaerobic_effect, activity.anaerobic_effect,
+            "{name}"
+        );
     }
 }
 

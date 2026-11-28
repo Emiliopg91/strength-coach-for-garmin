@@ -23,7 +23,7 @@ const makeDetails = (
     device: null,
     distance: null,
     heart_rates: [],
-    max_hr: 189,
+    hr_zones: null,
     laps: [],
     name: "Activity",
     notes: "",
@@ -35,6 +35,8 @@ const makeDetails = (
     active_calories: 0,
     timer_time: 0,
     training_load: 0,
+    aerobic_effect: null,
+    anaerobic_effect: null,
     primary_muscles: [],
     secondary_muscles: [],
     connect_id: null,
@@ -288,6 +290,29 @@ describe("ActivityUtils.detailsFromBackend - heart rate", () => {
         // Each zone rounds 2.5 up to 3, so Z1 absorbs the -2 difference
         expect(details.zones_times).toEqual([1, 3, 3, 3, 0]);
         expect(details.zones_times.reduce((a, b) => a + b, 0)).toBe(10);
+    });
+
+    it("uses the zones of the device for their times and the curve colors", () => {
+        const details = ActivityUtils.detailsFromBackend(
+            makeDetails({
+                timer_time: 100,
+                heart_rates: [100, 120, 140, 160, 180],
+                hr_zones: {
+                    boundaries: [95, 113, 132, 151, 170, 189],
+                    times: [40, 30, 20, 10, 0],
+                },
+            }),
+            kgToKg,
+        );
+
+        expect(details.zones_times).toEqual([40, 30, 20, 10, 0]);
+        expect(details.hrBreathData.map((d) => d.color)).toEqual([
+            "gray",
+            "turquoise",
+            "green",
+            "orange",
+            "red",
+        ]);
     });
 
     it("computes min/avg/max ignoring missing samples", () => {

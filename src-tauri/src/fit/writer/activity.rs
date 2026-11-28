@@ -17,7 +17,7 @@ use crate::utils::weight::to_kg;
 use crate::{
     dao::{
         activity::Activity,
-        activity_data::ActivityData,
+        activity_data::{ActivityData, HrZones},
         activity_step::ActivityStep,
         device::Device,
         settings::WeightUnit,
@@ -276,6 +276,21 @@ fn lap_messages(activity: &Activity) -> Vec<Message> {
         .collect()
 }
 
+/// Heart rate zones of the whole session. The time below zone 1 goes in zone 1, as it was read.
+fn time_in_zone_message(activity: &Activity, hr_zones: &HrZones) -> Message {
+    let mut zones = TimeInZone::new();
+    zones.timestamp = datetime(activity_end(activity));
+    zones.reference_mesg = MesgNum::SESSION;
+    zones.reference_index = MessageIndex(0);
+    zones.max_heart_rate = hr_zones.boundaries[5];
+    zones.hr_zone_high_boundary = hr_zones.boundaries.into();
+    zones.time_in_hr_zone = std::iter::once(0)
+        .chain(hr_zones.times.iter().map(|t| t * 1000))
+        .chain(std::iter::once(0))
+        .collect();
+    zones.into()
+}
+
 fn session_message(activity: &Activity, num_laps: u16, lang: Languages) -> Message {
     let mut msg = FitSession::new();
     msg.message_index = MessageIndex(0);
@@ -295,6 +310,9 @@ fn session_message(activity: &Activity, num_laps: u16, lang: Languages) -> Messa
     msg.set_active_time_scaled(activity.active_time as f64);
     // Scaled by 65536: the scaled setter truncates, which would shift the value on every round trip
     msg.training_load_peak = (f64::from(activity.training_load) * 65536.0).round() as i32;
+    let training_effect = |te: Option<f32>| te.map_or(u8::MAX, |te| (te * 10.0).round() as u8);
+    msg.total_training_effect = training_effect(activity.aerobic_effect);
+    msg.total_anaerobic_training_effect = training_effect(activity.anaerobic_effect);
     // Activities imported before metabolic calories were kept only have the active ones
     let metabolic_calories = activity.metabolic_calories.unwrap_or_default();
     msg.total_calories = activity.active_calories.saturating_add(metabolic_calories);
@@ -382,13 +400,8 @@ impl ToFitMessages for Activity {
             messages.extend(record_messages(data, self.date, self.total_elapsed_time));
         }
 
-        if let Some(max_hr) = self.max_hr {
-            let mut zones = TimeInZone::new();
-            zones.timestamp = datetime(activity_end(self));
-            zones.reference_mesg = MesgNum::SESSION;
-            zones.reference_index = MessageIndex(0);
-            zones.max_heart_rate = max_hr;
-            messages.push(zones.into());
+        if let Some(hr_zones) = self.data.as_ref().and_then(|d| d.get_hr_zones()) {
+            messages.push(time_in_zone_message(self, &hr_zones));
         }
 
         messages.extend(set_messages(self, weight_unit));

@@ -538,6 +538,12 @@ pending_workout_send:
 notes:
   en: Notes
   es: Notas
+aerobic_effect:
+  en: Aerobic Effect
+  es: Efecto aeróbico
+anaerobic_effect:
+  en: Anaerobic Effect
+  es: Efecto anaeróbico
 group_by_exercises:
   en: Group by exercise
   es: Agrupar por ejercicio

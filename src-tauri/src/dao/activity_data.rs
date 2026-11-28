@@ -16,6 +16,17 @@ pub struct ActivityData {
     pub heart_rates: Option<Vec<u8>>,
     pub coordinates: Option<Vec<u8>>,
     pub speeds: Option<Vec<u8>>,
+    /// Heart rate zones of the whole activity, packed by `build_hr_zones_blob`
+    pub hr_zones: Option<Vec<u8>>,
+}
+
+/// Heart rate zones of an activity, as the device computed them.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct HrZones {
+    /// Lower boundary of each zone and, last, the upper one of zone 5 (the max heart rate), in bpm
+    pub boundaries: [u8; 6],
+    /// Seconds spent in each zone; zone 1 also holds the time below it
+    pub times: [u32; 5],
 }
 
 impl ActivityData {
@@ -31,7 +42,35 @@ impl ActivityData {
             coordinates: None,
             heart_rates: None,
             speeds: None,
+            hr_zones: None,
         }
+    }
+
+    /// Packs `zones` as its 6 boundaries followed by its 5 times as big-endian `u32`.
+    pub fn build_hr_zones_blob(zones: &HrZones) -> Vec<u8> {
+        let mut blob = zones.boundaries.to_vec();
+        for time in zones.times {
+            blob.extend_from_slice(&time.to_be_bytes());
+        }
+        blob
+    }
+
+    /// Unpacks the heart rate zones blob; `None` without zones or if it isn't a valid one.
+    pub fn get_hr_zones(&self) -> Option<HrZones> {
+        let blob = self.hr_zones.as_deref()?;
+        let (boundaries, times) = blob.split_first_chunk::<6>()?;
+        let (times, []) = times.as_chunks::<4>() else {
+            return None;
+        };
+        Some(HrZones {
+            boundaries: *boundaries,
+            times: times
+                .iter()
+                .map(|t| u32::from_be_bytes(*t))
+                .collect::<Vec<_>>()
+                .try_into()
+                .ok()?,
+        })
     }
 
     /// Unpacks the raw byte blob into (lat, lon) pairs in semicircles.
