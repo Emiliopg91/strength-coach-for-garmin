@@ -709,7 +709,7 @@ async fn activity_rpe_and_feeling_are_set_independently() {
     insert_activity(&app, date, 10, 60.0).await;
     let settings = &app.settings;
 
-    activities::set_activity_rpe(&app.pool, settings, date, Some(7))
+    activities::set_activity_rpe(&app.pool, &app.connect, settings, date, Some(7))
         .await
         .unwrap();
     let details = activities::get_activity_details(&app.pool, settings, &app.connect, date)
@@ -718,10 +718,10 @@ async fn activity_rpe_and_feeling_are_set_independently() {
     assert_eq!(details.rpe, Some(7));
     assert_eq!(details.feeling, None);
 
-    activities::set_activity_feeling(&app.pool, settings, date, Some(3))
+    activities::set_activity_feeling(&app.pool, &app.connect, settings, date, Some(3))
         .await
         .unwrap();
-    activities::set_activity_rpe(&app.pool, settings, date, None)
+    activities::set_activity_rpe(&app.pool, &app.connect, settings, date, None)
         .await
         .unwrap();
     let details = activities::get_activity_details(&app.pool, settings, &app.connect, date)

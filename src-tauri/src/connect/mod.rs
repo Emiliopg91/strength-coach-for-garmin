@@ -21,10 +21,10 @@ use tauri_plugin_log::log::{error, info, warn};
 use crate::{
     connect::{
         client::{
-            ActivityDetails, ActivitySummary, CalendarItem, CalendarItemType, DeviceMessage,
-            DeviceSummary, ExerciseSets, GarminClient, GarminError, OAuth1Token, OAuth2Token,
-            SsoClient, WeightEntry, WeightRange, WorkoutSchedule, WorkoutScheduleExport,
-            WorkoutSummary,
+            ActivityDetails, ActivityEffortSummary, ActivityEffortUpdate, ActivitySummary,
+            CalendarItem, CalendarItemType, DeviceMessage, DeviceSummary, ExerciseSets,
+            GarminClient, GarminError, OAuth1Token, OAuth2Token, SsoClient, WeightEntry,
+            WeightRange, WorkoutSchedule, WorkoutScheduleExport, WorkoutSummary,
         },
         errors::{ConnectError, Result},
     },
@@ -144,6 +144,14 @@ pub trait ConnectPrompter: Send + Sync {
 
     /// MFA verification code, sent through `method` (e.g. `email`).
     fn mfa_code(&self, method: String) -> BoxFuture<'static, Option<String>>;
+}
+
+/// An edit of the effort of an activity, in the app's scale (RPE 1-10, feeling 0-4); `None` clears
+/// the value.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ActivityEffort {
+    Rpe(Option<u8>),
+    Feeling(Option<u8>),
 }
 
 pub struct ConnectClient {
@@ -483,6 +491,42 @@ impl ConnectClient {
                 )
             })?;
         info!("Updated notes of activity {}.", id);
+
+        Ok(())
+    }
+
+    /// Replaces the perceived effort or the feeling of the activity `id` with `effort`, leaving the
+    /// other one untouched.
+    pub async fn update_activity_effort(&mut self, id: u64, effort: ActivityEffort) -> Result<()> {
+        info!("Updating {:?} of activity {}...", effort, id);
+
+        // Same scale as the FIT activity message
+        let summary_dto = match effort {
+            ActivityEffort::Rpe(rpe) => ActivityEffortSummary {
+                direct_workout_rpe: Some(rpe.map(|r| r * 10)),
+                ..Default::default()
+            },
+            ActivityEffort::Feeling(feeling) => ActivityEffortSummary {
+                direct_workout_feel: Some(feeling.map(|f| f * 25)),
+                ..Default::default()
+            },
+        };
+        let body = ActivityEffortUpdate {
+            activity_id: id,
+            summary_dto,
+        };
+
+        let client = self.api_client().await?;
+        // Retried: it replaces the value, so repeating it is harmless
+        with_retry(|| client.update_activity_effort(&body))
+            .await
+            .map_err(|e| {
+                log_error(
+                    "Error updating activity",
+                    ConnectError::UpdateActivity(id, e),
+                )
+            })?;
+        info!("Updated {:?} of activity {}.", effort, id);
 
         Ok(())
     }

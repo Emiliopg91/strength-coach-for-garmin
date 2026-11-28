@@ -78,17 +78,42 @@ impl Activity {
             .collect())
     }
 
-    /// Connect activity id of the activity started at `date`, `None` if it isn't linked to one.
+    /// Connect activity id of the activity started at `date`, `None` if it isn't linked to one (or
+    /// the stored id isn't a valid one).
     pub async fn get_connect_id(
         conn: &Connection,
         date: u32,
-    ) -> rusqlite_orm::errors::Result<Option<String>> {
+    ) -> rusqlite_orm::errors::Result<Option<u64>> {
         Ok(ActivityRepository::select()
             .columns(&[entity::columns::CONNECT_ID])
             .where_(Where::Eq(entity::columns::DATE, date.into()))
             .fetch_one_in(conn)
             .await?
-            .and_then(|row| row.get_text_nullable(entity::columns::CONNECT_ID.as_ref())))
+            .and_then(|row| row.get_text_nullable(entity::columns::CONNECT_ID.as_ref()))
+            .and_then(|id| id.parse().ok()))
+    }
+
+    /// Perceived effort (1-10) of the activity at `date`, `None` if unset or there is no such activity.
+    pub async fn get_rpe(conn: &Connection, date: u32) -> rusqlite_orm::errors::Result<Option<u8>> {
+        Ok(ActivityRepository::select()
+            .columns(&[entity::columns::RPE])
+            .where_(Where::Eq(entity::columns::DATE, date.into()))
+            .fetch_one_in(conn)
+            .await?
+            .and_then(|row| row.get_u8_nullable(entity::columns::RPE.as_ref())))
+    }
+
+    /// Feeling (0-4) of the activity at `date`, `None` if unset or there is no such activity.
+    pub async fn get_feeling(
+        conn: &Connection,
+        date: u32,
+    ) -> rusqlite_orm::errors::Result<Option<u8>> {
+        Ok(ActivityRepository::select()
+            .columns(&[entity::columns::FEELING])
+            .where_(Where::Eq(entity::columns::DATE, date.into()))
+            .fetch_one_in(conn)
+            .await?
+            .and_then(|row| row.get_u8_nullable(entity::columns::FEELING.as_ref())))
     }
 
     /// Activities newest first, filtered by the bounds and sport given.
@@ -391,6 +416,19 @@ impl Activity {
         }
 
         Ok(id)
+    }
+
+    /// Notes of the activity at `date`, `None` if it has none or there is no such activity.
+    pub async fn get_notes(
+        conn: &Connection,
+        date: u32,
+    ) -> rusqlite_orm::errors::Result<Option<String>> {
+        Ok(ActivityRepository::select()
+            .columns(&[entity::columns::NOTES])
+            .where_(Where::Eq(entity::columns::DATE, date.into()))
+            .fetch_one_in(conn)
+            .await?
+            .and_then(|row| row.get_text_nullable(entity::columns::NOTES.as_ref())))
     }
 
     /// Stores the notes of a single activity. Blank notes are stored as `NULL`.

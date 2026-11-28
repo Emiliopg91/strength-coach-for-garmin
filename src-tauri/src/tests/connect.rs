@@ -12,7 +12,7 @@ use crate::{
             ExerciseSets, ScheduledWorkout, WorkoutSchedule, WorkoutScheduleExport,
             WorkoutScheduleRequest,
             api::{calendar_month_path, workout_schedule_path},
-            models::ActivityDescriptionUpdate,
+            models::{ActivityDescriptionUpdate, ActivityEffortSummary, ActivityEffortUpdate},
         },
         connect_activity_id, next_schedule_window, take_activity_locations,
     },
@@ -699,6 +699,32 @@ fn activity_description_update_body() {
     assert_eq!(
         serde_json::to_value(&body).unwrap(),
         json!({"activityId": 25017923159_u64, "description": "Notes"})
+    );
+}
+
+#[test]
+fn activity_effort_update_body_only_carries_the_edited_value() {
+    let body = |summary_dto| {
+        serde_json::to_value(ActivityEffortUpdate {
+            activity_id: 25225092358,
+            summary_dto,
+        })
+        .unwrap()
+    };
+
+    assert_eq!(
+        body(ActivityEffortSummary {
+            direct_workout_rpe: Some(Some(50)),
+            ..Default::default()
+        }),
+        json!({"activityId": 25225092358_u64, "summaryDTO": {"directWorkoutRpe": 50}})
+    );
+    assert_eq!(
+        body(ActivityEffortSummary {
+            direct_workout_feel: Some(None),
+            ..Default::default()
+        }),
+        json!({"activityId": 25225092358_u64, "summaryDTO": {"directWorkoutFeel": null}})
     );
 }
 

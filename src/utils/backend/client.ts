@@ -122,13 +122,13 @@ export class BackendClient {
 	}
 	
 
-	// From src-tauri/src/logic/activities/commands.rs:152
+	// From src-tauri/src/logic/activities/commands.rs:154
 	public static getHeatmapData(): Promise<[number, number][][]> {
 	  return BackendClient.inner_invoke("get_heatmap_data"); 
 	}
 	
 
-	// From src-tauri/src/logic/activities/commands.rs:163
+	// From src-tauri/src/logic/activities/commands.rs:165
 	public static getMuscleSets(since: number): Promise<Record<string, MuscleSets>> {
 	  return BackendClient.inner_invoke("get_muscle_sets", { since }); 
 	}
@@ -212,7 +212,7 @@ export class BackendClient {
 	}
 	
 
-	// From src-tauri/src/logic/activities/commands.rs:118
+	// From src-tauri/src/logic/activities/commands.rs:120
 	public static importFromFiles(): Promise<number> {
 	  return BackendClient.inner_invoke("import_from_files"); 
 	}
@@ -278,7 +278,7 @@ export class BackendClient {
 	}
 	
 
-	// From src-tauri/src/logic/activities/commands.rs:102
+	// From src-tauri/src/logic/activities/commands.rs:103
 	public static setActivityFeeling(timestamp: number, feeling: number | null): Promise<void> {
 	  return BackendClient.inner_invoke("set_activity_feeling", { timestamp, feeling }); 
 	}

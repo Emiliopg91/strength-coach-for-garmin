@@ -87,11 +87,12 @@ pub async fn save_activity_changes(
 #[tauri::command]
 pub async fn set_activity_rpe(
     pool: State<'_, DatabasePool>,
+    connect: State<'_, ConnectLock>,
     settings: State<'_, SettingsLock>,
     timestamp: u32,
     rpe: Option<u8>,
 ) -> Result<(), String> {
-    activities::set_activity_rpe(&pool, &settings, timestamp, rpe).await
+    activities::set_activity_rpe(&pool, &connect, &settings, timestamp, rpe).await
 }
 
 /// Stores the feeling (0-4, `null` clears it) of the activity at `timestamp`, leaving the rest of
@@ -101,11 +102,12 @@ pub async fn set_activity_rpe(
 #[tauri::command]
 pub async fn set_activity_feeling(
     pool: State<'_, DatabasePool>,
+    connect: State<'_, ConnectLock>,
     settings: State<'_, SettingsLock>,
     timestamp: u32,
     feeling: Option<u8>,
 ) -> Result<(), String> {
-    activities::set_activity_feeling(&pool, &settings, timestamp, feeling).await
+    activities::set_activity_feeling(&pool, &connect, &settings, timestamp, feeling).await
 }
 
 /// Asks for `.fit` files and imports them as activities. Notifies the result (files that failed to

@@ -5,6 +5,7 @@ use crate::{
         activity::{Activity, ActivityRepository},
         activity_data::{ActivityData, ActivityDataRepository},
     },
+    logic::activities::helpers::edit::update_activity_notes,
     tests::common,
 };
 
@@ -94,4 +95,40 @@ async fn updating_notes_keeps_the_additional_data() {
 
     let after = additional_data(&db, EDITED).await.unwrap();
     assert_eq!(after.heart_rates, before.heart_rates);
+}
+
+async fn update(db: &DatabasePool, activity: u32, notes: Option<&str>) -> Option<Option<String>> {
+    let notes = notes.map(str::to_string);
+    db.run_in_connection(async move |conn| {
+        Ok(update_activity_notes(conn, activity, notes.as_deref()).await?)
+    })
+    .await
+    .unwrap()
+}
+
+#[tokio::test]
+async fn updating_notes_tells_the_stored_ones_only_when_they_change() {
+    let db = setup().await;
+
+    assert_eq!(
+        update(&db, EDITED, Some("Updated")).await,
+        Some(Some("Updated".to_string()))
+    );
+    assert_eq!(update(&db, EDITED, Some("Updated")).await, None);
+}
+
+#[tokio::test]
+async fn clearing_notes_tells_they_were_cleared() {
+    let db = setup().await;
+
+    assert_eq!(update(&db, EDITED, Some("  ")).await, Some(None));
+    // Blank notes are already stored as none
+    assert_eq!(update(&db, EDITED, None).await, None);
+}
+
+#[tokio::test]
+async fn notes_of_a_missing_activity_change_nothing() {
+    let db = setup().await;
+
+    assert_eq!(update(&db, 99, Some("Notes")).await, None);
 }

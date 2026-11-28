@@ -5,7 +5,7 @@ use tauri_plugin_log::log::error;
 
 use crate::{
     ConnectLock,
-    connect::{ConnectClient, client::ExerciseCandidate},
+    connect::{ActivityEffort, ConnectClient, client::ExerciseCandidate},
     dao::{activity::Activity, exercise::Exercise},
     dto::{activities::ActivityStepDto, connect::ConnectUpdateSets},
 };
@@ -53,8 +53,8 @@ pub(crate) async fn sync_activity_sets_connect(
         })
         .await;
 
-    let (connect_id, updates) = match res {
-        Ok(Some((connect_id, updates))) if !updates.is_empty() => (connect_id, updates),
+    let (id, updates) = match res {
+        Ok(Some((id, updates))) if !updates.is_empty() => (id, updates),
         Ok(_) => return,
         Err(e) => {
             error!(
@@ -64,16 +64,92 @@ pub(crate) async fn sync_activity_sets_connect(
             return;
         }
     };
-    let Ok(id) = connect_id.parse::<u64>() else {
-        error!("Invalid Connect activity id '{}'", connect_id);
+    let mut connect = connect.lock().await;
+    if connect.logged_user().is_none() {
         return;
+    }
+    update_activity_sets(&mut connect, id, updates).await;
+}
+
+/// Mirrors the edited `notes` of an activity on its Connect activity (`None` clears them there), if
+/// the activity is linked to one and a user is logged in. Runs after the local save, so failures are
+/// only logged.
+pub(crate) async fn sync_activity_notes_connect(
+    pool: &DatabasePool,
+    connect: &ConnectLock,
+    timestamp: u32,
+    notes: Option<String>,
+) {
+    let id = match pool
+        .run_in_connection(async move |conn| Ok(Activity::get_connect_id(conn, timestamp).await?))
+        .await
+    {
+        Ok(Some(id)) => id,
+        Ok(None) => return,
+        Err(e) => {
+            error!(
+                "Error loading the Connect id of activity {}: {}",
+                timestamp, e
+            );
+            return;
+        }
     };
 
     let mut connect = connect.lock().await;
     if connect.logged_user().is_none() {
         return;
     }
-    update_activity_sets(&mut connect, id, updates).await;
+    // Already logged by the client
+    let _ = connect
+        .update_activity_notes(id, notes.as_deref().unwrap_or_default())
+        .await;
+}
+
+pub(crate) async fn sync_activity_rpe(
+    pool: &DatabasePool,
+    connect: &ConnectLock,
+    timestamp: u32,
+    rpe: Option<u8>,
+) {
+    let _ = sync_activity_effort(pool, connect, timestamp, ActivityEffort::Rpe(rpe)).await;
+}
+
+pub(crate) async fn sync_activity_feeling(
+    pool: &DatabasePool,
+    connect: &ConnectLock,
+    timestamp: u32,
+    feeling: Option<u8>,
+) {
+    let _ = sync_activity_effort(pool, connect, timestamp, ActivityEffort::Feeling(feeling)).await;
+}
+
+async fn sync_activity_effort(
+    pool: &DatabasePool,
+    connect: &ConnectLock,
+    timestamp: u32,
+    effort: ActivityEffort,
+) {
+    let id = match pool
+        .run_in_connection(async move |conn| Ok(Activity::get_connect_id(conn, timestamp).await?))
+        .await
+    {
+        Ok(Some(id)) => id,
+        Ok(None) => return,
+        Err(e) => {
+            error!(
+                "Error loading the Connect id of activity {}: {}",
+                timestamp, e
+            );
+            return;
+        }
+    };
+
+    let mut connect = connect.lock().await;
+    if connect.logged_user().is_none() {
+        return;
+    }
+    // Already logged by the client
+    let _ = connect.update_activity_effort(id, effort).await;
 }
 
 /// Applies `sets` over the current sets of the Connect activity `id` and sends them back.

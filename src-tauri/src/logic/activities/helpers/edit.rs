@@ -1,7 +1,10 @@
 use std::path::PathBuf;
 
 use chrono::{Local, TimeZone};
-use rusqlite_orm::{database::DatabasePool, rusqlite::Transaction};
+use rusqlite_orm::{
+    database::DatabasePool,
+    rusqlite::{Connection, Transaction},
+};
 
 use crate::utils::weight::from_kg;
 use crate::{
@@ -85,6 +88,26 @@ pub(crate) struct AppliedActivityChanges {
     pub any_progression: bool,
     /// Workouts whose percentage loads changed with the edited sets.
     pub refreshed_workouts: Vec<u16>,
+    /// The notes stored, when they changed; `Some(None)` when they were cleared.
+    pub changed_notes: Option<Option<String>>,
+}
+
+/// Stores the edited `notes` of the activity at `timestamp` (blank ones clear them). Returns the
+/// stored notes when they changed (`Some(None)` when cleared), `None` when they were already those
+/// or there is no such activity.
+pub(crate) async fn update_activity_notes(
+    conn: &Connection,
+    timestamp: u32,
+    notes: Option<&str>,
+) -> rusqlite_orm::errors::Result<Option<Option<String>>> {
+    let notes = notes.filter(|n| !n.trim().is_empty());
+    if Activity::get_notes(conn, timestamp).await?.as_deref() == notes {
+        return Ok(None);
+    }
+
+    // No rows updated when there is no such activity
+    let updated = Activity::update_notes(conn, timestamp, notes).await? > 0;
+    Ok(updated.then(|| notes.map(str::to_string)))
 }
 
 /// Stores the edited notes and sets of an activity and recomputes the records of the exercises
@@ -93,7 +116,8 @@ pub(in crate::logic::activities) async fn apply_activity_changes(
     tx: &Transaction<'_>,
     details: &ActivityUpdate,
 ) -> rusqlite_orm::errors::Result<AppliedActivityChanges> {
-    Activity::update_notes(tx, details.timestamp, details.notes.as_deref()).await?;
+    let changed_notes =
+        update_activity_notes(tx, details.timestamp, details.notes.as_deref()).await?;
 
     let idxs: Vec<u8> = details.sets.iter().map(|s| s.idx).collect();
     let mut exercises = ActivityStep::get_step_exercises(tx, details.timestamp, &idxs).await?;
@@ -130,5 +154,6 @@ pub(in crate::logic::activities) async fn apply_activity_changes(
         newly_suggested,
         any_progression: !suggested_after.is_empty(),
         refreshed_workouts,
+        changed_notes,
     })
 }

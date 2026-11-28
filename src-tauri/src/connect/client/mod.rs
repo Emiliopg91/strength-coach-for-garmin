@@ -15,10 +15,10 @@ pub mod tokens;
 pub use api::GarminClient;
 pub use error::{GarminError, Result};
 pub use models::{
-    ActivityDetails, ActivitySummary, ActivityType, CalendarItem, CalendarItemType, CalendarMonth,
-    DeviceMessage, DeviceSummary, ExerciseCandidate, ExerciseSet, ExerciseSetType, ExerciseSets,
-    ScheduledWorkout, WeightEntry, WeightRange, WorkoutSchedule, WorkoutScheduleExport,
-    WorkoutScheduleRequest, WorkoutSummary,
+    ActivityDetails, ActivityEffortSummary, ActivityEffortUpdate, ActivitySummary, ActivityType,
+    CalendarItem, CalendarItemType, CalendarMonth, DeviceMessage, DeviceSummary, ExerciseCandidate,
+    ExerciseSet, ExerciseSetType, ExerciseSets, ScheduledWorkout, WeightEntry, WeightRange,
+    WorkoutSchedule, WorkoutScheduleExport, WorkoutScheduleRequest, WorkoutSummary,
 };
 pub use sso::SsoClient;
 pub use tokens::{OAuth1Token, OAuth2Token};

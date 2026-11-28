@@ -124,6 +124,27 @@ pub struct ActivityDescriptionUpdate<'a> {
     pub description: &'a str,
 }
 
+/// Body of an update of the perceived effort and feeling of an activity, which only changes the
+/// fields it carries
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ActivityEffortUpdate {
+    pub activity_id: u64,
+    #[serde(rename = "summaryDTO")]
+    pub summary_dto: ActivityEffortSummary,
+}
+
+/// Effort fields of an activity summary, in the FIT scale (RPE × 10, feeling × 25). `None` leaves
+/// a field untouched and `Some(None)` clears it.
+#[derive(Debug, Clone, Default, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ActivityEffortSummary {
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub direct_workout_rpe: Option<Option<u8>>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub direct_workout_feel: Option<Option<u8>>,
+}
+
 /// Sets of a strength activity, as both read from and written back to the exercise sets endpoint
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 #[serde(rename_all = "camelCase")]

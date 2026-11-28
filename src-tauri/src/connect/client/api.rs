@@ -9,8 +9,9 @@ use serde::{Serialize, de::DeserializeOwned};
 use super::error::{GarminError, Result};
 use super::http::{self, Response};
 use super::models::{
-    ActivityDescriptionUpdate, ActivityDetails, ActivitySummary, CalendarItem, CalendarMonth,
-    DeviceSummary, ExerciseSets, WorkoutSchedule, WorkoutScheduleExport, WorkoutScheduleRequest,
+    ActivityDescriptionUpdate, ActivityDetails, ActivityEffortUpdate, ActivitySummary,
+    CalendarItem, CalendarMonth, DeviceSummary, ExerciseSets, WorkoutSchedule,
+    WorkoutScheduleExport, WorkoutScheduleRequest,
 };
 use super::tokens::OAuth2Token;
 
@@ -94,6 +95,15 @@ impl GarminClient {
         };
         self.put_json(&format!("/activity-service/activity/{}", id), &body)
             .await
+    }
+
+    /// Update the perceived effort and feeling of the activity `effort.activity_id`.
+    pub async fn update_activity_effort(&self, effort: &ActivityEffortUpdate) -> Result<()> {
+        self.put_json(
+            &format!("/activity-service/activity/{}", effort.activity_id),
+            effort,
+        )
+        .await
     }
 
     /// Get the sets of the strength activity `id`.

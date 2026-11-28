@@ -26,7 +26,10 @@ use crate::{
             import::{import_file_paths, notify_new_prs, notify_progression_available},
             queries::{fetch_activities, fetch_activity_details, heatmap_data, muscle_sets},
         },
-        connect::helpers::activity_sync::sync_activity_sets_connect,
+        connect::helpers::activity_sync::{
+            sync_activity_feeling, sync_activity_notes_connect, sync_activity_rpe,
+            sync_activity_sets_connect,
+        },
         events::{BackendEvent, EventSink},
         fit_settings,
         notifications::show_notification,
@@ -148,7 +151,9 @@ pub async fn download_activity(
     }
 }
 
-/// Applies user edits (activity notes and reps/weight/exercise of its series) and recomputes personal records.
+/// Applies user edits (activity notes and reps/weight/exercise of its series) and recomputes personal
+/// records. The edits are then mirrored on the Connect activity, if linked: the sets, and the notes
+/// when they changed.
 pub async fn save_activity_changes(
     pool: &DatabasePool,
     settings: &SettingsLock,
@@ -174,6 +179,7 @@ pub async fn save_activity_changes(
     match res {
         Ok(changes) => {
             info!("Activity updated succesfully");
+            let changed_notes = changes.changed_notes.clone();
             show_notification(NotificationDefinition {
                 title: translate("ok_update_activity", lang),
                 body: String::new(),
@@ -200,6 +206,10 @@ pub async fn save_activity_changes(
             let (pool, connect) = (pool.clone(), connect.clone());
             tauri::async_runtime::spawn(async move {
                 sync_activity_sets_connect(&pool, &connect, timestamp, sets).await;
+                // Only sent when edited, as it replaces the notes on Connect
+                if let Some(notes) = changed_notes {
+                    sync_activity_notes_connect(&pool, &connect, timestamp, notes).await;
+                }
             });
 
             Ok(())
@@ -216,14 +226,22 @@ pub async fn save_activity_changes(
 /// Stores the perceived effort (1-10, `None` clears it) of the activity at `timestamp`.
 pub async fn set_activity_rpe(
     pool: &DatabasePool,
+    connect: &ConnectLock,
     settings: &SettingsLock,
     timestamp: u32,
     rpe: Option<u8>,
 ) -> Result<(), String> {
     info!("Setting RPE {rpe:?} on activity {timestamp}");
-    pool.run_in_connection(async move |conn| Ok(Activity::set_rpe(conn, timestamp, rpe).await?))
+    let res = pool
+        .run_in_connection(async move |conn| {
+            // Unchanged values aren't stored again nor sent to Connect
+            let changed = Activity::get_rpe(conn, timestamp).await? != rpe;
+            if changed {
+                Activity::set_rpe(conn, timestamp, rpe).await?;
+            }
+            Ok(changed)
+        })
         .await
-        .map(|_| ())
         .map_err(|e| {
             report_error(
                 e,
@@ -231,30 +249,56 @@ pub async fn set_activity_rpe(
                 "error_update_activity",
                 "Error updating activity RPE",
             )
-        })
+        });
+
+    if res == Ok(true) {
+        let pool = pool.clone();
+        let connect = connect.clone();
+        tauri::async_runtime::spawn(async move {
+            sync_activity_rpe(&pool, &connect, timestamp, rpe).await;
+        });
+    }
+
+    res.map(|_| ())
 }
 
 /// Stores the feeling (0-4, `None` clears it) of the activity at `timestamp`.
 pub async fn set_activity_feeling(
     pool: &DatabasePool,
+    connect: &ConnectLock,
     settings: &SettingsLock,
     timestamp: u32,
     feeling: Option<u8>,
 ) -> Result<(), String> {
     info!("Setting feeling {feeling:?} on activity {timestamp}");
-    pool.run_in_connection(async move |conn| {
-        Ok(Activity::set_feeling(conn, timestamp, feeling).await?)
-    })
-    .await
-    .map(|_| ())
-    .map_err(|e| {
-        report_error(
-            e,
-            settings,
-            "error_update_activity",
-            "Error updating activity feeling",
-        )
-    })
+    let res = pool
+        .run_in_connection(async move |conn| {
+            // Unchanged values aren't stored again nor sent to Connect
+            let changed = Activity::get_feeling(conn, timestamp).await? != feeling;
+            if changed {
+                Activity::set_feeling(conn, timestamp, feeling).await?;
+            }
+            Ok(changed)
+        })
+        .await
+        .map_err(|e| {
+            report_error(
+                e,
+                settings,
+                "error_update_activity",
+                "Error updating activity feeling",
+            )
+        });
+
+    if res == Ok(true) {
+        let pool = pool.clone();
+        let connect = connect.clone();
+        tauri::async_runtime::spawn(async move {
+            sync_activity_feeling(&pool, &connect, timestamp, feeling).await;
+        });
+    }
+
+    res.map(|_| ())
 }
 
 /// Imports the `.fit` files at `files` as activities; returns the number of activities imported.
