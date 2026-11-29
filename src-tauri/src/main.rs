@@ -28,6 +28,11 @@ fn main() {
         _ => {}
     }
 
+    // Only debug runs generate the TypeScript bindings, but a profile can't drop a dependency:
+    // marked as used in release so its unused dependencies lint stays quiet
+    #[cfg(not(debug_assertions))]
+    use tauri_rs_ts_ipc as _;
+
     #[cfg(debug_assertions)]
     {
         if let Some(code) = strength_coach_for_garmin_lib::debug::run_option(&args) {
