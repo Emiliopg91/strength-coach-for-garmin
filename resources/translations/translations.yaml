@@ -709,6 +709,12 @@ plan_workout:
 no_planned_workouts:
   en: No planned workouts
   es: No hay entrenamientos planificados
+planning_multi_select_hint:
+  en: Ctrl+click to select several days
+  es: Ctrl+clic para seleccionar varios días
+n_days_selected:
+  en: "{} days selected"
+  es: "{} días seleccionados"
 next_planned_workout:
   en: Next planned workout
   es: Próximo entrenamiento planificado

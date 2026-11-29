@@ -86,18 +86,54 @@
       background-color: #43a047;
     }
 
-    /* The selected day is filled with the primary color, so its dot turns white */
-    &.Mui-selected::after {
+    /* Selected days are filled with the primary color, so their dot turns white */
+    &.selected-day::after {
       background-color: white;
+    }
+  }
+
+  /* The selection is drawn from its own class, as MUI only knows one selected day: the one it
+     marks may be just the day the wheel moved to */
+  .MuiPickerDay-root.Mui-selected:not(.selected-day) {
+    background-color: transparent;
+    color: inherit;
+    font-weight: inherit;
+
+    &:hover {
+      background-color: rgba(255, 255, 255, 0.08);
+    }
+  }
+
+  .MuiPickerDay-root.selected-day {
+    background-color: var(--primary-color);
+    color: white;
+    font-weight: 500;
+
+    &:hover,
+    &:focus {
+      background-color: #105a8c;
     }
   }
 }
 
 .planning-calendar-month {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 8px;
   padding: 8px 16px 2px;
   font-size: 0.85rem;
   font-weight: 500;
-  opacity: 0.7;
+
+  > span:first-child {
+    opacity: 0.7;
+  }
+}
+
+.planning-calendar-hint {
+  font-size: 0.7rem;
+  font-weight: 400;
+  opacity: 0.45;
 }
 
 .planning-day {
@@ -145,6 +181,16 @@
   align-items: center;
   gap: 10px;
   padding: 4px 0;
+}
+
+.planning-item-date {
+  flex-shrink: 0;
+  text-transform: capitalize;
+}
+
+.planning-item-secondary {
+  opacity: 0.6;
+  text-align: right;
 }
 
 .planning-item-dot {

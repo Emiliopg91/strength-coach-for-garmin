@@ -144,7 +144,7 @@ pub async fn delete_planned_workout(
     workouts::remove_planned_workout(&pool, &settings, &connect, &mtp, date, workout).await
 }
 
-/// Add planned workout.
+/// Add planned workout on each of the given days.
 #[traced_command]
 #[tauri::command]
 pub async fn add_planned_workout(
@@ -152,10 +152,10 @@ pub async fn add_planned_workout(
     settings: State<'_, SettingsLock>,
     connect: State<'_, ConnectLock>,
     mtp: State<'_, MtpLock>,
-    date: u32,
+    dates: Vec<u32>,
     workout: u16,
 ) -> Result<(), String> {
-    workouts::add_planned_workout(&pool, &settings, &connect, &mtp, date, workout).await
+    workouts::add_planned_workout(&pool, &settings, &connect, &mtp, dates, workout).await
 }
 
 /// get next planned workout.

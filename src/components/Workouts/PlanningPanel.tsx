@@ -1,4 +1,4 @@
-import { useContext, useMemo, useRef } from "react";
+import { useContext, useMemo, useRef, useState } from "react";
 import { Button, IconButton } from "@mui/material";
 import { DateCalendar } from "@mui/x-date-pickers/DateCalendar";
 import DeleteIcon from "@mui/icons-material/Delete";
@@ -26,20 +26,22 @@ type Props = {
     plans: WorkoutPlanListItem[];
     /** Names of the workouts, by id. */
     workoutNames: Map<number, string>;
-    selectedDay: Date;
-    onSelectDay: (day: Date) => void;
+    /** Selected days, sorted and never empty; several only when none of them is past. */
+    selectedDays: Date[];
+    onSelectDays: (days: Date[]) => void;
     onRemove: (plan: WorkoutPlanListItem) => void;
-    /** Opens the workout picker for the selected day. */
+    /** Opens the workout picker for the selected days. */
     onPlan: () => void;
     canPlan: boolean;
 };
 
-/** Planning calendar with the workouts planned for the selected day beside it. */
+/** Planning calendar with the workouts planned for the selected days beside it. Ctrl+click adds
+ * or removes a day from the selection. */
 export function PlanningPanel({
     plans,
     workoutNames,
-    selectedDay,
-    onSelectDay,
+    selectedDays,
+    onSelectDays,
     onRemove,
     onPlan,
     canPlan,
@@ -65,7 +67,42 @@ export function PlanningPanel({
         return res;
     }, [plans]);
 
+    const selectedDay = selectedDays[selectedDays.length - 1];
+    const multiple = selectedDays.length > 1;
     const selectedPlans = byDay[dayKey(selectedDay)] ?? [];
+    const selectedKeys = new Set(selectedDays.map(dayKey));
+
+    // Day the calendar shows, which the wheel moves without touching a multiple selection
+    const [calendarDay, setCalendarDay] = useState(selectedDay);
+
+    // Whether the click being handled had Ctrl (or Meta) down: set in the capture phase, before
+    // the calendar's own handler calls onChange, which carries no event
+    const multiClick = useRef(false);
+
+    const onChange = (value: Date | null) => {
+        const multi = multiClick.current;
+        multiClick.current = false;
+        if (value == null) return;
+        setCalendarDay(value);
+        if (!multi) {
+            onSelectDays([value]);
+            return;
+        }
+
+        const key = dayKey(value);
+        if (selectedKeys.has(key)) {
+            // The last selected day stays
+            const rest = selectedDays.filter((d) => dayKey(d) != key);
+            if (rest.length > 0) onSelectDays(rest);
+        } else if (key >= today) {
+            // Past days can't be planned, so they never join a multiple selection
+            onSelectDays(
+                [...selectedDays.filter((d) => dayKey(d) >= today), value].sort(
+                    (a, b) => a.getTime() - b.getTime(),
+                ),
+            );
+        }
+    };
 
     // Days are green once every plan was done, whatever the day, and past days red otherwise
     const plannedDayClasses = useMemo(() => {
@@ -93,7 +130,10 @@ export function PlanningPanel({
             return;
         }
         lastWheel.current = event.timeStamp;
-        onSelectDay(addMonths(selectedDay, event.deltaY > 0 ? 1 : -1));
+        const day = addMonths(calendarDay, event.deltaY > 0 ? 1 : -1);
+        setCalendarDay(day);
+        // A single selection follows the calendar, a multiple one is kept
+        if (!multiple) onSelectDays([day]);
     };
 
     const isPast = (plan: WorkoutPlanListItem) =>
@@ -106,34 +146,79 @@ export function PlanningPanel({
 
     return (
         <div className="planning-layout planning-panel">
-            <div className="planning-calendar" onWheel={onWheel}>
+            <div
+                className="planning-calendar"
+                onWheel={onWheel}
+                onClickCapture={(event) => {
+                    multiClick.current = event.ctrlKey || event.metaKey;
+                }}
+                onKeyDownCapture={() => {
+                    multiClick.current = false;
+                }}
+            >
                 <div className="planning-calendar-month">
-                    {formatMonth(selectedDay.getTime() / 1000)}
+                    <span>{formatMonth(calendarDay.getTime() / 1000)}</span>
+                    <span className="planning-calendar-hint">
+                        {translate("planning_multi_select_hint")}
+                    </span>
                 </div>
                 <DateCalendar
-                    value={selectedDay}
-                    onChange={(value) => {
-                        if (value != null) onSelectDay(value);
-                    }}
+                    value={calendarDay}
+                    onChange={onChange}
                     // Days of other months are left as blank fillers, still six weeks tall
                     fixedWeekNumber={6}
                     slots={{ calendarHeader: NoCalendarHeader }}
                     slotProps={{
-                        day: (ownerState) => ({
-                            className: plannedDayClasses.get(
-                                dayKey(ownerState.day),
-                            ),
-                        }),
+                        day: (ownerState) => {
+                            const key = dayKey(ownerState.day);
+                            const classes = [
+                                plannedDayClasses.get(key),
+                                selectedKeys.has(key) && "selected-day",
+                            ];
+                            return {
+                                className:
+                                    classes.filter(Boolean).join(" ") ||
+                                    undefined,
+                            };
+                        },
                     }}
                 />
             </div>
 
             <div className="planning-day">
                 <div className="planning-day-title">
-                    {formatWeekday(selectedDay.getTime() / 1000)},{" "}
-                    {formatDate(selectedDay.getTime() / 1000)}
+                    {multiple
+                        ? translate("n_days_selected", [
+                              String(selectedDays.length),
+                          ])
+                        : `${formatWeekday(selectedDay.getTime() / 1000)}, ${formatDate(selectedDay.getTime() / 1000)}`}
                 </div>
-                {selectedPlans.length == 0 ? (
+                {multiple ? (
+                    <ul className="planning-list">
+                        {selectedDays.map((day) => {
+                            const dayPlans = byDay[dayKey(day)] ?? [];
+                            return (
+                                <li key={dayKey(day)} className="planning-item">
+                                    <span className="planning-item-date">
+                                        {formatWeekday(day.getTime() / 1000)},{" "}
+                                        {formatDate(day.getTime() / 1000)}
+                                    </span>
+                                    <span className="planning-item-name planning-item-secondary">
+                                        {dayPlans.length == 0
+                                            ? "—"
+                                            : dayPlans
+                                                  .map((p) =>
+                                                      workoutNames.get(
+                                                          p.workout,
+                                                      ),
+                                                  )
+                                                  .join(", ")}
+                                    </span>
+                                </li>
+                            );
+                        })}
+                    </ul>
+                ) : selectedPlans.length == 0 ? (
                     <div className="planning-empty">
                         <EventIcon fontSize="large" />
                         <span>{translate("no_planned_workouts")}</span>

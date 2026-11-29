@@ -303,36 +303,46 @@ pub async fn remove_planned_workout(
     Ok(())
 }
 
-/// Plans `workout` on `date`, then in the background pushes the plan to Connect and sends the new
-/// schedule to the plugged in devices.
+/// Plans `workout` on each of `dates`, skipping the days that already have it, then in the
+/// background pushes the new plans to Connect and sends the new schedule to the plugged in devices.
 pub async fn add_planned_workout(
     pool: &DatabasePool,
     settings: &SettingsLock,
     connect: &ConnectLock,
     mtp: &MtpLock,
-    date: u32,
+    dates: Vec<u32>,
     workout: u16,
 ) -> Result<(), String> {
     let res = pool
-        .run_in_connection(async move |conn| {
-            WorkoutPlanning::insert(conn, date, workout).await?;
-            Ok(())
+        .run_in_transaction(async move |tx| {
+            let mut added = Vec::new();
+            for date in dates {
+                if WorkoutPlanning::insert_or_ignore(tx, date, workout).await? {
+                    added.push(date);
+                }
+            }
+            Ok(added)
         })
         .await
         .map_err(|e| e.to_string());
 
-    if res.is_ok() {
-        let (pool, settings, connect, mtp) =
-            (pool.clone(), settings.clone(), connect.clone(), mtp.clone());
-        tauri::async_runtime::spawn(async move {
-            // Pushing it first can upload the workout, which gives it the Connect creation time
-            // the schedule needs
-            push_plan_to_connect(&pool, &settings, &connect, date, workout).await;
-            send_schedule_to_connected(&pool, &settings, &mtp).await;
-        });
+    match res {
+        Ok(added) if added.is_empty() => Ok(()),
+        Ok(added) => {
+            let (pool, settings, connect, mtp) =
+                (pool.clone(), settings.clone(), connect.clone(), mtp.clone());
+            tauri::async_runtime::spawn(async move {
+                // Pushing them first can upload the workout, which gives it the Connect creation
+                // time the schedule needs
+                for date in added {
+                    push_plan_to_connect(&pool, &settings, &connect, date, workout).await;
+                }
+                send_schedule_to_connected(&pool, &settings, &mtp).await;
+            });
+            Ok(())
+        }
+        Err(e) => Err(e),
     }
-
-    res
 }
 
 pub async fn get_next_planned_workout(

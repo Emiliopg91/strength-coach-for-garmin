@@ -15,8 +15,8 @@ export class BackendClient {
 	
 
 	// From src-tauri/src/logic/workouts/commands.rs:150
-	public static addPlannedWorkout(date: number, workout: number): Promise<void> {
-	  return BackendClient.inner_invoke("add_planned_workout", { date, workout }); 
+	public static addPlannedWorkout(dates: number[], workout: number): Promise<void> {
+	  return BackendClient.inner_invoke("add_planned_workout", { dates, workout }); 
 	}
 	
 

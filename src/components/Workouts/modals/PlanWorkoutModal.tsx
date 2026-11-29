@@ -16,13 +16,13 @@ import { WorkoutListItem } from "@/utils/backend/models";
 import { closeUnlessBackdrop } from "@/utils/DialogUtils";
 
 type Props = {
-    day: Date;
+    days: Date[];
     workouts: WorkoutListItem[];
     onAdd: (workout: number) => void;
     onClose: () => void;
 };
 
-export function PlanWorkoutModal({ day, workouts, onAdd, onClose }: Props) {
+export function PlanWorkoutModal({ days, workouts, onAdd, onClose }: Props) {
     const { translate, formatDate } = useContext(I18nSettingsContext);
     // 0 when there is none: ids start at 1
     const [workout, setWorkout] = useState(workouts[0]?.id ?? 0);
@@ -43,7 +43,11 @@ export function PlanWorkoutModal({ day, workouts, onAdd, onClose }: Props) {
 
             <DialogContent dividers>
                 <div className="plan-modal-date">
-                    {formatDate(Math.floor(day.getTime() / 1000))}
+                    {days
+                        .map((day) =>
+                            formatDate(Math.floor(day.getTime() / 1000)),
+                        )
+                        .join(", ")}
                 </div>
                 <FormControl fullWidth size="small">
                     <InputLabel id="plan-workout-label">

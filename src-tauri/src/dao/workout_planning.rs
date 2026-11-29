@@ -108,12 +108,13 @@ impl WorkoutPlanning {
             .await
     }
 
-    /// Plans `workout` on `date`.
-    pub async fn insert(
+    /// Plans `workout` on `date`, unless it is already planned that day. Returns whether it was
+    /// added.
+    pub async fn insert_or_ignore(
         conn: &Connection,
         date: u32,
         workout: u16,
-    ) -> rusqlite_orm::errors::Result<()> {
+    ) -> rusqlite_orm::errors::Result<bool> {
         let mut item = WorkoutPlanning {
             date,
             workout,
@@ -123,10 +124,11 @@ impl WorkoutPlanning {
         };
 
         WorkoutPlanningRepository::insert()
+            .or_ignore()
             .item(&mut item)
             .execute_in(conn)
             .await
-            .map(|_| ())
+            .map(|rows| rows > 0)
     }
 
     /// Stores the Connect schedule id of the plan of `workout` on `date`.

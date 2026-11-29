@@ -59,9 +59,9 @@ export function WorkoutsList() {
     );
     const [isEdit, setIsEdit] = useState(false);
     const [planning, setPlanning] = useState(false);
-    const [selectedDay, setSelectedDay] = useState(() =>
+    const [selectedDays, setSelectedDays] = useState(() => [
         startOfDay(new Date()),
-    );
+    ]);
     // Re-renders at midnight so the past-day check stays current
     const currentDay = useCurrentDay();
     const [plans, , refreshPlans] = useBackendList(
@@ -69,14 +69,20 @@ export function WorkoutsList() {
         [activitiesVersion],
     );
 
-    const isPastDay = selectedDay < startOfDay(new Date(currentDay));
+    const hasPastDay = selectedDays.some(
+        (day) => day < startOfDay(new Date(currentDay)),
+    );
+    // A workout can be planned while some selected day lacks it; the days having it are skipped
     const availableWorkouts = workouts.filter(
         (w) =>
             w.enabled &&
-            !plans.some(
-                (p) =>
-                    p.workout == w.id &&
-                    isSameDay(new Date(p.date * 1000), selectedDay),
+            selectedDays.some(
+                (day) =>
+                    !plans.some(
+                        (p) =>
+                            p.workout == w.id &&
+                            isSameDay(new Date(p.date * 1000), day),
+                    ),
             ),
     );
     const workoutNames = new Map(workouts.map((w) => [w.id, w.name]));
@@ -84,7 +90,7 @@ export function WorkoutsList() {
     const addPlan = (workout: number) => {
         withLoading(
             BackendClient.addPlannedWorkout(
-                selectedDay.getTime() / 1000,
+                selectedDays.map((day) => day.getTime() / 1000),
                 workout,
             ),
         ).then(() => {
@@ -264,7 +270,7 @@ export function WorkoutsList() {
 
             {planning && (
                 <PlanWorkoutModal
-                    day={selectedDay}
+                    days={selectedDays}
                     workouts={availableWorkouts}
                     onAdd={addPlan}
                     onClose={() => setPlanning(false)}
@@ -287,11 +293,11 @@ export function WorkoutsList() {
             <PlanningPanel
                 plans={plans}
                 workoutNames={workoutNames}
-                selectedDay={selectedDay}
-                onSelectDay={setSelectedDay}
+                selectedDays={selectedDays}
+                onSelectDays={setSelectedDays}
                 onRemove={removePlan}
                 onPlan={() => setPlanning(true)}
-                canPlan={!isPastDay && availableWorkouts.length > 0}
+                canPlan={!hasPastDay && availableWorkouts.length > 0}
             />
         </>
     );
