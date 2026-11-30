@@ -802,3 +802,6 @@ never:
 no_devices:
   en: No devices yet. Plug a watch by USB or log in to Garmin Connect to add it.
   es: Aún no hay dispositivos. Conecta un reloj por USB o inicia sesión en Garmin Connect para añadirlo.
+estimated_time:
+  en: Estimated time
+  es: Tiempo estimado

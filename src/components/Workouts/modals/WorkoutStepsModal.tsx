@@ -32,7 +32,8 @@ type Props = {
 
 export function WorkoutStepsModal({ workout, isEdit, onClose }: Props) {
     const withLoading = useLoadingTask();
-    const { translate, fromKg, toKg } = useContext(I18nSettingsContext);
+    const { translate, fromKg, toKg, formatDuration } =
+        useContext(I18nSettingsContext);
     const { exercisesCatalog: fullCatalog } = useContext(AppContext);
     // Null until loaded: steps loaded with a percentage show their last saved load meanwhile
     const [loadBases, setLoadBases] = useState<PercentLoadBase[] | null>(null);
@@ -157,6 +158,7 @@ export function WorkoutStepsModal({ workout, isEdit, onClose }: Props) {
                             error={name.trim().length == 0}
                             onChange={onNameChange}
                             value={name}
+                            size="small"
                             sx={{ width: 600 }}
                         ></TextField>
                         <IconButton
@@ -168,6 +170,11 @@ export function WorkoutStepsModal({ workout, isEdit, onClose }: Props) {
                     </DialogTitle>
 
                     <DialogContent dividers>
+                        {translate("estimated_time") +
+                            ": " +
+                            formatDuration(WorkoutUtils.calculateTime(steps))}
+                        <br />
+                        <br />
                         <TextField
                             label={translate("notes")}
                             type="text"

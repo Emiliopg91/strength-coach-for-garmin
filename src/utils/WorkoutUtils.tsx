@@ -29,10 +29,48 @@ export interface LeafErrors {
 
 // Longest time the MM:SS fields can hold
 const MAX_TIME = 99 * 60 + 59;
+const TIME_PER_REP = 4;
 
 export class WorkoutUtils {
     public static isStepGroup(step: WorkoutStepData): step is StepGroup {
         return "wrapped" in step;
+    }
+
+    /**
+     * Estimated duration in seconds of the editor steps (reps counted at TIME_PER_REP each,
+     * lap-button steps/rests add nothing).
+     */
+    public static calculateTime(steps: WorkoutStepData[]): number {
+        let total = 0;
+
+        for (const step of steps) {
+            total += WorkoutUtils.isStepGroup(step)
+                ? WorkoutUtils.calculateTimeGroup(step)
+                : WorkoutUtils.calculateTimeLeaf(step);
+        }
+
+        return total;
+    }
+
+    private static calculateTimeGroup(group: StepGroup): number {
+        return group.laps * WorkoutUtils.calculateTime(group.wrapped);
+    }
+
+    private static calculateTimeLeaf(leaf: LeafStep): number {
+        let time = 0;
+
+        if (leaf.time) {
+            time = leaf.time;
+        } else if (leaf.kind != StepType.Rest && leaf.reps) {
+            time = leaf.reps * TIME_PER_REP;
+        }
+
+        // Rest folded into the step by the editor
+        if (typeof leaf.rest === "number") {
+            time += leaf.rest;
+        }
+
+        return time;
     }
 
     public static parseWorkoutSteps(
