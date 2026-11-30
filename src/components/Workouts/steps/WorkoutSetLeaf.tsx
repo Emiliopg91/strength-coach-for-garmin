@@ -408,31 +408,34 @@ export function WorkoutSetLeaf({
                     />
                 </Tooltip>
             )}
+        </>
+    );
 
-            {isActive && (
-                <FormControl size="small" sx={{ width: 140 }}>
-                    <InputLabel id={restLabelId}>
-                        {translate("step_rest")}
-                    </InputLabel>
-                    <Select
-                        labelId={restLabelId}
-                        value={restType}
-                        label={translate("step_rest")}
-                        onChange={onRestTypeChange}
-                    >
-                        <MenuItem value={RestType.None}>
-                            {translate("rest_none")}
-                        </MenuItem>
-                        <MenuItem value={RestType.Lap}>
-                            {translate("limit_type_lap")}
-                        </MenuItem>
-                        <MenuItem value={RestType.Time}>
-                            {translate("limit_type_time")}
-                        </MenuItem>
-                    </Select>
-                </FormControl>
-            )}
-            {isActive && restType == RestType.Time && (
+    // The rest type and its time wrap together, never one on each line
+    const restControls = (
+        <Box sx={{ display: "flex", gap: 1, flexShrink: 0 }}>
+            <FormControl size="small" sx={{ width: 140 }}>
+                <InputLabel id={restLabelId}>
+                    {translate("step_rest")}
+                </InputLabel>
+                <Select
+                    labelId={restLabelId}
+                    value={restType}
+                    label={translate("step_rest")}
+                    onChange={onRestTypeChange}
+                >
+                    <MenuItem value={RestType.None}>
+                        {translate("rest_none")}
+                    </MenuItem>
+                    <MenuItem value={RestType.Lap}>
+                        {translate("limit_type_lap")}
+                    </MenuItem>
+                    <MenuItem value={RestType.Time}>
+                        {translate("limit_type_time")}
+                    </MenuItem>
+                </Select>
+            </FormControl>
+            {restType == RestType.Time && (
                 <TextField
                     label={translate("time") + " (MM:SS)"}
                     error={errors.rest}
@@ -449,7 +452,7 @@ export function WorkoutSetLeaf({
                     onBlur={() => setRestInput(null)}
                 />
             )}
-        </>
+        </Box>
     );
 
     const notesBlk = (
@@ -580,7 +583,18 @@ export function WorkoutSetLeaf({
                 }}
             >
                 {limitControls}
-                {notesBlk}
+                {/* The rest selector always stays on the line of the notes */}
+                <Box
+                    sx={{
+                        display: "flex",
+                        alignItems: "center",
+                        gap: 1,
+                        flex: 1,
+                    }}
+                >
+                    {isActive && restControls}
+                    {notesBlk}
+                </Box>
             </Box>
         </Box>
     );
