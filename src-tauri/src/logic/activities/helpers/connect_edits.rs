@@ -1,0 +1,116 @@
+//! Brings into the activities being imported what the user edited on Connect, which no `.fit` file
+//! carries: Connect keeps handing the one the watch uploaded.
+
+use std::collections::{BTreeSet, HashMap};
+
+use rusqlite_orm::rusqlite::Connection;
+use tauri_plugin_log::log::warn;
+
+use crate::{
+    ConnectLock,
+    dao::{activity::Activity, exercise::Exercise},
+    garmin::connect::ConnectActivityEdits,
+    logic::activities::helpers::import::ParsedFiles,
+};
+
+/// Links each parsed activity to its Connect one, looked up by its start when the file did not come
+/// from Connect, and fetches the edits made there of every linked activity into
+/// `parsed.connect_edits`. Without a logged user, or on any failure, the activities are left as the
+/// files have them: the import never fails over Connect.
+pub(crate) async fn fetch_connect_edits(connect: &ConnectLock, parsed: &mut ParsedFiles) {
+    if parsed.activities.is_empty() {
+        return;
+    }
+    let mut connect = connect.lock().await;
+    if connect.logged_user().is_none() {
+        return;
+    }
+
+    let unlinked: Vec<u32> = parsed
+        .activities
+        .iter()
+        .filter(|a| a.connect_id.is_none())
+        .map(|a| a.date)
+        .collect();
+    if !unlinked.is_empty()
+        // Already logged by the client
+        && let Ok(ids) = connect.find_connect_activities(&unlinked).await
+    {
+        for activity in &mut parsed.activities {
+            if activity.connect_id.is_none()
+                && let Some(id) = ids.get(&activity.date)
+            {
+                activity.connect_id = Some(id.to_string());
+            }
+        }
+    }
+
+    let linked: Vec<(u32, u64)> = parsed
+        .activities
+        .iter()
+        .filter_map(|a| Some((a.date, a.connect_id.as_deref()?.parse().ok()?)))
+        .collect();
+    if let Ok(edits) = connect.get_activities_edits(&linked).await {
+        parsed.connect_edits = edits;
+    }
+}
+
+/// Applies over `activity`, as parsed from its file, the `edits` made on Connect: the exercise, reps
+/// and weight of each set Connect has, matched by index, plus the notes and effort. Only what
+/// Connect gives replaces what the file has, and an exercise not in the catalog is kept as parsed.
+pub(crate) async fn apply_connect_edits(
+    conn: &Connection,
+    activity: &mut Activity,
+    edits: &ConnectActivityEdits,
+) -> rusqlite_orm::errors::Result<()> {
+    let pairs: BTreeSet<(String, String)> = edits
+        .sets
+        .iter()
+        .map(|set| (set.category.clone(), set.name.clone().unwrap_or_default()))
+        .collect();
+    let keys: HashMap<(String, String), (u16, u16)> =
+        Exercise::get_keys_by_names(conn, &pairs).await?;
+
+    for set in &edits.sets {
+        let Some(step) = activity
+            .steps
+            .iter_mut()
+            .find(|step| u16::from(step.idx) == set.idx)
+        else {
+            warn!(
+                "Set {} of activity {} is on Connect but not in its file",
+                set.idx, activity.date
+            );
+            continue;
+        };
+
+        let pair = (set.category.clone(), set.name.clone().unwrap_or_default());
+        match keys.get(&pair) {
+            Some(&(ex_cat, ex_id)) => {
+                step.ex_cat = Some(ex_cat);
+                step.ex_id = Some(ex_id);
+            }
+            None => warn!(
+                "Exercise {}/{} of set {} of activity {} not in the catalog, kept as parsed",
+                pair.0, pair.1, set.idx, activity.date
+            ),
+        }
+        if let Some(reps) = set.reps {
+            step.reps = Some(reps);
+        }
+        if let Some(weight) = set.weight {
+            step.weight = Some(weight);
+        }
+    }
+
+    if let Some(notes) = &edits.notes {
+        activity.notes = Some(notes.clone());
+    }
+    if let Some(rpe) = edits.rpe {
+        activity.rpe = Some(rpe);
+    }
+    if let Some(feeling) = edits.feeling {
+        activity.feeling = Some(feeling);
+    }
+    Ok(())
+}

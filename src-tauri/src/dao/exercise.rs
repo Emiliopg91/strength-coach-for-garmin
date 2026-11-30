@@ -74,6 +74,49 @@ impl Exercise {
         Ok(exercises)
     }
 
+    /// Keys of the exercises named by `(category name, exercise name)` pairs, such as
+    /// `("BENCH_PRESS", "BARBELL_BENCH_PRESS")`, by pair, in two queries. The generic exercise of a
+    /// category goes by an empty name. Pairs not in the catalog are left out.
+    pub async fn get_keys_by_names<'a>(
+        conn: &Connection,
+        pairs: impl IntoIterator<Item = &'a (String, String)>,
+    ) -> rusqlite_orm::errors::Result<HashMap<(String, String), (u16, u16)>> {
+        let pairs: BTreeSet<&(String, String)> = pairs.into_iter().collect();
+        let category_names: BTreeSet<&str> = pairs.iter().map(|(c, _)| c.as_str()).collect();
+        let categories: HashMap<u16, String> =
+            ExerciseCategory::get_by_names(conn, &category_names)
+                .await?
+                .into_iter()
+                .map(|c| (c.id, c.name))
+                .collect();
+        if categories.is_empty() {
+            return Ok(HashMap::new());
+        }
+
+        let names: BTreeSet<&str> = pairs.iter().map(|(_, n)| n.as_str()).collect();
+        let exercises = ExerciseRepository::select()
+            .where_(Where::And(vec![
+                Where::In(
+                    entity::columns::CATEGORY,
+                    categories.keys().map(|id| (*id).into()).collect(),
+                ),
+                Where::In(
+                    entity::columns::NAME,
+                    names.iter().map(|name| (*name).into()).collect(),
+                ),
+            ]))
+            .fetch_in(conn)
+            .await?;
+
+        Ok(exercises
+            .into_iter()
+            .filter_map(|e| {
+                let pair = (categories.get(&e.category)?.clone(), e.name);
+                pairs.contains(&&pair).then_some((pair, (e.category, e.id)))
+            })
+            .collect())
+    }
+
     /// Notes of the exercises with the given `(category, id)` keys, for those that have any.
     pub async fn get_notes<'a>(
         conn: &Connection,

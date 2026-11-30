@@ -124,7 +124,7 @@ pub async fn import_from_device(
     {
         drop(mtp_client);
         let now = Local::now().timestamp() as u32;
-        res = import_pending_activities(pool, files, &mut device, Some(now)).await;
+        res = import_pending_activities(pool, connect, files, &mut device, Some(now)).await;
     }
 
     finish_activity_import(pool, settings, connect, mtp, events, res)

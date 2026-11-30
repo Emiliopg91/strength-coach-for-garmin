@@ -24,9 +24,9 @@ use crate::{
     garmin::connect::{
         client::{
             ActivityDetails, ActivityEffortSummary, ActivityEffortUpdate, ActivitySummary,
-            CalendarItem, CalendarItemType, DeviceMessage, DeviceSummary, ExerciseSets,
-            GarminClient, GarminError, OAuth1Token, OAuth2Token, SsoClient, WeightEntry,
-            WeightRange, WorkoutSchedule, WorkoutScheduleExport, WorkoutSummary,
+            CalendarItem, CalendarItemType, DeviceMessage, DeviceSummary, ExerciseSetType,
+            ExerciseSets, GarminClient, GarminError, OAuth1Token, OAuth2Token, SsoClient,
+            WeightEntry, WeightRange, WorkoutSchedule, WorkoutScheduleExport, WorkoutSummary,
         },
         errors::{ConnectError, Result},
     },
@@ -110,16 +110,104 @@ pub fn take_activity_locations(
     page: &[ActivitySummary],
     pending: &mut BTreeSet<u32>,
 ) -> Vec<(u32, String)> {
-    page.iter()
-        .filter_map(|activity| {
-            let start = u32::try_from(activity.begin_timestamp? / 1000).ok()?;
-            if !pending.remove(&start) {
-                return None;
-            }
+    take_started_activities(page, pending)
+        .into_iter()
+        .filter_map(|(start, activity)| {
             let name = activity.location_name.as_deref()?.trim();
             (!name.is_empty()).then(|| (start, name.to_string()))
         })
         .collect()
+}
+
+/// Takes out of `pending` the activities of `page` that started at one of its timestamps, and
+/// returns each of them with its start.
+fn take_started_activities<'a>(
+    page: &'a [ActivitySummary],
+    pending: &mut BTreeSet<u32>,
+) -> Vec<(u32, &'a ActivitySummary)> {
+    page.iter()
+        .filter_map(|activity| {
+            let start = u32::try_from(activity.begin_timestamp? / 1000).ok()?;
+            pending.remove(&start).then_some((start, activity))
+        })
+        .collect()
+}
+
+/// What the user may have edited on Connect after the activity was uploaded, which the original
+/// `.fit` file Connect hands does not carry. `None` fields were not given by Connect.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct ConnectActivityEdits {
+    pub notes: Option<String>,
+    /// App scale, 1-10
+    pub rpe: Option<u8>,
+    /// App scale, 0-4
+    pub feeling: Option<u8>,
+    pub sets: Vec<ConnectSetEdit>,
+}
+
+/// A set of a strength activity as Connect has it.
+#[derive(Debug, Clone, PartialEq)]
+pub struct ConnectSetEdit {
+    /// Index of the `set` message in the `.fit` file, which is the local set index
+    pub idx: u16,
+    /// Exercise category name, such as `BENCH_PRESS`
+    pub category: String,
+    /// Exercise name, such as `BARBELL_BENCH_PRESS`; `None` for the generic one of the category
+    pub name: Option<String>,
+    pub reps: Option<u16>,
+    /// In tenths of a kg
+    pub weight: Option<u16>,
+}
+
+/// Edits of an activity from its Connect details and exercise sets, either of which may be missing.
+/// Only the active sets tied to a `.fit` set count, each with the exercise Connect deems likeliest
+/// (a user pick is the only one, at 100). Effort comes in the FIT scale, as the parser reads it.
+pub fn activity_edits(
+    details: Option<&ActivityDetails>,
+    sets: Option<&ExerciseSets>,
+) -> ConnectActivityEdits {
+    let summary = details.and_then(|d| d.summary_dto.as_ref());
+    let effort = |field: &str, scale: f64| {
+        summary
+            .and_then(|s| s.get(field))
+            .and_then(|v| v.as_f64())
+            .filter(|v| *v >= 0.0)
+            .and_then(|v| u8::try_from((v / scale) as u64).ok())
+    };
+
+    let sets = sets
+        .map(|sets| {
+            sets.exercise_sets
+                .iter()
+                .filter(|set| set.set_type == ExerciseSetType::Active)
+                .filter_map(|set| {
+                    let exercise = set
+                        .exercises
+                        .iter()
+                        .max_by(|a, b| a.probability.total_cmp(&b.probability))?;
+                    Some(ConnectSetEdit {
+                        idx: set.message_index?,
+                        category: exercise.category.clone(),
+                        name: exercise.name.clone().filter(|name| !name.is_empty()),
+                        reps: set.repetition_count,
+                        // Grams
+                        weight: set
+                            .weight
+                            .and_then(|grams| u16::try_from((grams / 100.0).round() as i64).ok()),
+                    })
+                })
+                .collect()
+        })
+        .unwrap_or_default();
+
+    ConnectActivityEdits {
+        notes: details
+            .and_then(|d| d.description.clone())
+            .filter(|notes| !notes.trim().is_empty()),
+        rpe: effort("directWorkoutRpe", 10.0),
+        feeling: effort("directWorkoutFeel", 25.0),
+        sets,
+    }
 }
 
 /// Start of the schedule window that follows `window`, or `None` when `window` holds no workouts
@@ -433,20 +521,66 @@ impl ConnectClient {
         &mut self,
         timestamps: &[u32],
     ) -> Result<HashMap<u32, String>> {
+        let found: Vec<ActivitySummary> = self
+            .find_started_activities(timestamps, "location")
+            .await?
+            .into_iter()
+            .map(|(_, activity)| activity)
+            .collect();
+        let mut pending: BTreeSet<u32> = timestamps.iter().copied().collect();
+        let locations: HashMap<u32, String> = take_activity_locations(&found, &mut pending)
+            .into_iter()
+            .collect();
+        info!("Found the location of {} activities.", locations.len());
+
+        Ok(locations)
+    }
+
+    /// Ids of the Connect activities started at any of `timestamps`, looked up like
+    /// `find_activity_locations`. Those Connect does not have (yet) are left out.
+    pub async fn find_connect_activities(
+        &mut self,
+        timestamps: &[u32],
+    ) -> Result<HashMap<u32, u64>> {
+        let found = self
+            .find_started_activities(timestamps, "Connect id")
+            .await?;
+        let ids: HashMap<u32, u64> = found
+            .into_iter()
+            .map(|(start, activity)| (start, activity.activity_id))
+            .collect();
+        info!(
+            "Found {} of {} activities in Connect.",
+            ids.len(),
+            timestamps.len()
+        );
+
+        Ok(ids)
+    }
+
+    /// The Connect activities started at any of `timestamps`, by start. The activities of the days
+    /// they span are listed newest first, a page at a time, until every one is found or the oldest
+    /// is passed. `what` names what they are looked up for, in the log.
+    async fn find_started_activities(
+        &mut self,
+        timestamps: &[u32],
+        what: &str,
+    ) -> Result<Vec<(u32, ActivitySummary)>> {
         let mut pending: BTreeSet<u32> = timestamps.iter().copied().collect();
         let (Some(&oldest), Some((from, to))) = (pending.first(), activity_search_range(&pending))
         else {
-            return Ok(HashMap::new());
+            return Ok(Vec::new());
         };
         info!(
-            "Looking for the location of {} activities from {} to {}...",
+            "Looking for the {} of {} activities from {} to {}...",
+            what,
             pending.len(),
             from,
             to
         );
 
         let client = self.api_client().await?;
-        let mut locations = HashMap::new();
+        let mut found = Vec::new();
         let mut start = 0;
         loop {
             let page =
@@ -458,7 +592,11 @@ impl ConnectClient {
                             ConnectError::FetchActivities(e),
                         )
                     })?;
-            locations.extend(take_activity_locations(&page, &mut pending));
+            found.extend(
+                take_started_activities(&page, &mut pending)
+                    .into_iter()
+                    .map(|(start, activity)| (start, activity.clone())),
+            );
 
             // Newest first: once a page reaches the oldest start, no later page can hold any
             let reached_oldest = page
@@ -471,9 +609,49 @@ impl ConnectClient {
             }
             start += page.len() as u32;
         }
-        info!("Found the location of {} activities.", locations.len());
 
-        Ok(locations)
+        Ok(found)
+    }
+
+    /// What the user edited on Connect of each of the `activities`, `(start, Connect id)` pairs, by
+    /// start. Details and sets are fetched apart, so a non-strength activity, which has no sets,
+    /// still brings its notes and effort. Failures are logged and leave that part out.
+    pub async fn get_activities_edits(
+        &mut self,
+        activities: &[(u32, u64)],
+    ) -> Result<HashMap<u32, ConnectActivityEdits>> {
+        if activities.is_empty() {
+            return Ok(HashMap::new());
+        }
+        info!(
+            "Fetching the Connect edits of {} activities...",
+            activities.len()
+        );
+
+        let client = self.api_client().await?;
+        let edits: HashMap<u32, ConnectActivityEdits> = stream::iter(activities.iter().copied())
+            .map(|(start, id)| {
+                let client = &client;
+                async move {
+                    let (details, sets) = futures_util::join!(
+                        with_retry(|| client.get_activity(id)),
+                        with_retry(|| client.get_exercise_sets(id)),
+                    );
+                    let details = details
+                        .inspect_err(|e| warn!("Error fetching activity {}: {}", id, e))
+                        .ok();
+                    let sets = sets
+                        .inspect_err(|e| info!("No exercise sets for activity {}: {}", id, e))
+                        .ok();
+                    (start, activity_edits(details.as_ref(), sets.as_ref()))
+                }
+            })
+            .buffer_unordered(DOWNLOAD_CONCURRENCY)
+            .collect()
+            .await;
+        info!("Fetched the Connect edits of {} activities.", edits.len());
+
+        Ok(edits)
     }
 
     /// Replaces the notes (description) of the activity `id`; empty `notes` clear them.

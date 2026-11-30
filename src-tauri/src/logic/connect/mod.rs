@@ -36,9 +36,9 @@ pub async fn import_from_connect(
             .await
             .map_err(|e| e.to_string())?;
 
-        let mut connect = connect.lock().await;
+        let mut client = connect.lock().await;
 
-        let calendar_items = connect
+        let calendar_items = client
             .list_recent_calendar_items()
             .await
             .map_err(|e| e.to_string())?;
@@ -53,17 +53,17 @@ pub async fn import_from_connect(
             .filter_map(|e| e.id)
             .collect();
 
-        let files = connect
+        let files = client
             .download_activities(&pending)
             .await
             .map_err(|e| e.to_string())?;
-        // Released before the import, which parses and stores the files: other Connect calls,
-        // like the login status, would otherwise wait for all of it
-        drop(connect);
+        // Released before the import, which parses and stores the files and takes it again for
+        // the edits: other Connect calls, like the login status, would otherwise wait for all of it
+        drop(client);
 
         // The mark only follows what Connect has listed, so activities uploaded late are not
         // missed. Their places are looked up once finished, with the rest of activities pending it.
-        import_pending_activities(pool, files, &mut device, None)
+        import_pending_activities(pool, connect, files, &mut device, None)
             .await
             .map_err(|e: DatabaseError| e.to_string())
     }

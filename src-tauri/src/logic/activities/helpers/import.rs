@@ -29,7 +29,13 @@ use crate::{
     },
 };
 
-use crate::logic::activities::helpers::geolocation::spawn_geolocation_update;
+use crate::{
+    garmin::connect::ConnectActivityEdits,
+    logic::activities::helpers::{
+        connect_edits::{apply_connect_edits, fetch_connect_edits},
+        geolocation::spawn_geolocation_update,
+    },
+};
 
 /// Reads and imports the `.fit` files at `files` as activities; returns how many were imported.
 pub(crate) async fn import_file_paths(
@@ -41,9 +47,9 @@ pub(crate) async fn import_file_paths(
     files: Vec<PathBuf>,
 ) -> Result<usize, String> {
     let lang = settings_language(settings);
-    // Reading and parsing the files is blocking work, done before taking a pooled connection
-    let parsed = tokio::task::spawn_blocking(move || {
-        let files: Vec<FitFile> = files
+    // Reading the files is blocking work, done before taking a pooled connection
+    let files = tokio::task::spawn_blocking(move || {
+        files
             .iter()
             .filter_map(|path| match FitFile::read(path) {
                 Ok(file) => Some(file),
@@ -53,11 +59,11 @@ pub(crate) async fn import_file_paths(
                     None
                 }
             })
-            .collect();
-        parse_files(&files)
+            .collect::<Vec<FitFile>>()
     })
     .await
     .expect("FIT reading task panicked");
+    let parsed = prepare_files(connect, files).await;
 
     let res = pool
         .run_in_transaction(async move |tx| Ok(import_file_list(tx, parsed).await?))
@@ -73,18 +79,14 @@ pub(crate) async fn import_file_paths(
 /// `finish_activity_import`.
 pub(crate) async fn import_pending_activities(
     pool: &DatabasePool,
+    connect: &ConnectLock,
     files: Vec<FitFile>,
     device: &mut Device,
     sync_mark: Option<u32>,
 ) -> Result<ImportedFiles, DatabaseError> {
-    // Parsed before taking a pooled connection. The files are kept to store them as pending if the
-    // transaction fails; their clones share the contents
-    let parsed = {
-        let files = files.clone();
-        tokio::task::spawn_blocking(move || parse_files(&files))
-            .await
-            .expect("FIT parsing task panicked")
-    };
+    // Prepared before taking a pooled connection. The files are kept to store them as pending if
+    // the transaction fails; their clones share the contents
+    let parsed = prepare_files(connect, files.clone()).await;
     let mut tx_device = device.clone();
     let res = pool
         .run_in_transaction(async move |tx| {
@@ -245,6 +247,19 @@ pub(crate) struct ParsedFiles {
     pub activities: Vec<Activity>,
     /// Files that could not be parsed, with the parse error.
     pub failed: Vec<(FitFile, String)>,
+    /// What the user edited on Connect of the activities, by start, applied as they are inserted.
+    pub connect_edits: HashMap<u32, ConnectActivityEdits>,
+}
+
+/// Parses `files` off the async runtime and completes them with Connect, linking each activity to
+/// its Connect one and fetching the edits made there. Every import goes through here, before
+/// taking a pooled connection, so the requests never hold the database.
+pub(crate) async fn prepare_files(connect: &ConnectLock, files: Vec<FitFile>) -> ParsedFiles {
+    let mut parsed = tokio::task::spawn_blocking(move || parse_files(&files))
+        .await
+        .expect("FIT parsing task panicked");
+    fetch_connect_edits(connect, &mut parsed).await;
+    parsed
 }
 
 /// Parses a batch of `.FIT` files in parallel. Blocking work, to run outside the async runtime and
@@ -269,7 +284,11 @@ pub(crate) fn parse_files(files: &[FitFile]) -> ParsedFiles {
 
     activities.sort_by_key(|s| s.date);
 
-    ParsedFiles { activities, failed }
+    ParsedFiles {
+        activities,
+        failed,
+        connect_edits: HashMap::new(),
+    }
 }
 
 /// Inserts each new activity parsed (plus its exercises/series/heart rate/GPS/speeds) in the given
@@ -281,6 +300,7 @@ pub(crate) async fn import_file_list(
     let ParsedFiles {
         mut activities,
         failed,
+        connect_edits,
     } = parsed;
     let mut success = Vec::new();
     let mut handled_exercises: HashSet<(u16, u16)> = HashSet::new();
@@ -308,6 +328,11 @@ pub(crate) async fn import_file_list(
         if existing_activities.contains(&activity.date) {
             warn!("Activity with date {} already exists", activity.date);
             continue;
+        }
+
+        // Before anything is computed from its sets: records, progressions and percentage loads
+        if let Some(edits) = connect_edits.get(&activity.date) {
+            apply_connect_edits(tx, activity, edits).await?;
         }
 
         // The serial recorded in the file may belong to a device that isn't registered

@@ -29,6 +29,23 @@ impl ExerciseCategory {
             .await
     }
 
+    /// The categories with the given names, such as `BENCH_PRESS`.
+    pub async fn get_by_names(
+        conn: &Connection,
+        names: &BTreeSet<&str>,
+    ) -> rusqlite_orm::errors::Result<Vec<ExerciseCategory>> {
+        if names.is_empty() {
+            return Ok(Vec::new());
+        }
+        ExerciseCategoryRepository::select()
+            .where_(Where::In(
+                entity::columns::NAME,
+                names.iter().map(|name| (*name).into()).collect(),
+            ))
+            .fetch_in(conn)
+            .await
+    }
+
     /// Every exercise category.
     pub async fn get_all(conn: &Connection) -> rusqlite_orm::errors::Result<Vec<ExerciseCategory>> {
         ExerciseCategoryRepository::select().fetch_in(conn).await

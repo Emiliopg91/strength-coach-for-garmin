@@ -102,14 +102,14 @@ pub struct ActivityDetails {
     pub start_time_gmt: Option<String>,
     #[serde(default)]
     pub activity_type: Option<ActivityType>,
-    /// Summary metrics (distance, duration, etc.)
-    #[serde(default)]
+    /// Summary metrics (distance, duration, effort, etc.)
+    #[serde(default, rename = "summaryDTO")]
     pub summary_dto: Option<serde_json::Value>,
     #[serde(default)]
     pub location_name: Option<String>,
-    #[serde(default)]
+    #[serde(default, rename = "timeZoneUnitDTO")]
     pub time_zone_unit_dto: Option<serde_json::Value>,
-    #[serde(default)]
+    #[serde(default, rename = "metadataDTO")]
     pub metadata_dto: Option<serde_json::Value>,
     /// Catch-all for unknown fields
     #[serde(flatten)]

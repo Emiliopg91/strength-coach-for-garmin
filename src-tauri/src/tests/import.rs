@@ -161,7 +161,7 @@ async fn workout_keeps_the_notes_of_its_latest_activity() {
             activity_of_workout(2, "Middle"),
             activity_of_workout(3, "Latest"),
         ],
-        failed: Vec::new(),
+        ..Default::default()
     };
 
     let imported = db
