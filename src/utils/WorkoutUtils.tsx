@@ -1,6 +1,12 @@
 import { StepType, WorkoutStep } from "./backend/models";
 
-export type LeafStep = Omit<WorkoutStep, "begin_idx" | "idx" | "workout">;
+/// Rest after an active step in the editor: seconds, the lap button or none
+export type RestOption = number | "lap" | null;
+
+/// `rest` only lives in the editor; it's stored as a separate rest step right after the leaf
+export type LeafStep = Omit<WorkoutStep, "begin_idx" | "idx" | "workout"> & {
+    rest?: RestOption;
+};
 
 // Groups may wrap other groups (nested repeats)
 export interface StepGroup {
@@ -17,8 +23,12 @@ export interface LeafErrors {
     weight: boolean;
     oneRmPct: boolean;
     reps: boolean;
+    rest: boolean;
     notes: string;
 }
+
+// Longest time the MM:SS fields can hold
+const MAX_TIME = 99 * 60 + 59;
 
 export class WorkoutUtils {
     public static isStepGroup(step: WorkoutStepData): step is StepGroup {
@@ -153,8 +163,72 @@ export class WorkoutUtils {
                     leaf.one_rm_pct < 1 ||
                     leaf.one_rm_pct > 100),
             reps: isActive && leaf.reps != null && leaf.reps < 1,
+            rest:
+                isActive &&
+                typeof leaf.rest === "number" &&
+                (leaf.rest < 1 || leaf.rest > MAX_TIME),
             notes: "",
         };
+    }
+
+    /**
+     * Moves each rest step that directly follows an active step into that step's `rest`, so the
+     * editor shows it as an option of the step. Rests that can't be attached (first in their
+     * container, after a group or another rest) or that carry notes stay as standalone steps.
+     */
+    public static foldRests(steps: WorkoutStepData[]): WorkoutStepData[] {
+        const result: WorkoutStepData[] = [];
+        for (const step of steps) {
+            if (WorkoutUtils.isStepGroup(step)) {
+                result.push({
+                    ...step,
+                    wrapped: WorkoutUtils.foldRests(step.wrapped),
+                });
+                continue;
+            }
+            const prev = result[result.length - 1];
+            if (
+                step.kind == StepType.Rest &&
+                !step.notes &&
+                prev !== undefined &&
+                !WorkoutUtils.isStepGroup(prev) &&
+                prev.kind != StepType.Rest &&
+                prev.rest == null
+            ) {
+                result[result.length - 1] = {
+                    ...prev,
+                    rest: step.time ?? "lap",
+                };
+            } else {
+                result.push(step);
+            }
+        }
+        return result;
+    }
+
+    /// Inverse of `foldRests`: every `rest` becomes a rest step right after its leaf.
+    public static unfoldRests(steps: WorkoutStepData[]): WorkoutStepData[] {
+        return steps.flatMap((step): WorkoutStepData[] => {
+            if (WorkoutUtils.isStepGroup(step)) {
+                return [
+                    {
+                        ...step,
+                        wrapped: WorkoutUtils.unfoldRests(step.wrapped),
+                    },
+                ];
+            }
+            const { rest, ...leaf } = step;
+            if (rest == null || leaf.kind == StepType.Rest) {
+                return [leaf];
+            }
+            return [
+                leaf,
+                {
+                    ...WorkoutUtils.DEFAULT_REST,
+                    time: rest === "lap" ? null : rest,
+                },
+            ];
+        });
     }
 
     private static validateLeaf(leaf: LeafStep): boolean {
@@ -167,7 +241,12 @@ export class WorkoutUtils {
         toKg: (value: number) => number,
     ): WorkoutStep[] {
         const result: WorkoutStep[] = [];
-        WorkoutUtils.appendWorkoutSteps(steps, workout, toKg, result);
+        WorkoutUtils.appendWorkoutSteps(
+            WorkoutUtils.unfoldRests(steps),
+            workout,
+            toKg,
+            result,
+        );
         return result;
     }
 
@@ -297,9 +376,12 @@ export class WorkoutUtils {
         }
     }
 
+    /// Seconds of rest every new rest, as a step or as an option of one, starts with
+    public static DEFAULT_REST_TIME = 120;
+
     public static DEFAULT_REST: LeafStep = {
         kind: StepType.Rest,
-        time: 120,
+        time: WorkoutUtils.DEFAULT_REST_TIME,
         ex_cat: null,
         ex_id: null,
         reps: null,
@@ -319,6 +401,7 @@ export class WorkoutUtils {
         one_rm_pct: null,
         notes: "",
         exercise: null,
+        rest: WorkoutUtils.DEFAULT_REST_TIME,
     };
 
     public static DEFAULT_WARMUP: LeafStep = {
@@ -343,9 +426,6 @@ export class WorkoutUtils {
 
     public static DEFAULT_GROUP: StepGroup = {
         laps: 3,
-        wrapped: [
-            { ...WorkoutUtils.DEFAULT_EXERCISE },
-            { ...WorkoutUtils.DEFAULT_REST },
-        ],
+        wrapped: [{ ...WorkoutUtils.DEFAULT_EXERCISE }],
     };
 }

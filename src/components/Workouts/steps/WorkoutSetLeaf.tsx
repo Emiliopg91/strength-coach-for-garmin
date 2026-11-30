@@ -43,6 +43,31 @@ enum LoadType {
     OneRmPercent,
 }
 
+enum RestType {
+    None,
+    Lap,
+    Time,
+}
+
+/// Seconds as "MM:SS"
+function formatTime(seconds: number): string {
+    return `${String(Math.floor(seconds / 60)).padStart(2, "0")}:${String(seconds % 60).padStart(2, "0")}`;
+}
+
+/**
+ * Seconds typed as "MM:SS", "M:S" or bare minutes, or null for keystrokes that break the pattern
+ * (including seconds over 59), which are dropped.
+ */
+function parseTime(value: string): number | null {
+    if (!/^\d{0,3}(:([0-5]\d?)?)?$/.test(value)) {
+        return null;
+    }
+    const [minutes, seconds = 0] = value
+        .split(":")
+        .map((p) => parseInt(p) || 0);
+    return minutes * 60 + seconds;
+}
+
 export function WorkoutSetLeaf({
     leaf,
     index,
@@ -57,9 +82,17 @@ export function WorkoutSetLeaf({
     const typeLabelId = useId();
     const limitLabelId = useId();
     const loadLabelId = useId();
+    const restLabelId = useId();
     const loadType =
         leaf.one_rm_pct != null ? LoadType.OneRmPercent : LoadType.Weight;
     const [timeInput, setTimeInput] = useState<string | null>(null);
+    const [restInput, setRestInput] = useState<string | null>(null);
+    const restType =
+        leaf.rest == null
+            ? RestType.None
+            : leaf.rest === "lap"
+              ? RestType.Lap
+              : RestType.Time;
     const isActive = leaf.kind != StepType.Rest;
     const errors = WorkoutUtils.leafErrors(leaf);
     const limit = isActive
@@ -71,10 +104,9 @@ export function WorkoutSetLeaf({
         : leaf.time != null
           ? LimitType.Time
           : LimitType.Lap;
-    const formattedTime =
-        leaf.time != null
-            ? `${String(Math.floor(leaf.time / 60)).padStart(2, "0")}:${String(leaf.time % 60).padStart(2, "0")}`
-            : "";
+    const formattedTime = leaf.time != null ? formatTime(leaf.time) : "";
+    const formattedRest =
+        typeof leaf.rest === "number" ? formatTime(leaf.rest) : "";
     const selected =
         exercisesCatalog.find(
             (e) => e.ex_cat == leaf.ex_cat && e.ex_id == leaf.ex_id,
@@ -108,11 +140,20 @@ export function WorkoutSetLeaf({
     const onTypeChange = (e: SelectChangeEvent<string>) => {
         const kind = e.target.value as StepType;
         const next = WorkoutUtils.getDefaultLeaf(kind);
-        // Rests have no exercise; any other kind keeps the one already picked
+        // Rests have no exercise nor rest of their own; any other kind keeps the ones already
+        // picked, and a former rest step starts with the default rest
         onChange(
             kind == StepType.Rest
                 ? next
-                : { ...next, ex_cat: leaf.ex_cat, ex_id: leaf.ex_id },
+                : {
+                      ...next,
+                      ex_cat: leaf.ex_cat,
+                      ex_id: leaf.ex_id,
+                      rest:
+                          leaf.kind == StepType.Rest
+                              ? next.rest
+                              : (leaf.rest ?? null),
+                  },
         );
     };
 
@@ -169,21 +210,39 @@ export function WorkoutSetLeaf({
         });
     };
 
-    // Accepts "MM:SS", "M:S" or bare minutes. Keystrokes that break the pattern
-    // (including seconds over 59) are dropped
     const onTimeChange = (e: React.ChangeEvent<HTMLInputElement>) => {
         const value = e.target.value;
-        if (!/^\d{0,3}(:([0-5]\d?)?)?$/.test(value)) {
+        const time = parseTime(value);
+        if (time == null) {
             return;
         }
         setTimeInput(value);
-        const [minutes, seconds = 0] = value
-            .split(":")
-            .map((p) => parseInt(p) || 0);
-        onChange({
-            ...leaf,
-            time: minutes * 60 + seconds,
-        });
+        onChange({ ...leaf, time });
+    };
+
+    const onRestTypeChange = (e: SelectChangeEvent<number>) => {
+        setRestInput(null);
+        switch (e.target.value as RestType) {
+            case RestType.None:
+                onChange({ ...leaf, rest: null });
+                break;
+            case RestType.Lap:
+                onChange({ ...leaf, rest: "lap" });
+                break;
+            case RestType.Time:
+                onChange({ ...leaf, rest: WorkoutUtils.DEFAULT_REST_TIME });
+                break;
+        }
+    };
+
+    const onRestTimeChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+        const value = e.target.value;
+        const rest = parseTime(value);
+        if (rest == null) {
+            return;
+        }
+        setRestInput(value);
+        onChange({ ...leaf, rest });
     };
 
     const onExerciseChange = (opt: ExerciseOption) => {
@@ -348,6 +407,47 @@ export function WorkoutSetLeaf({
                         onChange={onPercentChange}
                     />
                 </Tooltip>
+            )}
+
+            {isActive && (
+                <FormControl size="small" sx={{ width: 140 }}>
+                    <InputLabel id={restLabelId}>
+                        {translate("step_rest")}
+                    </InputLabel>
+                    <Select
+                        labelId={restLabelId}
+                        value={restType}
+                        label={translate("step_rest")}
+                        onChange={onRestTypeChange}
+                    >
+                        <MenuItem value={RestType.None}>
+                            {translate("rest_none")}
+                        </MenuItem>
+                        <MenuItem value={RestType.Lap}>
+                            {translate("limit_type_lap")}
+                        </MenuItem>
+                        <MenuItem value={RestType.Time}>
+                            {translate("limit_type_time")}
+                        </MenuItem>
+                    </Select>
+                </FormControl>
+            )}
+            {isActive && restType == RestType.Time && (
+                <TextField
+                    label={translate("time") + " (MM:SS)"}
+                    error={errors.rest}
+                    size="small"
+                    sx={{ width: 120 }}
+                    value={restInput ?? formattedRest}
+                    placeholder="00:00"
+                    slotProps={{
+                        htmlInput: {
+                            inputMode: "numeric",
+                        },
+                    }}
+                    onChange={onRestTimeChange}
+                    onBlur={() => setRestInput(null)}
+                />
             )}
         </>
     );

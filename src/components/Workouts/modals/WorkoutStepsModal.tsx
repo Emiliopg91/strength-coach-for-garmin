@@ -61,11 +61,18 @@ export function WorkoutStepsModal({ workout, isEdit, onClose }: Props) {
     const [name, setName] = useState(workout?.name);
     const [notes, setNotes] = useState(workout?.notes);
     const [originalNotes] = useState(() => workout?.notes);
+    // Rests are edited as an option of the step before them
     const [originalSteps] = useState(() =>
-        JSON.stringify(WorkoutUtils.parseWorkoutSteps(workout!.steps, fromKg)),
+        JSON.stringify(
+            WorkoutUtils.foldRests(
+                WorkoutUtils.parseWorkoutSteps(workout!.steps, fromKg),
+            ),
+        ),
     );
-    const [steps, setSteps] = useState(
-        WorkoutUtils.parseWorkoutSteps(workout!.steps, fromKg),
+    const [steps, setSteps] = useState(() =>
+        WorkoutUtils.foldRests(
+            WorkoutUtils.parseWorkoutSteps(workout!.steps, fromKg),
+        ),
     );
     const [addMenuAnchor, setAddMenuAnchor] = useState<HTMLElement | null>(
         null,

@@ -520,6 +520,12 @@ limit_type_reps:
 limit_type_time:
   en: Time
   es: Tiempo
+step_rest:
+  en: Rest
+  es: Descanso
+rest_none:
+  en: "No"
+  es: "No"
 load_type:
   en: Load
   es: Carga

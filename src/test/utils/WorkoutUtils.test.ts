@@ -156,6 +156,121 @@ describe("WorkoutUtils", () => {
         }
     });
 
+    const restStep = (overrides: Partial<WorkoutStep>): WorkoutStep =>
+        exerciseStep({
+            kind: StepType.Rest,
+            ex_cat: null,
+            ex_id: null,
+            weight: null,
+            ...overrides,
+        });
+
+    const repeatStep = (overrides: Partial<WorkoutStep>): WorkoutStep =>
+        exerciseStep({
+            kind: StepType.Repeat,
+            ex_cat: null,
+            ex_id: null,
+            weight: null,
+            ...overrides,
+        });
+
+    const fold = (steps: WorkoutStep[]) =>
+        WorkoutUtils.foldRests(
+            WorkoutUtils.parseWorkoutSteps(steps, (kg) => kg),
+        );
+
+    it("folds a rest into the step before it, by time or lap button", () => {
+        const folded = fold([
+            exerciseStep({ idx: 0, reps: 10 }),
+            restStep({ idx: 1, time: 90 }),
+            exerciseStep({ idx: 2, reps: 8, kind: StepType.Warmup }),
+            restStep({ idx: 3, time: null }),
+        ]);
+
+        expect(folded).toHaveLength(2);
+        expect(folded[0]).toMatchObject({ kind: StepType.Exercise, rest: 90 });
+        expect(folded[1]).toMatchObject({ kind: StepType.Warmup, rest: "lap" });
+        expect(WorkoutUtils.validateSteps(folded)).toBe(true);
+    });
+
+    it("keeps rests that can't be attached as standalone steps", () => {
+        // 2x [rest, ex, rest, rest], rest, rest with notes after an exercise
+        const folded = fold([
+            restStep({ idx: 0, time: 30 }),
+            exerciseStep({ idx: 1, reps: 10 }),
+            restStep({ idx: 2, time: 60 }),
+            restStep({ idx: 3, time: 45 }),
+            repeatStep({ idx: 4, begin_idx: 0, reps: 2 }),
+            restStep({ idx: 5, time: 120 }),
+            exerciseStep({ idx: 6, reps: 10 }),
+            restStep({ idx: 7, time: 60, notes: "breathe" }),
+        ]);
+
+        expect(folded).toMatchObject([
+            {
+                laps: 2,
+                wrapped: [
+                    { kind: StepType.Rest, time: 30 },
+                    { kind: StepType.Exercise, rest: 60 },
+                    { kind: StepType.Rest, time: 45 },
+                ],
+            },
+            { kind: StepType.Rest, time: 120 },
+            { kind: StepType.Exercise },
+            { kind: StepType.Rest, time: 60, notes: "breathe" },
+        ]);
+        expect(folded[2]).not.toHaveProperty("rest");
+    });
+
+    it("writes folded rests back as the same rest steps", () => {
+        // warmup + rest, then 3x [ex + rest, 2x [ex, ex + lap rest] ]
+        const steps: WorkoutStep[] = [
+            exerciseStep({ idx: 0, kind: StepType.Warmup, reps: 15 }),
+            restStep({ idx: 1, time: 60 }),
+            exerciseStep({ idx: 2, ex_id: 1, reps: 12 }),
+            restStep({ idx: 3, time: 120 }),
+            exerciseStep({ idx: 4, ex_id: 2, reps: 10 }),
+            exerciseStep({ idx: 5, ex_id: 3, reps: 10 }),
+            restStep({ idx: 6, time: null }),
+            repeatStep({ idx: 7, begin_idx: 4, reps: 2 }),
+            repeatStep({ idx: 8, begin_idx: 2, reps: 3 }),
+        ];
+
+        const written = WorkoutUtils.toWorkoutSteps(fold(steps), 1, (kg) => kg);
+
+        const shape = ({ idx, kind, begin_idx, reps, time }: WorkoutStep) => ({
+            idx,
+            kind,
+            begin_idx,
+            reps,
+            time,
+        });
+        expect(written.map(shape)).toEqual(steps.map(shape));
+    });
+
+    it("rejects rest times outside 0:01-99:59", () => {
+        for (const rest of [0, 6000]) {
+            const steps = [
+                {
+                    ...WorkoutUtils.DEFAULT_EXERCISE,
+                    ex_cat: 7,
+                    ex_id: 16,
+                    rest,
+                },
+            ];
+            expect(WorkoutUtils.validateSteps(steps)).toBe(false);
+        }
+        const steps = [
+            {
+                ...WorkoutUtils.DEFAULT_EXERCISE,
+                ex_cat: 7,
+                ex_id: 16,
+                rest: 5999,
+            },
+        ];
+        expect(WorkoutUtils.validateSteps(steps)).toBe(true);
+    });
+
     it("rejects a nested repeat with an invalid step inside", () => {
         const group = structuredClone(WorkoutUtils.DEFAULT_GROUP);
         const steps = [{ laps: 2, wrapped: [group] }];
