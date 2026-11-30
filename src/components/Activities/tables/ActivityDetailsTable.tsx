@@ -104,18 +104,17 @@ export function ActivityDetailsTable({ activity }: Props) {
                     <td>{translate("workout_load")}:</td>
                     <td>{formatNumber(activity.training_load, 0)}</td>
                 </tr>
-                {activity.aerobic_effect != null && (
-                    <tr>
-                        <td>{translate("aerobic_effect")}:</td>
-                        <td>{formatNumber(activity.aerobic_effect, 1)}</td>
-                    </tr>
-                )}
-                {activity.anaerobic_effect != null && (
-                    <tr>
-                        <td>{translate("anaerobic_effect")}:</td>
-                        <td>{formatNumber(activity.anaerobic_effect, 1)}</td>
-                    </tr>
-                )}
+                {activity.aerobic_effect != null &&
+                    activity.anaerobic_effect != null && (
+                        <tr>
+                            <td>{translate("aerobic_anaerobic_effect")}:</td>
+                            <td>
+                                {formatNumber(activity.aerobic_effect, 1) +
+                                    " / " +
+                                    formatNumber(activity.anaerobic_effect, 1)}
+                            </td>
+                        </tr>
+                    )}
                 <tr className="activity-details-select-row">
                     <td>{translate("rpe")}:</td>
                     <td>
