@@ -5,7 +5,6 @@ use rustyfit::profile::typedef::Intensity;
 
 use crate::{
     ConnectLock, MtpLock, SettingsLock,
-    connect::ConnectClient,
     dao::{
         activity::Activity,
         device::{Device, DeviceRepository},
@@ -23,6 +22,7 @@ use crate::{
         exercises::ProgressionSuggestion,
     },
     fit::parser::FitParser,
+    garmin::{connect::ConnectClient, mtp::MtpClient},
     logic::{
         activities, app, body_metrics, connect, devices,
         events::{BackendEvent, EventSink},
@@ -33,7 +33,6 @@ use crate::{
         },
         report, workouts,
     },
-    mtp::MtpClient,
     tests::common,
     utils::{constants, translations::Languages, weight::from_kg},
 };

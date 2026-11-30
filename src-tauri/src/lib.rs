@@ -1,11 +1,10 @@
-mod connect;
 mod dao;
 #[cfg(debug_assertions)]
 pub mod debug;
 mod dto;
 mod fit;
+mod garmin;
 mod logic;
-mod mtp;
 mod udev;
 mod utils;
 
@@ -33,7 +32,6 @@ use tauri_plugin_log::{
 use tokio::signal::unix::{SignalKind, signal};
 
 use crate::{
-    connect::ConnectClient,
     dao::{
         activity_step::migration_42,
         body_metric::migration_21,
@@ -42,6 +40,8 @@ use crate::{
         workout_step::WorkoutStep,
     },
     dto::app::Settings,
+    garmin::connect::ConnectClient,
+    garmin::mtp::MtpClient,
     logic::{
         activities::commands::{
             download_activity, get_activities, get_activity_details, get_heatmap_data,
@@ -81,7 +81,6 @@ use crate::{
             workout_print_ready,
         },
     },
-    mtp::MtpClient,
     udev::UdevManager,
     utils::{constants, single_instance::SingleInstance},
 };

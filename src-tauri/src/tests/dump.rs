@@ -5,7 +5,9 @@ use std::{
     time::{Duration, UNIX_EPOCH},
 };
 
-use crate::mtp::dump::{device_path_components, dump_relative_components, is_unchanged, prune_dir};
+use crate::garmin::mtp::dump::{
+    device_path_components, dump_relative_components, is_unchanged, prune_dir,
+};
 
 /// Creates a dump directory holding `GARMIN/Workouts/a.fit`, plus `outside.fit` next to it.
 fn setup(test: &str) -> (PathBuf, PathBuf) {

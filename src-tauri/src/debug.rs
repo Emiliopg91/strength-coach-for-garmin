@@ -4,7 +4,7 @@ use std::path::Path;
 
 use crate::{
     fit::parser::{FitParser, debug_encode},
-    mtp::dump,
+    garmin::mtp::dump,
 };
 
 fn decode_files<P>(paths: &[P])

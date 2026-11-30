@@ -1,6 +1,6 @@
 use thiserror::Error;
 
-use crate::connect::client::GarminError;
+use crate::garmin::connect::client::GarminError;
 
 #[derive(Error, Debug)]
 pub enum ConnectError {

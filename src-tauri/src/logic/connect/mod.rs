@@ -6,8 +6,8 @@ use tauri_plugin_log::log::info;
 
 use crate::{
     ConnectLock, MtpLock, SettingsLock,
-    connect::client::CalendarItemType,
     dao::{body_metric::BodyMetric, device::Device},
+    garmin::connect::client::CalendarItemType,
     logic::{
         activities::helpers::import::{finish_activity_import, import_pending_activities},
         connect::helpers::{

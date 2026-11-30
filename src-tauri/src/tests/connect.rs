@@ -5,7 +5,15 @@ use serde_json::{Value, json};
 
 use crate::utils::weight::from_kg;
 use crate::{
-    connect::{
+    dao::{
+        exercise::{Exercise, GENERIC_EXERCISE_ID},
+        exercise_category::ExerciseCategory,
+        settings::WeightUnit,
+        workout::Workout,
+        workout_step::{StepType, WorkoutStep},
+    },
+    dto::connect::{self, ConnectWorkout},
+    garmin::connect::{
         activity_search_range, calendar_months, calendar_page_items,
         client::{
             ActivitySummary, CalendarItem, CalendarItemType, CalendarMonth, ExerciseSetType,
@@ -16,14 +24,6 @@ use crate::{
         },
         connect_activity_id, next_schedule_window, take_activity_locations,
     },
-    dao::{
-        exercise::{Exercise, GENERIC_EXERCISE_ID},
-        exercise_category::ExerciseCategory,
-        settings::WeightUnit,
-        workout::Workout,
-        workout_step::{StepType, WorkoutStep},
-    },
-    dto::connect::{self, ConnectWorkout},
     tests::common,
 };
 

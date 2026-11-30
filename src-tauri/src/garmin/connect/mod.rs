@@ -19,7 +19,9 @@ use serde::{Serialize, de::DeserializeOwned};
 use tauri_plugin_log::log::{error, info, warn};
 
 use crate::{
-    connect::{
+    dao::body_metric::BodyMetric,
+    fit::FitFile,
+    garmin::connect::{
         client::{
             ActivityDetails, ActivityEffortSummary, ActivityEffortUpdate, ActivitySummary,
             CalendarItem, CalendarItemType, DeviceMessage, DeviceSummary, ExerciseSets,
@@ -28,8 +30,6 @@ use crate::{
         },
         errors::{ConnectError, Result},
     },
-    dao::body_metric::BodyMetric,
-    fit::FitFile,
     utils::constants,
 };
 

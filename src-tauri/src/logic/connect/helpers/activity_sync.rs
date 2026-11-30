@@ -5,9 +5,9 @@ use tauri_plugin_log::log::error;
 
 use crate::{
     ConnectLock,
-    connect::{ActivityEffort, ConnectClient, client::ExerciseCandidate},
     dao::{activity::Activity, exercise::Exercise},
     dto::{activities::ActivityStepDto, connect::ConnectUpdateSets},
+    garmin::connect::{ActivityEffort, ConnectClient, client::ExerciseCandidate},
 };
 
 /// Mirrors the user edits of an activity's sets on its Connect activity, if the activity is linked to

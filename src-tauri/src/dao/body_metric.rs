@@ -10,7 +10,7 @@ use rusqlite_orm::{
 };
 use serde::{Deserialize, Serialize};
 
-use crate::{connect::client::WeightEntry, utils::time::local_midnight};
+use crate::{garmin::connect::client::WeightEntry, utils::time::local_midnight};
 
 #[derive(Entity, Serialize, Deserialize)]
 #[entity("body_metric")]

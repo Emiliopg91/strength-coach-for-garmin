@@ -7,7 +7,7 @@ use tauri_plugin_log::log::{debug, error, info};
 use crate::{
     dao::device::Device,
     fit::FitFile,
-    mtp::errors::{MtpError, Result},
+    garmin::mtp::errors::{MtpError, Result},
     utils::constants,
 };
 

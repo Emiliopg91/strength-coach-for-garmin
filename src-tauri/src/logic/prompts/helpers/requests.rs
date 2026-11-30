@@ -11,8 +11,8 @@ use tauri_plugin_log::log::{error, info, warn};
 use tokio::sync::oneshot;
 
 use crate::{
-    connect::ConnectPrompter,
     dto::prompts::{PromptKind, PromptRequest},
+    garmin::connect::ConnectPrompter,
     logic::events::{BackendEvent, EventSink},
 };
 
