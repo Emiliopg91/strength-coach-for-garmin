@@ -95,6 +95,27 @@ pub async fn set_activity_rpe(
     activities::set_activity_rpe(&pool, &connect, &settings, timestamp, rpe).await
 }
 
+/// Sets whether the activity at `timestamp` is left out of the strength stats (records, exercise
+/// history, muscle sets, workout volume, progressions, 1RM), keeping it stored and viewable.
+/// Recomputes what its exercises derive from their sets, emits `progressions_available` and syncs
+/// the workouts whose loads changed. On failure, shows a persistent error notification and rejects
+/// with the message.
+#[traced_command]
+#[tauri::command]
+pub async fn set_activity_hide_stats(
+    app: AppHandle,
+    pool: State<'_, DatabasePool>,
+    settings: State<'_, SettingsLock>,
+    connect: State<'_, ConnectLock>,
+    mtp: State<'_, MtpLock>,
+    timestamp: u32,
+    hide: bool,
+) -> Result<(), String> {
+    let events = event_sink(&app);
+    activities::set_activity_hide_stats(&pool, &settings, &connect, &mtp, &events, timestamp, hide)
+        .await
+}
+
 /// Stores the feeling (0-4, `null` clears it) of the activity at `timestamp`, leaving the rest of
 /// the activity untouched. On failure, shows a persistent error notification and rejects with the
 /// message.

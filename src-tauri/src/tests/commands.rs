@@ -730,6 +730,98 @@ async fn activity_rpe_and_feeling_are_set_independently() {
     assert_eq!(details.feeling, Some(3));
 }
 
+async fn set_hide_stats(app: &TestApp, date: u32, hide: bool) {
+    activities::set_activity_hide_stats(
+        &app.pool,
+        &app.settings,
+        &app.connect,
+        &app.mtp,
+        &app.events,
+        date,
+        hide,
+    )
+    .await
+    .unwrap();
+}
+
+#[tokio::test]
+async fn hidden_activity_leaves_the_records_and_history_until_shown_again() {
+    let app = test_app().await;
+    let (older, newer) = (1_700_000_000, 1_700_100_000);
+    insert_activity(&app, older, 10, 60.0).await;
+    insert_activity(&app, newer, 5, 80.0).await;
+    let settings = &app.settings;
+
+    set_hide_stats(&app, newer, true).await;
+
+    // Still stored and viewable
+    let details = activities::get_activity_details(&app.pool, settings, &app.connect, newer)
+        .await
+        .unwrap();
+    assert!(details.hide_stats);
+    assert_eq!(details.steps.len(), 1);
+    assert!(!details.steps[0].pr);
+
+    let records = exercises::get_exercises(&app.pool, settings).await.unwrap();
+    assert_eq!(records.len(), 1);
+    assert_eq!((records[0].weight, records[0].date), (60.0, older));
+    let history = exercises::get_exercise_details(&app.pool, settings, BENCH.0, BENCH.1)
+        .await
+        .unwrap();
+    assert_eq!(history.workouts.len(), 1);
+
+    set_hide_stats(&app, newer, false).await;
+
+    let records = exercises::get_exercises(&app.pool, settings).await.unwrap();
+    assert_eq!((records[0].weight, records[0].date), (80.0, newer));
+    let history = exercises::get_exercise_details(&app.pool, settings, BENCH.0, BENCH.1)
+        .await
+        .unwrap();
+    assert_eq!(history.workouts.len(), 2);
+}
+
+#[tokio::test]
+async fn hidden_activity_is_listed_in_its_workout_but_left_out_of_the_averages() {
+    let app = test_app().await;
+    save_workout(
+        &app,
+        false,
+        workout("Push", vec![step(0, Intensity::ACTIVE, 60.0, 10)]),
+    )
+    .await;
+    let id = workout_id(&app, "Push").await;
+
+    let (counted, hidden) = (1_700_000_000, 1_700_100_000);
+    app.pool
+        .run_in_transaction(async move |tx| {
+            for (date, reps, weight, time) in [(counted, 10, 60.0, 3000), (hidden, 5, 100.0, 600)] {
+                let mut activity = common::activity(date);
+                activity.workout = Some(id);
+                activity.timer_time = time;
+                activity.steps = vec![common::set(date, 0, BENCH, reps, weight)];
+                common::insert_activity(tx, activity).await;
+            }
+            Ok(())
+        })
+        .await
+        .unwrap();
+    set_hide_stats(&app, hidden, true).await;
+
+    let details = workouts::get_workout_details(&app.pool, &app.settings, id)
+        .await
+        .unwrap();
+    assert_eq!(details.activities.len(), 2);
+    assert!(
+        details
+            .activities
+            .iter()
+            .any(|a| a.date == hidden && a.hide_stats)
+    );
+    assert_eq!(details.activity_count, 1);
+    assert_eq!(details.avg_time, 3000);
+    assert_eq!(details.avg_volume, 600.0);
+}
+
 #[tokio::test]
 async fn heatmap_is_available_without_activities() {
     let app = test_app().await;

@@ -138,6 +138,8 @@ pub struct ActivityDetails {
 
     pub feeling: Option<u8>,
     pub rpe: Option<u8>,
+    /// Whether it is left out of the strength stats
+    pub hide_stats: bool,
 }
 
 /// Rounds samples to `1 / scale` precision so their JSON form stays short (e.g. `scale = 1000.0` keeps 3 decimals).
@@ -190,6 +192,7 @@ impl From<(&Activity, &[Exercise], &[ActivityStep], &[ActivityLap])> for Activit
             connect_id: activity.connect_id.clone(),
             feeling: activity.feeling,
             rpe: activity.rpe,
+            hide_stats: activity.hide_stats,
         }
     }
 }

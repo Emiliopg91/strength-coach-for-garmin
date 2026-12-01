@@ -20,8 +20,8 @@ use crate::{
     logic::{
         activities::helpers::{
             edit::{
-                activity_file_name, apply_activity_changes, retrieve_activity_connect_id,
-                write_activity_fit,
+                activity_file_name, apply_activity_changes, apply_hide_stats,
+                retrieve_activity_connect_id, write_activity_fit,
             },
             import::{import_file_paths, notify_new_prs, notify_progression_available},
             queries::{fetch_activities, fetch_activity_details, heatmap_data, muscle_sets},
@@ -260,6 +260,45 @@ pub async fn set_activity_rpe(
     }
 
     res.map(|_| ())
+}
+
+/// Sets whether the activity at `timestamp` is left out of the strength stats, recomputing the
+/// records, percentage loads and progression suggestions of its exercises. Emits
+/// `progressions_available` and syncs the workouts whose loads changed.
+pub async fn set_activity_hide_stats(
+    pool: &DatabasePool,
+    settings: &SettingsLock,
+    connect: &ConnectLock,
+    mtp: &MtpLock,
+    events: &EventSink,
+    timestamp: u32,
+    hide: bool,
+) -> Result<(), String> {
+    info!("Setting hide stats {hide} on activity {timestamp}");
+    let applied = pool
+        .run_in_transaction(async move |tx| Ok(apply_hide_stats(tx, timestamp, hide).await?))
+        .await
+        .map_err(|e| {
+            report_error(
+                e,
+                settings,
+                "error_update_activity",
+                "Error updating activity hide stats",
+            )
+        })?;
+
+    if let Some(applied) = applied {
+        events.emit(BackendEvent::ProgressionsAvailable(applied.any_progression));
+        spawn_workout_sync(
+            pool,
+            settings,
+            connect,
+            mtp,
+            applied.refreshed_workouts,
+            true,
+        );
+    }
+    Ok(())
 }
 
 /// Stores the feeling (0-4, `None` clears it) of the activity at `timestamp`.

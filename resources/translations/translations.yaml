@@ -805,3 +805,9 @@ no_devices:
 estimated_time:
   en: Estimated time
   es: Tiempo estimado
+hide_stats:
+  en: Hide from stats
+  es: Ocultar de las estadísticas
+hide_stats_tooltip:
+  en: Kept and viewable, but left out of records, exercise history, muscle sets, workout volume, progressions and 1RM
+  es: Se conserva y se puede consultar, pero no cuenta para récords, historial del ejercicio, series por músculo, volumen del entrenamiento, progresiones ni 1RM

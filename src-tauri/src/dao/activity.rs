@@ -50,6 +50,8 @@ pub struct Activity {
     pub rpe: Option<u8>,
     pub distance: Option<f64>,
     pub notes: Option<String>,
+    /// Kept and viewable, but left out of the strength stats
+    pub hide_stats: bool,
 
     #[relationship((date, activity_step::entity::columns::ACTIVITY))]
     pub steps: Vec<ActivityStep>,
@@ -117,6 +119,19 @@ impl Activity {
             .fetch_one_in(conn)
             .await?
             .and_then(|row| row.get_u8_nullable(entity::columns::FEELING.as_ref())))
+    }
+
+    /// Whether the activity at `date` is left out of the stats, `None` if there is no such activity.
+    pub async fn get_hide_stats(
+        conn: &Connection,
+        date: u32,
+    ) -> rusqlite_orm::errors::Result<Option<bool>> {
+        Ok(ActivityRepository::select()
+            .columns(&[entity::columns::HIDE_STATS])
+            .where_(Where::Eq(entity::columns::DATE, date.into()))
+            .fetch_one_in(conn)
+            .await?
+            .map(|row| row.get_bool(entity::columns::HIDE_STATS.as_ref())))
     }
 
     /// Activities newest first, filtered by the bounds and sport given.
@@ -456,6 +471,20 @@ impl Activity {
     ) -> rusqlite_orm::errors::Result<usize> {
         ActivityRepository::update()
             .set(entity::columns::RPE, rpe.into())
+            .where_(Where::Eq(entity::columns::DATE, timestamp.into()))
+            .execute_in(conn)
+            .await
+    }
+
+    /// Sets whether the activity at `timestamp` is left out of the stats; returns the number of
+    /// rows changed.
+    pub async fn set_hide_stats(
+        conn: &Connection,
+        timestamp: u32,
+        hide: bool,
+    ) -> rusqlite_orm::errors::Result<usize> {
+        ActivityRepository::update()
+            .set(entity::columns::HIDE_STATS, hide.into())
             .where_(Where::Eq(entity::columns::DATE, timestamp.into()))
             .execute_in(conn)
             .await

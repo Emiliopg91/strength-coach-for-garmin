@@ -84,27 +84,40 @@ pub(crate) fn exercise_key_values(
         .collect()
 }
 
+/// Steps of the activities that count for the stats (not hidden from them).
+fn in_counted_activities() -> Where<ActivityStep> {
+    Where::InSub(
+        entity::columns::ACTIVITY,
+        ActivityRepository::select()
+            .columns(&[activity_cols::DATE])
+            .where_(Where::Eq(activity_cols::HIDE_STATS, false.into()))
+            .to_subquery(),
+    )
+}
+
 impl ActivityStep {
-    /// Sets of the exercise, newest activity first and in order within each activity.
+    /// Sets of the exercise in the activities counted for the stats, newest activity first and in
+    /// order within each activity.
     pub async fn get_by_exercise(
         conn: &Connection,
         category: u16,
         id: u16,
     ) -> rusqlite_orm::errors::Result<Vec<ActivityStep>> {
-        ActivityStepRepository::select_by_exercise_in(
-            conn,
-            Some(category),
-            Some(id),
-            Some(&[
-                OrderBy::Desc(entity::columns::ACTIVITY),
-                OrderBy::Asc(entity::columns::IDX),
-            ]),
-        )
-        .await
+        ActivityStepRepository::select()
+            .where_(Where::And(vec![
+                Where::Eq(entity::columns::EX_CAT, category.into()),
+                Where::Eq(entity::columns::EX_ID, id.into()),
+                in_counted_activities(),
+            ]))
+            .order_by(OrderBy::Desc(entity::columns::ACTIVITY))
+            .order_by(OrderBy::Asc(entity::columns::IDX))
+            .fetch_in(conn)
+            .await
     }
 
-    /// Steps of each exercise in `keys`, newest activity first and by index within an activity, in a
-    /// single query. Exercises without steps are left out.
+    /// Steps of each exercise in `keys` in the activities counted for the stats, newest activity
+    /// first and by index within an activity, in a single query. Exercises without steps are left
+    /// out.
     pub async fn get_by_exercises<'a>(
         conn: &Connection,
         keys: impl IntoIterator<Item = &'a (u16, u16)>,
@@ -115,10 +128,10 @@ impl ActivityStep {
         }
         let mut by_exercise: HashMap<(u16, u16), Vec<ActivityStep>> = HashMap::new();
         for step in ActivityStepRepository::select()
-            .where_(Where::InMultiple(
-                vec![entity::columns::EX_CAT, entity::columns::EX_ID],
-                keys,
-            ))
+            .where_(Where::And(vec![
+                Where::InMultiple(vec![entity::columns::EX_CAT, entity::columns::EX_ID], keys),
+                in_counted_activities(),
+            ]))
             .order_by(OrderBy::Desc(entity::columns::ACTIVITY))
             .order_by(OrderBy::Asc(entity::columns::IDX))
             .fetch_in(conn)
@@ -274,7 +287,8 @@ impl ActivityStep {
         Ok(pr_counts)
     }
 
-    /// Number of exercise sets of every exercise performed in activities from `since` on.
+    /// Number of exercise sets of every exercise performed in activities from `since` on, among
+    /// those counted for the stats.
     pub async fn get_exercise_set_counts_since(
         conn: &Connection,
         since: u32,
@@ -287,6 +301,7 @@ impl ActivityStep {
                 Where::Gte(entity::columns::ACTIVITY, since.into()),
                 Where::NotNull(entity::columns::EX_CAT),
                 Where::NotNull(entity::columns::EX_ID),
+                in_counted_activities(),
             ]))
             .fetch_in(conn)
             .await?
@@ -301,7 +316,7 @@ impl ActivityStep {
         Ok(counts)
     }
 
-    /// Exercise sets of the latest activity of each exercise in `keys`, as
+    /// Exercise sets of the latest activity counted for the stats of each exercise in `keys`, as
     /// `(exercise, activity, weight, reps)`, a missing weight or reps counting as 0.
     pub async fn get_latest_exercise_sets(
         conn: &Connection,
@@ -324,6 +339,7 @@ impl ActivityStep {
                     vec![entity::columns::EX_CAT, entity::columns::EX_ID],
                     exercise_key_values(keys),
                 ),
+                in_counted_activities(),
             ]))
             .group_by(&[entity::columns::EX_CAT, entity::columns::EX_ID])
             .to_subquery();
@@ -367,8 +383,8 @@ impl ActivityStep {
     }
 
     /// Exercise sets of the exercises in `keys`, or of every exercise with `None`, performed in
-    /// activities from `since` on, as `(exercise, weight, reps)`, a missing weight or reps counting
-    /// as 0.
+    /// activities counted for the stats from `since` on, as `(exercise, weight, reps)`, a missing
+    /// weight or reps counting as 0.
     pub async fn get_sets_since(
         conn: &Connection,
         keys: Option<&HashSet<(u16, u16)>>,
@@ -379,6 +395,7 @@ impl ActivityStep {
             Where::Gte(entity::columns::ACTIVITY, since.into()),
             Where::NotNull(entity::columns::EX_CAT),
             Where::NotNull(entity::columns::EX_ID),
+            in_counted_activities(),
         ];
         if let Some(keys) = keys {
             if keys.is_empty() {
@@ -457,13 +474,24 @@ impl ActivityStep {
         Ok(volume_by_activity)
     }
 
-    /// Recomputes the `pr` flag for each affected exercise. Only exercise sets can hold a record:
-    /// warmup, cooldown and other steps never do. Returns whether any of `activities` holds a new
+    /// Recomputes the `pr` flag for each affected exercise. Only exercise sets of activities
+    /// counted for the stats can hold a record: warmup, cooldown and other steps never do. Returns whether any of `activities` holds a new
     /// record.
     pub async fn update_prs(
         tx: &Transaction<'_>,
         exercises: &HashSet<(u16, u16)>,
         activities: &[u32],
+    ) -> rusqlite_orm::errors::Result<bool> {
+        Self::recompute_prs(tx, exercises, activities, true).await
+    }
+
+    /// [`Self::update_prs`], leaving out the activities hidden from the stats only if
+    /// `counted_only`: migrations before the `hide_stats` column existed can't filter by it.
+    async fn recompute_prs(
+        tx: &Transaction<'_>,
+        exercises: &HashSet<(u16, u16)>,
+        activities: &[u32],
+        counted_only: bool,
     ) -> rusqlite_orm::errors::Result<bool> {
         if exercises.is_empty() {
             return Ok(false);
@@ -471,6 +499,16 @@ impl ActivityStep {
 
         // A single query for every set of the exercises; the best of each is picked here
         // (heaviest, then most reps, then earliest), as one query per exercise would
+        let mut conditions = vec![
+            Where::Eq(entity::columns::KIND, StepType::Exercise.into()),
+            Where::InMultiple(
+                vec![entity::columns::EX_CAT, entity::columns::EX_ID],
+                exercise_key_values(exercises),
+            ),
+        ];
+        if counted_only {
+            conditions.push(in_counted_activities());
+        }
         let mut best: HashMap<(u16, u16), PrCandidate> = HashMap::new();
         for row in ActivityStepRepository::select()
             .columns(&[
@@ -481,13 +519,7 @@ impl ActivityStep {
                 entity::columns::ACTIVITY,
                 entity::columns::IDX,
             ])
-            .where_(Where::And(vec![
-                Where::Eq(entity::columns::KIND, StepType::Exercise.into()),
-                Where::InMultiple(
-                    vec![entity::columns::EX_CAT, entity::columns::EX_ID],
-                    exercise_key_values(exercises),
-                ),
-            ]))
+            .where_(Where::And(conditions))
             .fetch_in(tx)
             .await?
         {
@@ -543,7 +575,8 @@ impl ActivityStep {
 /// Records used to be picked among every step kind: they are recomputed among exercise sets only.
 pub async fn migration_42(tx: &Transaction<'_>) -> rusqlite_orm::errors::Result<()> {
     let exercises = ActivityStep::get_performed_exercises(tx).await?;
-    ActivityStep::update_prs(tx, &exercises, &[])
+    // Runs before the `hide_stats` column exists
+    ActivityStep::recompute_prs(tx, &exercises, &[], false)
         .await
         .map(|_| ())
 }

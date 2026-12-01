@@ -299,7 +299,7 @@ export function WorkoutModal({
                         </AccordionDetails>
                     </Accordion>
                 )}
-                {workout.activities.length > 1 && (
+                {workout.activity_count > 1 && (
                     <>
                         <hr />
                         {workout.avg_volume > 0 && (
@@ -309,7 +309,7 @@ export function WorkoutModal({
                         )}
                     </>
                 )}
-                {workout.activity_count > 0 && (
+                {workout.activities.length > 0 && (
                     <>
                         <hr />
                         <table>
@@ -342,45 +342,46 @@ export function WorkoutModal({
                                 </tr>
                             </thead>
                             <tbody>
-                                {workout.activities.map((activity, idx) => (
-                                    <tr key={idx} className="divider-bottom">
-                                        <td className="text-center">
-                                            {formatTimeDate(activity.date)}
-                                        </td>
-                                        <td className="text-center">
-                                            {formatDuration(activity.time)}
-                                        </td>
-                                        {workout.avg_volume > 0 && (
+                                {workout.activities.map((activity, idx) => {
+                                    // Hidden activities show their volume, but don't compare
+                                    const previous = activity.hide_stats
+                                        ? undefined
+                                        : workout.activities
+                                              .slice(idx + 1)
+                                              .find((a) => !a.hide_stats);
+                                    return (
+                                        <tr
+                                            key={idx}
+                                            className={`divider-bottom ${activity.hide_stats ? "hidden-stats-activity" : ""}`}
+                                        >
                                             <td className="text-center">
-                                                {formatNumber(
-                                                    fromKg(activity.volume),
-                                                    1,
-                                                )}{" "}
-                                                {getWeightUnit()}
-                                                {idx <
-                                                    workout.activities.length -
-                                                        1 &&
-                                                    " (" +
-                                                        formatPercent(
-                                                            (workout.activities[
-                                                                idx
-                                                            ].volume -
-                                                                workout
-                                                                    .activities[
-                                                                    idx + 1
-                                                                ].volume) /
-                                                                workout
-                                                                    .activities[
-                                                                    idx + 1
-                                                                ].volume,
-                                                            2,
-                                                            true,
-                                                        ) +
-                                                        ")"}
+                                                {formatTimeDate(activity.date)}
                                             </td>
-                                        )}
-                                    </tr>
-                                ))}
+                                            <td className="text-center">
+                                                {formatDuration(activity.time)}
+                                            </td>
+                                            {workout.avg_volume > 0 && (
+                                                <td className="text-center">
+                                                    {formatNumber(
+                                                        fromKg(activity.volume),
+                                                        1,
+                                                    )}{" "}
+                                                    {getWeightUnit()}
+                                                    {previous &&
+                                                        " (" +
+                                                            formatPercent(
+                                                                (activity.volume -
+                                                                    previous.volume) /
+                                                                    previous.volume,
+                                                                2,
+                                                                true,
+                                                            ) +
+                                                            ")"}
+                                                </td>
+                                            )}
+                                        </tr>
+                                    );
+                                })}
                             </tbody>
                         </table>
                     </>

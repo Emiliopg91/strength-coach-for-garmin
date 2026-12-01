@@ -183,3 +183,34 @@ async fn muscle_sets_count_primary_and_secondary_sets_since_the_given_date() {
 
     assert!(muscle_sets(&db, 4_000).await.unwrap().is_empty());
 }
+
+#[tokio::test]
+async fn muscle_sets_leave_out_activities_hidden_from_the_stats() {
+    let db = common::test_db().await;
+
+    db.run_in_transaction(async move |tx| {
+        let mut counted = common::activity(3_000);
+        counted.steps = vec![common::set(3_000, 0, (0, 1), 5, 60.0)];
+        common::insert_activity(tx, counted).await;
+
+        let mut hidden = common::activity(4_000);
+        hidden.hide_stats = true;
+        hidden.steps = vec![
+            common::set(4_000, 0, (0, 1), 5, 60.0),
+            common::set(4_000, 1, (0, 1), 5, 60.0),
+        ];
+        common::insert_activity(tx, hidden).await;
+        Ok(())
+    })
+    .await
+    .unwrap();
+
+    let sets = muscle_sets(&db, 2_000).await.unwrap();
+    assert_eq!(
+        sets["chest"],
+        MuscleSets {
+            primary: 1,
+            secondary: 0
+        }
+    );
+}

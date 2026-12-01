@@ -21,6 +21,8 @@ pub struct WorkoutActivity {
     pub date: u32,
     pub volume: f32,
     pub time: u32,
+    /// Listed, but left out of the workout averages and volume
+    pub hide_stats: bool,
 }
 
 impl From<&Activity> for WorkoutActivity {
@@ -29,6 +31,7 @@ impl From<&Activity> for WorkoutActivity {
             date: value.date,
             volume: 0_f32,
             time: value.timer_time,
+            hide_stats: value.hide_stats,
         }
     }
 }

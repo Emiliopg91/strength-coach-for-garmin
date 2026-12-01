@@ -12,6 +12,7 @@ export interface ActivityDetails {
   distance: number | null;
   feeling: number | null;
   heart_rates: (number | null)[];
+  hide_stats: boolean;
   hr_zones: HrZones | null;
   laps: ActivityLapDto[];
   name: string;
@@ -48,7 +49,7 @@ export interface ActivityListItem {
   training_load: number;
 }
 
-// From src-tauri/src/dto/activities.rs:212
+// From src-tauri/src/dto/activities.rs:215
 export interface ActivityLocation {
   activity: number;
   location: string;
@@ -69,7 +70,7 @@ export interface ActivityStepDto {
   weight_ref: number | null;
 }
 
-// From src-tauri/src/dto/activities.rs:198
+// From src-tauri/src/dto/activities.rs:201
 export interface ActivityUpdate {
   notes: string | null;
   sets: ActivityStepDto[];
@@ -193,13 +194,13 @@ export interface MuscleExercise {
   muscle_obj: Muscle | null;
 }
 
-// From src-tauri/src/dto/activities.rs:206
+// From src-tauri/src/dto/activities.rs:209
 export interface MuscleSets {
   primary: number;
   secondary: number;
 }
 
-// From src-tauri/src/dto/workouts.rs:55
+// From src-tauri/src/dto/workouts.rs:58
 export interface PercentLoadBase {
   ex_cat: number;
   ex_id: number;
@@ -276,11 +277,12 @@ export interface Workout {
 // From src-tauri/src/dto/workouts.rs:20
 export interface WorkoutActivity {
   date: number;
+  hide_stats: boolean;
   time: number;
   volume: number;
 }
 
-// From src-tauri/src/dto/workouts.rs:37
+// From src-tauri/src/dto/workouts.rs:40
 export interface WorkoutDetails {
   activities: WorkoutActivity[];
   activity_count: number;
@@ -309,7 +311,7 @@ export interface WorkoutListItem {
   name: string;
 }
 
-// From src-tauri/src/dto/workouts.rs:65
+// From src-tauri/src/dto/workouts.rs:68
 export interface WorkoutPlanListItem {
   activity: number | null;
   date: number;

@@ -42,6 +42,7 @@ const makeDetails = (
     connect_id: null,
     feeling: null,
     rpe: null,
+    hide_stats: false,
     ...overrides,
 });
 

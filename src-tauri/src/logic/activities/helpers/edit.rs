@@ -1,4 +1,4 @@
-use std::path::PathBuf;
+use std::{collections::HashSet, path::PathBuf};
 
 use chrono::{Local, TimeZone};
 use rusqlite_orm::{
@@ -90,6 +90,45 @@ pub(crate) struct AppliedActivityChanges {
     pub refreshed_workouts: Vec<u16>,
     /// The notes stored, when they changed; `Some(None)` when they were cleared.
     pub changed_notes: Option<Option<String>>,
+}
+
+/// Outcome of `apply_hide_stats`, `None` when the activity already had that value.
+pub(crate) struct AppliedHideStats {
+    /// Whether any exercise has a progression suggestion pending.
+    pub any_progression: bool,
+    /// Workouts whose percentage loads changed as the activity's sets left or joined the stats.
+    pub refreshed_workouts: Vec<u16>,
+}
+
+/// Sets whether the activity at `timestamp` is left out of the stats and recomputes what its
+/// exercises derive from their sets: records, percentage loads and progression suggestions.
+/// `None` when it already had that value or there is no such activity.
+pub(in crate::logic::activities) async fn apply_hide_stats(
+    tx: &Transaction<'_>,
+    timestamp: u32,
+    hide: bool,
+) -> rusqlite_orm::errors::Result<Option<AppliedHideStats>> {
+    if Activity::get_hide_stats(tx, timestamp)
+        .await?
+        .is_none_or(|h| h == hide)
+    {
+        return Ok(None);
+    }
+    Activity::set_hide_stats(tx, timestamp, hide).await?;
+
+    let exercises: HashSet<(u16, u16)> = ActivityStep::get_by_activities(tx, &[timestamp.into()])
+        .await?
+        .iter()
+        .filter_map(|s| s.ex_cat.zip(s.ex_id))
+        .collect();
+    ActivityStep::update_prs(tx, &exercises, &[]).await?;
+    let refreshed_workouts =
+        WorkoutStep::refresh_percent_loads(tx, Some(&exercises), now()).await?;
+
+    Ok(Some(AppliedHideStats {
+        any_progression: !progression_suggestions(tx).await?.is_empty(),
+        refreshed_workouts,
+    }))
 }
 
 /// Stores the edited `notes` of the activity at `timestamp` (blank ones clear them). Returns the

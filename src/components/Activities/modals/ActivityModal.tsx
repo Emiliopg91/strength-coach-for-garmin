@@ -164,7 +164,10 @@ export function ActivityModal({ activity, onClose, onUpdate }: Props) {
                     </>
                 )}
                 <div className="activity-details-row">
-                    <ActivityDetailsTable activity={localActivity} />
+                    <ActivityDetailsTable
+                        activity={localActivity}
+                        onStatsChange={onUpdate}
+                    />
                     {(localActivity.primary_muscles.length > 0 ||
                         localActivity.secondary_muscles.length > 0) && (
                         <div className="activity-muscle-model">

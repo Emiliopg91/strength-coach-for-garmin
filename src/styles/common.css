@@ -185,3 +185,8 @@
 .col-430 {
   width: 430px;
 }
+
+/* Activities listed but left out of the stats */
+.hidden-stats-activity {
+  color: gray;
+}

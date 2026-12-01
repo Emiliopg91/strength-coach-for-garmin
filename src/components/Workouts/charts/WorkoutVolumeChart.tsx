@@ -40,14 +40,22 @@ function WorkoutVolumeTooltip({ active, payload, label }: TooltipContentProps) {
 
 export function WorkoutVolumeChart({ activities }: Props) {
     const { translate } = useContext(I18nSettingsContext);
-    const chartData = activities.toReversed().map((ws) => {
-        const day = new Date(ws.date * 1000);
-        const date = new Date(day.getFullYear(), day.getMonth(), day.getDate());
-        return {
-            date: date.getTime(),
-            volume: ws.volume,
-        };
-    });
+    // Activities hidden from the stats aren't charted
+    const chartData = activities
+        .filter((ws) => !ws.hide_stats)
+        .toReversed()
+        .map((ws) => {
+            const day = new Date(ws.date * 1000);
+            const date = new Date(
+                day.getFullYear(),
+                day.getMonth(),
+                day.getDate(),
+            );
+            return {
+                date: date.getTime(),
+                volume: ws.volume,
+            };
+        });
     const dates = chartData.map(({ date }) => date);
     const minDate = Math.min(...dates);
     const maxDate = Math.max(...dates);

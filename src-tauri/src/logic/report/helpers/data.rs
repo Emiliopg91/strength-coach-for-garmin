@@ -31,6 +31,7 @@ pub(in crate::logic::report) async fn report_data(
     .await?
     .iter()
     .rev()
+    .filter(|s| !s.hide_stats)
     .map(|s| s.date)
     .collect();
     let activity_details = fetch_activities_details(conn, &timestamps, false, false).await?;

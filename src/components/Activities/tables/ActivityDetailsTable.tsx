@@ -2,14 +2,16 @@ import { I18nSettingsContext } from "@/context/I18nSettingsContext";
 import { useLoadingTask } from "@/hooks/useLoadingTask";
 import { ActivityFrontDetails } from "@/utils/ActivityUtils";
 import { BackendClient } from "@/utils/backend/client";
-import { FormControl, MenuItem, Select } from "@mui/material";
+import { FormControl, MenuItem, Select, Switch, Tooltip } from "@mui/material";
 import { useContext, useState } from "react";
 
 type Props = {
     activity: ActivityFrontDetails;
+    /// Called once the activity joined or left the stats, so the views showing them reload
+    onStatsChange: () => void;
 };
 
-export function ActivityDetailsTable({ activity }: Props) {
+export function ActivityDetailsTable({ activity, onStatsChange }: Props) {
     const withLoading = useLoadingTask();
     const {
         translate,
@@ -24,6 +26,7 @@ export function ActivityDetailsTable({ activity }: Props) {
     } = useContext(I18nSettingsContext);
     const [rpe, setRpe] = useState(activity.rpe);
     const [feeling, setFeeling] = useState(activity.feeling);
+    const [hideStats, setHideStats] = useState(activity.hide_stats);
 
     const updateRpe = (value: number) => {
         withLoading(
@@ -35,6 +38,15 @@ export function ActivityDetailsTable({ activity }: Props) {
         withLoading(
             BackendClient.setActivityFeeling(activity.timestamp, value),
         ).then(() => setFeeling(value));
+    };
+
+    const updateHideStats = (value: boolean) => {
+        withLoading(
+            BackendClient.setActivityHideStats(activity.timestamp, value),
+        ).then(() => {
+            setHideStats(value);
+            onStatsChange();
+        });
     };
 
     return (
@@ -162,6 +174,20 @@ export function ActivityDetailsTable({ activity }: Props) {
                                 )}
                             </Select>
                         </FormControl>
+                    </td>
+                </tr>
+                <tr>
+                    <td>{translate("hide_stats")}:</td>
+                    <td>
+                        <Tooltip title={translate("hide_stats_tooltip")}>
+                            <Switch
+                                size="small"
+                                checked={hideStats}
+                                onChange={(e) =>
+                                    updateHideStats(e.target.checked)
+                                }
+                            />
+                        </Tooltip>
                     </td>
                 </tr>
                 {activity.device && (
