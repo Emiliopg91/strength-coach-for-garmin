@@ -619,9 +619,6 @@ dismiss_suggestion:
 apply_suggestion:
   en: Accept
   es: Aceptar
-apply_progression_suggestions:
-  en: Apply progression suggestions
-  es: Aplicar sugerencias de progresión
 reps_range:
   en: Repetitions range
   es: Rango de repeticiones

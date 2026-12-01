@@ -14,7 +14,6 @@ import { useFilterList } from "@/hooks/useFilterList";
 import { useBatchedRows } from "@/hooks/useBatchedRows";
 import { useLoadingTask } from "@/hooks/useLoadingTask";
 import "@/styles/Exercises/ExercisesList.css";
-import { Button } from "@mui/material";
 import { ActivityUtils } from "@/utils/ActivityUtils";
 
 /// Only exercises with a record or planned in some workout are listed; those outside every
@@ -40,7 +39,9 @@ export function ExercisesList() {
                 BackendClient.getExercises(),
                 BackendClient.getBodyMeasures(),
             ]).then(([data, bodyMetrics]) => {
+                // Exercises in enabled workouts first, then the dimmed ones, each by name
                 const byName = (a: ExerciseListItem, b: ExerciseListItem) =>
+                    Number(b.active) - Number(a.active) ||
                     exerciseName(a.category, a.id).localeCompare(
                         exerciseName(b.category, b.id),
                     );
@@ -62,9 +63,6 @@ export function ExercisesList() {
     const [suggestion, setSuggestion] = useState<ProgressionSuggestion | null>(
         null,
     );
-
-    const pendingSuggestions =
-        exercises.find((e) => e.progression) !== undefined;
 
     const getExerciseDetails = (category: number, id: number) => {
         loadingTask(
@@ -109,92 +107,41 @@ export function ExercisesList() {
 
     const [visibleExercises, sentinel] = useBatchedRows(filteredExercises);
 
-    const applyProgressions = async () => {
-        const applied: ExerciseListItem[] = [];
-        try {
-            for (const exercise of exercises) {
-                if (!exercise.progression) {
-                    continue;
-                }
-
-                const progression = await loadingTask(
-                    BackendClient.getProgressionSuggestion(
-                        exercise.category,
-                        exercise.id,
-                    ),
-                );
-
-                if (progression) {
-                    await loadingTask(
-                        BackendClient.applyProgressionSuggestion(
-                            exercise.category,
-                            exercise.id,
-                            progression,
-                        ),
-                    );
-                    applied.push(exercise);
-                }
-            }
-        } catch (e) {
-            console.error("Error applying progression suggestions", e);
-        } finally {
-            // Reflect whatever was applied before a failure
-            setExercises((prev) =>
-                prev.map((e) =>
-                    applied.some(
-                        (a) => a.category == e.category && a.id == e.id,
-                    )
-                        ? { ...e, progression: false }
-                        : e,
-                ),
-            );
-        }
-    };
-
     return (
         <>
             {filter}
-            <table>
-                <colgroup>
-                    <col className="col-500" />
-                    <col className="col-100" />
-                    <col className="col-100" />
-                    <col className="col-100" />
-                </colgroup>
-                <thead>
-                    <tr>
-                        <th className="text-center">{translate("exercise")}</th>
-                        <th className="text-center">{translate("pr")}</th>
-                        <th className="text-center">{translate("rm")}</th>
-                        <th className="text-center">
-                            {translate("relative_rm")}
-                        </th>
-                    </tr>
-                </thead>
-                <tbody>
-                    {visibleExercises.map((exercise) => (
-                        <ExerciseRow
-                            key={`${exercise.category}_${exercise.id}`}
-                            exercise={exercise}
-                            onSelect={getExerciseDetails}
-                        />
-                    ))}
-                    {sentinel}
-                </tbody>
-            </table>
-
-            {pendingSuggestions && (
-                <div className="list-action-bar list-action-bar-row">
-                    <Button
-                        id="add-measure-button"
-                        variant="contained"
-                        className="full-width-button"
-                        onClick={applyProgressions}
-                    >
-                        {translate("apply_progression_suggestions")}
-                    </Button>
-                </div>
-            )}
+            <div className="list-layer">
+                <table>
+                    <colgroup>
+                        <col className="col-500" />
+                        <col className="col-100" />
+                        <col className="col-100" />
+                        <col className="col-100" />
+                    </colgroup>
+                    <thead>
+                        <tr>
+                            <th className="text-center">
+                                {translate("exercise")}
+                            </th>
+                            <th className="text-center">{translate("pr")}</th>
+                            <th className="text-center">{translate("rm")}</th>
+                            <th className="text-center">
+                                {translate("relative_rm")}
+                            </th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {visibleExercises.map((exercise) => (
+                            <ExerciseRow
+                                key={`${exercise.category}_${exercise.id}`}
+                                exercise={exercise}
+                                onSelect={getExerciseDetails}
+                            />
+                        ))}
+                        {sentinel}
+                    </tbody>
+                </table>
+            </div>
 
             <div>
                 {exerciseDetails && (
