@@ -24,7 +24,7 @@ export function ExerciseRow({ exercise, onSelect }: Props) {
 
     return (
         <tr
-            className={`clickable-row ${exercise.relevant ? "" : "unused-exercise"}`}
+            className={`clickable-row ${exercise.active ? "" : "unused-exercise"}`}
             onClick={() => onSelect(exercise.category, exercise.id)}
         >
             <td className="text-left" style={{ paddingLeft: "5px" }}>

@@ -17,10 +17,10 @@ import "@/styles/Exercises/ExercisesList.css";
 import { Button } from "@mui/material";
 import { ActivityUtils } from "@/utils/ActivityUtils";
 
-/// `relevant`: it has a record or is planned in some workout; the rest of the catalog is dimmed.
+/// Only exercises with a record or planned in some workout are listed; those outside every
+/// enabled workout (`active`) are dimmed.
 /// `bodyweight`: kg at the record's date, null when unknown or without record.
 export type ExerciseListEntry = ExerciseListItem & {
-    relevant: boolean;
     bodyweight: number | null;
 };
 
@@ -28,7 +28,6 @@ export function ExercisesList() {
     const loadingTask = useLoadingTask();
     const {
         activitiesVersion,
-        exercisesCatalog,
         exerciseName,
         categoryName,
         setProgressionsAvailable,
@@ -46,44 +45,16 @@ export function ExercisesList() {
                         exerciseName(b.category, b.id),
                     );
 
-                const listed = new Set(
-                    data.map((e) => e.category + "-" + e.id),
-                );
-                const others: ExerciseListEntry[] = exercisesCatalog
-                    .filter((ec) => !listed.has(ec.ex_cat + "-" + ec.ex_id))
-                    .map((ec) => ({
-                        category: ec.ex_cat,
-                        id: ec.ex_id,
-                        date: 0,
-                        notes: null,
-                        progression: false,
-                        reps: 0,
-                        unilateral: false,
-                        used: false,
-                        weight: 0,
-                        relevant: false,
-                        bodyweight: null,
-                    }));
-
-                // Recorded or planned exercises first, then the rest of the catalog
-                return [
-                    ...data
-                        .map((e) => ({
-                            ...e,
-                            relevant: true,
-                            bodyweight: e.used
-                                ? ActivityUtils.bodyweightAt(
-                                      bodyMetrics,
-                                      e.date,
-                                  )
-                                : null,
-                        }))
-                        .toSorted(byName),
-                    ...others.toSorted(byName),
-                ];
+                return data
+                    .map((e) => ({
+                        ...e,
+                        bodyweight: e.used
+                            ? ActivityUtils.bodyweightAt(bodyMetrics, e.date)
+                            : null,
+                    }))
+                    .toSorted(byName);
             }),
-        // The catalog loads in the background; refetch once it arrives to list the rest
-        [activitiesVersion, exercisesCatalog.length],
+        [activitiesVersion],
     );
     const [exerciseDetails, setExerciseDetails] = useState<
         ExerciseDetails | undefined

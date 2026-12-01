@@ -184,7 +184,8 @@ pub(in crate::logic::exercises) async fn exercise_list(
         .filter_map(|s| Some((s.ex_cat?, s.ex_id?)))
         .collect();
 
-    let mut planned: Vec<(u16, u16)> = WorkoutStep::get_planned_exercises(conn)
+    let active = WorkoutStep::get_planned_exercises(conn, true).await?;
+    let mut planned: Vec<(u16, u16)> = WorkoutStep::get_planned_exercises(conn, false)
         .await?
         .into_iter()
         .filter(|key| !pr_keys.contains(key))
@@ -222,6 +223,7 @@ pub(in crate::logic::exercises) async fn exercise_list(
                 progression: suggested_progressions.contains_key(&key),
                 notes: exercise.and_then(|e| e.notes.clone()),
                 used: true,
+                active: active.contains(&key),
             }
         })
         .collect();
@@ -239,8 +241,12 @@ pub(in crate::logic::exercises) async fn exercise_list(
                 progression: false,
                 notes: None,
                 used: false,
+                active: active.contains(key),
             },
-            ExerciseListItem::from,
+            |e| ExerciseListItem {
+                active: active.contains(key),
+                ..ExerciseListItem::from(e)
+            },
         )
     }));
 

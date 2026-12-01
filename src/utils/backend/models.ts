@@ -123,7 +123,7 @@ export interface Exercise {
   weight: number;
 }
 
-// From src-tauri/src/dto/exercises.rs:38
+// From src-tauri/src/dto/exercises.rs:41
 export interface ExerciseActivity {
   series: ActivityStepDto[];
   weight: number | null;
@@ -135,7 +135,7 @@ export interface ExerciseCategory {
   name: string;
 }
 
-// From src-tauri/src/dto/exercises.rs:44
+// From src-tauri/src/dto/exercises.rs:47
 export interface ExerciseDetails {
   activities: Record<string, ExerciseActivity>;
   category: number;
@@ -155,6 +155,7 @@ export interface ExerciseDetails {
 
 // From src-tauri/src/dto/exercises.rs:8
 export interface ExerciseListItem {
+  active: boolean;
   category: number;
   date: number;
   id: number;
@@ -206,7 +207,7 @@ export interface PercentLoadBase {
   one_rm: number;
 }
 
-// From src-tauri/src/dto/exercises.rs:103
+// From src-tauri/src/dto/exercises.rs:106
 export interface ProgressionSuggestion {
   reps: number;
   weight: number;
@@ -243,7 +244,7 @@ export interface Settings {
   weight_unit: WeightUnit;
 }
 
-// From src-tauri/src/dao/workout_step.rs:463
+// From src-tauri/src/dao/workout_step.rs:475
 export enum StepType {
 	Exercise = "Exercise",
 	Warmup = "Warmup",

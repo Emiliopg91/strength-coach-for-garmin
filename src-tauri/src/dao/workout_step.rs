@@ -104,16 +104,28 @@ impl WorkoutStep {
         insert.execute_in(tx).await
     }
 
-    /// Keys of every exercise programmed in some workout step.
+    /// Keys of every exercise programmed in some workout step, only in enabled workouts if
+    /// `only_enabled`.
     pub async fn get_planned_exercises(
         conn: &Connection,
+        only_enabled: bool,
     ) -> rusqlite_orm::errors::Result<HashSet<(u16, u16)>> {
+        let mut conditions = vec![
+            Where::NotNull(entity::columns::EX_CAT),
+            Where::NotNull(entity::columns::EX_ID),
+        ];
+        if only_enabled {
+            conditions.push(Where::InSub(
+                entity::columns::WORKOUT,
+                WorkoutRepository::select()
+                    .columns(&[workout_cols::ID])
+                    .where_(Where::Eq(workout_cols::ENABLED, true.into()))
+                    .to_subquery(),
+            ));
+        }
         Ok(WorkoutStepRepository::select()
             .distinct(&[entity::columns::EX_CAT, entity::columns::EX_ID])
-            .where_(Where::And(vec![
-                Where::NotNull(entity::columns::EX_CAT),
-                Where::NotNull(entity::columns::EX_ID),
-            ]))
+            .where_(Where::And(conditions))
             .fetch_in(conn)
             .await?
             .iter()

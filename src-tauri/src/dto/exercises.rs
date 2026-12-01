@@ -16,6 +16,8 @@ pub struct ExerciseListItem {
     pub notes: Option<String>,
     /// Whether it has a personal record; planned-only exercises come with no record data.
     pub used: bool,
+    /// Whether some enabled workout programs it.
+    pub active: bool,
 }
 
 impl From<&Exercise> for ExerciseListItem {
@@ -30,6 +32,7 @@ impl From<&Exercise> for ExerciseListItem {
             progression: false,
             notes: value.notes.clone(),
             used: false,
+            active: false,
         }
     }
 }
