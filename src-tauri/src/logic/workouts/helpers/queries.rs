@@ -116,7 +116,7 @@ pub(in crate::logic::workouts) async fn workout_details(
     let details = WorkoutDetails {
         id,
         name: workout.name,
-        avg_time: if count > 0 { time / count } else { 0 },
+        avg_time: time.checked_div(count).unwrap_or(0),
         latest_activity: latest,
         avg_volume: if count > 0 {
             volume / count as f32
