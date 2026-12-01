@@ -583,6 +583,18 @@ body_metric_entries:
 generate_report:
   en: Generate report
   es: Generar informe
+period:
+  en: Period
+  es: Periodo
+last_3_months:
+  en: Last 3 months
+  es: Últimos 3 meses
+last_6_months:
+  en: Last 6 months
+  es: Últimos 6 meses
+custom_range:
+  en: Custom range
+  es: Rango personalizado
 begin_date:
   en: Begin date
   es: Fecha inicio
