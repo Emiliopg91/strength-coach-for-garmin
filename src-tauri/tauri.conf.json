@@ -15,9 +15,9 @@
       {
         "title": "Strength Coach for Garmin",
         "width": 830,
-        "height": 820,
+        "height": 830,
         "minWidth": 830,
-        "minHeight": 820,
+        "minHeight": 830,
         "visible": false,
         "resizable": true,
         "dragDropEnabled": true
