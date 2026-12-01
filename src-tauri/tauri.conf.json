@@ -57,6 +57,17 @@
       "icons/128x128@2x.png",
       "icons/icon.icns",
       "icons/icon.ico"
-    ]
+    ],
+    "shortDescription": "Sync your devices and track your strength training",
+    "linux": {
+      "deb": {
+        "section": "utils",
+        "depends": ["libnotify-bin", "sudo", "systemd", "udev", "xdg-utils"],
+        "files": {
+          "/usr/share/strength-coach-for-garmin/strength-coach-for-garmin-launcher.sh": "../resources/strength-coach-for-garmin-launcher.sh"
+        },
+        "postRemoveScript": "../resources/deb/postrm"
+      }
+    }
   }
 }

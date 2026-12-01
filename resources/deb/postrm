@@ -1,0 +1,10 @@
+#!/bin/sh
+set -e
+
+# The app writes its udev rules on first run: they go away with the package on purge
+if [ "$1" = "purge" ]; then
+    rm -f /etc/udev/rules.d/99-strength-coach-for-garmin.rules
+    if command -v udevadm >/dev/null 2>&1; then
+        udevadm control --reload-rules || true
+    fi
+fi

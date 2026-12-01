@@ -80,6 +80,16 @@ No account required, no cloud, no Garmin Express (which doesn't exist on Linux a
 
 Install the AUR `strength-coach-for-garmin` package to get latest stable version of the application and every external dependency.
 
+### Debian / Ubuntu (`.deb`)
+
+Download the `.deb` of the latest version from the [releases page](https://github.com/Emiliopg91/strength-coach-for-garmin/releases) and install it with its dependencies:
+
+```bash
+sudo apt install ./strength-coach-for-garmin_<version>_amd64.deb
+```
+
+It is built on Debian 12 (bookworm), so it runs on Debian 12 or newer and on Ubuntu 24.04 or newer. Garmin Connect sign-in needs a Secret Service provider, such as GNOME Keyring or KWallet, to store its tokens.
+
 ### From source
 
 Requirements: [Rust](https://www.rust-lang.org/tools/install), [pnpm](https://pnpm.io/), and the [Tauri prerequisites](https://tauri.app/start/prerequisites/) for your platform.

@@ -1,4 +1,4 @@
-name: AUR release
+name: Release
 
 env:
   CARGO_TERM_COLOR: always
@@ -16,6 +16,10 @@ jobs:
 
     permissions:
       contents: write
+
+    outputs:
+      released: ${{ steps.check_version.outputs.different }}
+      version: ${{ steps.version.outputs.version }}
 
     steps:
       - name: Checkout repository
@@ -125,5 +129,41 @@ jobs:
           tag_name: ${{ steps.version.outputs.version }}
           name: ${{ steps.version.outputs.version }}
           body_path: dist/changelog.md
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+  deb:
+    needs: release
+    if: needs.release.outputs.released == 'true'
+    runs-on: ubuntu-latest
+    # Oldest Debian release supported: the shared library versions the package depends on are
+    # those of the system it is built on
+    container: debian:bookworm
+
+    permissions:
+      contents: write
+
+    steps:
+      - name: Install git
+        run: apt-get update && apt-get install -y --no-install-recommends ca-certificates git
+
+      - name: Checkout release tag
+        uses: actions/checkout@v6
+        with:
+          ref: ${{ needs.release.outputs.version }}
+
+      - name: Setup toolchain
+        run: |
+          resources/scripts/setup_deb_toolchain.sh
+          echo "$HOME/.cargo/bin" >> "$GITHUB_PATH"
+
+      - name: Build Debian package
+        run: resources/scripts/build_deb.sh
+
+      - name: Upload package to GitHub release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ needs.release.outputs.version }}
+          files: src-tauri/target/release/bundle/deb/*.deb
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
