@@ -303,69 +303,59 @@ export function ExerciseModal({
                                                 )}
                                             </td>
                                         </tr>
-                                        <tr>
-                                            <td>{translate("unilateral")}:</td>
-                                            <td>
-                                                <Switch
-                                                    checked={unilateral}
-                                                    onChange={toggleUnilateral}
-                                                    slotProps={{
-                                                        input: {
-                                                            "aria-label":
-                                                                translate(
-                                                                    "unilateral",
-                                                                ),
-                                                        },
-                                                    }}
-                                                />
-                                            </td>
-                                        </tr>
-                                        <tr>
-                                            <td>
-                                                {translate(
-                                                    "progression_suggestion",
-                                                )}
-                                                :
-                                            </td>
-                                            <td>
-                                                <Switch
-                                                    checked={progression}
-                                                    onChange={toggleProgression}
-                                                    slotProps={{
-                                                        input: {
-                                                            "aria-label":
-                                                                translate(
-                                                                    "progression_suggestion",
-                                                                ),
-                                                        },
-                                                    }}
-                                                />
-                                            </td>
-                                        </tr>
-                                        {progression && progressionStatus && (
-                                            <tr>
-                                                <td>
-                                                    {translate(
-                                                        "current_progression",
-                                                    )}
-                                                    :
-                                                </td>
-                                                <td>
-                                                    {(exercise.unilateral
-                                                        ? "2x" +
-                                                          progressionStatus.reps /
-                                                              2
-                                                        : progressionStatus.reps) +
-                                                        "x" +
-                                                        fromKg(
-                                                            progressionStatus.weight,
-                                                        ) +
-                                                        " " +
-                                                        getWeightUnit()}
-                                                </td>
-                                            </tr>
-                                        )}
                                     </>
+                                )}
+                                <tr>
+                                    <td>{translate("unilateral")}:</td>
+                                    <td>
+                                        <Switch
+                                            checked={unilateral}
+                                            onChange={toggleUnilateral}
+                                            slotProps={{
+                                                input: {
+                                                    "aria-label":
+                                                        translate("unilateral"),
+                                                },
+                                            }}
+                                        />
+                                    </td>
+                                </tr>
+                                <tr>
+                                    <td>
+                                        {translate("progression_suggestion")}:
+                                    </td>
+                                    <td>
+                                        <Switch
+                                            checked={progression}
+                                            onChange={toggleProgression}
+                                            slotProps={{
+                                                input: {
+                                                    "aria-label": translate(
+                                                        "progression_suggestion",
+                                                    ),
+                                                },
+                                            }}
+                                        />
+                                    </td>
+                                </tr>
+                                {progression && progressionStatus && (
+                                    <tr>
+                                        <td>
+                                            {translate("current_progression")}:
+                                        </td>
+                                        <td>
+                                            {(exercise.unilateral
+                                                ? "2x" +
+                                                  progressionStatus.reps / 2
+                                                : progressionStatus.reps) +
+                                                "x" +
+                                                fromKg(
+                                                    progressionStatus.weight,
+                                                ) +
+                                                " " +
+                                                getWeightUnit()}
+                                        </td>
+                                    </tr>
                                 )}
                             </tbody>
                         </table>
@@ -382,86 +372,82 @@ export function ExerciseModal({
                         )}
                     </div>
                 </div>
-                {Object.keys(exercise.activities).length > 0 && (
-                    <table id="workout-details-table">
-                        <colgroup>
-                            <col className="col-180" />
-                            <col />
-                            <col />
-                        </colgroup>
-                        <tbody>
-                            {progression && (
-                                <>
-                                    <tr>
-                                        <td>{translate("progression")}:</td>
-                                        <td>
-                                            <TextField
-                                                size="small"
-                                                error={parsedRange == null}
-                                                value={rangeInput}
-                                                placeholder="8-10-12"
-                                                sx={{ width: 150 }}
-                                                slotProps={{
-                                                    htmlInput: {
-                                                        inputMode: "numeric",
-                                                    },
-                                                }}
-                                                onChange={onRangeChange}
-                                                label={translate("reps_range")}
-                                            />
-                                            <WeightField
-                                                value={weightInput}
-                                                onChange={(weight) => {
-                                                    setWeightInput(weight!);
-                                                }}
-                                                sx={{ ml: 1, width: 100 }}
-                                                allowEmpty={false}
-                                            />
-                                            <Button
-                                                onClick={
-                                                    updateProgressionParameters
-                                                }
-                                                disabled={!parametersChanged}
-                                                variant="contained"
-                                                sx={{ ml: 1, mt: 0.25 }}
-                                            >
-                                                {translate("apply")}
-                                            </Button>
-                                        </td>
-                                    </tr>
-                                </>
-                            )}
-                            <tr>
-                                <td colSpan={2}>
-                                    <TextField
-                                        label={translate("notes")}
-                                        type="text"
-                                        maxRows={1}
-                                        size="small"
-                                        sx={{ width: 430 }}
-                                        value={notes ?? ""}
-                                        slotProps={{
-                                            htmlInput: {
-                                                maxLength: 200,
-                                            },
-                                        }}
-                                        onChange={(e) =>
-                                            setNotes(e.target.value)
-                                        }
-                                    />
-                                    <Button
-                                        variant="contained"
-                                        sx={{ ml: 1, mt: 0.25 }}
-                                        disabled={originalNotes === notes}
-                                        onClick={saveNotes}
-                                    >
-                                        {translate("save")}
-                                    </Button>
-                                </td>
-                            </tr>
-                        </tbody>
-                    </table>
-                )}
+                <table id="workout-details-table">
+                    <colgroup>
+                        <col className="col-180" />
+                        <col />
+                        <col />
+                    </colgroup>
+                    <tbody>
+                        {progression && (
+                            <>
+                                <tr>
+                                    <td>{translate("progression")}:</td>
+                                    <td>
+                                        <TextField
+                                            size="small"
+                                            error={parsedRange == null}
+                                            value={rangeInput}
+                                            placeholder="8-10-12"
+                                            sx={{ width: 150 }}
+                                            slotProps={{
+                                                htmlInput: {
+                                                    inputMode: "numeric",
+                                                },
+                                            }}
+                                            onChange={onRangeChange}
+                                            label={translate("reps_range")}
+                                        />
+                                        <WeightField
+                                            value={weightInput}
+                                            onChange={(weight) => {
+                                                setWeightInput(weight!);
+                                            }}
+                                            sx={{ ml: 1, width: 100 }}
+                                            allowEmpty={false}
+                                        />
+                                        <Button
+                                            onClick={
+                                                updateProgressionParameters
+                                            }
+                                            disabled={!parametersChanged}
+                                            variant="contained"
+                                            sx={{ ml: 1, mt: 0.25 }}
+                                        >
+                                            {translate("apply")}
+                                        </Button>
+                                    </td>
+                                </tr>
+                            </>
+                        )}
+                        <tr>
+                            <td colSpan={2}>
+                                <TextField
+                                    label={translate("notes")}
+                                    type="text"
+                                    maxRows={1}
+                                    size="small"
+                                    sx={{ width: 430 }}
+                                    value={notes ?? ""}
+                                    slotProps={{
+                                        htmlInput: {
+                                            maxLength: 200,
+                                        },
+                                    }}
+                                    onChange={(e) => setNotes(e.target.value)}
+                                />
+                                <Button
+                                    variant="contained"
+                                    sx={{ ml: 1, mt: 0.25 }}
+                                    disabled={originalNotes === notes}
+                                    onClick={saveNotes}
+                                >
+                                    {translate("save")}
+                                </Button>
+                            </td>
+                        </tr>
+                    </tbody>
+                </table>
                 {progression && suggestion && (
                     <>
                         <hr />
