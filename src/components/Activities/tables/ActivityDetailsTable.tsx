@@ -27,6 +27,7 @@ export function ActivityDetailsTable({ activity, onStatsChange }: Props) {
     const [rpe, setRpe] = useState(activity.rpe);
     const [feeling, setFeeling] = useState(activity.feeling);
     const [hideStats, setHideStats] = useState(activity.hide_stats);
+    const [hideReport, setHideReport] = useState(activity.hide_report);
 
     const updateRpe = (value: number) => {
         withLoading(
@@ -47,6 +48,12 @@ export function ActivityDetailsTable({ activity, onStatsChange }: Props) {
             setHideStats(value);
             onStatsChange();
         });
+    };
+
+    const updateHideReport = (value: boolean) => {
+        withLoading(
+            BackendClient.setActivityHideReport(activity.timestamp, value),
+        ).then(() => setHideReport(value));
     };
 
     return (
@@ -185,6 +192,20 @@ export function ActivityDetailsTable({ activity, onStatsChange }: Props) {
                                 checked={hideStats}
                                 onChange={(e) =>
                                     updateHideStats(e.target.checked)
+                                }
+                            />
+                        </Tooltip>
+                    </td>
+                </tr>
+                <tr>
+                    <td>{translate("hide_report")}:</td>
+                    <td>
+                        <Tooltip title={translate("hide_report_tooltip")}>
+                            <Switch
+                                size="small"
+                                checked={hideReport}
+                                onChange={(e) =>
+                                    updateHideReport(e.target.checked)
                                 }
                             />
                         </Tooltip>

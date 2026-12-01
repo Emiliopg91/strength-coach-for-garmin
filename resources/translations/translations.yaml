@@ -820,3 +820,9 @@ hide_stats:
 hide_stats_tooltip:
   en: Kept and viewable, but left out of records, exercise history, muscle sets, workout volume, progressions and 1RM
   es: Se conserva y se puede consultar, pero no cuenta para récords, historial del ejercicio, series por músculo, volumen del entrenamiento, progresiones ni 1RM
+hide_report:
+  en: Hide from report
+  es: Ocultar del informe
+hide_report_tooltip:
+  en: Left out of the progression report, both from its activities and from the sets of its exercises
+  es: No sale en el informe de progresión, ni entre sus actividades ni en las series de sus ejercicios

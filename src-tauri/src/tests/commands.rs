@@ -655,6 +655,44 @@ async fn report_of_an_empty_range_is_empty() {
     assert!(data.body_metrics.is_empty());
 }
 
+#[tokio::test]
+async fn report_lists_the_activities_with_sets_not_hidden_from_it_whatever_their_stats() {
+    let app = test_app().await;
+    let (counted, hidden_stats, hidden_report, no_sets) =
+        (1_700_000_000, 1_700_100_000, 1_700_200_000, 1_700_300_000);
+    insert_activity(&app, counted, 10, 60.0).await;
+    insert_activity(&app, hidden_stats, 8, 70.0).await;
+    insert_activity(&app, hidden_report, 6, 80.0).await;
+    app.pool
+        .run_in_transaction(async move |tx| {
+            common::insert_activity(tx, common::activity(no_sets)).await;
+            Ok(())
+        })
+        .await
+        .unwrap();
+    set_hide_stats(&app, hidden_stats, true).await;
+    activities::set_activity_hide_report(&app.pool, &app.settings, hidden_report, true)
+        .await
+        .unwrap();
+
+    let data = report::get_report_data(&app.pool, &app.settings, counted, no_sets)
+        .await
+        .unwrap();
+
+    let dates: Vec<u32> = data.activities.iter().map(|a| a.timestamp).collect();
+    assert_eq!(dates, vec![counted, hidden_stats]);
+    assert_eq!(data.exercises.len(), 1);
+    let bench = &data.exercises[0];
+    assert_eq!(bench.workouts.len(), 2);
+    let weights: Vec<Option<f32>> = bench
+        .workouts
+        .iter()
+        .flat_map(|w| &bench.activities[w].series)
+        .map(|s| s.weight)
+        .collect();
+    assert_eq!(weights, vec![Some(60.0), Some(70.0)]);
+}
+
 // Activities
 
 #[tokio::test]

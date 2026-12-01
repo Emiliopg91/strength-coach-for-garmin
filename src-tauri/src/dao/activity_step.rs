@@ -115,35 +115,6 @@ impl ActivityStep {
             .await
     }
 
-    /// Steps of each exercise in `keys` in the activities counted for the stats, newest activity
-    /// first and by index within an activity, in a single query. Exercises without steps are left
-    /// out.
-    pub async fn get_by_exercises<'a>(
-        conn: &Connection,
-        keys: impl IntoIterator<Item = &'a (u16, u16)>,
-    ) -> rusqlite_orm::errors::Result<HashMap<(u16, u16), Vec<ActivityStep>>> {
-        let keys = exercise_key_values(keys);
-        if keys.is_empty() {
-            return Ok(HashMap::new());
-        }
-        let mut by_exercise: HashMap<(u16, u16), Vec<ActivityStep>> = HashMap::new();
-        for step in ActivityStepRepository::select()
-            .where_(Where::And(vec![
-                Where::InMultiple(vec![entity::columns::EX_CAT, entity::columns::EX_ID], keys),
-                in_counted_activities(),
-            ]))
-            .order_by(OrderBy::Desc(entity::columns::ACTIVITY))
-            .order_by(OrderBy::Asc(entity::columns::IDX))
-            .fetch_in(conn)
-            .await?
-        {
-            if let Some(key) = step.ex_cat.zip(step.ex_id) {
-                by_exercise.entry(key).or_default().push(step);
-            }
-        }
-        Ok(by_exercise)
-    }
-
     /// Steps of every activity in `dates`, unordered.
     pub async fn get_by_activities(
         conn: &Connection,

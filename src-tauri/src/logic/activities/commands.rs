@@ -116,6 +116,20 @@ pub async fn set_activity_hide_stats(
         .await
 }
 
+/// Sets whether the activity at `timestamp` is left out of the progression report, keeping it
+/// stored, viewable and counted for the stats as before. On failure, shows a persistent error
+/// notification and rejects with the message.
+#[traced_command]
+#[tauri::command]
+pub async fn set_activity_hide_report(
+    pool: State<'_, DatabasePool>,
+    settings: State<'_, SettingsLock>,
+    timestamp: u32,
+    hide: bool,
+) -> Result<(), String> {
+    activities::set_activity_hide_report(&pool, &settings, timestamp, hide).await
+}
+
 /// Stores the feeling (0-4, `null` clears it) of the activity at `timestamp`, leaving the rest of
 /// the activity untouched. On failure, shows a persistent error notification and rejects with the
 /// message.

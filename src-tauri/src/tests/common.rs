@@ -83,6 +83,7 @@ pub fn activity(date: u32) -> Activity {
         distance: None,
         notes: None,
         hide_stats: false,
+        hide_report: false,
     }
 }
 

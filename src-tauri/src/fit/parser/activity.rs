@@ -271,6 +271,7 @@ impl TryFrom<FitParser> for Activity {
             distance,
             notes: None,
             hide_stats: false,
+            hide_report: false,
         })
     }
 }

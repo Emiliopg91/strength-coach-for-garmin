@@ -52,6 +52,8 @@ pub struct Activity {
     pub notes: Option<String>,
     /// Kept and viewable, but left out of the strength stats
     pub hide_stats: bool,
+    /// Kept and viewable, but left out of the progression report
+    pub hide_report: bool,
 
     #[relationship((date, activity_step::entity::columns::ACTIVITY))]
     pub steps: Vec<ActivityStep>,
@@ -485,6 +487,20 @@ impl Activity {
     ) -> rusqlite_orm::errors::Result<usize> {
         ActivityRepository::update()
             .set(entity::columns::HIDE_STATS, hide.into())
+            .where_(Where::Eq(entity::columns::DATE, timestamp.into()))
+            .execute_in(conn)
+            .await
+    }
+
+    /// Sets whether the activity at `timestamp` is left out of the progression report; returns the
+    /// number of rows changed.
+    pub async fn set_hide_report(
+        conn: &Connection,
+        timestamp: u32,
+        hide: bool,
+    ) -> rusqlite_orm::errors::Result<usize> {
+        ActivityRepository::update()
+            .set(entity::columns::HIDE_REPORT, hide.into())
             .where_(Where::Eq(entity::columns::DATE, timestamp.into()))
             .execute_in(conn)
             .await

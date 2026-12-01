@@ -1,4 +1,4 @@
-use std::collections::{BTreeSet, HashMap, HashSet};
+use std::collections::{HashMap, HashSet};
 
 use rusqlite_orm::rusqlite::Connection;
 
@@ -48,53 +48,6 @@ pub(crate) async fn fetch_exercise_details(
         &workouts,
         &body_metrics,
     ))
-}
-
-/// Same as [`fetch_exercise_details`] for every exercise of `keys` (in their order, skipping the
-/// ones not in the catalog), with a fixed number of queries however many there are.
-pub(crate) async fn fetch_exercises_details(
-    conn: &Connection,
-    keys: &BTreeSet<(u16, u16)>,
-    from_to: Option<(u32, u32)>,
-) -> rusqlite_orm::errors::Result<Vec<ExerciseDetails>> {
-    let mut exercises = Exercise::get_by_keys(conn, keys).await?;
-    Exercise::fill_muscles(conn, &mut exercises).await?;
-    let exercises: HashMap<(u16, u16), Exercise> = exercises
-        .into_iter()
-        .map(|e| ((e.category, e.id), e))
-        .collect();
-
-    let mut series = ActivityStep::get_by_exercises(conn, keys).await?;
-
-    // Only exercises with a record list their activities
-    let activity_dates: HashSet<u32> = series
-        .values()
-        .filter(|sets| sets.iter().any(|s| s.pr))
-        .flatten()
-        .map(|s| s.activity)
-        .collect();
-    let (workouts, body_metrics) = if activity_dates.is_empty() {
-        (HashMap::new(), Vec::new())
-    } else {
-        (
-            Activity::get_names_by_dates(conn, &activity_dates, from_to).await?,
-            BodyMetric::get_by_range(conn, None).await?,
-        )
-    };
-
-    Ok(keys
-        .iter()
-        .filter_map(|key| {
-            let exercise = exercises.get(key)?;
-            let sets = series.remove(key).unwrap_or_default();
-            Some(build_exercise_details(
-                exercise,
-                sets,
-                &workouts,
-                &body_metrics,
-            ))
-        })
-        .collect())
 }
 
 /// Details of `exercise` from its `series` (newest activity first), naming each activity after

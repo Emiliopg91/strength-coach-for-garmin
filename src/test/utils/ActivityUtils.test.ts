@@ -43,6 +43,7 @@ const makeDetails = (
     feeling: null,
     rpe: null,
     hide_stats: false,
+    hide_report: false,
     ...overrides,
 });
 

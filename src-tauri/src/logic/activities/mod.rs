@@ -301,6 +301,29 @@ pub async fn set_activity_hide_stats(
     Ok(())
 }
 
+/// Sets whether the activity at `timestamp` is left out of the progression report.
+pub async fn set_activity_hide_report(
+    pool: &DatabasePool,
+    settings: &SettingsLock,
+    timestamp: u32,
+    hide: bool,
+) -> Result<(), String> {
+    info!("Setting hide report {hide} on activity {timestamp}");
+    pool.run_in_connection(async move |conn| {
+        Ok(Activity::set_hide_report(conn, timestamp, hide).await?)
+    })
+    .await
+    .map(|_| ())
+    .map_err(|e| {
+        report_error(
+            e,
+            settings,
+            "error_update_activity",
+            "Error updating activity hide report",
+        )
+    })
+}
+
 /// Stores the feeling (0-4, `None` clears it) of the activity at `timestamp`.
 pub async fn set_activity_feeling(
     pool: &DatabasePool,
