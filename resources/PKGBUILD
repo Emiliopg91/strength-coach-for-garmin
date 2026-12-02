@@ -14,7 +14,7 @@ sha256sums=(
 )
 
 depends=('libnotify' 'sudo' 'webkit2gtk-4.1' 'xdg-utils' 'zlib-ng-compat')
-makedepends=('mold' 'npm' 'pnpm' 'python-toml' 'python-yaml' 'rust>=1:1.95' 'sccache')
+makedepends=('mold' 'npm' 'pnpm' 'python-toml' 'python-yaml' 'rust>=1:1.100' 'sccache')
 
 conflicts=('garmin-tracker-rs' 'strength-tracker-rs')
 replaces=('garmin-tracker-rs' 'strength-tracker-rs')
