@@ -68,7 +68,8 @@ impl UdevManager {
     /// Adds to `command`, a shell, the arguments to run the installation script.
     fn add_install_args(command: &mut Command, auto_run: bool) {
         let mut rules =
-            include_str!("../../../resources/linux/udev/99-strength-coach-for-garmin.rules").to_string();
+            include_str!("../../../resources/linux/udev/99-strength-coach-for-garmin.rules")
+                .to_string();
         if auto_run {
             rules.push('\n');
             rules.push_str(include_str!(
