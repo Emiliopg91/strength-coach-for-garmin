@@ -83,8 +83,8 @@ sudo zypper install --allow-unsigned-rpm ./strength-coach-for-garmin-<version>-1
 Download the `.AppImage` from the [releases page](https://github.com/Emiliopg91/strength-coach-for-garmin/releases) and run:
 
 ```bash
-chmod +x strength-coach-for-garmin_<version>_amd64.AppImage
-./strength-coach-for-garmin_<version>_amd64.AppImage
+chmod +x Strength_Coach_for_Garmin.AppImage
+./Strength_Coach_for_Garmin.AppImage
 ```
 
 Requires `sudo`, `udev`, `notify-send` and `xdg-open`. It can't start when a device is connected, and starting on boot must be enabled again if you move the file.

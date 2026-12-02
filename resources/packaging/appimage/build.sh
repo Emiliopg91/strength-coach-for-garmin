@@ -12,8 +12,8 @@ export APPIMAGE_EXTRACT_AND_RUN=1
 rm -rf "$BUNDLE_DIR"
 pnpm tauri bundle --bundles appimage
 
-# Named as the Debian package, instead of the product name Tauri uses
-BUILT=$(ls "$BUNDLE_DIR"/*.AppImage)
-APPIMAGE="$BUNDLE_DIR/strength-coach-for-garmin_${BUILT##*/Strength Coach for Garmin_}"
-mv "$BUILT" "$APPIMAGE"
+# Without version, so an update replaces the file and keeps what points to it, such as the autostart
+# entry, and without spaces, which GitHub replaces in the names of the release files
+APPIMAGE="$BUNDLE_DIR/Strength_Coach_for_Garmin.AppImage"
+mv "$BUNDLE_DIR"/*.AppImage "$APPIMAGE"
 echo "Built $APPIMAGE"
