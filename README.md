@@ -5,11 +5,9 @@
 > [!NOTE]
 > Strength Coach for Garmin is an independent, unofficial project. It is not affiliated with, endorsed by, sponsored by or supported by Garmin Ltd. or its subsidiaries. Garmin, Garmin Connect and Garmin Express are trademarks of Garmin Ltd. or its subsidiaries, used here only to describe compatibility. Garmin Connect integration relies on unofficial interfaces that may change or stop working at any time.
 
-**Everything Garmin Connect doesn't do for your strength training — on Linux, offline, with your data in a local file.**
+**Strength training for Garmin watches on Linux: offline, with your data in a local file.**
 
-Your Garmin watch records every set you lift, but Garmin Connect does little with it: exercises get misdetected, sets are tedious to fix, and nothing tells you when it's time to add weight. Strength Coach for Garmin is a Linux desktop app that takes over from there. Plug in your watch, and your activities are imported, analyzed and turned into your next workout — which goes straight back to the watch.
-
-No account required, no cloud, no Garmin Express (which doesn't exist on Linux anyway). Just a USB cable and a SQLite database you own — with optional Garmin Connect sync for when the cable isn't at hand.
+Plug in your watch and your activities are imported, analyzed and turned into your next workout, which goes back to the watch. No account needed; Garmin Connect sync is optional.
 
 ## Screenshots
 
@@ -19,97 +17,78 @@ No account required, no cloud, no Garmin Express (which doesn't exist on Linux a
 | ![Workouts and planning calendar](resources/screenshots/screenshot5.png) | ![Exercises with personal records and 1RM](resources/screenshots/screenshot6.png) |
 | ![Exercise detail with progression suggestion](resources/screenshots/screenshot7.png) | ![Body metrics](resources/screenshots/screenshot8.png) |
 
-## The training loop
+## Features
 
-1. **Plan** — Build strength workouts in the app and send them to your watch, by cable or wirelessly through Garmin Connect.
-2. **Train** — Follow the workout on the watch as usual.
-3. **Sync** — Plug the watch in. The app can launch itself on connect and imports new activities automatically.
-4. **Progress** — Strength Coach for Garmin checks each exercise against its rep range and suggests your next target. Apply the suggestion and the affected workouts are updated, queued for your watch and, if you're signed in, synced to Garmin Connect, ready for the next activity.
+### Strength
 
-## Progression, done for you
+- **Double progression**: set a rep range and a weight increment per exercise, and accept or dismiss the suggested next target.
+- **Loads as a percentage of your 1RM**, updated as it changes.
+- **Personal records**, estimated 1RM and full history per exercise.
+- **Body maps** of the muscles worked, with weekly sets per muscle.
+- **Training load** heatmap and workload chart.
+- **Activity editing**: sets, notes, perceived effort and feeling.
+- **Activity comparison** and printable progression report.
 
-- **Double progression per exercise** — Set a rep range such as `8-10-12` and a weight increment. Your weakest set sets the pace: once every set reaches the top of the range, the app suggests adding the increment and starting again from the bottom; otherwise it moves you to the next rep step.
-- **Only when it's earned** — No suggestion while any set is below the range or sets were done at mixed weights. Progression can be turned off per exercise.
-- **Unilateral aware** — Rep ranges count per side for single-arm or single-leg exercises.
-- **One click to apply** — Accepted suggestions update your workouts, which are pushed to the watch on its next USB connection and kept up to date in your Garmin Connect library.
-- **Loads as a percentage of your 1RM** — Instead of a fixed weight, a workout step can load a percentage of the exercise's current estimated 1RM (the best of your last 8 weeks, counting unilateral sets per side), rounded to the exercise's weight increment and previewed live while you edit. Whenever that 1RM or the increment changes, the affected workouts are updated and sent again to the watch and Garmin Connect. These steps grow with your 1RM, so they stay out of progression suggestions.
+### Workouts
 
-## Strength analysis
+- **Editor** with estimated duration and per-exercise notes.
+- **Planning calendar**, sent to the watch and Garmin Connect.
+- **Print** or save as PDF.
 
-- **Activity review and editing** — Fix exercises, sets, reps and weights, add notes, and hide the exercises chart on activities where it adds nothing.
-- **Muscles worked** — Every catalog exercise lists its primary and secondary muscles, and exercises, activities and workouts show them on a front and back body map.
-- **Personal records** — 1RM estimation per exercise, with a desktop notification when you set a new PR.
-- **Exercise history** — Full per-activity set history and a chart of weight, reps and estimated 1RM (absolute and relative to bodyweight) for every exercise.
-- **Exercise notes** — Keep cues and setup notes per exercise; workout steps without their own notes inherit them, both on the watch and in printed workouts.
-- **Activity comparison** — Compare activities and their exercises side by side.
-- **Training load** — Daily load heatmap and workload chart on the home page.
-- **Progression report** — Printable report for any date range, covering activities, exercises, body composition and notes.
+### Cardio and body
 
-## Beyond the gym
+- **Heart rate** zones, speed, laps and GPS map.
+- **Body measurements**, entered by hand or imported from Garmin Connect.
 
-- **Cardio activities** — Heart-rate chart with time-in-zone breakdown, speed and laps.
-- **GPS routes** — Interactive map with a speed-colored track, satellite/street toggle and reverse-geocoded naming.
-- **Body measurements** — Log them manually or import them from Garmin Connect, then compare and chart them over time with 7-day averages.
+### Sync
 
-## Device sync
+- **USB**: imports new activities and uploads pending workouts when the watch is plugged in.
+- **Garmin Connect** (optional): imports activities and weigh-ins, syncs activity edits and workouts, and sends workouts to the watch wirelessly.
+- **Manual import** of `.FIT` files.
 
-- **USB (MTP) sync** — Auto-detects Garmin devices and downloads new activities.
-- **Workout upload queue** — Workouts sent or changed while the watch is disconnected are pushed automatically on its next USB connection. Garmin Connect only gets the updated copy in your library, not a new delivery to the watch.
-- **Workout import** — Import workout steps back from the device.
-- **Print workouts** — Print a workout or save it as PDF to take to the gym.
-- **Manual `.FIT` import** — Import activity files from disk.
-- **Garmin Connect import** — Optional, on-demand download of the last 7 days' activities not yet imported, and of new weigh-ins (including body composition from smart scales) since the last sync. Sign in once from the settings (MFA supported); the session is kept in the system keyring and refreshed automatically.
-- **Garmin Connect workouts** — While signed in, saved workouts and applied progressions are mirrored to your Garmin Connect workout library. Workouts already in Connect are matched by name instead of duplicated.
-- **Wireless send** — Watches linked to your Garmin Connect account show up next to the plugged-in ones; send a workout to one and it lands on the watch on its next sync, no cable needed. Only watches that support strength workouts are listed. Re-enabling a workout sends it the same way to the linked watches still waiting for it.
+### Desktop
 
-## Your data, your machine
-
-- **Local SQLite database** — Versioned migrations, applied automatically.
-- **Credentials stay in your keyring** — Garmin Connect session tokens live in the system keyring (Secret Service), not in the database, and your password is never saved.
-
-## Desktop integration
-
-- **Launch on boot or on device connect.**
-- **Native notifications** — Localized alerts for imports, PRs and updates.
-- **English and Spanish**, metric or imperial units, all applied live.
-- **Update check** — Notifies you when a new release is available.
+- Starts on boot or when a device is connected.
+- Notifications for imports, records and new releases.
+- English and Spanish, metric and imperial units.
+- Data in a local SQLite database; Garmin Connect session in the system keyring.
 
 ## Installation
 
-### Arch Linux (via `AUR helper`/`PKGBUILD`)
+Garmin Connect sign-in needs a Secret Service provider, such as GNOME Keyring or KWallet.
 
-Install the AUR `strength-coach-for-garmin` package to get latest stable version of the application and every external dependency.
+### Arch Linux
 
-### Debian / Ubuntu (`.deb`)
+Install `strength-coach-for-garmin` from the AUR.
 
-Download the `.deb` of the latest version from the [releases page](https://github.com/Emiliopg91/strength-coach-for-garmin/releases) and install it with its dependencies:
+### Debian 12+ / Ubuntu 24.04+
+
+Download the `.deb` from the [releases page](https://github.com/Emiliopg91/strength-coach-for-garmin/releases) and run:
 
 ```bash
 sudo apt install ./strength-coach-for-garmin_<version>_amd64.deb
 ```
 
-It is built on Debian 12 (bookworm), so it runs on Debian 12 or newer and on Ubuntu 24.04 or newer. Garmin Connect sign-in needs a Secret Service provider, such as GNOME Keyring or KWallet, to store its tokens.
+### Other distributions
 
-### Other distributions (`.AppImage`)
-
-Download the `.AppImage` of the latest version from the [releases page](https://github.com/Emiliopg91/strength-coach-for-garmin/releases), make it executable and run it:
+Download the `.AppImage` from the [releases page](https://github.com/Emiliopg91/strength-coach-for-garmin/releases) and run:
 
 ```bash
 chmod +x strength-coach-for-garmin_<version>_amd64.AppImage
 ./strength-coach-for-garmin_<version>_amd64.AppImage
 ```
 
-It needs `sudo`, `udev`, `notify-send` and `xdg-open` on the system, plus a Secret Service provider for the Garmin Connect sign-in. Starting the app when a device is connected is not available in this format. If you enable starting on boot, enable it again after moving or renaming the file.
+Requires `sudo`, `udev`, `notify-send` and `xdg-open`. It can't start when a device is connected, and starting on boot must be enabled again if you move the file.
 
 ### From source
 
-Requirements: [Rust](https://www.rust-lang.org/tools/install), [pnpm](https://pnpm.io/), and the [Tauri prerequisites](https://tauri.app/start/prerequisites/) for your platform.
+Requires [Rust](https://www.rust-lang.org/tools/install), [pnpm](https://pnpm.io/) and the [Tauri prerequisites](https://tauri.app/start/prerequisites/).
 
 ```bash
 git clone https://github.com/Emiliopg91/strength-coach-for-garmin.git
 cd strength-coach-for-garmin
 pnpm install
-make build       # or: pnpm tauri build
+pnpm tauri build
 ```
 
 ## Development
@@ -123,7 +102,7 @@ make test         # frontend and backend tests
 make lint         # eslint, tsc and clippy
 ```
 
-Development builds use [`mold`](https://github.com/rui314/mold) as the linker and [`sccache`](https://github.com/mozilla/sccache) for compilation caching to speed up iteration; install both for the best experience (or adjust the `Makefile` if you don't have them).
+The `Makefile` uses [`mold`](https://github.com/rui314/mold) and [`sccache`](https://github.com/mozilla/sccache).
 
 ## Acknowledgements
 
