@@ -2,6 +2,7 @@ import { I18nSettingsContext } from "@/context/I18nSettingsContext";
 import { MuscleSets } from "@/utils/backend/models";
 import { CSSProperties, MouseEvent, useContext, useRef, useState } from "react";
 import { MuscleModel } from "../../Exercises/charts/MuscleModel";
+import { heatColor } from "./Heatmap";
 import "@/styles/Home/Home.css";
 
 // Fits both models in the 180px tall chart row
@@ -9,6 +10,8 @@ const SCALE = 0.44;
 // Each set counts fully for its primary muscles and half for its secondary ones
 const PRIMARY_WEIGHT = 1;
 const SECONDARY_WEIGHT = 0.5;
+// Weighted sets per week from which the heatmap scale saturates
+const SATURATION_SETS = 16;
 // Gap between the pointer and the tooltip
 const TOOLTIP_OFFSET = 12;
 
@@ -21,24 +24,34 @@ interface HoverState {
 interface MuscleMapProps {
     /// Sets by muscle name, only of the muscles worked
     data: Record<string, MuscleSets>;
-    /// Days `data` covers, to turn its counts into sets per week
-    days: number;
 }
 
-/// Front and back body maps of the muscles worked in a period: red the ones worked as primary
-/// muscle, yellow the ones only worked as secondary. Hovering a muscle shows its sets per week.
-export function MuscleMap({ data, days }: MuscleMapProps) {
+/// Front and back body maps of the muscles worked in a period, painted by the weighted sets per week
+/// they had over the weeks they were worked, with the color scale of the heatmap saturating at 16,
+/// and the legend of the scale. Hovering a muscle
+/// shows its sets per week.
+export function MuscleMap({ data }: MuscleMapProps) {
     const { translate, formatNumber } = useContext(I18nSettingsContext);
     const containerRef = useRef<HTMLDivElement>(null);
     const [hover, setHover] = useState<HoverState | undefined>(undefined);
 
-    const worked = Object.entries(data);
-    const primary = worked
-        .filter(([, sets]) => sets.primary > 0)
-        .map(([muscle]) => muscle);
-    const secondary = worked
-        .filter(([, sets]) => sets.primary == 0 && sets.secondary > 0)
-        .map(([muscle]) => muscle);
+    // Weighted sets per week it was worked: worked muscles always have some sets and weeks
+    const perWeek = (muscle: string) => {
+        const sets = data[muscle];
+        return (
+            (sets.primary * PRIMARY_WEIGHT +
+                sets.secondary * SECONDARY_WEIGHT) /
+            sets.weeks
+        );
+    };
+
+    // One level per muscle, fewest sets first, so a region showing several muscles takes the
+    // color of the one with the most
+    const muscles = Object.keys(data).sort((a, b) => perWeek(a) - perWeek(b));
+    const levels = muscles.map((muscle) => [muscle]);
+    const colors = muscles.map((muscle) =>
+        heatColor(perWeek(muscle) / SATURATION_SETS),
+    );
 
     const onHover = (
         regionMuscles: string[] | undefined,
@@ -66,26 +79,31 @@ export function MuscleMap({ data, days }: MuscleMapProps) {
         });
     };
 
-    const perWeek = (sets: number) => formatNumber((sets * 7) / days, 1);
-
-    // Weighted sets per week: worked muscles always have some
-    const describe = (muscle: string) => {
-        const sets = data[muscle];
-        const weighted =
-            sets.primary * PRIMARY_WEIGHT + sets.secondary * SECONDARY_WEIGHT;
-        return `${translate("muscle_" + muscle)}: ${translate("sets_per_week", [
-            perWeek(weighted),
+    const describe = (muscle: string) =>
+        `${translate("muscle_" + muscle)}: ${translate("sets_per_week", [
+            formatNumber(perWeek(muscle), 1),
         ])}`;
-    };
 
     return (
         <div className="chart-container muscle-map" ref={containerRef}>
             <MuscleModel
-                primary={primary}
-                secondary={secondary}
+                levels={levels}
+                colors={colors}
                 scale={SCALE}
                 onHover={onHover}
             />
+            <div className="muscle-map-legend">
+                <span
+                    style={{
+                        background: `linear-gradient(${heatColor(1)}, ${heatColor(0)})`,
+                    }}
+                />
+                <div>
+                    <span>{SATURATION_SETS}+</span>
+                    <span>{SATURATION_SETS / 2}</span>
+                    <span>0</span>
+                </div>
+            </div>
             {hover && (
                 <div
                     className="heatmap-tooltip muscle-map-tooltip"

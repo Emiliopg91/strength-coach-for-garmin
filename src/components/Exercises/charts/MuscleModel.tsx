@@ -1,9 +1,18 @@
 import { JSX, MouseEvent } from "react";
 import Body, { ExtendedBodyPart, Slug } from "@mjcdev/react-body-highlighter";
 
-type Props = {
-    primary: string[];
-    secondary: string[];
+/// Painted red the primary muscles and yellow the secondary ones, or the muscles of each of
+/// `levels` with the color of the same index of `colors`
+type Muscles =
+    | { primary: string[]; secondary: string[]; levels?: never; colors?: never }
+    | {
+          levels: string[][];
+          colors: string[];
+          primary?: never;
+          secondary?: never;
+      };
+
+type Props = Muscles & {
     /// Each model is 200 * scale px wide and 400 * scale px tall
     scale?: number;
     /// Muscles of the region under the pointer, undefined when it leaves them. Makes the model
@@ -12,19 +21,23 @@ type Props = {
 };
 
 export function MuscleModel({
-    primary: primary_input,
-    secondary: secondary_input,
+    primary,
+    secondary,
+    levels,
+    colors = COLORS,
     scale = SCALE,
     onHover,
 }: Props): JSX.Element {
+    // Muscles of each intensity, lowest first
+    const byIntensity = levels ?? [secondary, primary];
+    // A region showing muscles of several intensities takes the highest one, so a muscle both
+    // primary and secondary shows as primary
     const intensities = new Map<Slug, number>();
-    for (const slug of exercisesToSlugs(secondary_input)) {
-        intensities.set(slug, SECONDARY_INTENSITY);
-    }
-    // Set last so a muscle both primary and secondary shows as primary
-    for (const slug of exercisesToSlugs(primary_input)) {
-        intensities.set(slug, PRIMARY_INTENSITY);
-    }
+    byIntensity.forEach((muscles, i) => {
+        for (const slug of exercisesToSlugs(muscles)) {
+            intensities.set(slug, i + 1);
+        }
+    });
     const data: ExtendedBodyPart[] = [...intensities].map(
         ([slug, intensity]) => ({ slug, intensity }),
     );
@@ -58,7 +71,7 @@ export function MuscleModel({
                 >
                     <Body
                         data={data}
-                        colors={COLORS}
+                        colors={colors}
                         scale={scale}
                         side={side}
                     />
@@ -72,10 +85,8 @@ export function MuscleModel({
 const SCALE = 0.575;
 // Empty side margin of the model at scale 1: at the default scale, each model is left 100px wide
 const SIDE_MARGIN = 12;
-// Indexed by intensity - 1
+// Secondary and primary muscles
 const COLORS = ["yellow", "red"];
-const SECONDARY_INTENSITY = 1;
-const PRIMARY_INTENSITY = 2;
 
 // The model has no abductors region: the glutes are the closest hip abductors it shows
 const MUSCLE_IDENTIFIERS: Record<string, Slug[]> = {

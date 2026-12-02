@@ -176,7 +176,14 @@ async fn muscle_sets_count_primary_and_secondary_sets_since_the_given_date() {
         [("chest", 2, 1), ("shoulders", 0, 3), ("triceps", 1, 2)]
             .into_iter()
             .map(|(muscle, primary, secondary)| {
-                (muscle.to_string(), MuscleSets { primary, secondary })
+                (
+                    muscle.to_string(),
+                    MuscleSets {
+                        primary,
+                        secondary,
+                        weeks: 1,
+                    },
+                )
             })
             .collect();
     assert_eq!(sets, expected);
@@ -210,7 +217,38 @@ async fn muscle_sets_leave_out_activities_hidden_from_the_stats() {
         sets["chest"],
         MuscleSets {
             primary: 1,
-            secondary: 0
+            secondary: 0,
+            weeks: 1,
         }
     );
+}
+
+#[tokio::test]
+async fn muscle_sets_count_the_weeks_since_the_given_date_in_which_each_muscle_was_worked() {
+    const DAY: u32 = 24 * 60 * 60;
+    let db = common::test_db().await;
+
+    db.run_in_transaction(async move |tx| {
+        // Bench press twice in the first week and once in the third; close-grip bench press only
+        // in the third
+        for (date, exercise) in [
+            (DAY, (0, 1)),
+            (5 * DAY, (0, 1)),
+            (15 * DAY, (0, 1)),
+            (16 * DAY, (0, 4)),
+        ] {
+            let mut activity = common::activity(date);
+            activity.steps = vec![common::set(date, 0, exercise, 5, 60.0)];
+            common::insert_activity(tx, activity).await;
+        }
+        Ok(())
+    })
+    .await
+    .unwrap();
+
+    let sets = muscle_sets(&db, 0).await.unwrap();
+    assert_eq!(sets["chest"].weeks, 2);
+    assert_eq!(sets["chest"].primary, 3);
+    assert_eq!(sets["triceps"].weeks, 2);
+    assert_eq!(sets["triceps"].primary, 1);
 }

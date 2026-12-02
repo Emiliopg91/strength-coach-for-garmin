@@ -207,11 +207,13 @@ pub struct ActivityUpdate {
     pub notes: Option<String>,
 }
 
-/// Exercise sets that worked a muscle over a period, by the role the muscle had in each exercise.
+/// Exercise sets that worked a muscle over a period, by the role the muscle had in each exercise,
+/// and the weeks of the period in which it was worked.
 #[derive(Serialize, Debug, PartialEq, Default)]
 pub struct MuscleSets {
     pub primary: u32,
     pub secondary: u32,
+    pub weeks: u32,
 }
 
 #[derive(Serialize, Clone)]

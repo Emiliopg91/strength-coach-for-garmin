@@ -258,15 +258,19 @@ impl ActivityStep {
         Ok(pr_counts)
     }
 
-    /// Number of exercise sets of every exercise performed in activities from `since` on, among
-    /// those counted for the stats.
+    /// Number of exercise sets of every exercise performed in each activity from `since` on, among
+    /// those counted for the stats, by exercise and then by activity.
     pub async fn get_exercise_set_counts_since(
         conn: &Connection,
         since: u32,
-    ) -> rusqlite_orm::errors::Result<HashMap<(u16, u16), u32>> {
-        let mut counts: HashMap<(u16, u16), u32> = HashMap::new();
+    ) -> rusqlite_orm::errors::Result<HashMap<(u16, u16), HashMap<u32, u32>>> {
+        let mut counts: HashMap<(u16, u16), HashMap<u32, u32>> = HashMap::new();
         for set in ActivityStepRepository::select()
-            .columns(&[entity::columns::EX_CAT, entity::columns::EX_ID])
+            .columns(&[
+                entity::columns::EX_CAT,
+                entity::columns::EX_ID,
+                entity::columns::ACTIVITY,
+            ])
             .where_(Where::And(vec![
                 Where::Eq(entity::columns::KIND, StepType::Exercise.into()),
                 Where::Gte(entity::columns::ACTIVITY, since.into()),
@@ -282,6 +286,8 @@ impl ActivityStep {
                     set.get_u16(entity::columns::EX_CAT.as_ref()),
                     set.get_u16(entity::columns::EX_ID.as_ref()),
                 ))
+                .or_default()
+                .entry(set.get_u32(entity::columns::ACTIVITY.as_ref()))
                 .or_default() += 1;
         }
         Ok(counts)

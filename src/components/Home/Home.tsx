@@ -49,8 +49,8 @@ const PERIODS = ["today", "thisWeek", "previousWeek"] as const;
 type Period = (typeof PERIODS)[number];
 type HomeStats = Record<Period, PeriodStats>;
 
-// Days the muscle map covers
-const MONTH_DAYS = 30;
+// Days the muscle map covers: the last 4 weeks, today included
+const MUSCLE_MAP_DAYS = 28;
 
 const emptyPeriod = (): PeriodStats => ({
     activities: 0,
@@ -162,7 +162,7 @@ export function Home() {
                 );
                 withLoading(
                     BackendClient.getMuscleSets(
-                        today - (MONTH_DAYS - 1) * 24 * 60 * 60,
+                        today - (MUSCLE_MAP_DAYS - 1) * 24 * 60 * 60,
                     ),
                 ).then(setMuscleSets);
 
@@ -382,10 +382,7 @@ export function Home() {
                                         </tr>
                                     </tbody>
                                 </table>
-                                <MuscleMap
-                                    data={muscleSets}
-                                    days={MONTH_DAYS}
-                                />
+                                <MuscleMap data={muscleSets} />
                             </div>
                         </fieldset>
                     </div>

@@ -115,6 +115,27 @@
   }
 }
 
+/* Color scale of the sets per week, highest on top: a gradient bar with its labels beside it */
+.muscle-map-legend {
+  display: flex;
+  gap: 4px;
+  height: 110px;
+  margin-left: 6px;
+  font-size: 0.7rem;
+  white-space: nowrap;
+
+  > span {
+    width: 8px;
+    border-radius: 2px;
+  }
+
+  > div {
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+  }
+}
+
 .muscle-map-tooltip {
   position: absolute;
   z-index: 1;

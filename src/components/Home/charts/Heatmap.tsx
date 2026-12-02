@@ -77,12 +77,18 @@ const hexToRgb = (hex: string): [number, number, number] => [
     parseInt(hex.slice(5, 7), 16),
 ];
 
+/// Color of the heatmap scale for `fraction` (0 to 1) of its maximum: the more, the more opaque
+export const heatColor = (fraction: number): string => {
+    const [r, g, b] = hexToRgb(HEATMAP_MAX_COLOR);
+    return `rgba(${r}, ${g}, ${b}, ${0.1 + 0.9 * Math.min(1, fraction)})`;
+};
+
 const getHeatColor = (load: number): string => {
-    const [r, g, b] =
-        load == 0 ? hexToRgb(HEATMAP_ZERO_COLOR) : hexToRgb(HEATMAP_MAX_COLOR);
-    const alpha =
-        load == 0 ? 0.1 : 0.1 + 0.9 * Math.min(1, load / HEATMAP_SCALE_MAX);
-    return `rgba(${r}, ${g}, ${b}, ${alpha})`;
+    if (load == 0) {
+        const [r, g, b] = hexToRgb(HEATMAP_ZERO_COLOR);
+        return `rgba(${r}, ${g}, ${b}, 0.1)`;
+    }
+    return heatColor(load / HEATMAP_SCALE_MAX);
 };
 
 interface HeatmapProps {

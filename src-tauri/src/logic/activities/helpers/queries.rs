@@ -201,12 +201,15 @@ pub(crate) async fn heatmap_data(database: &DatabasePool) -> Result<Vec<Vec<(f32
         .map_err(|e| e.to_string())
 }
 
-/// Exercise sets performed from `since` on, added up by the muscles they worked. A muscle both
-/// primary and secondary in an exercise counts as primary. Sorted by muscle name.
+/// Exercise sets performed from `since` on, added up by the muscles they worked, with the number of
+/// 7-day periods counted from `since` in which each muscle was worked. A muscle both primary and
+/// secondary in an exercise counts as primary. Sorted by muscle name.
 pub(crate) async fn muscle_sets(
     database: &DatabasePool,
     since: u32,
 ) -> Result<BTreeMap<String, MuscleSets>, String> {
+    const WEEK: u32 = 7 * 24 * 60 * 60;
+
     database
         .run_in_connection(async move |conn| {
             let counts = ActivityStep::get_exercise_set_counts_since(conn, since).await?;
@@ -214,8 +217,14 @@ pub(crate) async fn muscle_sets(
             Exercise::fill_muscles(conn, &mut exercises).await?;
 
             let mut by_muscle: BTreeMap<String, MuscleSets> = BTreeMap::new();
+            let mut muscle_weeks: HashMap<String, HashSet<u32>> = HashMap::new();
             for exercise in &exercises {
-                let sets = counts[&(exercise.category, exercise.id)];
+                let by_activity = &counts[&(exercise.category, exercise.id)];
+                let sets: u32 = by_activity.values().sum();
+                let weeks: HashSet<u32> = by_activity
+                    .keys()
+                    .map(|activity| (activity - since) / WEEK)
+                    .collect();
                 let primary: HashSet<&str> = exercise
                     .muscles
                     .iter()
@@ -233,7 +242,14 @@ pub(crate) async fn muscle_sets(
                     } else {
                         entry.secondary += sets;
                     }
+                    muscle_weeks
+                        .entry(muscle.muscle.clone())
+                        .or_default()
+                        .extend(&weeks);
                 }
+            }
+            for (muscle, sets) in &mut by_muscle {
+                sets.weeks = muscle_weeks[muscle].len() as u32;
             }
 
             Ok(by_muscle)
