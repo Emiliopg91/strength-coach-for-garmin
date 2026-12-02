@@ -4,7 +4,7 @@
 # in tauri.conf.json. Meant to run on the oldest system to support (see the release workflow).
 set -euo pipefail
 
-cd "$(dirname "$0")/../.."
+cd "$(dirname "$0")/../../.."
 CONF=src-tauri/tauri.conf.json
 BIN=src-tauri/target/release/strength-coach-for-garmin
 

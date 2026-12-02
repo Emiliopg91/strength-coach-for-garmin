@@ -62,17 +62,17 @@
     "linux": {
       "appimage": {
         "files": {
-          "/usr/share/metainfo/com.emiliopg91.strength-coach-for-garmin.appdata.xml": "../resources/com.emiliopg91.strength-coach-for-garmin.appdata.xml"
+          "/usr/share/metainfo/com.emiliopg91.strength-coach-for-garmin.appdata.xml": "../resources/linux/com.emiliopg91.strength-coach-for-garmin.appdata.xml"
         }
       },
       "deb": {
         "section": "utils",
         "depends": ["libnotify-bin", "sudo", "systemd", "udev", "xdg-utils"],
         "files": {
-          "/usr/share/metainfo/com.emiliopg91.strength-coach-for-garmin.appdata.xml": "../resources/com.emiliopg91.strength-coach-for-garmin.appdata.xml",
-          "/usr/share/strength-coach-for-garmin/strength-coach-for-garmin-launcher.sh": "../resources/strength-coach-for-garmin-launcher.sh"
+          "/usr/share/metainfo/com.emiliopg91.strength-coach-for-garmin.appdata.xml": "../resources/linux/com.emiliopg91.strength-coach-for-garmin.appdata.xml",
+          "/usr/share/strength-coach-for-garmin/strength-coach-for-garmin-launcher.sh": "../resources/linux/strength-coach-for-garmin-launcher.sh"
         },
-        "postRemoveScript": "../resources/deb/postrm"
+        "postRemoveScript": "../resources/packaging/deb/postrm"
       }
     }
   }

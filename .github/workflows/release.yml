@@ -155,11 +155,11 @@ jobs:
 
       - name: Setup toolchain
         run: |
-          resources/scripts/setup_deb_toolchain.sh
+          resources/packaging/setup_toolchain.sh
           echo "$HOME/.cargo/bin" >> "$GITHUB_PATH"
 
       - name: Build Debian package
-        run: resources/scripts/build_deb.sh
+        run: resources/packaging/deb/build.sh
 
       - name: Upload Debian package to GitHub release
         uses: softprops/action-gh-release@v2
@@ -170,7 +170,7 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Build AppImage
-        run: resources/scripts/build_appimage.sh
+        run: resources/packaging/appimage/build.sh
 
       - name: Upload AppImage to GitHub release
         uses: softprops/action-gh-release@v2

@@ -1,9 +1,9 @@
 #!/bin/bash
 # Bundles the release binary as an AppImage, with the libraries of the system it is built on. Meant to
-# run after build_deb.sh, whose binary it reuses, on the oldest system to support.
+# run after deb/build.sh, whose binary it reuses, on the oldest system to support.
 set -euo pipefail
 
-cd "$(dirname "$0")/../.."
+cd "$(dirname "$0")/../../.."
 BUNDLE_DIR=src-tauri/target/release/bundle/appimage
 
 # The bundling tools are AppImages themselves, and containers have no FUSE to mount them

@@ -22,8 +22,9 @@ PNPM_LOCK_FILE = PROJ_DIR / "pnpm-lock.yaml"
 
 # --- Resources ---
 RESOURCES_DIR = PROJ_DIR / "resources"
-PKGBUILD_PATH = RESOURCES_DIR / "PKGBUILD"
-INSTALL_PATH = RESOURCES_DIR / "strength-coach-for-garmin.sh"
+ARCH_DIR = RESOURCES_DIR / "packaging" / "arch"
+PKGBUILD_PATH = ARCH_DIR / "PKGBUILD"
+INSTALL_PATH = ARCH_DIR / "strength-coach-for-garmin.install"
 
 SCRIPTS_DIR = RESOURCES_DIR / "scripts"
 SET_VERSION_SCRIPT = SCRIPTS_DIR / "set_version.py"

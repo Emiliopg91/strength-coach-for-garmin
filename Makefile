@@ -20,7 +20,7 @@ release:
 	@python resources/scripts/release.py 
 
 setup-toolchain:
-	@paru -S $(shell bash -c 'source resources/PKGBUILD && printf "%s " "$${makedepends[@]}" "$${depends[@]}"')
+	@paru -S $(shell bash -c 'source resources/packaging/arch/PKGBUILD && printf "%s " "$${makedepends[@]}" "$${depends[@]}"')
 
 update:
 	@python resources/scripts/update-dependencies.py
