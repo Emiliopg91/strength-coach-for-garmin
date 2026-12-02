@@ -89,6 +89,8 @@ chmod +x Strength_Coach_for_Garmin.AppImage
 
 Requires `sudo`, `udev`, `notify-send` and `xdg-open`. It can't start when a device is connected, and starting on boot must be enabled again if you move the file.
 
+Tools such as [AppImageUpdate](https://github.com/AppImageCommunity/AppImageUpdate) or [Gear Lever](https://github.com/mijorus/gearlever) can update it, downloading only what changed.
+
 ### From source
 
 Requires [Rust](https://www.rust-lang.org/tools/install), [pnpm](https://pnpm.io/) and the [Tauri prerequisites](https://tauri.app/start/prerequisites/).

@@ -13,7 +13,7 @@ apt-get install -y --no-install-recommends \
     libxdo-dev
 # Only for the AppImage: the tools its bundler runs
 apt-get install -y --no-install-recommends \
-    desktop-file-utils libgdk-pixbuf2.0-bin libglib2.0-bin patchelf wget
+    desktop-file-utils libgdk-pixbuf2.0-bin libglib2.0-bin patchelf wget zsync
 
 curl -fsSL https://sh.rustup.rs | sh -s -- -y --profile minimal --default-toolchain stable
 
