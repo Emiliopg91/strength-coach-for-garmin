@@ -137,8 +137,7 @@ jobs:
     if: needs.release.outputs.released == 'true'
     runs-on: ubuntu-latest
     # Oldest system supported, also the one AppImageHub tests on: the shared library versions the
-    # Debian package depends on, and those the AppImage expects, are those of the system they are
-    # built on
+    # packages depend on, and those the AppImage expects, are those of the system they are built on
     container: ubuntu:22.04
 
     permissions:
@@ -166,6 +165,17 @@ jobs:
         with:
           tag_name: ${{ needs.release.outputs.version }}
           files: src-tauri/target/release/bundle/deb/*.deb
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Build RPM package
+        run: resources/packaging/rpm/build.sh
+
+      - name: Upload RPM package to GitHub release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ needs.release.outputs.version }}
+          files: src-tauri/target/release/bundle/rpm/*.rpm
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 

@@ -31,7 +31,7 @@ fit together and the conventions the code follows.
 | `resources/ddl/NNN_*.sql` | Versioned schema migrations, applied at startup |
 | `resources/translations/` | `translations.yaml` (UI strings, `en`/`es`) and `catalog/*.yaml` (exercises, muscles, sports) |
 | `resources/linux/` | Files for the user's system: udev rules, launcher run by them and AppStream metadata |
-| `resources/packaging/` | One folder per package format (`arch`, `deb`, `appimage`) and the toolchain setup the release workflow runs |
+| `resources/packaging/` | One folder per package format (`arch`, `deb`, `rpm`, `appimage`) and the toolchain setup the release workflow runs |
 | `resources/scripts/` | Python scripts behind `make release`, `publish` and `update` |
 | `resources/versions/` | Dependency versions of the current and previous release, for the changelog |
 

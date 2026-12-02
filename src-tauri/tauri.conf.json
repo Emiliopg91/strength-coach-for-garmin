@@ -73,6 +73,22 @@
           "/usr/share/strength-coach-for-garmin/strength-coach-for-garmin-launcher.sh": "../resources/linux/strength-coach-for-garmin-launcher.sh"
         },
         "postRemoveScript": "../resources/packaging/deb/postrm"
+      },
+      "rpm": {
+        "depends": [
+          "/usr/bin/loginctl",
+          "/usr/bin/notify-send",
+          "/usr/bin/sudo",
+          "/usr/bin/udevadm",
+          "/usr/bin/xdg-open",
+          "gawk",
+          "util-linux"
+        ],
+        "files": {
+          "/usr/share/metainfo/com.emiliopg91.strength-coach-for-garmin.appdata.xml": "../resources/linux/com.emiliopg91.strength-coach-for-garmin.appdata.xml",
+          "/usr/share/strength-coach-for-garmin/strength-coach-for-garmin-launcher.sh": "../resources/linux/strength-coach-for-garmin-launcher.sh"
+        },
+        "postRemoveScript": "../resources/packaging/rpm/postun"
       }
     }
   }

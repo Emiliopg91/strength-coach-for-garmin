@@ -69,6 +69,15 @@ Download the `.deb` from the [releases page](https://github.com/Emiliopg91/stren
 sudo apt install ./strength-coach-for-garmin_<version>_amd64.deb
 ```
 
+### Fedora / openSUSE
+
+Download the `.rpm` from the [releases page](https://github.com/Emiliopg91/strength-coach-for-garmin/releases) and run:
+
+```bash
+sudo dnf install ./strength-coach-for-garmin-<version>-1.x86_64.rpm                           # Fedora
+sudo zypper install --allow-unsigned-rpm ./strength-coach-for-garmin-<version>-1.x86_64.rpm   # openSUSE
+```
+
 ### Other distributions
 
 Download the `.AppImage` from the [releases page](https://github.com/Emiliopg91/strength-coach-for-garmin/releases) and run:

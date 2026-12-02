@@ -1,6 +1,6 @@
 #!/bin/bash
-# Installs what deb/build.sh and appimage/build.sh need on a bare Debian or Ubuntu system (run as root): the Tauri build
-# dependencies, Rust through rustup, Node.js and pnpm.
+# Installs what the build.sh of deb, rpm and appimage need on a bare Debian or Ubuntu system (run as
+# root): the Tauri build dependencies, Rust through rustup, Node.js and pnpm.
 set -euo pipefail
 
 NODE_MAJOR=26
