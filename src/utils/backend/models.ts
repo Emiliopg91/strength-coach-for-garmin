@@ -82,6 +82,7 @@ export interface ActivityUpdate {
 export enum AppEnvironment {
 	Debug = "Debug",
 	Release = "Release",
+	AppImage = "AppImage",
 }
 
 // From src-tauri/src/dto/body_metrics.rs:12
@@ -238,7 +239,7 @@ export interface ReportData {
   exercises: ExerciseDetails[];
 }
 
-// From src-tauri/src/dto/app.rs:16
+// From src-tauri/src/dto/app.rs:18
 export interface Settings {
   distance_unit: DistanceUnit;
   language: Languages;

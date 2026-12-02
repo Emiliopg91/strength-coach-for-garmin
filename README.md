@@ -90,6 +90,17 @@ sudo apt install ./strength-coach-for-garmin_<version>_amd64.deb
 
 It is built on Debian 12 (bookworm), so it runs on Debian 12 or newer and on Ubuntu 24.04 or newer. Garmin Connect sign-in needs a Secret Service provider, such as GNOME Keyring or KWallet, to store its tokens.
 
+### Other distributions (`.AppImage`)
+
+Download the `.AppImage` of the latest version from the [releases page](https://github.com/Emiliopg91/strength-coach-for-garmin/releases), make it executable and run it:
+
+```bash
+chmod +x strength-coach-for-garmin_<version>_amd64.AppImage
+./strength-coach-for-garmin_<version>_amd64.AppImage
+```
+
+It needs `sudo`, `udev`, `notify-send` and `xdg-open` on the system, plus a Secret Service provider for the Garmin Connect sign-in. Starting the app when a device is connected is not available in this format. If you enable starting on boot, enable it again after moving or renaming the file.
+
 ### From source
 
 Requirements: [Rust](https://www.rust-lang.org/tools/install), [pnpm](https://pnpm.io/), and the [Tauri prerequisites](https://tauri.app/start/prerequisites/) for your platform.

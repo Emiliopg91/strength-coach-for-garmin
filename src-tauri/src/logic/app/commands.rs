@@ -65,7 +65,7 @@ pub async fn notify_frontend_ready(
     Ok(())
 }
 
-/// Whether this is a debug or a release build.
+/// Whether this is a debug build, a release one or a release one running from an AppImage.
 #[traced_command]
 #[tauri::command]
 pub async fn get_environment() -> AppEnvironment {

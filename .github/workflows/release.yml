@@ -132,12 +132,12 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
-  deb:
+  packages:
     needs: release
     if: needs.release.outputs.released == 'true'
     runs-on: ubuntu-latest
-    # Oldest Debian release supported: the shared library versions the package depends on are
-    # those of the system it is built on
+    # Oldest Debian release supported: the shared library versions the Debian package depends on, and
+    # the glibc the AppImage needs, are those of the system they are built on
     container: debian:bookworm
 
     permissions:
@@ -160,10 +160,21 @@ jobs:
       - name: Build Debian package
         run: resources/scripts/build_deb.sh
 
-      - name: Upload package to GitHub release
+      - name: Upload Debian package to GitHub release
         uses: softprops/action-gh-release@v2
         with:
           tag_name: ${{ needs.release.outputs.version }}
           files: src-tauri/target/release/bundle/deb/*.deb
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Build AppImage
+        run: resources/scripts/build_appimage.sh
+
+      - name: Upload AppImage to GitHub release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ needs.release.outputs.version }}
+          files: src-tauri/target/release/bundle/appimage/*.AppImage
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

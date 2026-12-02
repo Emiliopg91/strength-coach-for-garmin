@@ -82,7 +82,6 @@ use crate::{
             workout_print_ready,
         },
     },
-    udev::UdevManager,
     utils::{constants, single_instance::SingleInstance},
 };
 
@@ -91,10 +90,6 @@ use crate::logic::exercises::helpers::records::update_all_prs;
 
 pub fn check_running() -> bool {
     SingleInstance::is_app_running().0
-}
-
-pub fn force_write_mtp_rules(auto_run: bool) -> udev::errors::Result<()> {
-    UdevManager::write_rules_file(auto_run)
 }
 
 /// Shared handles to the app state, cloned into the background tasks the logic spawns.

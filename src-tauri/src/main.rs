@@ -3,7 +3,7 @@
 
 use std::process::exit;
 
-use strength_coach_for_garmin_lib::{check_running, force_write_mtp_rules};
+use strength_coach_for_garmin_lib::check_running;
 use tauri_plugin_log::log::LevelFilter;
 
 /// Binary entrypoint: handles the debug-only options, sets up env vars, and hands off to `run()`.
@@ -12,18 +12,6 @@ fn main() {
 
     match args.get(1).map(String::as_str) {
         Some("--poll") => exit(i32::from(check_running())),
-        Some("--rules") => {
-            if let Some(auto_run) = args.get(2) {
-                exit(match force_write_mtp_rules(auto_run == "true") {
-                    Ok(()) => 0,
-                    Err(e) => {
-                        eprintln!("Error writing udev rules: {e}");
-                        1
-                    }
-                })
-            }
-            eprintln!("Bad usage");
-        }
         Some("--on-connect") => {}
         _ => {}
     }

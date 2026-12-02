@@ -1,10 +1,11 @@
-use std::{process::Command, thread};
+use std::thread;
 
 use tauri_plugin_log::log::error;
 
 use crate::{
     constants::{APP_TITLE, ICON_PATH},
     dto::notifications::NotificationDefinition,
+    utils::appimage::system_command,
 };
 
 /// Fires a native desktop notification via `notify-send`, on a background thread.
@@ -26,7 +27,7 @@ pub fn show_notification(notification: NotificationDefinition) {
             app_name_param.as_str(),
         ];
 
-        match Command::new("notify-send").args(args).status() {
+        match system_command("notify-send").args(args).status() {
             Ok(status) => {
                 if !status.success() {
                     error!(

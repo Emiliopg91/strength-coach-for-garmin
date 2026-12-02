@@ -10,6 +10,8 @@ use crate::{
 pub enum AppEnvironment {
     Debug,
     Release,
+    /// Release build running from an AppImage
+    AppImage,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]

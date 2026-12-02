@@ -58,7 +58,7 @@ export function AppProvider({
         BackendClient.getEnvironment().then((env) => {
             setEnvironment(env);
 
-            if (env == AppEnvironment.Release) {
+            if (env != AppEnvironment.Debug) {
                 document.addEventListener("contextmenu", (e) => {
                     e.preventDefault();
                 });

@@ -3,6 +3,8 @@ use std::{fs, path::PathBuf, sync::LazyLock};
 use semver::Version;
 use tauri_plugin_log::RotationStrategy;
 
+#[cfg(not(debug_assertions))]
+use crate::utils::appimage::APPDIR;
 use crate::utils::translations::Languages;
 
 // App block
@@ -121,7 +123,11 @@ pub static ICON_PATH: LazyLock<String> = LazyLock::new(|| {
 
     #[cfg(not(debug_assertions))]
     {
-        "/usr/share/icons/hicolor/128x128/apps/strength-coach-for-garmin.png".to_string()
+        let icon = "/usr/share/icons/hicolor/128x128/apps/strength-coach-for-garmin.png";
+        match APPDIR.as_deref() {
+            Some(appdir) => format!("{}{icon}", appdir.display()),
+            None => icon.to_string(),
+        }
     }
 });
 

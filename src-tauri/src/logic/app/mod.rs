@@ -26,7 +26,10 @@ use crate::{
         prompts::helpers::requests::Prompts,
         report_error, settings_language,
     },
-    utils::translations::{Languages, TRANSLATIONS, translate},
+    utils::{
+        appimage::APPDIR,
+        translations::{Languages, TRANSLATIONS, translate},
+    },
 };
 
 /// Returns the current in-memory app settings.
@@ -46,7 +49,9 @@ pub async fn startup_sync(
     prompts: &Prompts,
     events: &EventSink,
 ) -> Result<(), String> {
-    let auto_run = settings.read().unwrap().on_device_connect;
+    // The rule starting the app runs a launcher the AppImage can't install: the setting may only be
+    // enabled there by another package sharing the database
+    let auto_run = settings.read().unwrap().on_device_connect && APPDIR.is_none();
     if !std::fs::exists(constants::RULE_FILE).unwrap_or(false) {
         install_udev_rules(prompts, events, auto_run).await?;
     }
@@ -71,10 +76,12 @@ pub fn start_background_tasks(
     tauri::async_runtime::spawn(async move { check_for_update(&settings).await });
 }
 
-/// Reports whether this is a debug or release build.
+/// Reports whether this is a debug build, a release one or a release one running from an AppImage.
 pub async fn get_environment() -> AppEnvironment {
     if cfg!(debug_assertions) {
         AppEnvironment::Debug
+    } else if APPDIR.is_some() {
+        AppEnvironment::AppImage
     } else {
         AppEnvironment::Release
     }

@@ -1,5 +1,5 @@
 #!/bin/bash
-# Installs what build_deb.sh needs on a bare Debian system (run as root): the Tauri build
+# Installs what build_deb.sh and build_appimage.sh need on a bare Debian system (run as root): the Tauri build
 # dependencies, Rust through rustup, Node.js and pnpm.
 set -euo pipefail
 
@@ -11,6 +11,9 @@ apt-get install -y --no-install-recommends \
     build-essential ca-certificates curl dpkg-dev file git pkg-config python3 xz-utils \
     libdbus-1-dev libgtk-3-dev librsvg2-dev libsoup-3.0-dev libssl-dev libwebkit2gtk-4.1-dev \
     libxdo-dev
+# Only for the AppImage: the tools its bundler runs
+apt-get install -y --no-install-recommends \
+    desktop-file-utils libgdk-pixbuf2.0-bin libglib2.0-bin patchelf wget
 
 curl -fsSL https://sh.rustup.rs | sh -s -- -y --profile minimal --default-toolchain stable
 

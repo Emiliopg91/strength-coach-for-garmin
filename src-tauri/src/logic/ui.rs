@@ -16,7 +16,7 @@ use crate::{
         events::{BackendEvent, EventSink},
         settings_language,
     },
-    utils::translations::translate,
+    utils::{appimage::system_command, translations::translate},
 };
 
 /// Sink that emits each [`BackendEvent`] to the frontend as its Tauri event. Every event is
@@ -240,7 +240,7 @@ async fn start_pdf_print<R: Runtime>(
                 // Runs on the GTK main thread, so the viewer is launched without waiting for it
                 let uri = uri.clone();
                 tauri::async_runtime::spawn(async move {
-                    let _ = tokio::process::Command::new("xdg-open")
+                    let _ = tokio::process::Command::from(system_command("xdg-open"))
                         .arg(&uri)
                         .status()
                         .await;

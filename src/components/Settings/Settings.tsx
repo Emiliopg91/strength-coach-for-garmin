@@ -247,34 +247,40 @@ export function Settings({ onClose }: Props) {
                                         </Select>
                                     </td>
                                 </tr>
-                                <tr>
-                                    <td>{translate("on_device_connect")}</td>
-                                    <td>
-                                        <Select
-                                            size="small"
-                                            fullWidth
-                                            value={
-                                                onDeviceConnect
-                                                    ? "true"
-                                                    : "false"
-                                            }
-                                            onChange={(e) =>
-                                                updateOnDeviceConnect(
-                                                    e.target.value === "true",
-                                                )
-                                            }
-                                        >
-                                            <MenuItem value="false">
-                                                {translate("do_nothing")}
-                                            </MenuItem>
-                                            <MenuItem value="true">
-                                                {translate(
-                                                    "start_automatically",
-                                                )}
-                                            </MenuItem>
-                                        </Select>
-                                    </td>
-                                </tr>
+                                {/* The udev rule runs a launcher the AppImage does not install */}
+                                {environment != AppEnvironment.AppImage && (
+                                    <tr>
+                                        <td>
+                                            {translate("on_device_connect")}
+                                        </td>
+                                        <td>
+                                            <Select
+                                                size="small"
+                                                fullWidth
+                                                value={
+                                                    onDeviceConnect
+                                                        ? "true"
+                                                        : "false"
+                                                }
+                                                onChange={(e) =>
+                                                    updateOnDeviceConnect(
+                                                        e.target.value ===
+                                                            "true",
+                                                    )
+                                                }
+                                            >
+                                                <MenuItem value="false">
+                                                    {translate("do_nothing")}
+                                                </MenuItem>
+                                                <MenuItem value="true">
+                                                    {translate(
+                                                        "start_automatically",
+                                                    )}
+                                                </MenuItem>
+                                            </Select>
+                                        </td>
+                                    </tr>
+                                )}
                                 <tr>
                                     <td style={{ verticalAlign: "top" }}>
                                         Garmin Connect

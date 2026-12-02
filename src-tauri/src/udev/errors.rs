@@ -1,13 +1,13 @@
+use std::process::ExitStatus;
+
 use thiserror::Error;
 
 #[derive(Error, Debug)]
 pub enum UdevError {
-    #[error("Error writting udev rules: {0}")]
-    Write(#[source] std::io::Error),
-    #[error("Error reloading udev rules: {0}")]
-    Reload(#[source] std::io::Error),
-    #[error("Error triggering udev rules: {0}")]
-    Trigger(#[source] std::io::Error),
+    #[error("Error running the udev rules installation: {0}")]
+    Run(#[from] std::io::Error),
+    #[error("The udev rules installation failed: {0}")]
+    Failed(ExitStatus),
     #[error("Incorrect password")]
     WrongPassword,
 }
