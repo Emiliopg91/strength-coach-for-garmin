@@ -1,7 +1,7 @@
 #!/bin/bash
 # Builds the Debian package with the real dependencies of the binary: the shared libraries it links
 # (resolved by dpkg-shlibdeps against the system it is built on) plus the commands it spawns, listed
-# in tauri.conf.json. Meant to run on the oldest Debian release to support (see the deb workflow).
+# in tauri.conf.json. Meant to run on the oldest system to support (see the release workflow).
 set -euo pipefail
 
 cd "$(dirname "$0")/../.."

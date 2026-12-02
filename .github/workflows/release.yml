@@ -136,9 +136,10 @@ jobs:
     needs: release
     if: needs.release.outputs.released == 'true'
     runs-on: ubuntu-latest
-    # Oldest Debian release supported: the shared library versions the Debian package depends on, and
-    # the glibc the AppImage needs, are those of the system they are built on
-    container: debian:bookworm
+    # Oldest system supported, also the one AppImageHub tests on: the shared library versions the
+    # Debian package depends on, and those the AppImage expects, are those of the system they are
+    # built on
+    container: ubuntu:22.04
 
     permissions:
       contents: write

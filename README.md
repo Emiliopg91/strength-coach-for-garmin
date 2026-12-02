@@ -61,7 +61,7 @@ Garmin Connect sign-in needs a Secret Service provider, such as GNOME Keyring or
 
 Install `strength-coach-for-garmin` from the AUR.
 
-### Debian 12+ / Ubuntu 24.04+
+### Debian 12+ / Ubuntu 22.04+
 
 Download the `.deb` from the [releases page](https://github.com/Emiliopg91/strength-coach-for-garmin/releases) and run:
 
