@@ -280,6 +280,9 @@ exercise_2_41:
 exercise_2_42:
   en: Punch
   es: Puñetazo
+exercise_2_43:
+  en: Cross country ski machine
+  es: Máquina de esquí de fondo
 exercise_2_65535:
   en: Cardio
   es: Cardio
@@ -1156,6 +1159,9 @@ exercise_8_25:
 exercise_8_26:
   en: Ruck deadlift
   es: Peso muerto con mochila
+exercise_8_27:
+  en: Barbell deficit deadlift
+  es: Peso muerto en déficit con barra
 exercise_8_65535:
   en: Deadlift
   es: Peso muerto
@@ -2209,6 +2215,9 @@ exercise_18_31:
 exercise_18_32:
   en: Trap bar high pull
   es: Remo vertical con barra hexagonal
+exercise_18_29:
+  en: Power clean block
+  es: Cargada de potencia desde bloque
 exercise_18_65535:
   en: Olympic lift
   es: Levantamiento olímpico
@@ -4132,6 +4141,9 @@ exercise_29_19:
 exercise_29_20:
   en: Burpee
   es: Burpee
+exercise_29_21:
+  en: Burpee broad jump
+  es: Burpee con salto de longitud
 exercise_29_65535:
   en: Total body
   es: Cuerpo completo
@@ -5581,6 +5593,9 @@ exercise_45_4:
 exercise_45_5:
   en: Sled row
   es: Remo con trineo
+exercise_45_6:
+  en: Sled pull
+  es: Tirón de trineo
 exercise_45_65535:
   en: Sled
   es: Trineo

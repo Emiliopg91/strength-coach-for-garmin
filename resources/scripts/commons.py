@@ -22,6 +22,10 @@ PNPM_LOCK_FILE = PROJ_DIR / "pnpm-lock.yaml"
 
 # --- Resources ---
 RESOURCES_DIR = PROJ_DIR / "resources"
+DDL_DIR = RESOURCES_DIR / "ddl"
+CATALOG_TRANSLATIONS_DIR = RESOURCES_DIR / "translations" / "catalog"
+EXERCISES_YAML_FILE = CATALOG_TRANSLATIONS_DIR / "exercises.yaml"
+CATEGORIES_YAML_FILE = CATALOG_TRANSLATIONS_DIR / "categories.yaml"
 ARCH_DIR = RESOURCES_DIR / "packaging" / "arch"
 PKGBUILD_PATH = ARCH_DIR / "PKGBUILD"
 INSTALL_PATH = ARCH_DIR / "strength-coach-for-garmin.install"

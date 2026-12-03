@@ -25,6 +25,9 @@ setup-toolchain:
 update:
 	@python resources/scripts/update-dependencies.py
 
+catalog:
+	@python resources/scripts/update-catalog.py
+
 publish:
 	@RUSTC_WRAPPER=sccache python resources/scripts/publish.py
 
