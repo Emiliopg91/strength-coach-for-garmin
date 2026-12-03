@@ -1,6 +1,3 @@
-muscle_abductors:
-  en: Abductors
-  es: Abductores
 muscle_abs:
   en: Abs
   es: Abdominales
@@ -16,36 +13,39 @@ muscle_calves:
 muscle_chest:
   en: Chest
   es: Pecho
+muscle_deltoids:
+  en: Shoulders
+  es: Hombros
 muscle_forearm:
   en: Forearm
   es: Antebrazo
-muscle_glutes:
+muscle_gluteal:
   en: Glutes
   es: Glúteos
-muscle_hamstrings:
+muscle_hamstring:
   en: Hamstrings
   es: Isquiotibiales
-muscle_hips:
-  en: Hips
-  es: Caderas
-muscle_lats:
-  en: Lats
-  es: Dorsales
-muscle_lower_back:
+muscle_lower-back:
   en: Lower back
   es: Lumbar
+muscle_neck:
+  en: Neck
+  es: Cuello
 muscle_obliques:
   en: Obliques
   es: Oblicuos
-muscle_quads:
+muscle_quadriceps:
   en: Quads
   es: Cuádriceps
-muscle_shoulders:
-  en: Shoulders
-  es: Hombros
-muscle_traps:
+muscle_tibialis:
+  en: Tibialis
+  es: Tibial
+muscle_trapezius:
   en: Traps
   es: Trapecios
 muscle_triceps:
   en: Triceps
   es: Tríceps
+muscle_upper-back:
+  en: Upper back
+  es: Espalda alta

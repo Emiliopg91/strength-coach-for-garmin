@@ -154,8 +154,8 @@ async fn muscle_sets_count_primary_and_secondary_sets_since_the_given_date() {
         old.steps = vec![common::set(1_000, 0, (0, 1), 5, 50.0)];
         common::insert_activity(tx, old).await;
 
-        // Bench press (chest primary; shoulders and triceps secondary) twice, close-grip bench
-        // press (triceps primary; chest and shoulders secondary) once and a warm-up
+        // Bench press (chest primary; deltoids and triceps secondary) twice, close-grip bench
+        // press (chest and triceps primary; deltoids secondary) once and a warm-up
         let mut recent = common::activity(3_000);
         let mut warmup = common::set(3_000, 3, (0, 1), 10, 20.0);
         warmup.kind = StepType::Warmup;
@@ -181,13 +181,8 @@ async fn muscle_sets_count_primary_and_secondary_sets_since_the_given_date() {
         is_primary,
     };
     let expected: BTreeMap<String, MuscleSets> = [
-        ("chest", 2, 1, [worked_by(1, true), worked_by(4, false)]),
-        (
-            "shoulders",
-            0,
-            3,
-            [worked_by(1, false), worked_by(4, false)],
-        ),
+        ("chest", 3, 0, [worked_by(1, true), worked_by(4, true)]),
+        ("deltoids", 0, 3, [worked_by(1, false), worked_by(4, false)]),
         ("triceps", 1, 2, [worked_by(1, false), worked_by(4, true)]),
     ]
     .into_iter()
@@ -270,7 +265,7 @@ async fn muscle_sets_count_the_weeks_since_the_given_date_in_which_each_muscle_w
 
     let sets = muscle_sets(&db, 0).await.unwrap();
     assert_eq!(sets["chest"].weeks, 2);
-    assert_eq!(sets["chest"].primary, 3);
+    assert_eq!(sets["chest"].primary, 4);
     assert_eq!(sets["triceps"].weeks, 2);
     assert_eq!(sets["triceps"].primary, 1);
 }

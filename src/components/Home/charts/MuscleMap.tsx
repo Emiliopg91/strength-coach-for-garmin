@@ -34,7 +34,7 @@ const setsColor = (sets: number): string => {
 };
 
 interface HoverState {
-    muscles: string[];
+    muscle: string;
     /// Tooltip position within the container
     style: CSSProperties;
 }
@@ -64,20 +64,15 @@ export function MuscleMap({ data }: MuscleMapProps) {
         );
     };
 
-    // One level per muscle, fewest sets first, so a region showing several muscles takes the
-    // color of the one with the most
-    const muscles = Object.keys(data).sort((a, b) => perWeek(a) - perWeek(b));
+    // One level per muscle, each with its own color
+    const muscles = Object.keys(data);
     const levels = muscles.map((muscle) => [muscle]);
     const colors = muscles.map((muscle) => setsColor(perWeek(muscle)));
 
-    const onHover = (
-        regionMuscles: string[] | undefined,
-        event: MouseEvent,
-    ) => {
+    const onHover = (muscle: string | undefined, event: MouseEvent) => {
         const rect = containerRef.current?.getBoundingClientRect();
-        // Only the muscles worked: a region with none of them shows no tooltip
-        const muscles = regionMuscles?.filter((m) => Object.hasOwn(data, m));
-        if (!muscles?.length || !rect) {
+        // Only the muscles worked show a tooltip
+        if (!muscle || !Object.hasOwn(data, muscle) || !rect) {
             setHover(undefined);
             return;
         }
@@ -88,7 +83,7 @@ export function MuscleMap({ data }: MuscleMapProps) {
                 ? { right: rect.width - x + TOOLTIP_OFFSET }
                 : { left: x + TOOLTIP_OFFSET };
         setHover({
-            muscles,
+            muscle,
             style: {
                 ...horizontal,
                 top: event.clientY - rect.top + TOOLTIP_OFFSET,
@@ -141,19 +136,15 @@ export function MuscleMap({ data }: MuscleMapProps) {
                     className="heatmap-tooltip muscle-map-tooltip"
                     style={hover.style}
                 >
-                    {hover.muscles.map((muscle) => (
-                        <div key={muscle}>
-                            {describe(muscle)}
-                            {exercisesByRole(muscle).map(({ role, names }) => (
-                                <div key={role} className="muscle-map-role">
-                                    {translate(role)}
-                                    <ul>
-                                        {names.map((name) => (
-                                            <li key={name}>{name}</li>
-                                        ))}
-                                    </ul>
-                                </div>
-                            ))}
+                    {describe(hover.muscle)}
+                    {exercisesByRole(hover.muscle).map(({ role, names }) => (
+                        <div key={role} className="muscle-map-role">
+                            {translate(role)}
+                            <ul>
+                                {names.map((name) => (
+                                    <li key={name}>{name}</li>
+                                ))}
+                            </ul>
                         </div>
                     ))}
                 </div>

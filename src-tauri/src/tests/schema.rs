@@ -298,6 +298,43 @@ async fn migration_43_names_devices_by_their_model() {
 }
 
 #[tokio::test]
+async fn every_exercise_has_muscles_but_the_generics_of_mixed_categories() {
+    let db = common::test_db().await;
+
+    let (muscles, without_primary) = db
+        .run_in_connection(async move |conn| {
+            let mut stmt = conn.prepare(
+                "SELECT c.name || '/' || e.name FROM EXERCISE e
+                 JOIN EXERCISE_CATEGORY c ON c.id = e.category
+                 WHERE NOT EXISTS (
+                     SELECT 1 FROM MUSCLE_EXERCISE m WHERE m.is_primary
+                     AND m.exercise_category = e.category AND m.exercise_id = e.id
+                 ) ORDER BY c.name, e.name",
+            )?;
+            let without_primary = stmt
+                .query_map([], |r| r.get::<_, String>(0))?
+                .collect::<Result<Vec<_>, _>>()?;
+            let muscles: u32 = conn.query_row("SELECT COUNT(*) FROM MUSCLE", [], |r| r.get(0))?;
+            Ok((muscles, without_primary))
+        })
+        .await
+        .unwrap();
+
+    assert_eq!(muscles, 17);
+    assert_eq!(
+        without_primary,
+        [
+            "BANDED_EXERCISES/",
+            "CARDIO/",
+            "SANDBAG/",
+            "SUSPENSION/",
+            "TOTAL_BODY/",
+            "WARM_UP/"
+        ]
+    );
+}
+
+#[tokio::test]
 async fn schema_creation_is_idempotent() {
     let db = common::test_db().await;
     db.create_schema(&ddls!("../resources/ddl")).await.unwrap();
