@@ -11,7 +11,7 @@ const SCALE = 0.44;
 const PRIMARY_WEIGHT = 1;
 const SECONDARY_WEIGHT = 0.5;
 // Weighted sets per week from which the heatmap scale saturates
-const SATURATION_SETS = 16;
+const SATURATION_SETS = 10;
 // Gap between the pointer and the tooltip
 const TOOLTIP_OFFSET = 12;
 
@@ -27,7 +27,7 @@ interface MuscleMapProps {
 }
 
 /// Front and back body maps of the muscles worked in a period, painted by the weighted sets per week
-/// they had over the weeks they were worked, with the color scale of the heatmap saturating at 16,
+/// they had over the weeks they were worked, with the color scale of the heatmap saturating at 10,
 /// and the legend of the scale. Hovering a muscle
 /// shows its sets per week.
 export function MuscleMap({ data }: MuscleMapProps) {
