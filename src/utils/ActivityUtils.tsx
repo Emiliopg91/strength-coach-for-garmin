@@ -294,8 +294,17 @@ export class ActivityUtils {
         }
     }
 
-    /** Days shown in the load chart; twice as many are loaded to warm the averages up. */
+    /** Days shown in the load chart. */
     public static CHRONIC_DAYS = 28;
+    /** Days the acute load looks back, today included. */
+    private static ACUTE_WINDOW = 10;
+    /** Days the chronic load looks back, today included. */
+    private static CHRONIC_WINDOW = 35;
+    /** Days of activities the load chart needs: its first day looks back a whole chronic window. */
+    public static LOAD_DAYS =
+        ActivityUtils.CHRONIC_DAYS + ActivityUtils.CHRONIC_WINDOW - 1;
+    /** Garmin never takes the chronic load below this. */
+    public static MIN_CHRONIC_LOAD = 100;
     /** Acute/chronic ratio from which Garmin rates the load as high. */
     public static ACWR_UPPER_RATIO = 1.5;
     /** Acute/chronic ratio below which Garmin rates the load as low. */
@@ -371,10 +380,35 @@ export class ActivityUtils {
         return segments;
     }
 
+    /** Scales `weights` to add up to 7, so the weighted sum of daily loads is a load per week. */
+    private static weeklyWeights(weights: number[]): number[] {
+        const total = weights.reduce((sum, w) => sum + w, 0);
+        return weights.map((w) => (w * 7) / total);
+    }
+
+    /** Weight of the load of each day in the acute load, today first: 10, 9, ..., 1. */
+    private static ACUTE_WEIGHTS = ActivityUtils.weeklyWeights(
+        Array.from(
+            { length: ActivityUtils.ACUTE_WINDOW },
+            (_, daysAgo) => ActivityUtils.ACUTE_WINDOW - daysAgo,
+        ),
+    );
+
     /**
-     * Daily acute and chronic load, as Garmin computes them (fitted against Garmin Connect data):
-     * - acute: 7 x EWMA of the daily load (N = 10), in "load per week" units,
-     * - chronic: EWMA of the acute load (N = 18),
+     * Weight of the load of each day in the chronic load, today first: rises linearly from 0.7 to 1
+     * at 10 days ago, then falls linearly to 0 at 35 days ago.
+     */
+    private static CHRONIC_WEIGHTS = ActivityUtils.weeklyWeights(
+        Array.from({ length: ActivityUtils.CHRONIC_WINDOW }, (_, daysAgo) =>
+            daysAgo <= 10 ? 0.7 + 0.03 * daysAgo : (35 - daysAgo) / 25,
+        ),
+    );
+
+    /**
+     * Daily acute and chronic load, as Garmin computes them (fitted against Garmin Connect data,
+     * which they match once rounded):
+     * - acute: weighted sum of the daily loads of the last 10 days,
+     * - chronic: weighted sum of the daily loads of the last 35 days, at least 100,
      * - optimal range: between 0.8 and 1.5 times the chronic load.
      */
     public static calculateWorkoutLoad(
@@ -384,47 +418,45 @@ export class ActivityUtils {
             return [];
         }
 
-        const ACUTE_ALPHA = 2 / (10 + 1);
-        const CHRONIC_ALPHA = 2 / (18 + 1);
-        const WEEK_DAYS = 7;
-
-        const today = startOfDay(new Date());
-        const first = new Date(today);
-        first.setDate(first.getDate() - 2 * ActivityUtils.CHRONIC_DAYS + 1);
-
         const dailyLoad = new Map<number, number>();
         for (const s of data) {
             const day = startOfDay(new Date(s.timestamp * 1000)).getTime();
             dailyLoad.set(day, (dailyLoad.get(day) ?? 0) + s.training_load);
         }
 
-        const result: WorkoutLoad[] = [];
-        let acute = 0;
-        let chronic = 0;
-        for (
-            let day = first, idx = 0;
-            day <= today;
-            day.setDate(day.getDate() + 1), idx++
-        ) {
-            const load = dailyLoad.get(day.getTime()) ?? 0;
-            acute = load * WEEK_DAYS * ACUTE_ALPHA + acute * (1 - ACUTE_ALPHA);
-            chronic = acute * CHRONIC_ALPHA + chronic * (1 - CHRONIC_ALPHA);
+        const today = startOfDay(new Date());
+        const daysBefore = (date: Date, days: number) => {
+            const day = new Date(date);
+            day.setDate(day.getDate() - days);
+            return day;
+        };
+        const weightedLoad = (date: Date, weights: number[]) =>
+            weights.reduce(
+                (sum, weight, daysAgo) =>
+                    sum +
+                    weight *
+                        (dailyLoad.get(daysBefore(date, daysAgo).getTime()) ??
+                            0),
+                0,
+            );
 
-            if (idx >= ActivityUtils.CHRONIC_DAYS) {
-                result.push({
-                    date: day.getTime(),
-                    lower: chronic * ActivityUtils.ACWR_LOWER_RATIO,
-                    upper:
-                        chronic *
-                        (ActivityUtils.ACWR_UPPER_RATIO -
-                            ActivityUtils.ACWR_LOWER_RATIO),
-                    current: acute,
-                    reference: chronic,
-                });
-            }
-        }
-
-        return result;
+        return Array.from({ length: ActivityUtils.CHRONIC_DAYS }, (_, idx) => {
+            const day = daysBefore(today, ActivityUtils.CHRONIC_DAYS - 1 - idx);
+            const chronic = Math.max(
+                weightedLoad(day, ActivityUtils.CHRONIC_WEIGHTS),
+                ActivityUtils.MIN_CHRONIC_LOAD,
+            );
+            return {
+                date: day.getTime(),
+                lower: chronic * ActivityUtils.ACWR_LOWER_RATIO,
+                upper:
+                    chronic *
+                    (ActivityUtils.ACWR_UPPER_RATIO -
+                        ActivityUtils.ACWR_LOWER_RATIO),
+                current: weightedLoad(day, ActivityUtils.ACUTE_WEIGHTS),
+                reference: chronic,
+            };
+        });
     }
 
     private static makeMarkerIcon(

@@ -547,23 +547,35 @@ describe("ActivityUtils.calculateWorkoutLoad", () => {
         }
     });
 
-    it("applies Garmin's acute and chronic EWMA to a single load spike", () => {
-        const result = ActivityUtils.calculateWorkoutLoad([activity(0, 100)]);
-        const last = result[result.length - 1];
+    it("weighs a load spike as Garmin does as days go by", () => {
+        const spike = (daysAgo: number) => {
+            const result = ActivityUtils.calculateWorkoutLoad([
+                activity(daysAgo, 1000),
+            ]);
+            return result[result.length - 1];
+        };
 
-        // acute: 7 x EWMA(N = 10) of the daily load; chronic: EWMA(N = 18) of the acute load
-        const acute = (100 * 7 * 2) / 11;
-        const chronic = (acute * 2) / 19;
-        expect(last.current).toBeCloseTo(acute, 10);
-        expect(last.reference).toBeCloseTo(chronic, 10);
-        expect(last.lower).toBeCloseTo(chronic * 0.8, 10);
-        expect(last.upper).toBeCloseTo(chronic * 0.7, 10);
+        // Acute: 10, 9, ..., 1 over their sum, per week
+        expect(spike(0).current).toBeCloseTo((7000 * 10) / 55, 8);
+        expect(spike(9).current).toBeCloseTo(7000 / 55, 8);
+        expect(spike(10).current).toBe(0);
+
+        // Chronic: from 0.7 up to 1 at 10 days ago and down to 0 at 35, over their sum
+        expect(spike(0).reference).toBeCloseTo((7000 * 0.7) / 21.35, 8);
+        expect(spike(10).reference).toBeCloseTo(7000 / 21.35, 8);
+        expect(spike(20).reference).toBeCloseTo((7000 * 0.6) / 21.35, 8);
+
+        const { lower, upper, reference } = spike(0);
+        expect(lower).toBeCloseTo(reference * 0.8, 8);
+        expect(upper).toBeCloseTo(reference * 0.7, 8);
+    });
+
+    it("never takes the chronic load below Garmin's minimum", () => {
+        const result = ActivityUtils.calculateWorkoutLoad([activity(0, 10)]);
+
         expect(
-            result
-                .slice(0, -1)
-                .every((e) => e.current === 0 && e.reference === 0),
+            result.every((e) => e.reference === ActivityUtils.MIN_CHRONIC_LOAD),
         ).toBe(true);
-        expect(ActivityUtils.isOverreaching(result)).toBe(true);
     });
 
     it("sums activities on the same day", () => {
@@ -576,29 +588,34 @@ describe("ActivityUtils.calculateWorkoutLoad", () => {
         expect(split).toEqual(single);
     });
 
-    it("converges to the weekly load with a constant daily load", () => {
+    it("gives the weekly load every day with a constant daily load", () => {
         const activities = Array.from(
-            { length: 2 * ActivityUtils.CHRONIC_DAYS },
+            { length: ActivityUtils.LOAD_DAYS },
             (_, i) => activity(i, 80),
         );
         const result = ActivityUtils.calculateWorkoutLoad(activities);
-        const last = result[result.length - 1];
 
-        // Both averages start from zero, so they get within 0.5% of 7 x 80 by the end
-        expect(Math.abs(last.current - 560) / 560).toBeLessThan(0.005);
-        expect(Math.abs(last.reference - 560) / 560).toBeLessThan(0.005);
+        // The first day too: the days loaded cover its whole chronic window
+        for (const day of result) {
+            expect(day.current).toBeCloseTo(560, 8);
+            expect(day.reference).toBeCloseTo(560, 8);
+        }
         expect(ActivityUtils.isOverreaching(result)).toBe(false);
     });
 
-    it("ignores activities older than twice the chronic window", () => {
+    it("ignores activities older than the days it needs", () => {
         const result = ActivityUtils.calculateWorkoutLoad([
-            activity(2 * ActivityUtils.CHRONIC_DAYS + 10, 500),
+            activity(ActivityUtils.LOAD_DAYS, 5000),
         ]);
 
         expect(result).toHaveLength(ActivityUtils.CHRONIC_DAYS);
-        expect(result.every((e) => e.current === 0 && e.reference === 0)).toBe(
-            true,
-        );
+        expect(
+            result.every(
+                (e) =>
+                    e.current === 0 &&
+                    e.reference === ActivityUtils.MIN_CHRONIC_LOAD,
+            ),
+        ).toBe(true);
     });
 });
 

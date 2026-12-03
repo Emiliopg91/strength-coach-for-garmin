@@ -146,7 +146,7 @@ export function Home() {
             new Date(new Date().setHours(0, 0, 0, 0)).getTime() / 1000;
         withLoading(
             BackendClient.getActivities(
-                today - ActivityUtils.CHRONIC_DAYS * 2 * 24 * 60 * 60,
+                today - ActivityUtils.LOAD_DAYS * 24 * 60 * 60,
             ),
         ).then((activities) => {
             setAvailableData(activities.length > 0);
