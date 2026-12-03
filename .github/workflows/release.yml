@@ -144,8 +144,9 @@ jobs:
       contents: write
 
     steps:
-      - name: Install git
-        run: apt-get update && apt-get install -y --no-install-recommends ca-certificates git
+      # zstd is what the cache is compressed with, much faster than the gzip it falls back to
+      - name: Install git and zstd
+        run: apt-get update && apt-get install -y --no-install-recommends ca-certificates git zstd
 
       - name: Checkout release tag
         uses: actions/checkout@v6
@@ -156,6 +157,12 @@ jobs:
         run: |
           resources/packaging/setup_toolchain.sh
           echo "$HOME/.cargo/bin" >> "$GITHUB_PATH"
+
+      # After the toolchain, as the Rust version is part of the key. Only the dependencies are cached
+      - name: Cache Rust dependencies
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri
 
       - name: Build Debian package
         run: resources/packaging/deb/build.sh
