@@ -42,7 +42,7 @@ rust:
   hmac: 0.13.0
   keyring: 3.6.3
   libc: 0.2.191
-  mtp-rs: 0.39.0
+  mtp-rs: 0.41.0
   noyalib: 0.0.64
   ouroboros: 0.18.5
   percent-encoding: 2.3.2
@@ -67,5 +67,5 @@ rust:
   thiserror: 2.0.21
   tokio: 1.54.1
   url: 2.5.9
-  webkit2gtk: 3.0.0
+  webkit2gtk: 3.1.0
   zip: 9.9.0
