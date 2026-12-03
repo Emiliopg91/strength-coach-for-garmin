@@ -736,6 +736,12 @@ in_n_days:
 sets_per_week:
   en: "{} sets/week"
   es: "{} series/sem"
+worked_as_primary:
+  en: Primary
+  es: Primario
+worked_as_secondary:
+  en: Secondary
+  es: Secundario
 rpe:
   en: Perceived effort
   es: Esfuerzo percibido

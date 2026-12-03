@@ -141,6 +141,16 @@
   z-index: 1;
   white-space: nowrap;
   pointer-events: none;
+
+  .muscle-map-role {
+    margin-top: 4px;
+    font-size: 0.75rem;
+  }
+
+  ul {
+    margin: 0;
+    padding-left: 16px;
+  }
 }
 
 /* Status title on top of the load chart, which takes the remaining height */

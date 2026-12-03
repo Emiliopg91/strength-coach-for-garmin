@@ -4,7 +4,7 @@ use chrono::{Datelike, Days, Local, TimeZone};
 
 use crate::{
     dao::{activity_step::ActivityStep, workout_step::StepType},
-    dto::activities::MuscleSets,
+    dto::activities::{MuscleSets, MuscleWorkedBy},
     logic::activities::helpers::queries::{heatmap_data, muscle_sets},
     tests::common,
 };
@@ -171,21 +171,38 @@ async fn muscle_sets_count_primary_and_secondary_sets_since_the_given_date() {
     .await
     .unwrap();
 
-    let sets = muscle_sets(&db, 2_000).await.unwrap();
-    let expected: BTreeMap<String, MuscleSets> =
-        [("chest", 2, 1), ("shoulders", 0, 3), ("triceps", 1, 2)]
-            .into_iter()
-            .map(|(muscle, primary, secondary)| {
-                (
-                    muscle.to_string(),
-                    MuscleSets {
-                        primary,
-                        secondary,
-                        weeks: 1,
-                    },
-                )
-            })
-            .collect();
+    let mut sets = muscle_sets(&db, 2_000).await.unwrap();
+    for muscle in sets.values_mut() {
+        muscle.exercises.sort_by_key(|e| e.ex_id);
+    }
+    let worked_by = |id, is_primary| MuscleWorkedBy {
+        ex_cat: 0,
+        ex_id: id,
+        is_primary,
+    };
+    let expected: BTreeMap<String, MuscleSets> = [
+        ("chest", 2, 1, [worked_by(1, true), worked_by(4, false)]),
+        (
+            "shoulders",
+            0,
+            3,
+            [worked_by(1, false), worked_by(4, false)],
+        ),
+        ("triceps", 1, 2, [worked_by(1, false), worked_by(4, true)]),
+    ]
+    .into_iter()
+    .map(|(muscle, primary, secondary, exercises)| {
+        (
+            muscle.to_string(),
+            MuscleSets {
+                primary,
+                secondary,
+                weeks: 1,
+                exercises: exercises.to_vec(),
+            },
+        )
+    })
+    .collect();
     assert_eq!(sets, expected);
 
     assert!(muscle_sets(&db, 4_000).await.unwrap().is_empty());
@@ -219,6 +236,11 @@ async fn muscle_sets_leave_out_activities_hidden_from_the_stats() {
             primary: 1,
             secondary: 0,
             weeks: 1,
+            exercises: vec![MuscleWorkedBy {
+                ex_cat: 0,
+                ex_id: 1,
+                is_primary: true,
+            }],
         }
     );
 }

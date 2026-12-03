@@ -8,7 +8,7 @@ use crate::{
         activity::Activity, activity_data::ActivityData, activity_lap::ActivityLap,
         activity_step::ActivityStep, device::Device, exercise::Exercise,
     },
-    dto::activities::{ActivityDetails, ActivityListItem, MuscleSets},
+    dto::activities::{ActivityDetails, ActivityListItem, MuscleSets, MuscleWorkedBy},
 };
 
 /// Lists activities newest first (within `[from, to]` and of the sport given, if any), flagged
@@ -202,8 +202,8 @@ pub(crate) async fn heatmap_data(database: &DatabasePool) -> Result<Vec<Vec<(f32
 }
 
 /// Exercise sets performed from `since` on, added up by the muscles they worked, with the number of
-/// 7-day periods counted from `since` in which each muscle was worked. A muscle both primary and
-/// secondary in an exercise counts as primary. Sorted by muscle name.
+/// 7-day periods counted from `since` in which each muscle was worked and the exercises that worked
+/// it. A muscle both primary and secondary in an exercise counts as primary. Sorted by muscle name.
 pub(crate) async fn muscle_sets(
     database: &DatabasePool,
     since: u32,
@@ -242,6 +242,11 @@ pub(crate) async fn muscle_sets(
                     } else {
                         entry.secondary += sets;
                     }
+                    entry.exercises.push(MuscleWorkedBy {
+                        ex_cat: exercise.category,
+                        ex_id: exercise.id,
+                        is_primary,
+                    });
                     muscle_weeks
                         .entry(muscle.muscle.clone())
                         .or_default()

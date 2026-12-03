@@ -208,12 +208,21 @@ pub struct ActivityUpdate {
 }
 
 /// Exercise sets that worked a muscle over a period, by the role the muscle had in each exercise,
-/// and the weeks of the period in which it was worked.
+/// the weeks of the period in which it was worked and the exercises that did it, unordered.
 #[derive(Serialize, Debug, PartialEq, Default)]
 pub struct MuscleSets {
     pub primary: u32,
     pub secondary: u32,
     pub weeks: u32,
+    pub exercises: Vec<MuscleWorkedBy>,
+}
+
+/// An exercise that worked a muscle, and whether as one of its primary ones.
+#[derive(Serialize, Clone, Debug, PartialEq)]
+pub struct MuscleWorkedBy {
+    pub ex_cat: u16,
+    pub ex_id: u16,
+    pub is_primary: bool,
 }
 
 #[derive(Serialize, Clone)]

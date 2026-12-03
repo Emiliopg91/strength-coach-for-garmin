@@ -50,7 +50,7 @@ export interface ActivityListItem {
   training_load: number;
 }
 
-// From src-tauri/src/dto/activities.rs:220
+// From src-tauri/src/dto/activities.rs:229
 export interface ActivityLocation {
   activity: number;
   location: string;
@@ -198,9 +198,17 @@ export interface MuscleExercise {
 
 // From src-tauri/src/dto/activities.rs:213
 export interface MuscleSets {
+  exercises: MuscleWorkedBy[];
   primary: number;
   secondary: number;
   weeks: number;
+}
+
+// From src-tauri/src/dto/activities.rs:222
+export interface MuscleWorkedBy {
+  ex_cat: number;
+  ex_id: number;
+  is_primary: boolean;
 }
 
 // From src-tauri/src/dto/workouts.rs:58
