@@ -5,7 +5,6 @@ import {
     ActivityListItem,
     ActivityStepDto,
 } from "./backend/models";
-import L from "leaflet";
 
 const SEMICIRCLE_TO_DEGREES = 180.0 / 2 ** 31;
 
@@ -480,45 +479,6 @@ export class ActivityUtils {
                 current: weightedLoad(day, ActivityUtils.ACUTE_WEIGHTS),
                 reference: chronic,
             };
-        });
-    }
-
-    private static makeMarkerIcon(
-        color: string,
-        symbol: "play" | "stop",
-    ): L.DivIcon {
-        return L.divIcon({
-            className: "",
-            html: `<svg width="25" height="41" viewBox="0 0 25 41" xmlns="http://www.w3.org/2000/svg">
-        <path d="M12.5 0C5.6 0 0 5.6 0 12.5c0 9.4 12.5 28.5 12.5 28.5S25 21.9 25 12.5C25 5.6 19.4 0 12.5 0z" fill="${color}" stroke="white" stroke-width="1.5"/>
-        <circle cx="12.5" cy="12.5" r="8" fill="white"/>
-        ${
-            symbol === "play"
-                ? `<path d="M10.5 8.5L17.17 12.5L10.5 16.5Z" fill="${color}"/>`
-                : `<rect x="8.5" y="8.5" width="8" height="8" fill="${color}"/>`
-        }
-      </svg>`,
-            iconSize: [25, 41],
-            iconAnchor: [12, 41],
-            popupAnchor: [1, -34],
-        });
-    }
-
-    public static START_ICON = ActivityUtils.makeMarkerIcon("#249d56", "play");
-    public static END_ICON = ActivityUtils.makeMarkerIcon("#e74c3c", "stop");
-
-    public static makeLapIcon(idx: number): L.DivIcon {
-        const lapColor = "#2A81CB";
-        return L.divIcon({
-            className: "",
-            html: `<svg width="25" height="41" viewBox="0 0 25 41" xmlns="http://www.w3.org/2000/svg">
-          <path d="M12.5 0C5.6 0 0 5.6 0 12.5c0 9.4 12.5 28.5 12.5 28.5S25 21.9 25 12.5C25 5.6 19.4 0 12.5 0z" fill="${lapColor}" stroke="white" stroke-width="1.5"/>
-          <circle cx="12.5" cy="12.5" r="8" fill="white"/>
-          <text x="12.5" y="12.5" text-anchor="middle" dominant-baseline="central" font-size="10" font-weight="bold" fill="${lapColor}">${idx}</text>
-        </svg>`,
-            iconSize: [25, 41],
-            iconAnchor: [12, 41],
-            popupAnchor: [1, -34],
         });
     }
 

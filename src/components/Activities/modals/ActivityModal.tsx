@@ -1,7 +1,7 @@
 import { useLoadingTask } from "@/hooks/useLoadingTask";
 import { I18nSettingsContext } from "@/context/I18nSettingsContext";
 import { BackendClient } from "@/utils/backend/client";
-import { useContext, useState } from "react";
+import { lazy, Suspense, useContext, useState } from "react";
 import {
     Button,
     Dialog,
@@ -14,7 +14,6 @@ import {
 import CloseIcon from "@mui/icons-material/Close";
 import DownloadIcon from "@mui/icons-material/Download";
 import { ActivityFrontDetails } from "@/utils/ActivityUtils";
-import { ActivityMap } from "../charts/ActivityMap";
 import { ActivityDetailsTable } from "../tables/ActivityDetailsTable";
 import { ActivityHeartRateChart } from "../charts/ActivityHeartRateChart";
 import { ActivitySetsTable } from "../tables/ActivitySetsTable";
@@ -22,6 +21,11 @@ import "@/styles/Activities/ActivityModal.css";
 import { MuscleModel } from "../../Exercises/charts/MuscleModel";
 import { ActivityUpdate } from "@/utils/backend/models";
 import { closeUnlessBackdrop } from "@/utils/DialogUtils";
+
+// Keeps leaflet out of the startup bundle
+const ActivityMap = lazy(() =>
+    import("../charts/ActivityMap").then((m) => ({ default: m.ActivityMap })),
+);
 
 type Props = {
     activity: ActivityFrontDetails;
@@ -153,13 +157,15 @@ export function ActivityModal({ activity, onClose, onUpdate }: Props) {
             <DialogContent dividers>
                 {localActivity.valid_points.length > 0 && (
                     <>
-                        <ActivityMap
-                            validPoints={localActivity.valid_points}
-                            gpsSegments={localActivity.gps_segments}
-                            startPoint={localActivity.start_point}
-                            finishPoint={localActivity.finish_point}
-                            laps={localActivity.laps}
-                        />
+                        <Suspense fallback={<div className="activity-map" />}>
+                            <ActivityMap
+                                validPoints={localActivity.valid_points}
+                                gpsSegments={localActivity.gps_segments}
+                                startPoint={localActivity.start_point}
+                                finishPoint={localActivity.finish_point}
+                                laps={localActivity.laps}
+                            />
+                        </Suspense>
                         <hr />
                     </>
                 )}
