@@ -165,13 +165,10 @@ export class ActivityUtils {
                 colors.push(240);
             }
             if (details.speeds && details.speeds.length > 0) {
-                const speeds: number[] = [];
-                for (let i = 0; i < details.speeds.length; i++) {
-                    if (details.speeds[i]) {
-                        speeds.push(details.speeds[i]!);
-                    }
-                }
-                const sortedSpeeds = speeds.toSorted((a, b) => a - b);
+                // Stopped or missing samples don't count for the percentiles and keep the slowest color
+                const sortedSpeeds = details.speeds
+                    .filter((speed): speed is number => !!speed)
+                    .sort((a, b) => a - b);
                 const total = sortedSpeeds.length;
 
                 const lowerBound = (value: number) => {
@@ -201,9 +198,18 @@ export class ActivityUtils {
                     return lo;
                 };
 
-                for (let i = 0; i < speeds.length && i < colors.length; i++) {
-                    const countLess = lowerBound(speeds[i]);
-                    const countEqual = upperBound(speeds[i]) - countLess;
+                // Speeds and coordinates share their indexes, one per record
+                for (
+                    let i = 0;
+                    i < details.speeds.length && i < colors.length;
+                    i++
+                ) {
+                    const speed = details.speeds[i];
+                    if (!speed) {
+                        continue;
+                    }
+                    const countLess = lowerBound(speed);
+                    const countEqual = upperBound(speed) - countLess;
                     const percentile = (countLess + countEqual / 2) / total;
                     colors[i] = 240 - Math.round(240 * percentile);
                 }

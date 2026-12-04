@@ -251,6 +251,28 @@ describe("ActivityUtils.detailsFromBackend - GPS", () => {
             "hsl(40, 100%, 50%)",
         ]);
     });
+
+    it("keeps each speed on its own segment when some samples are stopped or missing", () => {
+        const details = ActivityUtils.detailsFromBackend(
+            makeDetails({
+                distance: 1,
+                coordinates: [0, 1, 2, 3, 4, 5].map((lat) => [
+                    semicircles(lat),
+                    semicircles(0),
+                ]),
+                speeds: [0, 1, null, 2, 3, 0],
+            }),
+            kgToKg,
+        );
+
+        expect(details.gps_segments.map((s) => s.color)).toEqual([
+            "hsl(240, 100%, 50%)",
+            "hsl(200, 100%, 50%)",
+            "hsl(240, 100%, 50%)",
+            "hsl(120, 100%, 50%)",
+            "hsl(40, 100%, 50%)",
+        ]);
+    });
 });
 
 describe("ActivityUtils.detailsFromBackend - heart rate", () => {
