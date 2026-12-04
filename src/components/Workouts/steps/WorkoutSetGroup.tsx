@@ -1,4 +1,4 @@
-import { StepGroup, WorkoutStepData, WorkoutUtils } from "@/utils/WorkoutUtils";
+import { StepGroup, UpdateSteps, WorkoutUtils } from "@/utils/WorkoutUtils";
 import { StepType } from "@/utils/backend/models";
 import { WorkoutSetLeaf } from "./WorkoutSetLeaf";
 import { StepTypeMenu } from "../menus/StepTypeMenu";
@@ -14,7 +14,7 @@ import {
     Stack,
     Tooltip,
 } from "@mui/material";
-import { useContext, useId, useState } from "react";
+import { memo, useContext, useId, useState } from "react";
 import { I18nSettingsContext } from "@/context/I18nSettingsContext";
 import ArrowUpwardIcon from "@mui/icons-material/ArrowUpward";
 import ArrowDownwardIcon from "@mui/icons-material/ArrowDownward";
@@ -27,19 +27,16 @@ type Props = {
     index: number;
     sameLevel: number;
     exercisesCatalog: ExerciseOption[];
-    onDelete: () => void;
-    swapPosition: (pos1: number, pos2: number) => void;
-    onChange: (group: StepGroup) => void;
+    // Must be stable, or every step would re-render on each keystroke
+    updateSiblings: UpdateSteps;
 };
 
-export function WorkoutSetGroup({
+function SetGroup({
     group,
     index,
     sameLevel,
     exercisesCatalog,
-    onDelete,
-    swapPosition,
-    onChange,
+    updateSiblings,
 }: Props) {
     const { translate } = useContext(I18nSettingsContext);
     const lapsLabelId = useId();
@@ -49,35 +46,39 @@ export function WorkoutSetGroup({
     const children = group.wrapped;
 
     const onLapChanged = (e: SelectChangeEvent<number>) => {
-        onChange({ ...group, laps: e.target.value as number });
+        const laps = e.target.value as number;
+        updateSiblings((steps) =>
+            WorkoutUtils.replaceStep(steps, index, { ...group, laps }),
+        );
     };
 
-    const setChildren = (wrapped: WorkoutStepData[]) => {
-        onChange({ ...group, wrapped });
+    const onMove = (to: number) => {
+        updateSiblings((steps) => WorkoutUtils.swapSteps(steps, index, to));
     };
 
-    const swapChildPosition = (pos1: number, pos2: number) => {
-        const nChildren = [...children];
-        nChildren[pos1] = children[pos2];
-        nChildren[pos2] = children[pos1];
-        setChildren(nChildren);
+    const onDelete = () => {
+        updateSiblings((steps) => WorkoutUtils.removeStep(steps, index));
     };
 
-    const updateChild = (i: number, child: WorkoutStepData) => {
-        setChildren(children.map((c, idx) => (idx == i ? child : c)));
-    };
-
-    const deleteChild = (i: number) => {
-        setChildren(children.filter((_, idx) => idx != i));
+    // Reads the group from the steps being edited instead of the props, so it stays stable
+    const updateChildren: UpdateSteps = (edit) => {
+        updateSiblings((steps) =>
+            steps.map((step, idx) =>
+                idx == index && WorkoutUtils.isStepGroup(step)
+                    ? { ...step, wrapped: edit(step.wrapped) }
+                    : step,
+            ),
+        );
     };
 
     const addStep = (kind: StepType) => {
-        const leaf = WorkoutUtils.getDefaultLeaf(kind);
-        setChildren([...children, structuredClone(leaf)]);
+        const leaf = structuredClone(WorkoutUtils.getDefaultLeaf(kind));
+        updateChildren((steps) => [...steps, leaf]);
     };
 
     const addGroup = () => {
-        setChildren([...children, structuredClone(WorkoutUtils.DEFAULT_GROUP)]);
+        const nested = structuredClone(WorkoutUtils.DEFAULT_GROUP);
+        updateChildren((steps) => [...steps, nested]);
     };
 
     return (
@@ -143,9 +144,7 @@ export function WorkoutSetGroup({
                                         size="small"
                                         color="inherit"
                                         disabled={index == 0}
-                                        onClick={() =>
-                                            swapPosition(index, index - 1)
-                                        }
+                                        onClick={() => onMove(index - 1)}
                                     >
                                         <ArrowUpwardIcon fontSize="small" />
                                     </IconButton>
@@ -157,9 +156,7 @@ export function WorkoutSetGroup({
                                         size="small"
                                         color="inherit"
                                         disabled={index == sameLevel - 1}
-                                        onClick={() =>
-                                            swapPosition(index, index + 1)
-                                        }
+                                        onClick={() => onMove(index + 1)}
                                     >
                                         <ArrowDownwardIcon fontSize="small" />
                                     </IconButton>
@@ -216,9 +213,7 @@ export function WorkoutSetGroup({
                                     index={idx}
                                     exercisesCatalog={exercisesCatalog}
                                     sameLevel={children.length}
-                                    swapPosition={swapChildPosition}
-                                    onChange={(g) => updateChild(idx, g)}
-                                    onDelete={() => deleteChild(idx)}
+                                    updateSiblings={updateChildren}
                                 />
                             </Box>
                         ) : (
@@ -228,9 +223,7 @@ export function WorkoutSetGroup({
                                 index={idx}
                                 exercisesCatalog={exercisesCatalog}
                                 sameLevel={children.length}
-                                swapPosition={swapChildPosition}
-                                onChange={(l) => updateChild(idx, l)}
-                                onDelete={() => deleteChild(idx)}
+                                updateSiblings={updateChildren}
                             />
                         ),
                     )}
@@ -239,3 +232,6 @@ export function WorkoutSetGroup({
         </>
     );
 }
+
+// Nested groups also go through the memoized component
+export const WorkoutSetGroup = memo(SetGroup);

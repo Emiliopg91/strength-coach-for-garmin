@@ -1,6 +1,6 @@
 import { I18nSettingsContext } from "@/context/I18nSettingsContext";
 import { StepType } from "@/utils/backend/models";
-import { LeafStep, WorkoutUtils } from "@/utils/WorkoutUtils";
+import { LeafStep, UpdateSteps, WorkoutUtils } from "@/utils/WorkoutUtils";
 import {
     Box,
     FormControl,
@@ -13,7 +13,7 @@ import {
     TextField,
     Tooltip,
 } from "@mui/material";
-import { useContext, useId, useState } from "react";
+import { memo, useContext, useId, useState } from "react";
 import ArrowUpwardIcon from "@mui/icons-material/ArrowUpward";
 import ArrowDownwardIcon from "@mui/icons-material/ArrowDownward";
 import ClearIcon from "@mui/icons-material/Clear";
@@ -27,9 +27,8 @@ type Props = {
     index: number;
     sameLevel: number;
     exercisesCatalog: ExerciseOption[];
-    onDelete: () => void;
-    swapPosition: (pos1: number, pos2: number) => void;
-    onChange: (leaf: LeafStep) => void;
+    // Must be stable, or every step would re-render on each keystroke
+    updateSiblings: UpdateSteps;
 };
 
 enum LimitType {
@@ -68,14 +67,12 @@ function parseTime(value: string): number | null {
     return minutes * 60 + seconds;
 }
 
-export function WorkoutSetLeaf({
+function SetLeaf({
     leaf,
     index,
     sameLevel,
     exercisesCatalog,
-    onDelete,
-    swapPosition,
-    onChange,
+    updateSiblings,
 }: Props) {
     const { translate, formatNumber, getWeightUnit, fromKg } =
         useContext(I18nSettingsContext);
@@ -136,6 +133,18 @@ export function WorkoutSetLeaf({
         leaf.kind == StepType.Exercise
             ? (selected?.notes ?? undefined)
             : undefined;
+
+    const onChange = (next: LeafStep) => {
+        updateSiblings((steps) => WorkoutUtils.replaceStep(steps, index, next));
+    };
+
+    const onMove = (to: number) => {
+        updateSiblings((steps) => WorkoutUtils.swapSteps(steps, index, to));
+    };
+
+    const onDelete = () => {
+        updateSiblings((steps) => WorkoutUtils.removeStep(steps, index));
+    };
 
     const onTypeChange = (e: SelectChangeEvent<string>) => {
         const kind = e.target.value as StepType;
@@ -494,7 +503,7 @@ export function WorkoutSetLeaf({
                         size="small"
                         color="inherit"
                         disabled={index == 0}
-                        onClick={() => swapPosition(index, index - 1)}
+                        onClick={() => onMove(index - 1)}
                     >
                         <ArrowUpwardIcon fontSize="small" />
                     </IconButton>
@@ -506,7 +515,7 @@ export function WorkoutSetLeaf({
                         size="small"
                         color="inherit"
                         disabled={index == sameLevel - 1}
-                        onClick={() => swapPosition(index, index + 1)}
+                        onClick={() => onMove(index + 1)}
                     >
                         <ArrowDownwardIcon fontSize="small" />
                     </IconButton>
@@ -599,3 +608,6 @@ export function WorkoutSetLeaf({
         </Box>
     );
 }
+
+// Typing in a step, or in the fields of the workout, must not re-render the rest of them
+export const WorkoutSetLeaf = memo(SetLeaf);

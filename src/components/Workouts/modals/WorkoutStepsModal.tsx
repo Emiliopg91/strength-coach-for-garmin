@@ -14,7 +14,7 @@ import {
 } from "@mui/material";
 import CloseIcon from "@mui/icons-material/Close";
 import { useContext, useEffect, useEffectEvent, useState } from "react";
-import { WorkoutStepData, WorkoutUtils } from "@/utils/WorkoutUtils";
+import { WorkoutUtils } from "@/utils/WorkoutUtils";
 import { WorkoutSetGroup } from "../steps/WorkoutSetGroup";
 import { WorkoutSetLeaf } from "../steps/WorkoutSetLeaf";
 import { StepTypeMenu } from "../menus/StepTypeMenu";
@@ -85,18 +85,6 @@ export function WorkoutStepsModal({ workout, isEdit, onClose }: Props) {
         JSON.stringify(steps) != originalSteps;
     const canSave = valid && (!isEdit || changed);
 
-    const swapPosition = (pos1: number, pos2: number) => {
-        const tmp = steps[pos1];
-        const nSteps = [...steps];
-        nSteps[pos1] = nSteps[pos2];
-        nSteps[pos2] = tmp;
-        setSteps(nSteps);
-    };
-
-    const updateStep = (pos: number, nStep: WorkoutStepData) => {
-        setSteps(steps.map((step, idx) => (idx == pos ? nStep : step)));
-    };
-
     const addGroup = () => {
         setSteps([...steps, structuredClone(WorkoutUtils.DEFAULT_GROUP)]);
     };
@@ -106,11 +94,6 @@ export function WorkoutStepsModal({ workout, isEdit, onClose }: Props) {
             ...steps,
             structuredClone(WorkoutUtils.getDefaultLeaf(kind)),
         ]);
-    };
-
-    const deleteStep = (i: number) => {
-        const nSteps = steps.filter((_, idx) => idx != i);
-        setSteps(nSteps);
     };
 
     const saveWorkout = () => {
@@ -198,11 +181,7 @@ export function WorkoutStepsModal({ workout, isEdit, onClose }: Props) {
                                     sameLevel={steps.length}
                                     exercisesCatalog={exercisesCatalog}
                                     key={`group-${idx}`}
-                                    swapPosition={swapPosition}
-                                    onChange={(g) => updateStep(idx, g)}
-                                    onDelete={() => {
-                                        deleteStep(idx);
-                                    }}
+                                    updateSiblings={setSteps}
                                 />
                             ) : (
                                 // Same frame as a group, without the repeat legend
@@ -220,9 +199,7 @@ export function WorkoutStepsModal({ workout, isEdit, onClose }: Props) {
                                         index={idx}
                                         sameLevel={steps.length}
                                         exercisesCatalog={exercisesCatalog}
-                                        swapPosition={swapPosition}
-                                        onChange={(l) => updateStep(idx, l)}
-                                        onDelete={() => deleteStep(idx)}
+                                        updateSiblings={setSteps}
                                     />
                                 </fieldset>
                             ),

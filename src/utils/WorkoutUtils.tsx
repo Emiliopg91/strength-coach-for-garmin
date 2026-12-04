@@ -16,6 +16,11 @@ export interface StepGroup {
 
 export type WorkoutStepData = LeafStep | StepGroup;
 
+/// Applies an edit to the latest steps of a level of the editor, like a state setter
+export type UpdateSteps = (
+    edit: (steps: WorkoutStepData[]) => WorkoutStepData[],
+) => void;
+
 // Per-field flags for a leaf, true when that field would block saving
 export interface LeafErrors {
     time: boolean;
@@ -34,6 +39,32 @@ const TIME_PER_REP = 4;
 export class WorkoutUtils {
     public static isStepGroup(step: WorkoutStepData): step is StepGroup {
         return "wrapped" in step;
+    }
+
+    public static replaceStep(
+        steps: WorkoutStepData[],
+        pos: number,
+        step: WorkoutStepData,
+    ): WorkoutStepData[] {
+        return steps.map((s, idx) => (idx == pos ? step : s));
+    }
+
+    public static removeStep(
+        steps: WorkoutStepData[],
+        pos: number,
+    ): WorkoutStepData[] {
+        return steps.filter((_, idx) => idx != pos);
+    }
+
+    public static swapSteps(
+        steps: WorkoutStepData[],
+        pos1: number,
+        pos2: number,
+    ): WorkoutStepData[] {
+        const swapped = [...steps];
+        swapped[pos1] = steps[pos2];
+        swapped[pos2] = steps[pos1];
+        return swapped;
     }
 
     /**
