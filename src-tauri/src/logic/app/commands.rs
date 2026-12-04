@@ -7,7 +7,7 @@ use tauri_plugin_autostart::ManagerExt;
 use tauri_plugin_log::log::{error, info};
 
 use crate::{
-    ConnectLock, MtpLock, SettingsLock, constants,
+    ConnectHandle, MtpLock, SettingsLock, constants,
     dto::app::{AppEnvironment, Settings},
     logic::{
         app,
@@ -32,7 +32,7 @@ pub async fn notify_frontend_ready(
     app: AppHandle,
     pool: State<'_, DatabasePool>,
     settings: State<'_, SettingsLock>,
-    connect: State<'_, ConnectLock>,
+    connect: State<'_, ConnectHandle>,
     mtp: State<'_, MtpLock>,
     prompts: State<'_, Prompts>,
 ) -> Result<(), String> {

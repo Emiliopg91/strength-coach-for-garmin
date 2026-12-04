@@ -7,7 +7,7 @@ use rusqlite_orm::rusqlite::Connection;
 use tauri_plugin_log::log::warn;
 
 use crate::{
-    ConnectLock,
+    ConnectHandle,
     dao::{activity::Activity, exercise::Exercise},
     garmin::connect::ConnectActivityEdits,
     logic::activities::helpers::import::ParsedFiles,
@@ -17,11 +17,10 @@ use crate::{
 /// from Connect, and fetches the edits made there of every linked activity into
 /// `parsed.connect_edits`. Without a logged user, or on any failure, the activities are left as the
 /// files have them: the import never fails over Connect.
-pub(crate) async fn fetch_connect_edits(connect: &ConnectLock, parsed: &mut ParsedFiles) {
+pub(crate) async fn fetch_connect_edits(connect: &ConnectHandle, parsed: &mut ParsedFiles) {
     if parsed.activities.is_empty() {
         return;
     }
-    let mut connect = connect.lock().await;
     if connect.logged_user().is_none() {
         return;
     }
@@ -56,7 +55,8 @@ pub(crate) async fn fetch_connect_edits(connect: &ConnectLock, parsed: &mut Pars
 }
 
 /// Applies over `activity`, as parsed from its file, the `edits` made on Connect: the exercise, reps
-/// and weight of each set Connect has, matched by index, plus the notes and effort. Only what
+/// and weight of each set Connect has, matched by index, plus the notes and effort. An unnamed
+/// activity recorded with GPS is named after its place. Only what
 /// Connect gives replaces what the file has, and an exercise not in the catalog is kept as parsed.
 pub(crate) async fn apply_connect_edits(
     conn: &Connection,
@@ -103,6 +103,16 @@ pub(crate) async fn apply_connect_edits(
         }
     }
 
+    // Same activities the geolocation would name later, which then has nothing left to look up
+    if let Some(location) = &edits.location
+        && activity.name.is_empty()
+        && activity
+            .data
+            .as_ref()
+            .is_some_and(|data| data.coordinates.is_some())
+    {
+        activity.name = location.clone();
+    }
     if let Some(notes) = &edits.notes {
         activity.notes = Some(notes.clone());
     }

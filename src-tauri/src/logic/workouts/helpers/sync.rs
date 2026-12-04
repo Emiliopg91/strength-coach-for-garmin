@@ -2,7 +2,7 @@ use rusqlite_orm::database::DatabasePool;
 use tauri_plugin_log::log::info;
 
 use crate::{
-    ConnectLock, MtpLock, SettingsLock,
+    ConnectHandle, MtpLock, SettingsLock,
     logic::{
         connect::helpers::workout_sync::sync_workouts_connect,
         devices::helpers::queue::push_pending_to_usb,
@@ -16,7 +16,7 @@ use crate::{
 pub(crate) fn spawn_workout_sync(
     pool: &DatabasePool,
     settings: &SettingsLock,
-    connect: &ConnectLock,
+    connect: &ConnectHandle,
     mtp: &MtpLock,
     workouts: Vec<u16>,
     push_usb: bool,

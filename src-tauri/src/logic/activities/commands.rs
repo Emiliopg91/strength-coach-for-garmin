@@ -5,7 +5,7 @@ use strength_coach_for_garmin_macros::traced_command;
 use tauri::{AppHandle, Manager, State};
 
 use crate::{
-    ConnectLock, MtpLock, SettingsLock,
+    ConnectHandle, MtpLock, SettingsLock,
     dto::activities::{ActivityDetails, ActivityListItem, ActivityUpdate, MuscleSets},
     logic::{
         activities, settings_language,
@@ -36,7 +36,7 @@ pub async fn get_activities(
 pub async fn get_activity_details(
     pool: State<'_, DatabasePool>,
     settings: State<'_, SettingsLock>,
-    connect: State<'_, ConnectLock>,
+    connect: State<'_, ConnectHandle>,
     timestamp: u32,
 ) -> Result<ActivityDetails, String> {
     activities::get_activity_details(&pool, &settings, &connect, timestamp).await
@@ -72,7 +72,7 @@ pub async fn save_activity_changes(
     app: AppHandle,
     pool: State<'_, DatabasePool>,
     settings: State<'_, SettingsLock>,
-    connect: State<'_, ConnectLock>,
+    connect: State<'_, ConnectHandle>,
     mtp: State<'_, MtpLock>,
     details: ActivityUpdate,
 ) -> Result<(), String> {
@@ -87,7 +87,7 @@ pub async fn save_activity_changes(
 #[tauri::command]
 pub async fn set_activity_rpe(
     pool: State<'_, DatabasePool>,
-    connect: State<'_, ConnectLock>,
+    connect: State<'_, ConnectHandle>,
     settings: State<'_, SettingsLock>,
     timestamp: u32,
     rpe: Option<u8>,
@@ -106,7 +106,7 @@ pub async fn set_activity_hide_stats(
     app: AppHandle,
     pool: State<'_, DatabasePool>,
     settings: State<'_, SettingsLock>,
-    connect: State<'_, ConnectLock>,
+    connect: State<'_, ConnectHandle>,
     mtp: State<'_, MtpLock>,
     timestamp: u32,
     hide: bool,
@@ -137,7 +137,7 @@ pub async fn set_activity_hide_report(
 #[tauri::command]
 pub async fn set_activity_feeling(
     pool: State<'_, DatabasePool>,
-    connect: State<'_, ConnectLock>,
+    connect: State<'_, ConnectHandle>,
     settings: State<'_, SettingsLock>,
     timestamp: u32,
     feeling: Option<u8>,
@@ -156,7 +156,7 @@ pub async fn import_from_files(
     app: AppHandle,
     pool: State<'_, DatabasePool>,
     settings: State<'_, SettingsLock>,
-    connect: State<'_, ConnectLock>,
+    connect: State<'_, ConnectHandle>,
     mtp: State<'_, MtpLock>,
 ) -> Result<usize, String> {
     let title = translate("select_files_import", settings_language(&settings));
@@ -174,7 +174,7 @@ pub(crate) async fn import_dropped_files(
     activities::import_from_files(
         &app.state::<DatabasePool>(),
         &app.state::<SettingsLock>(),
-        &app.state::<ConnectLock>(),
+        &app.state::<ConnectHandle>(),
         &app.state::<MtpLock>(),
         &event_sink(app),
         files,

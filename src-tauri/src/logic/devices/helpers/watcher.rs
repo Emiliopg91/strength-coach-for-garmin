@@ -6,7 +6,7 @@ use rusqlite_orm::database::DatabasePool;
 use tauri_plugin_log::log::{error, info};
 
 use crate::{
-    ConnectLock, MtpLock, SettingsLock,
+    ConnectHandle, MtpLock, SettingsLock,
     dao::device::Device,
     dto::{
         devices::DeviceListItem,
@@ -29,11 +29,15 @@ use crate::logic::devices::helpers::{
     schedule::send_schedule_to_device,
 };
 
+/// Serializes the registration of devices plugged by USB and listed by Connect, which read whether a
+/// device is known before writing it: both can find a new one at the same time.
+pub(crate) static ENROL_LOCK: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
+
 /// Spawns a background task that watches USB hotplug events and keeps the device list/DB/frontend in sync.
 pub(crate) fn start_device_watcher(
     pool: &DatabasePool,
     settings: &SettingsLock,
-    connect: &ConnectLock,
+    connect: &ConnectHandle,
     mtp: &MtpLock,
     events: &EventSink,
 ) {
@@ -120,7 +124,7 @@ pub(super) async fn on_device_disconnected(
 pub(super) async fn on_device_connected(
     pool: &DatabasePool,
     settings: &SettingsLock,
-    connect: &ConnectLock,
+    connect: &ConnectHandle,
     mtp: &MtpLock,
     events: &EventSink,
     device: &mut Device,
@@ -133,12 +137,14 @@ pub(super) async fn on_device_connected(
 
     let lang = settings_language(settings);
     let mut enrolled = device.clone();
+    let enrol_guard = ENROL_LOCK.lock().await;
     let enrol_res = pool
         .run_in_transaction(async move |tx| {
             Device::enrol_usb(tx, &mut enrolled).await?;
             Ok(enrolled)
         })
         .await;
+    drop(enrol_guard);
     match enrol_res {
         Ok(enrolled) => *device = enrolled,
         Err(e) => {

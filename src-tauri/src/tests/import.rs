@@ -253,3 +253,27 @@ async fn connect_import_leaves_other_devices_alone() {
 
     assert_eq!(last_activity_sync(&db, "another").await, None);
 }
+
+#[tokio::test]
+async fn usb_import_moves_the_mark_without_undoing_changes_made_meanwhile() {
+    let db = common::test_db().await;
+    register_device(&db, FIXTURE_SERIAL).await;
+    let mut read_before = DeviceRepository::select_by_id(&db, FIXTURE_SERIAL)
+        .await
+        .unwrap()
+        .unwrap();
+
+    db.run_in_transaction(async move |tx| {
+        Device::set_name(tx, FIXTURE_SERIAL, "Gym watch").await?;
+        Ok(import_device_files(tx, parse_files(&[]), &mut read_before, Some(1234)).await?)
+    })
+    .await
+    .unwrap();
+
+    let stored = DeviceRepository::select_by_id(&db, FIXTURE_SERIAL)
+        .await
+        .unwrap()
+        .unwrap();
+    assert_eq!(stored.name, "Gym watch");
+    assert_eq!(stored.last_activity_sync, Some(1234));
+}

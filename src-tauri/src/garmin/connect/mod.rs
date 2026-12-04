@@ -5,7 +5,7 @@ pub mod errors;
 use std::{
     collections::{BTreeSet, HashMap},
     io::{Cursor, Read},
-    sync::Arc,
+    sync::{Arc, RwLock},
     time::Duration,
 };
 
@@ -43,6 +43,8 @@ const WEIGHT_CHUNK_MONTHS: u32 = 12;
 const WEIGHT_EMPTY_CHUNKS_STOP: u32 = 2;
 const RETRY_ATTEMPTS: u32 = 4;
 const RETRY_BASE_DELAY: Duration = Duration::from_secs(2);
+const NETWORK_RETRY_ATTEMPTS: u32 = 2;
+const NETWORK_RETRY_DELAY: Duration = Duration::from_millis(500);
 const TOKEN_EXPIRY_MARGIN_SECS: i64 = 300;
 const CALENDAR_RECENT_DAYS: u64 = 15;
 const ACTIVITY_SEARCH_STEP: u32 = 1000;
@@ -133,11 +135,13 @@ fn take_started_activities<'a>(
         .collect()
 }
 
-/// What the user may have edited on Connect after the activity was uploaded, which the original
-/// `.fit` file Connect hands does not carry. `None` fields were not given by Connect.
+/// What Connect knows of an activity that the original `.fit` file it hands does not carry: what the
+/// user may have edited after the upload and the name of its place. `None` fields were not given by Connect.
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct ConnectActivityEdits {
     pub notes: Option<String>,
+    /// Name of the place where it started
+    pub location: Option<String>,
     /// App scale, 1-10
     pub rpe: Option<u8>,
     /// App scale, 0-4
@@ -204,6 +208,11 @@ pub fn activity_edits(
         notes: details
             .and_then(|d| d.description.clone())
             .filter(|notes| !notes.trim().is_empty()),
+        location: details
+            .and_then(|d| d.location_name.as_deref())
+            .map(str::trim)
+            .filter(|name| !name.is_empty())
+            .map(str::to_string),
         rpe: effort("directWorkoutRpe", 10.0),
         feeling: effort("directWorkoutFeel", 25.0),
         sets,
@@ -242,13 +251,33 @@ pub enum ActivityEffort {
     Feeling(Option<u8>),
 }
 
+/// The logged user and their tokens.
+#[derive(Default)]
+struct Session {
+    email: Option<String>,
+    oauth1: Option<OAuth1Token>,
+    oauth2: Option<OAuth2Token>,
+}
+
+impl Session {
+    /// API client for the domain and token of the session, `None` without them.
+    fn client(&self) -> Option<GarminClient> {
+        Some(GarminClient::new(
+            &self.oauth1.as_ref()?.domain,
+            self.oauth2.as_ref()?,
+        ))
+    }
+}
+
 pub struct ConnectClient {
     /// Called with the logged user every time it changes.
     on_user_change: Box<dyn Fn(Option<String>) + Send + Sync>,
     prompter: Arc<dyn ConnectPrompter>,
-    email: Option<String>,
-    oauth1: Option<OAuth1Token>,
-    oauth2: Option<OAuth2Token>,
+    /// Only locked to read or replace its fields, never across a request
+    session: RwLock<Session>,
+    /// Held while logging in or out or refreshing the token, so concurrent calls needing it share a
+    /// single refresh, or a single login prompt, instead of starting one each
+    auth: tokio::sync::Mutex<()>,
 }
 
 impl ConnectClient {
@@ -259,30 +288,35 @@ impl ConnectClient {
         Self {
             on_user_change: Box::new(on_user_change),
             prompter: Arc::new(prompter),
-            email: Self::read_keyring(KEYRING_EMAIL).unwrap_or(None),
-            oauth1: Self::read_keyring(KEYRING_OAUTH1).unwrap_or(None),
-            oauth2: Self::read_keyring(KEYRING_OAUTH2).unwrap_or(None),
+            session: RwLock::new(Session {
+                email: Self::read_keyring(KEYRING_EMAIL).unwrap_or(None),
+                oauth1: Self::read_keyring(KEYRING_OAUTH1).unwrap_or(None),
+                oauth2: Self::read_keyring(KEYRING_OAUTH2).unwrap_or(None),
+            }),
+            auth: tokio::sync::Mutex::new(()),
         }
     }
 
     pub fn logged_user(&self) -> Option<String> {
-        self.email.clone()
+        self.session.read().unwrap().email.clone()
     }
 
-    pub async fn disconnect(&mut self) -> Result<()> {
+    pub async fn disconnect(&self) -> Result<()> {
+        let _auth = self.auth.lock().await;
         Self::delete_keyring(KEYRING_OAUTH2).await?;
-        self.oauth2 = None;
+        self.session.write().unwrap().oauth2 = None;
         Self::delete_keyring(KEYRING_OAUTH1).await?;
-        self.oauth1 = None;
+        self.session.write().unwrap().oauth1 = None;
         Self::delete_keyring(KEYRING_EMAIL).await?;
-        self.email = None;
+        self.session.write().unwrap().email = None;
 
         (self.on_user_change)(None);
 
         Ok(())
     }
 
-    pub async fn login(&mut self, email: &str, password: &str) -> Result<()> {
+    /// Must be called with `auth` held.
+    async fn login(&self, email: &str, password: &str) -> Result<()> {
         info!("Logging in Garmin Connect for user {}...", email);
         let sso = SsoClient::new()
             .map_err(|e| log_error("Error creating SSO client", ConnectError::Login(e)))?;
@@ -309,9 +343,11 @@ impl ConnectClient {
         Self::write_keyring(KEYRING_EMAIL, &email.to_string()).await?;
         Self::write_keyring(KEYRING_OAUTH1, &oauth1).await?;
         Self::write_keyring(KEYRING_OAUTH2, &oauth2).await?;
-        self.email = Some(email.to_string());
-        self.oauth1 = Some(oauth1);
-        self.oauth2 = Some(oauth2);
+        *self.session.write().unwrap() = Session {
+            email: Some(email.to_string()),
+            oauth1: Some(oauth1),
+            oauth2: Some(oauth2),
+        };
 
         info!("Logged in succesfully");
         (self.on_user_change)(Some(email.to_string()));
@@ -320,8 +356,14 @@ impl ConnectClient {
     }
 
     /// Asks for the credentials until the login succeeds or the user cancels.
-    pub async fn prompt_login(&mut self) -> Result<()> {
-        let mut email = self.email.clone();
+    pub async fn prompt_login(&self) -> Result<()> {
+        let _auth = self.auth.lock().await;
+        self.login_with_prompts().await
+    }
+
+    /// `prompt_login`, to be called with `auth` held.
+    async fn login_with_prompts(&self) -> Result<()> {
+        let mut email = self.logged_user();
         let mut error = None;
         loop {
             let Some((entered_email, password)) =
@@ -343,16 +385,12 @@ impl ConnectClient {
         }
     }
 
-    pub async fn refresh_token(&mut self) -> Result<()> {
-        // Refresh ahead of the real expiration so the token does not run out mid-download
-        if let Some(oauth2) = &self.oauth2
-            && oauth2.expires_at - TOKEN_EXPIRY_MARGIN_SECS > chrono::Utc::now().timestamp()
-        {
-            return Ok(());
-        }
-
+    /// Gets a new token, asking for a new login if the session was rejected. Must be called with
+    /// `auth` held.
+    async fn refresh_token(&self) -> Result<()> {
         // Never logged in: the login is only started on demand from the settings
-        let Some(oauth1) = &self.oauth1 else {
+        let oauth1 = self.session.read().unwrap().oauth1.clone();
+        let Some(oauth1) = &oauth1 else {
             return Err(ConnectError::LoginRequired());
         };
 
@@ -364,7 +402,7 @@ impl ConnectClient {
             match with_retry(|| sso.refresh_oauth2(oauth1)).await {
                 Ok(oauth2) => {
                     Self::write_keyring(KEYRING_OAUTH2, &oauth2).await?;
-                    self.oauth2 = Some(oauth2);
+                    self.session.write().unwrap().oauth2 = Some(oauth2);
 
                     info!("Token refreshed successfully");
 
@@ -384,14 +422,14 @@ impl ConnectClient {
             }
         }
 
-        match self.prompt_login().await {
+        match self.login_with_prompts().await {
             Ok(_) => Ok(()),
             Err(_) => Err(ConnectError::LoginRequired()),
         }
     }
 
     /// Downloads into memory the `.fit` files of the activities with the given ids.
-    pub async fn download_activities(&mut self, ids: &[u64]) -> Result<Vec<FitFile>> {
+    pub async fn download_activities(&self, ids: &[u64]) -> Result<Vec<FitFile>> {
         if ids.is_empty() {
             info!("Activities up to date");
             return Ok(Vec::new());
@@ -411,7 +449,7 @@ impl ConnectClient {
     }
 
     /// Lists every device registered to the Connect account.
-    pub async fn list_devices(&mut self) -> Result<Vec<DeviceSummary>> {
+    pub async fn list_devices(&self) -> Result<Vec<DeviceSummary>> {
         info!("Listing devices...");
 
         let client = self.api_client().await?;
@@ -425,7 +463,7 @@ impl ConnectClient {
     }
 
     /// Lists the calendar items of the last `CALENDAR_RECENT_DAYS` days.
-    pub async fn list_recent_calendar_items(&mut self) -> Result<Vec<CalendarItem>> {
+    pub async fn list_recent_calendar_items(&self) -> Result<Vec<CalendarItem>> {
         info!("Listing recent calendar items...");
 
         let client = self.api_client().await?;
@@ -457,7 +495,7 @@ impl ConnectClient {
 
     /// Id of the Connect activity that started at `timestamp`, or `None` when
     /// Connect does not have it (yet, if the device has not synced it).
-    pub async fn find_connect_activity(&mut self, timestamp: u32) -> Result<Option<u64>> {
+    pub async fn find_connect_activity(&self, timestamp: u32) -> Result<Option<u64>> {
         info!(
             "Looking for the Connect activity started at {}...",
             timestamp
@@ -493,7 +531,7 @@ impl ConnectClient {
     }
 
     /// Details of the activity `id`.
-    async fn fetch_activity(&mut self, id: u64) -> Result<ActivityDetails> {
+    async fn fetch_activity(&self, id: u64) -> Result<ActivityDetails> {
         let client = self.api_client().await?;
         with_retry(|| client.get_activity(id)).await.map_err(|e| {
             log_error(
@@ -504,7 +542,7 @@ impl ConnectClient {
     }
 
     /// Notes (description) of the activity `id`.
-    pub async fn get_activity_notes(&mut self, id: u64) -> Result<Option<String>> {
+    pub async fn get_activity_notes(&self, id: u64) -> Result<Option<String>> {
         info!("Fetching notes of activity {}...", id);
 
         let activity = self.fetch_activity(id).await?;
@@ -518,7 +556,7 @@ impl ConnectClient {
     /// at a time, until every one is found or the oldest is passed, so it usually takes a single
     /// request. Those Connect does not have, or has no place for, are left out.
     pub async fn find_activity_locations(
-        &mut self,
+        &self,
         timestamps: &[u32],
     ) -> Result<HashMap<u32, String>> {
         let found: Vec<ActivitySummary> = self
@@ -538,10 +576,7 @@ impl ConnectClient {
 
     /// Ids of the Connect activities started at any of `timestamps`, looked up like
     /// `find_activity_locations`. Those Connect does not have (yet) are left out.
-    pub async fn find_connect_activities(
-        &mut self,
-        timestamps: &[u32],
-    ) -> Result<HashMap<u32, u64>> {
+    pub async fn find_connect_activities(&self, timestamps: &[u32]) -> Result<HashMap<u32, u64>> {
         let found = self
             .find_started_activities(timestamps, "Connect id")
             .await?;
@@ -562,7 +597,7 @@ impl ConnectClient {
     /// they span are listed newest first, a page at a time, until every one is found or the oldest
     /// is passed. `what` names what they are looked up for, in the log.
     async fn find_started_activities(
-        &mut self,
+        &self,
         timestamps: &[u32],
         what: &str,
     ) -> Result<Vec<(u32, ActivitySummary)>> {
@@ -617,7 +652,7 @@ impl ConnectClient {
     /// start. Details and sets are fetched apart, so a non-strength activity, which has no sets,
     /// still brings its notes and effort. Failures are logged and leave that part out.
     pub async fn get_activities_edits(
-        &mut self,
+        &self,
         activities: &[(u32, u64)],
     ) -> Result<HashMap<u32, ConnectActivityEdits>> {
         if activities.is_empty() {
@@ -655,7 +690,7 @@ impl ConnectClient {
     }
 
     /// Replaces the notes (description) of the activity `id`; empty `notes` clear them.
-    pub async fn update_activity_notes(&mut self, id: u64, notes: &str) -> Result<()> {
+    pub async fn update_activity_notes(&self, id: u64, notes: &str) -> Result<()> {
         info!("Updating notes of activity {}...", id);
 
         let client = self.api_client().await?;
@@ -675,7 +710,7 @@ impl ConnectClient {
 
     /// Replaces the perceived effort or the feeling of the activity `id` with `effort`, leaving the
     /// other one untouched.
-    pub async fn update_activity_effort(&mut self, id: u64, effort: ActivityEffort) -> Result<()> {
+    pub async fn update_activity_effort(&self, id: u64, effort: ActivityEffort) -> Result<()> {
         info!("Updating {:?} of activity {}...", effort, id);
 
         // Same scale as the FIT activity message
@@ -710,7 +745,7 @@ impl ConnectClient {
     }
 
     /// Sets of the strength activity `id`.
-    pub async fn get_activity_sets(&mut self, id: u64) -> Result<ExerciseSets> {
+    pub async fn get_activity_sets(&self, id: u64) -> Result<ExerciseSets> {
         info!("Fetching exercise sets of activity {}...", id);
 
         let client = self.api_client().await?;
@@ -733,7 +768,7 @@ impl ConnectClient {
 
     /// Replaces every set of the strength activity `sets.activity_id` with `sets`, which should
     /// come from `get_exercise_sets` so the fields not modelled are kept.
-    pub async fn update_activity_sets(&mut self, sets: &ExerciseSets) -> Result<()> {
+    pub async fn update_activity_sets(&self, sets: &ExerciseSets) -> Result<()> {
         let id = sets.activity_id;
         info!("Updating exercise sets of activity {}...", id);
 
@@ -754,7 +789,7 @@ impl ConnectClient {
 
     /// Lists the workouts scheduled from today on. Connect serves the schedule in windows of a
     /// month, which are walked forward until one comes back empty.
-    pub async fn list_scheduled_workouts(&mut self) -> Result<Vec<WorkoutSchedule>> {
+    pub async fn list_scheduled_workouts(&self) -> Result<Vec<WorkoutSchedule>> {
         let today = Local::now().date_naive();
         info!("Listing workouts scheduled from {}...", today);
 
@@ -782,7 +817,7 @@ impl ConnectClient {
 
     /// Schedules the Connect workout `workout_id` on the local day of `timestamp`, a UTC
     /// timestamp in seconds, returning the id of the schedule.
-    pub async fn schedule_workout(&mut self, workout_id: u64, timestamp: u32) -> Result<u64> {
+    pub async fn schedule_workout(&self, workout_id: u64, timestamp: u32) -> Result<u64> {
         let date = Local
             .timestamp_opt(i64::from(timestamp), 0)
             .single()
@@ -815,7 +850,7 @@ impl ConnectClient {
     }
 
     /// Deletes the workout schedule `schedule_id`. A schedule already gone counts as deleted.
-    pub async fn delete_workout_schedule(&mut self, schedule_id: u64) -> Result<()> {
+    pub async fn delete_workout_schedule(&self, schedule_id: u64) -> Result<()> {
         info!("Deleting workout schedule {}...", schedule_id);
 
         let client = self.api_client().await?;
@@ -840,18 +875,37 @@ impl ConnectClient {
     }
 
     /// Refreshes the token if needed and builds an API client for the domain of the account.
-    async fn api_client(&mut self) -> Result<GarminClient> {
+    async fn api_client(&self) -> Result<GarminClient> {
+        if let Some(client) = self.fresh_client() {
+            return Ok(client);
+        }
+
+        let _auth = self.auth.lock().await;
+        // Another call may have refreshed the token while this one waited
+        if let Some(client) = self.fresh_client() {
+            return Ok(client);
+        }
         self.refresh_token().await?;
+        self.session
+            .read()
+            .unwrap()
+            .client()
+            .ok_or_else(ConnectError::LoginRequired)
+    }
 
-        let (Some(oauth1), Some(oauth2)) = (&self.oauth1, &self.oauth2) else {
-            return Err(ConnectError::LoginRequired());
-        };
-
-        Ok(GarminClient::new(&oauth1.domain, oauth2))
+    /// API client for the stored token, `None` if there is none or it is about to expire.
+    fn fresh_client(&self) -> Option<GarminClient> {
+        let session = self.session.read().unwrap();
+        // Refreshed ahead of the real expiration so the token does not run out mid-download
+        session
+            .oauth2
+            .as_ref()
+            .filter(|t| t.expires_at - TOKEN_EXPIRY_MARGIN_SECS > chrono::Utc::now().timestamp())?;
+        session.client()
     }
 
     /// Lists every workout stored in Connect.
-    pub async fn list_workouts(&mut self) -> Result<Vec<WorkoutSummary>> {
+    pub async fn list_workouts(&self) -> Result<Vec<WorkoutSummary>> {
         info!("Listing workouts...");
 
         let client = self.api_client().await?;
@@ -863,7 +917,7 @@ impl ConnectClient {
     }
 
     /// Creates `workout` in Connect, returning the entry assigned to it.
-    pub async fn create_workout<T: Serialize>(&mut self, workout: &T) -> Result<WorkoutSummary> {
+    pub async fn create_workout<T: Serialize>(&self, workout: &T) -> Result<WorkoutSummary> {
         info!("Creating workout...");
 
         let client = self.api_client().await?;
@@ -882,7 +936,7 @@ impl ConnectClient {
     }
 
     /// Replaces the Connect workout `id` with `workout`, whose `workoutId` is set to `id`.
-    pub async fn update_workout<T: Serialize>(&mut self, id: u64, workout: &T) -> Result<()> {
+    pub async fn update_workout<T: Serialize>(&self, id: u64, workout: &T) -> Result<()> {
         info!("Updating workout {}...", id);
 
         let mut body = serde_json::to_value(workout)?;
@@ -904,7 +958,7 @@ impl ConnectClient {
     /// Queues the Connect workout `workout_id`, named `name`, for delivery to the device `unit_id`
     /// on its next sync.
     pub async fn send_workout_to_device(
-        &mut self,
+        &self,
         workout_id: u64,
         name: &str,
         unit_id: u64,
@@ -939,7 +993,7 @@ impl ConnectClient {
         Ok(())
     }
 
-    pub async fn list_weight(&mut self, from: Option<u32>) -> Result<Vec<BodyMetric>> {
+    pub async fn list_weight(&self, from: Option<u32>) -> Result<Vec<BodyMetric>> {
         info!("Listing weight entries...");
 
         let client = self.api_client().await?;
@@ -1179,35 +1233,39 @@ impl ConnectClient {
     }
 }
 
+/// Runs `op`, retrying it on transient errors. Those of the server are waited out with growing
+/// delays; without network there is nothing to wait for, so a single quick retry is made and the
+/// caller can go on without Connect.
 async fn with_retry<T, F, Fut>(mut op: F) -> std::result::Result<T, GarminError>
 where
     F: FnMut() -> Fut,
     Fut: Future<Output = std::result::Result<T, GarminError>>,
 {
     let mut attempt = 1;
-    let mut delay = RETRY_BASE_DELAY;
     loop {
-        match op().await {
-            Err(e) if attempt < RETRY_ATTEMPTS && is_retryable(&e) => {
-                warn!(
-                    "Transient Garmin error ({}), retrying in {:?} ({}/{})",
-                    e, delay, attempt, RETRY_ATTEMPTS
-                );
-                tokio::time::sleep(delay).await;
-                attempt += 1;
-                delay *= 2;
+        let err = match op().await {
+            Ok(value) => return Ok(value),
+            Err(e) => e,
+        };
+        let (attempts, delay) = match &err {
+            GarminError::RateLimited => (RETRY_ATTEMPTS, RETRY_BASE_DELAY * 2_u32.pow(attempt - 1)),
+            GarminError::Api { status, .. } if *status >= 500 => {
+                (RETRY_ATTEMPTS, RETRY_BASE_DELAY * 2_u32.pow(attempt - 1))
             }
-            result => return result,
+            GarminError::Http(e) if e.is_timeout() || e.is_connect() => {
+                (NETWORK_RETRY_ATTEMPTS, NETWORK_RETRY_DELAY)
+            }
+            _ => return Err(err),
+        };
+        if attempt >= attempts {
+            return Err(err);
         }
-    }
-}
-
-fn is_retryable(err: &GarminError) -> bool {
-    match err {
-        GarminError::RateLimited => true,
-        GarminError::Api { status, .. } => *status >= 500,
-        GarminError::Http(e) => e.is_timeout() || e.is_connect(),
-        _ => false,
+        warn!(
+            "Transient Garmin error ({}), retrying in {:?} ({}/{})",
+            err, delay, attempt, attempts
+        );
+        tokio::time::sleep(delay).await;
+        attempt += 1;
     }
 }
 

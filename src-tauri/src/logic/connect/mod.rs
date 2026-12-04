@@ -5,7 +5,7 @@ use rusqlite_orm::{database::DatabasePool, errors::DatabaseError};
 use tauri_plugin_log::log::info;
 
 use crate::{
-    ConnectLock, MtpLock, SettingsLock,
+    ConnectHandle, MtpLock, SettingsLock,
     dao::{body_metric::BodyMetric, device::Device},
     garmin::connect::client::CalendarItemType,
     logic::{
@@ -26,7 +26,7 @@ use crate::{
 pub async fn import_from_connect(
     pool: &DatabasePool,
     settings: &SettingsLock,
-    connect: &ConnectLock,
+    connect: &ConnectHandle,
     mtp: &MtpLock,
     events: &EventSink,
 ) -> Result<usize, String> {
@@ -36,9 +36,7 @@ pub async fn import_from_connect(
             .await
             .map_err(|e| e.to_string())?;
 
-        let mut client = connect.lock().await;
-
-        let calendar_items = client
+        let calendar_items = connect
             .list_recent_calendar_items()
             .await
             .map_err(|e| e.to_string())?;
@@ -53,13 +51,10 @@ pub async fn import_from_connect(
             .filter_map(|e| e.id)
             .collect();
 
-        let files = client
+        let files = connect
             .download_activities(&pending)
             .await
             .map_err(|e| e.to_string())?;
-        // Released before the import, which parses and stores the files and takes it again for
-        // the edits: other Connect calls, like the login status, would otherwise wait for all of it
-        drop(client);
 
         // The mark only follows what Connect has listed, so activities uploaded late are not
         // missed. Their places are looked up once finished, with the rest of activities pending it.
@@ -75,7 +70,7 @@ pub async fn import_from_connect(
 pub async fn import_weight_from_connect(
     pool: &DatabasePool,
     settings: &SettingsLock,
-    connect: &ConnectLock,
+    connect: &ConnectHandle,
 ) -> Result<usize, String> {
     let res: Result<usize, String> = async {
         let existing = pool
@@ -84,8 +79,6 @@ pub async fn import_weight_from_connect(
             .map_err(|e| e.to_string())?;
 
         let mut entries = connect
-            .lock()
-            .await
             .list_weight(existing.last().copied())
             .await
             .map_err(|e| e.to_string())?;
@@ -120,8 +113,8 @@ pub async fn import_weight_from_connect(
     }
 }
 
-pub async fn connect_logged_user(connect: &ConnectLock) -> Result<Option<String>, String> {
-    Ok(connect.lock().await.logged_user())
+pub async fn connect_logged_user(connect: &ConnectHandle) -> Result<Option<String>, String> {
+    Ok(connect.logged_user())
 }
 
 /// Logs into Connect through the frontend prompts; once logged in, syncs the Connect devices and
@@ -129,16 +122,12 @@ pub async fn connect_logged_user(connect: &ConnectLock) -> Result<Option<String>
 pub async fn connect_login(
     pool: &DatabasePool,
     settings: &SettingsLock,
-    connect: &ConnectLock,
+    connect: &ConnectHandle,
     events: &EventSink,
 ) -> Result<Option<String>, String> {
-    let user = {
-        let mut connect = connect.lock().await;
-        connect.prompt_login().await.map_err(|e| e.to_string())?;
-        connect.logged_user()
-    };
+    connect.prompt_login().await.map_err(|e| e.to_string())?;
+    let user = connect.logged_user();
 
-    // Released the lock first: the discovery needs it
     if user.is_some() {
         get_devices_from_connect(pool, connect, events).await;
         up_to_date_connect(pool, settings, connect).await;
@@ -147,19 +136,14 @@ pub async fn connect_login(
     Ok(user)
 }
 
-pub async fn connect_logout(connect: &ConnectLock) -> Result<(), String> {
-    connect
-        .lock()
-        .await
-        .disconnect()
-        .await
-        .map_err(|e| e.to_string())
+pub async fn connect_logout(connect: &ConnectHandle) -> Result<(), String> {
+    connect.disconnect().await.map_err(|e| e.to_string())
 }
 
 pub async fn send_to_connect(
     pool: &DatabasePool,
     settings: &SettingsLock,
-    connect: &ConnectLock,
+    connect: &ConnectHandle,
     id: u16,
     serial: &str,
 ) -> Result<(), String> {

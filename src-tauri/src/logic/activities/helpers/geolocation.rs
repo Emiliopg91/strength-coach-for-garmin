@@ -8,7 +8,7 @@ use tauri_plugin_log::log::{error, info, warn};
 use tokio::sync::Mutex;
 
 use crate::{
-    ConnectLock,
+    ConnectHandle,
     dao::{activity::Activity, activity_data::ActivityData},
     dto::activities::ActivityLocation,
     logic::events::{BackendEvent, EventSink},
@@ -18,7 +18,7 @@ use crate::{
 /// Looks up the place names of the activities pending geolocation in the background.
 pub(crate) fn spawn_geolocation_update(
     pool: &DatabasePool,
-    connect: &ConnectLock,
+    connect: &ConnectHandle,
     events: &EventSink,
 ) {
     let (pool, connect, events) = (pool.clone(), connect.clone(), events.clone());
@@ -37,7 +37,7 @@ static GEOLOCATION_SKIPPED: Mutex<BTreeSet<u32>> = Mutex::const_new(BTreeSet::ne
 /// first position.
 pub(crate) async fn update_pending_geolocation(
     pool: &DatabasePool,
-    connect: &ConnectLock,
+    connect: &ConnectHandle,
     events: &EventSink,
 ) {
     let mut skipped = GEOLOCATION_SKIPPED.lock().await;
@@ -112,8 +112,7 @@ pub(crate) async fn update_pending_geolocation(
 /// Place names Garmin Connect gives the activities of `activities`, found in a single search
 /// instead of a geocoding query per activity. Empty when not logged in or on failure, so they are
 /// geocoded instead.
-async fn connect_locations(connect: &ConnectLock, activities: &[u32]) -> HashMap<u32, String> {
-    let mut connect = connect.lock().await;
+async fn connect_locations(connect: &ConnectHandle, activities: &[u32]) -> HashMap<u32, String> {
     if connect.logged_user().is_none() {
         return HashMap::new();
     }

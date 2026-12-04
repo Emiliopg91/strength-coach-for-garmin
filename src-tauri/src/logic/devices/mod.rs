@@ -6,7 +6,7 @@ use rusqlite_orm::database::DatabasePool;
 use tauri_plugin_log::log::{error, info};
 
 use crate::{
-    ConnectLock, MtpLock, SettingsLock,
+    ConnectHandle, MtpLock, SettingsLock,
     dao::device::Device,
     dto::devices::DeviceListItem,
     logic::{
@@ -84,7 +84,7 @@ pub async fn send_to_device(
 pub async fn import_from_device(
     pool: &DatabasePool,
     settings: &SettingsLock,
-    connect: &ConnectLock,
+    connect: &ConnectHandle,
     mtp: &MtpLock,
     events: &EventSink,
     serial: &str,

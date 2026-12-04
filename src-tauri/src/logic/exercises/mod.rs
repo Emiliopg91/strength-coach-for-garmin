@@ -8,7 +8,7 @@ use tauri_plugin_log::log::info;
 
 use crate::utils::weight::from_kg;
 use crate::{
-    ConnectLock, MtpLock, SettingsLock,
+    ConnectHandle, MtpLock, SettingsLock,
     dao::{
         exercise::Exercise, workout::Workout, workout_device::WorkoutDevice,
         workout_step::WorkoutStep,
@@ -82,7 +82,7 @@ pub async fn get_exercises_catalog(pool: &DatabasePool) -> Result<HashMap<u16, V
 pub async fn set_exercise_unilateral(
     pool: &DatabasePool,
     settings: &SettingsLock,
-    connect: &ConnectLock,
+    connect: &ConnectHandle,
     mtp: &MtpLock,
     category: u16,
     id: u16,
@@ -132,7 +132,7 @@ pub async fn set_exercise_progression(
 pub async fn set_exercise_progression_parameters(
     pool: &DatabasePool,
     settings: &SettingsLock,
-    connect: &ConnectLock,
+    connect: &ConnectHandle,
     mtp: &MtpLock,
     (category, id): (u16, u16),
     reps: &str,
@@ -187,7 +187,7 @@ pub async fn get_progression_suggestion(
 pub async fn apply_progression_suggestion(
     pool: &DatabasePool,
     settings: &SettingsLock,
-    connect: &ConnectLock,
+    connect: &ConnectHandle,
     mtp: &MtpLock,
     category: u16,
     id: u16,
@@ -247,7 +247,7 @@ pub async fn dismiss_progression_suggestion(
 pub async fn save_exercise_notes(
     pool: &DatabasePool,
     settings: &SettingsLock,
-    connect: &ConnectLock,
+    connect: &ConnectHandle,
     mtp: &MtpLock,
     category: u16,
     id: u16,

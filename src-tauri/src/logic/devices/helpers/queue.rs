@@ -2,7 +2,7 @@ use rusqlite_orm::{database::DatabasePool, errors::DatabaseError};
 use tauri_plugin_log::log::{error, info};
 
 use crate::{
-    ConnectLock, MtpLock, SettingsLock,
+    ConnectHandle, MtpLock, SettingsLock,
     dao::{workout::Workout, workout_device::WorkoutDevice},
     dto::notifications::{NotificationDefinition, NotificationKind},
     fit::{FitFile, parser::FitParser},
@@ -20,7 +20,7 @@ use crate::{
 };
 
 use crate::logic::devices::helpers::transfer::{
-    connected_serials, delete_previous_file, delete_workout_from_device, notify_workout_sent,
+    connected_serials, delete_workouts_from_device, forget_previous_name, notify_workout_sent,
     send_workouts_to_device,
 };
 
@@ -92,10 +92,10 @@ pub(crate) async fn push_pending_to_usb(
 pub(crate) async fn send_enabled_workout_to_connect_devices(
     pool: &DatabasePool,
     settings: &SettingsLock,
-    connect: &ConnectLock,
+    connect: &ConnectHandle,
     id: u16,
 ) {
-    if connect.lock().await.logged_user().is_none() {
+    if connect.logged_user().is_none() {
         return;
     }
 
@@ -207,7 +207,13 @@ pub(super) async fn delete_pending_workouts(
     let serial_q = serial.clone();
     let pending = match pool
         .run_in_connection(async move |conn| {
-            Ok(WorkoutDevice::get_pending(conn, &serial_q, Some(false)).await?)
+            let mut pending = Vec::new();
+            for (id, workout) in WorkoutDevice::get_pending(conn, &serial_q, Some(false)).await? {
+                // A workout renamed since sent is still under its old name on the device
+                let previous = WorkoutDevice::get_previous_name(conn, id, &serial_q).await?;
+                pending.push((id, workout, previous));
+            }
+            Ok(pending)
         })
         .await
     {
@@ -221,16 +227,37 @@ pub(super) async fn delete_pending_workouts(
         return;
     }
 
+    // The previous name of each workout, if any, followed by the current one
+    let names: Vec<&str> = pending
+        .iter()
+        .flat_map(|(_, workout, previous)| {
+            previous.as_deref().into_iter().chain([workout.as_str()])
+        })
+        .collect();
+    let mut outcomes = delete_workouts_from_device(mtp, &names, &serial)
+        .await
+        .into_iter();
+
     let lang = settings_language(settings);
-    for (id, workout) in pending {
-        // A workout renamed since sent is still under its old name on the device
-        if let Err(e) = delete_previous_file(pool, mtp, id, &serial).await {
-            error!("Error deleting previous file of workout '{workout}' from {serial}: {e}");
-            continue;
+    for (id, workout, previous) in &pending {
+        let previous_outcome = previous
+            .as_ref()
+            .map(|_| outcomes.next().expect("one outcome per file"));
+        let outcome = outcomes.next().expect("one outcome per file");
+
+        if let Some(previous_outcome) = previous_outcome {
+            let res = match previous_outcome {
+                Ok(_) => forget_previous_name(pool, *id, &serial).await,
+                Err(e) => Err(e),
+            };
+            if let Err(e) = res {
+                error!("Error deleting previous file of workout '{workout}' from {serial}: {e}");
+                continue;
+            }
         }
-        match delete_workout_from_device(mtp, &workout, &serial).await {
+        match outcome {
             Ok(deleted) => {
-                clear_workout_pending(pool, &workout, id, &serial).await;
+                clear_workout_pending(pool, workout, *id, &serial).await;
                 if deleted {
                     info!("Workout '{workout}' deleted from device {serial}");
                     show_notification(NotificationDefinition {

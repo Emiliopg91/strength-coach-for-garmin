@@ -11,7 +11,7 @@ use rusqlite_orm::database::DatabasePool;
 use tauri_plugin_log::log::info;
 
 use crate::{
-    ConnectLock, MtpLock, SettingsLock,
+    ConnectHandle, MtpLock, SettingsLock,
     dao::activity::Activity,
     dto::{
         activities::{ActivityDetails, ActivityListItem, ActivityUpdate, MuscleSets},
@@ -69,7 +69,7 @@ pub async fn get_activities(
 pub async fn get_activity_details(
     pool: &DatabasePool,
     settings: &SettingsLock,
-    connect: &ConnectLock,
+    connect: &ConnectHandle,
     timestamp: u32,
 ) -> Result<ActivityDetails, String> {
     info!(
@@ -157,7 +157,7 @@ pub async fn download_activity(
 pub async fn save_activity_changes(
     pool: &DatabasePool,
     settings: &SettingsLock,
-    connect: &ConnectLock,
+    connect: &ConnectHandle,
     mtp: &MtpLock,
     events: &EventSink,
     details: ActivityUpdate,
@@ -226,7 +226,7 @@ pub async fn save_activity_changes(
 /// Stores the perceived effort (1-10, `None` clears it) of the activity at `timestamp`.
 pub async fn set_activity_rpe(
     pool: &DatabasePool,
-    connect: &ConnectLock,
+    connect: &ConnectHandle,
     settings: &SettingsLock,
     timestamp: u32,
     rpe: Option<u8>,
@@ -268,7 +268,7 @@ pub async fn set_activity_rpe(
 pub async fn set_activity_hide_stats(
     pool: &DatabasePool,
     settings: &SettingsLock,
-    connect: &ConnectLock,
+    connect: &ConnectHandle,
     mtp: &MtpLock,
     events: &EventSink,
     timestamp: u32,
@@ -327,7 +327,7 @@ pub async fn set_activity_hide_report(
 /// Stores the feeling (0-4, `None` clears it) of the activity at `timestamp`.
 pub async fn set_activity_feeling(
     pool: &DatabasePool,
-    connect: &ConnectLock,
+    connect: &ConnectHandle,
     settings: &SettingsLock,
     timestamp: u32,
     feeling: Option<u8>,
@@ -367,7 +367,7 @@ pub async fn set_activity_feeling(
 pub async fn import_from_files(
     pool: &DatabasePool,
     settings: &SettingsLock,
-    connect: &ConnectLock,
+    connect: &ConnectHandle,
     mtp: &MtpLock,
     events: &EventSink,
     files: Vec<PathBuf>,

@@ -5,7 +5,7 @@ use reqwest::{RequestBuilder, StatusCode};
 
 use super::error::Result;
 
-pub use crate::utils::http::client;
+pub use crate::utils::http::{builder, client};
 
 /// Status and fully read body of a response.
 pub struct Response {

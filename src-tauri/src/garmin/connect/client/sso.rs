@@ -136,7 +136,7 @@ impl SsoClient {
     /// for international accounts, `garmin.cn` for mainland China accounts).
     pub fn with_domain(domain: impl Into<String>) -> Result<Self> {
         Ok(Self {
-            client: reqwest::Client::builder().cookie_store(true).build()?,
+            client: http::builder().cookie_store(true).build()?,
             domain: domain.into(),
         })
     }

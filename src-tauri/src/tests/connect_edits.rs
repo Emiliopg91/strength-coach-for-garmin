@@ -111,6 +111,7 @@ fn edits_bring_notes_and_effort_in_the_app_scale() {
         edits,
         ConnectActivityEdits {
             notes: Some("Heavy day".to_string()),
+            location: None,
             rpe: Some(8),
             feeling: Some(3),
             sets: Vec::new(),
@@ -173,6 +174,7 @@ async fn connect_edits_replace_what_the_file_has() {
     ];
     let edits = ConnectActivityEdits {
         notes: Some("Edited".to_string()),
+        location: None,
         rpe: Some(7),
         feeling: Some(2),
         sets: vec![
@@ -266,4 +268,52 @@ async fn imported_activities_get_their_connect_edits_before_records() {
     activities.sort_by_key(|a| a.date);
     let notes: Vec<_> = activities.iter().map(|a| a.notes.as_deref()).collect();
     assert_eq!(notes, [Some("From Connect"), None]);
+}
+
+#[test]
+fn edits_bring_the_place_name_unless_blank() {
+    let location = |name: &str| {
+        let details: ActivityDetails =
+            serde_json::from_value(json!({ "activityId": 1, "locationName": name })).unwrap();
+        activity_edits(Some(&details), None).location
+    };
+
+    assert_eq!(location(" Granada ").as_deref(), Some("Granada"));
+    assert_eq!(location("  "), None);
+}
+
+#[tokio::test]
+async fn only_unnamed_activities_with_gps_are_named_after_their_place() {
+    let db = common::test_db().await;
+    let activity = |name: &str, gps: bool| {
+        let mut activity = common::activity(1);
+        activity.name = name.to_string();
+        let mut data = common::additional_data(1);
+        data.coordinates = gps.then(|| vec![0; 8]);
+        activity.data = Some(data);
+        activity
+    };
+    let activities = vec![
+        activity("", true),
+        activity("", false),
+        activity("Full Body A", true),
+    ];
+
+    let names = db
+        .run_in_connection(async move |conn| {
+            let edits = ConnectActivityEdits {
+                location: Some("Granada".to_string()),
+                ..Default::default()
+            };
+            let mut names = Vec::new();
+            for mut activity in activities {
+                apply_connect_edits(conn, &mut activity, &edits).await?;
+                names.push(activity.name);
+            }
+            Ok(names)
+        })
+        .await
+        .unwrap();
+
+    assert_eq!(names, ["Granada", "", "Full Body A"]);
 }

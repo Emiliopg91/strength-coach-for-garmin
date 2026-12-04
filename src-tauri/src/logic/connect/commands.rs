@@ -3,7 +3,7 @@ use strength_coach_for_garmin_macros::traced_command;
 use tauri::{AppHandle, State};
 
 use crate::{
-    ConnectLock, MtpLock, SettingsLock,
+    ConnectHandle, MtpLock, SettingsLock,
     logic::{connect, ui::event_sink},
 };
 
@@ -17,7 +17,7 @@ pub async fn import_from_connect(
     app: AppHandle,
     pool: State<'_, DatabasePool>,
     settings: State<'_, SettingsLock>,
-    connect: State<'_, ConnectLock>,
+    connect: State<'_, ConnectHandle>,
     mtp: State<'_, MtpLock>,
 ) -> Result<usize, String> {
     let events = event_sink(&app);
@@ -32,7 +32,7 @@ pub async fn import_from_connect(
 pub async fn import_weight_from_connect(
     pool: State<'_, DatabasePool>,
     settings: State<'_, SettingsLock>,
-    connect: State<'_, ConnectLock>,
+    connect: State<'_, ConnectHandle>,
 ) -> Result<usize, String> {
     connect::import_weight_from_connect(&pool, &settings, &connect).await
 }
@@ -41,7 +41,7 @@ pub async fn import_weight_from_connect(
 #[traced_command]
 #[tauri::command]
 pub async fn connect_logged_user(
-    connect: State<'_, ConnectLock>,
+    connect: State<'_, ConnectHandle>,
 ) -> Result<Option<String>, String> {
     connect::connect_logged_user(&connect).await
 }
@@ -55,7 +55,7 @@ pub async fn connect_login(
     app: AppHandle,
     pool: State<'_, DatabasePool>,
     settings: State<'_, SettingsLock>,
-    connect: State<'_, ConnectLock>,
+    connect: State<'_, ConnectHandle>,
 ) -> Result<Option<String>, String> {
     connect::connect_login(&pool, &settings, &connect, &event_sink(&app)).await
 }
@@ -63,7 +63,7 @@ pub async fn connect_login(
 /// Logs out of Connect, discarding the stored session.
 #[traced_command]
 #[tauri::command]
-pub async fn connect_logout(connect: State<'_, ConnectLock>) -> Result<(), String> {
+pub async fn connect_logout(connect: State<'_, ConnectHandle>) -> Result<(), String> {
     connect::connect_logout(&connect).await
 }
 
@@ -75,7 +75,7 @@ pub async fn connect_logout(connect: State<'_, ConnectLock>) -> Result<(), Strin
 pub async fn send_to_connect(
     pool: State<'_, DatabasePool>,
     settings: State<'_, SettingsLock>,
-    connect: State<'_, ConnectLock>,
+    connect: State<'_, ConnectHandle>,
     workout: u16,
     serial: &str,
 ) -> Result<(), String> {

@@ -4,17 +4,21 @@ use rusqlite_orm::database::DatabasePool;
 use tauri_plugin_log::log::error;
 
 use crate::{
-    ConnectLock,
+    ConnectHandle,
     dao::{activity::Activity, exercise::Exercise},
     dto::{activities::ActivityStepDto, connect::ConnectUpdateSets},
     garmin::connect::{ActivityEffort, ConnectClient, client::ExerciseCandidate},
 };
 
+/// Serializes the edits sent to Connect, so they land in order and none of them is lost: the sets
+/// are read and sent back whole.
+static ACTIVITY_EDIT_LOCK: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
+
 /// Mirrors the user edits of an activity's sets on its Connect activity, if the activity is linked to
 /// one and a user is logged in. Runs after the local save, so failures are only logged.
 pub(crate) async fn sync_activity_sets_connect(
     pool: &DatabasePool,
-    connect: &ConnectLock,
+    connect: &ConnectHandle,
     timestamp: u32,
     sets: Vec<ActivityStepDto>,
 ) {
@@ -64,11 +68,11 @@ pub(crate) async fn sync_activity_sets_connect(
             return;
         }
     };
-    let mut connect = connect.lock().await;
+    let _guard = ACTIVITY_EDIT_LOCK.lock().await;
     if connect.logged_user().is_none() {
         return;
     }
-    update_activity_sets(&mut connect, id, updates).await;
+    update_activity_sets(connect, id, updates).await;
 }
 
 /// Mirrors the edited `notes` of an activity on its Connect activity (`None` clears them there), if
@@ -76,7 +80,7 @@ pub(crate) async fn sync_activity_sets_connect(
 /// only logged.
 pub(crate) async fn sync_activity_notes_connect(
     pool: &DatabasePool,
-    connect: &ConnectLock,
+    connect: &ConnectHandle,
     timestamp: u32,
     notes: Option<String>,
 ) {
@@ -95,7 +99,7 @@ pub(crate) async fn sync_activity_notes_connect(
         }
     };
 
-    let mut connect = connect.lock().await;
+    let _guard = ACTIVITY_EDIT_LOCK.lock().await;
     if connect.logged_user().is_none() {
         return;
     }
@@ -107,7 +111,7 @@ pub(crate) async fn sync_activity_notes_connect(
 
 pub(crate) async fn sync_activity_rpe(
     pool: &DatabasePool,
-    connect: &ConnectLock,
+    connect: &ConnectHandle,
     timestamp: u32,
     rpe: Option<u8>,
 ) {
@@ -116,7 +120,7 @@ pub(crate) async fn sync_activity_rpe(
 
 pub(crate) async fn sync_activity_feeling(
     pool: &DatabasePool,
-    connect: &ConnectLock,
+    connect: &ConnectHandle,
     timestamp: u32,
     feeling: Option<u8>,
 ) {
@@ -125,7 +129,7 @@ pub(crate) async fn sync_activity_feeling(
 
 async fn sync_activity_effort(
     pool: &DatabasePool,
-    connect: &ConnectLock,
+    connect: &ConnectHandle,
     timestamp: u32,
     effort: ActivityEffort,
 ) {
@@ -144,7 +148,7 @@ async fn sync_activity_effort(
         }
     };
 
-    let mut connect = connect.lock().await;
+    let _guard = ACTIVITY_EDIT_LOCK.lock().await;
     if connect.logged_user().is_none() {
         return;
     }
@@ -155,7 +159,7 @@ async fn sync_activity_effort(
 /// Applies `sets` over the current sets of the Connect activity `id` and sends them back.
 /// Sets are matched by their FIT message index, which is the local set index.
 pub(super) async fn update_activity_sets(
-    connect: &mut ConnectClient,
+    connect: &ConnectClient,
     id: u64,
     sets: Vec<ConnectUpdateSets>,
 ) {

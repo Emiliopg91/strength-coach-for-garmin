@@ -5,7 +5,7 @@ use strength_coach_for_garmin_macros::traced_command;
 use tauri::State;
 
 use crate::{
-    ConnectLock, MtpLock, SettingsLock,
+    ConnectHandle, MtpLock, SettingsLock,
     dto::exercises::{ExerciseDetails, ExerciseListItem, ProgressionSuggestion},
     logic::exercises,
 };
@@ -53,7 +53,7 @@ pub async fn get_exercises_catalog(
 pub async fn set_exercise_unilateral(
     pool: State<'_, DatabasePool>,
     settings: State<'_, SettingsLock>,
-    connect: State<'_, ConnectLock>,
+    connect: State<'_, ConnectHandle>,
     mtp: State<'_, MtpLock>,
     category: u16,
     id: u16,
@@ -87,7 +87,7 @@ pub async fn set_exercise_progression(
 pub async fn set_exercise_progression_parameters(
     pool: State<'_, DatabasePool>,
     settings: State<'_, SettingsLock>,
-    connect: State<'_, ConnectLock>,
+    connect: State<'_, ConnectHandle>,
     mtp: State<'_, MtpLock>,
     category: u16,
     id: u16,
@@ -146,7 +146,7 @@ pub async fn available_any_progression_suggestions(
 pub async fn apply_progression_suggestion(
     pool: State<'_, DatabasePool>,
     settings: State<'_, SettingsLock>,
-    connect: State<'_, ConnectLock>,
+    connect: State<'_, ConnectHandle>,
     mtp: State<'_, MtpLock>,
     category: u16,
     id: u16,
@@ -179,7 +179,7 @@ pub async fn dismiss_progression_suggestion(
 pub async fn save_exercise_notes(
     pool: State<'_, DatabasePool>,
     settings: State<'_, SettingsLock>,
-    connect: State<'_, ConnectLock>,
+    connect: State<'_, ConnectHandle>,
     mtp: State<'_, MtpLock>,
     category: u16,
     id: u16,

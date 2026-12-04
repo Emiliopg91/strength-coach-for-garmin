@@ -182,3 +182,21 @@ async fn syncing_or_plugging_a_device_keeps_its_name() {
         Some("Gym watch")
     );
 }
+
+#[tokio::test]
+async fn a_device_plugged_before_being_listed_takes_its_connect_name() {
+    let db = common::test_db().await;
+    insert(&db, device("watch", "fenix 8 - 47mm", false)).await;
+
+    let listed = vec![device("watch", "Fenix 8 - 47mm, AMOLED", true)];
+    let discovered = db
+        .run_in_transaction(async move |tx| Ok(Device::sync_connect(tx, &listed).await?))
+        .await
+        .unwrap();
+
+    assert_eq!(discovered[0].name, "Fenix 8 - 47mm, AMOLED");
+    assert_eq!(
+        stored_name(&db, "watch").await.as_deref(),
+        Some("Fenix 8 - 47mm, AMOLED")
+    );
+}

@@ -47,7 +47,7 @@ Extra entry points: `workout.html`/`src/workout.tsx` (printable workout) and
    maintainer has a local copy at `rusqlite_orm/`, gitignored; the crate is used from crates.io).
 3. **Logic** — implement in `logic/<domain>/mod.rs`. The logic never sees Tauri: no `AppHandle`,
    `State`, windows or dialogs. It takes the state it uses as plain parameters (`&DatabasePool`,
-   `&SettingsLock`, `&ConnectLock`, `&MtpLock`, `&Prompts`) and clones them (cheap `Arc`s) into the
+   `&SettingsLock`, `&ConnectHandle`, `&MtpLock`, `&Prompts`) and clones them (cheap `Arc`s) into the
    background tasks it spawns. Run DB work through `pool.run_in_connection(...)` /
    `run_in_transaction(...)`. On errors, use
    `report_error(e, settings, "<translation_key>", "<log message>")`: it shows a localized

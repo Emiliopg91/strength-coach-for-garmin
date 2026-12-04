@@ -6,7 +6,7 @@ use std::collections::HashMap;
 use rusqlite_orm::database::DatabasePool;
 
 use crate::{
-    ConnectLock, MtpLock, SettingsLock, constants,
+    ConnectHandle, MtpLock, SettingsLock, constants,
     dao::settings::settings_keys::{
         DISTANCE_UNIT, LANGUAGE, ON_DEVICE_CONNECT, START_ON_BOOT, WEIGHT_UNIT,
     },
@@ -38,13 +38,13 @@ pub async fn get_settings(settings: &SettingsLock) -> Result<Settings, String> {
 }
 
 /// Startup work that needs the frontend: installs the udev rules if missing (the password dialog
-/// lives in the frontend), syncs the Connect devices, starts the USB device watcher and retries the
+/// lives in the frontend), starts the USB device watcher, syncs the Connect devices and retries the
 /// pending Connect uploads. Fails only if the udev rules could not be installed, before anything
 /// else is done.
 pub async fn startup_sync(
     pool: &DatabasePool,
     settings: &SettingsLock,
-    connect: &ConnectLock,
+    connect: &ConnectHandle,
     mtp: &MtpLock,
     prompts: &Prompts,
     events: &EventSink,
@@ -56,8 +56,9 @@ pub async fn startup_sync(
         install_udev_rules(prompts, events, auto_run).await?;
     }
 
-    get_devices_from_connect(pool, connect, events).await;
+    // Before the Connect calls: a plugged in device must not wait for the network
     start_device_watcher(pool, settings, connect, mtp, events);
+    get_devices_from_connect(pool, connect, events).await;
     up_to_date_connect(pool, settings, connect).await;
     Ok(())
 }
@@ -67,7 +68,7 @@ pub async fn startup_sync(
 pub fn start_background_tasks(
     pool: &DatabasePool,
     settings: &SettingsLock,
-    connect: &ConnectLock,
+    connect: &ConnectHandle,
     events: &EventSink,
 ) {
     spawn_geolocation_update(pool, connect, events);

@@ -306,32 +306,43 @@ impl MtpClient {
         .await
     }
 
-    /// Deletes the workout file `file_name`, looking first in `Workouts` and then in `NewFiles`.
-    pub async fn delete_workout(&self, serial: &str, file_name: &str) -> Result<bool> {
+    /// Deletes each of the workout files `file_names`, looked up first in `Workouts` and then in
+    /// `NewFiles`. The device is opened and each folder listed once for all of them. Fails as a
+    /// whole, with nothing deleted, if a folder can't be listed; otherwise returns, in order,
+    /// whether each file was there.
+    pub async fn delete_workouts(
+        &self,
+        serial: &str,
+        file_names: &[String],
+    ) -> Result<Vec<Result<bool>>> {
         with_storage(serial, async |storage| {
-            info!("Looking for .fit file '{}'", file_name);
-            let matches =
-                |o: &ObjectInfo| o.is_file() && o.filename.eq_ignore_ascii_case(file_name);
+            let is_named =
+                |o: &ObjectInfo, name: &str| o.is_file() && o.filename.eq_ignore_ascii_case(name);
 
-            let mut obj =
-                list_garmin_folder(storage, serial, constants::MTP_GARMIN_WORKOUTS_FOLDER)
-                    .await?
-                    .into_iter()
-                    .find(matches);
-            if obj.is_none() {
-                obj = list_garmin_folder(storage, serial, constants::MTP_GARMIN_NEW_FILES_FOLDER)
-                    .await?
-                    .into_iter()
-                    .find(matches);
+            let mut objs =
+                list_garmin_folder(storage, serial, constants::MTP_GARMIN_WORKOUTS_FOLDER).await?;
+            if file_names
+                .iter()
+                .any(|name| !objs.iter().any(|o| is_named(o, name)))
+            {
+                objs.extend(
+                    list_garmin_folder(storage, serial, constants::MTP_GARMIN_NEW_FILES_FOLDER)
+                        .await?,
+                );
             }
 
-            if let Some(obj) = obj {
-                delete_file(storage, obj).await?;
-                Ok(true)
-            } else {
-                info!("Not found .fit file");
-                Ok(false)
+            let mut outcomes = Vec::with_capacity(file_names.len());
+            for name in file_names {
+                // Taken out of the list, in case another workout shares the file name
+                outcomes.push(match objs.iter().position(|o| is_named(o, name)) {
+                    Some(i) => delete_file(storage, objs.remove(i)).await.map(|()| true),
+                    None => {
+                        info!("Not found .fit file '{}'", name);
+                        Ok(false)
+                    }
+                });
             }
+            Ok(outcomes)
         })
         .await
     }

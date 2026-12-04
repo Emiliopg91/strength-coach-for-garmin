@@ -2,7 +2,7 @@ use rusqlite_orm::database::DatabasePool;
 use tauri_plugin_log::log::{error, info};
 
 use crate::{
-    ConnectLock, SettingsLock,
+    ConnectHandle, SettingsLock,
     dao::{
         device::Device, settings::WeightUnit, workout::Workout, workout_device::WorkoutDevice,
         workout_planning::WorkoutPlanning,
@@ -19,7 +19,7 @@ use crate::logic::connect::helpers::plans::push_plan_to_connect;
 pub async fn send_workout_connect(
     pool: &DatabasePool,
     settings: &SettingsLock,
-    connect: &ConnectLock,
+    connect: &ConnectHandle,
     id: u16,
 ) -> Result<String, String> {
     let res = upload_workout_connect(pool, settings, connect, id).await;
@@ -39,14 +39,14 @@ pub async fn send_workout_connect(
 pub(crate) async fn sync_workouts_connect(
     pool: &DatabasePool,
     settings: &SettingsLock,
-    connect: &ConnectLock,
+    connect: &ConnectHandle,
     workouts: &[u16],
 ) {
     if workouts.is_empty() {
         return;
     }
 
-    if connect.lock().await.logged_user().is_some() {
+    if connect.logged_user().is_some() {
         for workout in workouts {
             let _ = send_workout_connect(pool, settings, connect, *workout).await;
         }
@@ -60,9 +60,9 @@ pub(crate) async fn sync_workouts_connect(
 pub(crate) async fn up_to_date_connect(
     pool: &DatabasePool,
     settings: &SettingsLock,
-    connect: &ConnectLock,
+    connect: &ConnectHandle,
 ) {
-    if connect.lock().await.logged_user().is_none() {
+    if connect.logged_user().is_none() {
         return;
     }
 
@@ -108,8 +108,8 @@ pub(crate) async fn up_to_date_connect(
 
 /// Copies into the database the Connect creation time of the workouts already uploaded.
 /// Failures are only logged, as the next alignment or upload retries them.
-async fn align_workouts_connect(pool: &DatabasePool, connect: &ConnectLock) {
-    let listed = connect.lock().await.list_workouts().await;
+async fn align_workouts_connect(pool: &DatabasePool, connect: &ConnectHandle) {
+    let listed = connect.list_workouts().await;
     let listed = match listed {
         Ok(listed) => listed,
         Err(e) => {
@@ -148,14 +148,20 @@ pub(super) async fn mark_connect_pending(pool: &DatabasePool, workouts: &[u16], 
     }
 }
 
+/// Serializes the workout uploads: two at once of a workout Connect lacks would create it twice, and
+/// an older version could land after a newer one.
+static UPLOAD_LOCK: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
+
 /// Uploads the workout `id` to Connect and stores the keys Connect gives it. Errors start with the
 /// name of the workout once loaded.
 pub async fn upload_workout_connect(
     pool: &DatabasePool,
     settings: &SettingsLock,
-    connect: &ConnectLock,
+    connect: &ConnectHandle,
     id: u16,
 ) -> Result<String, String> {
+    // Held from reading the workout to storing its keys
+    let _guard = UPLOAD_LOCK.lock().await;
     let weight_unit = settings.read().unwrap().weight_unit;
 
     let workout = pool
@@ -172,18 +178,17 @@ pub async fn upload_workout_connect(
 
 async fn upload_loaded_workout_connect(
     pool: &DatabasePool,
-    connect: &ConnectLock,
+    connect: &ConnectHandle,
     mut workout: Workout,
     weight_unit: WeightUnit,
 ) -> Result<String, String> {
-    let mut client = connect.lock().await;
     let original_id = workout.connect_id.clone();
     let original_created = workout.connect_created_time;
 
     // The listing gives the id of a workout already in Connect under this name, and the creation
     // time of one already uploaded
     if workout.connect_id.is_none() || workout.connect_created_time.is_none() {
-        let listed = client.list_workouts().await.map_err(|e| e.to_string())?;
+        let listed = connect.list_workouts().await.map_err(|e| e.to_string())?;
         let found = match workout.connect_id.as_deref() {
             Some(id) => listed.into_iter().find(|w| w.workout_id.to_string() == id),
             None => listed.into_iter().find(|w| w.workout_name == workout.name),
@@ -200,13 +205,13 @@ async fn upload_loaded_workout_connect(
             let id = id
                 .parse::<u64>()
                 .map_err(|e| format!("Invalid Connect workout id '{id}': {e}"))?;
-            client
+            connect
                 .update_workout(id, &payload)
                 .await
                 .map_err(|e| e.to_string())?;
         }
         None => {
-            let created = client
+            let created = connect
                 .create_workout(&payload)
                 .await
                 .map_err(|e| e.to_string())?;
@@ -214,7 +219,6 @@ async fn upload_loaded_workout_connect(
             workout.connect_created_time = created.created_date;
         }
     }
-    drop(client);
 
     let connect_id = workout.connect_id.clone().unwrap();
     if workout.connect_id != original_id || workout.connect_created_time != original_created {
@@ -231,7 +235,7 @@ async fn upload_loaded_workout_connect(
 pub(crate) async fn queue_workout_on_connect(
     pool: &DatabasePool,
     settings: &SettingsLock,
-    connect: &ConnectLock,
+    connect: &ConnectHandle,
     id: u16,
     serial: &str,
 ) -> Result<(), String> {
@@ -256,8 +260,6 @@ pub(crate) async fn queue_workout_on_connect(
     let unit_id = Device::unit_id_from_serial(serial).map_err(|e| e.to_string())?;
 
     connect
-        .lock()
-        .await
         .send_workout_to_device(workout_id, &workout.name, unit_id)
         .await
         .map_err(|e| e.to_string())

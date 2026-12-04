@@ -8,7 +8,7 @@ use tauri_plugin_log::log::info;
 
 use crate::utils::weight::to_kg;
 use crate::{
-    ConnectLock, MtpLock, SettingsLock,
+    ConnectHandle, MtpLock, SettingsLock,
     dao::{
         exercise::Exercise,
         workout::Workout,
@@ -87,7 +87,7 @@ pub async fn get_workout_details(
 pub async fn set_workout_status(
     pool: &DatabasePool,
     settings: &SettingsLock,
-    connect: &ConnectLock,
+    connect: &ConnectHandle,
     mtp: &MtpLock,
     workout: u16,
     status: bool,
@@ -112,7 +112,7 @@ pub async fn set_workout_status(
 pub async fn set_workout_progression(
     pool: &DatabasePool,
     settings: &SettingsLock,
-    connect: &ConnectLock,
+    connect: &ConnectHandle,
     mtp: &MtpLock,
     events: &EventSink,
     workout: u16,
@@ -147,7 +147,7 @@ pub async fn set_workout_progression(
 pub async fn save_workout(
     pool: &DatabasePool,
     settings: &SettingsLock,
-    connect: &ConnectLock,
+    connect: &ConnectHandle,
     mtp: &MtpLock,
     edit: bool,
     workout: Workout,
@@ -269,7 +269,7 @@ pub async fn get_planned_workouts(pool: &DatabasePool) -> Result<Vec<WorkoutPlan
 pub async fn remove_planned_workout(
     pool: &DatabasePool,
     settings: &SettingsLock,
-    connect: &ConnectLock,
+    connect: &ConnectHandle,
     mtp: &MtpLock,
     date: u32,
     workout: u16,
@@ -308,7 +308,7 @@ pub async fn remove_planned_workout(
 pub async fn add_planned_workout(
     pool: &DatabasePool,
     settings: &SettingsLock,
-    connect: &ConnectLock,
+    connect: &ConnectHandle,
     mtp: &MtpLock,
     dates: Vec<u32>,
     workout: u16,

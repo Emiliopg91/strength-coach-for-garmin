@@ -9,7 +9,7 @@ use rusqlite_orm::{database::DatabasePool, errors::DatabaseError, rusqlite::Tran
 use tauri_plugin_log::log::{error, info, warn};
 
 use crate::{
-    ConnectLock, MtpLock, SettingsLock,
+    ConnectHandle, MtpLock, SettingsLock,
     dao::{
         activity::Activity, activity_step::ActivityStep, device::Device, workout_step::WorkoutStep,
     },
@@ -41,7 +41,7 @@ use crate::{
 pub(crate) async fn import_file_paths(
     pool: &DatabasePool,
     settings: &SettingsLock,
-    connect: &ConnectLock,
+    connect: &ConnectHandle,
     mtp: &MtpLock,
     events: &EventSink,
     files: Vec<PathBuf>,
@@ -79,7 +79,7 @@ pub(crate) async fn import_file_paths(
 /// `finish_activity_import`.
 pub(crate) async fn import_pending_activities(
     pool: &DatabasePool,
-    connect: &ConnectLock,
+    connect: &ConnectHandle,
     files: Vec<FitFile>,
     device: &mut Device,
     sync_mark: Option<u32>,
@@ -129,7 +129,7 @@ pub(crate) async fn import_pending_activities(
 pub(crate) fn finish_activity_import<E: std::fmt::Display>(
     pool: &DatabasePool,
     settings: &SettingsLock,
-    connect: &ConnectLock,
+    connect: &ConnectHandle,
     mtp: &MtpLock,
     events: &EventSink,
     res: Result<ImportedFiles, E>,
@@ -254,7 +254,7 @@ pub(crate) struct ParsedFiles {
 /// Parses `files` off the async runtime and completes them with Connect, linking each activity to
 /// its Connect one and fetching the edits made there. Every import goes through here, before
 /// taking a pooled connection, so the requests never hold the database.
-pub(crate) async fn prepare_files(connect: &ConnectLock, files: Vec<FitFile>) -> ParsedFiles {
+pub(crate) async fn prepare_files(connect: &ConnectHandle, files: Vec<FitFile>) -> ParsedFiles {
     let mut parsed = tokio::task::spawn_blocking(move || parse_files(&files))
         .await
         .expect("FIT parsing task panicked");
@@ -411,7 +411,8 @@ pub(crate) async fn import_device_files(
 
     if let Some(mark) = sync_mark {
         device.last_activity_sync = Some(mark);
-        device.update_by_id_in(tx).await?;
+        // Only the mark: the rest of `device` was read before the download and may be outdated
+        Device::set_activity_sync(tx, &device.serial, mark).await?;
     }
 
     Ok(res)

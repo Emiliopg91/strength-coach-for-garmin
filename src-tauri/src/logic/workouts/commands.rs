@@ -4,7 +4,7 @@ use tauri::{AppHandle, State, WebviewWindow};
 use tauri_plugin_log::log::info;
 
 use crate::{
-    ConnectLock, MtpLock, SettingsLock,
+    ConnectHandle, MtpLock, SettingsLock,
     dao::workout::Workout,
     dto::workouts::{PercentLoadBase, WorkoutDetails, WorkoutListItem, WorkoutPlanListItem},
     logic::{
@@ -43,7 +43,7 @@ pub async fn get_workout_details(
 pub async fn set_workout_status(
     pool: State<'_, DatabasePool>,
     settings: State<'_, SettingsLock>,
-    connect: State<'_, ConnectLock>,
+    connect: State<'_, ConnectHandle>,
     mtp: State<'_, MtpLock>,
     workout: u16,
     status: bool,
@@ -61,7 +61,7 @@ pub async fn set_workout_progression(
     app: AppHandle,
     pool: State<'_, DatabasePool>,
     settings: State<'_, SettingsLock>,
-    connect: State<'_, ConnectLock>,
+    connect: State<'_, ConnectHandle>,
     mtp: State<'_, MtpLock>,
     workout: u16,
     value: bool,
@@ -81,7 +81,7 @@ pub async fn set_workout_progression(
 pub async fn save_workout(
     pool: State<'_, DatabasePool>,
     settings: State<'_, SettingsLock>,
-    connect: State<'_, ConnectLock>,
+    connect: State<'_, ConnectHandle>,
     mtp: State<'_, MtpLock>,
     edit: bool,
     workout: Workout,
@@ -136,7 +136,7 @@ pub async fn get_planned_workouts(
 pub async fn delete_planned_workout(
     pool: State<'_, DatabasePool>,
     settings: State<'_, SettingsLock>,
-    connect: State<'_, ConnectLock>,
+    connect: State<'_, ConnectHandle>,
     mtp: State<'_, MtpLock>,
     date: u32,
     workout: u16,
@@ -150,7 +150,7 @@ pub async fn delete_planned_workout(
 pub async fn add_planned_workout(
     pool: State<'_, DatabasePool>,
     settings: State<'_, SettingsLock>,
-    connect: State<'_, ConnectLock>,
+    connect: State<'_, ConnectHandle>,
     mtp: State<'_, MtpLock>,
     dates: Vec<u32>,
     workout: u16,

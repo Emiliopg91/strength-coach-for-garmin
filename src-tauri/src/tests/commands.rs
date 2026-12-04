@@ -4,7 +4,7 @@ use rusqlite_orm::{dao::Repository, database::DatabasePool};
 use rustyfit::profile::typedef::Intensity;
 
 use crate::{
-    ConnectLock, MtpLock, SettingsLock,
+    ConnectHandle, MtpLock, SettingsLock,
     dao::{
         activity::Activity,
         device::{Device, DeviceRepository},
@@ -44,7 +44,7 @@ const BENCH: (u16, u16) = (0, 1);
 struct TestApp {
     pool: DatabasePool,
     settings: SettingsLock,
-    connect: ConnectLock,
+    connect: ConnectHandle,
     mtp: MtpLock,
     prompts: Prompts,
     events: EventSink,
@@ -74,10 +74,7 @@ async fn test_app() -> TestApp {
     TestApp {
         pool,
         settings,
-        connect: ConnectLock::new(tokio::sync::Mutex::new(ConnectClient::new(
-            |_| {},
-            prompter,
-        ))),
+        connect: ConnectHandle::new(ConnectClient::new(|_| {}, prompter)),
         mtp: MtpLock::new(tokio::sync::Mutex::new(MtpClient {})),
         prompts,
         events,

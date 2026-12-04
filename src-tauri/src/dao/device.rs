@@ -60,8 +60,8 @@ impl Device {
     }
 
     /// Enrolls the workout-capable Connect devices in `listed`, refreshes the Connect-owned fields of
-    /// known ones and clears the `connect` flag of those no longer listed. The name is the user's, so
-    /// known devices keep theirs. Returns the listed devices, to be announced.
+    /// known ones and clears the `connect` flag of those no longer listed. Those the user
+    /// renamed keep their name. Returns the listed devices, to be announced.
     pub async fn sync_connect(
         tx: &rusqlite_orm::rusqlite::Transaction<'_>,
         listed: &[Device],
@@ -86,7 +86,11 @@ impl Device {
         let mut added = Vec::new();
         for dao in &mut discovered {
             let stored = known.remove(&dao.serial);
-            if let Some(db) = &stored {
+            // A device never renamed, like one plugged in before being listed, is named after its
+            // model, so it follows it
+            if let Some(db) = &stored
+                && db.name != db.model
+            {
                 dao.name = db.name.clone();
             }
             match stored {
@@ -99,6 +103,7 @@ impl Device {
                     DeviceRepository::update()
                         .set(entity::columns::CONNECT, true.into())
                         .set(entity::columns::MODEL, dao.model.clone().into())
+                        .set(entity::columns::NAME, dao.name.clone().into())
                         .set(
                             entity::columns::STRENGTH_WORKOUT,
                             dao.strength_workout.into(),
@@ -184,6 +189,20 @@ impl Device {
                     .await
                     .map(|_| ())?
             };
+        Ok(())
+    }
+
+    /// Sets the last activity sync of the device `serial` to `mark`.
+    pub async fn set_activity_sync(
+        tx: &rusqlite_orm::rusqlite::Transaction<'_>,
+        serial: &str,
+        mark: u32,
+    ) -> rusqlite_orm::errors::Result<()> {
+        DeviceRepository::update()
+            .set(entity::columns::LAST_ACTIVITY_SYNC, mark.into())
+            .where_(Where::Eq(entity::columns::SERIAL, serial.into()))
+            .execute_in(tx)
+            .await?;
         Ok(())
     }
 

@@ -3,7 +3,7 @@ use strength_coach_for_garmin_macros::traced_command;
 use tauri::{AppHandle, State};
 
 use crate::{
-    ConnectLock, MtpLock, SettingsLock,
+    ConnectHandle, MtpLock, SettingsLock,
     dto::devices::DeviceListItem,
     logic::{devices, ui::event_sink},
 };
@@ -34,7 +34,7 @@ pub async fn import_from_device(
     app: AppHandle,
     pool: State<'_, DatabasePool>,
     settings: State<'_, SettingsLock>,
-    connect: State<'_, ConnectLock>,
+    connect: State<'_, ConnectHandle>,
     mtp: State<'_, MtpLock>,
     serial: &str,
 ) -> Result<usize, String> {

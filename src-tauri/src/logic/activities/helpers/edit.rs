@@ -8,7 +8,7 @@ use rusqlite_orm::{
 
 use crate::utils::weight::from_kg;
 use crate::{
-    ConnectLock,
+    ConnectHandle,
     dao::{
         activity::Activity, activity_step::ActivityStep, settings::WeightUnit,
         workout_step::WorkoutStep,
@@ -24,10 +24,9 @@ use crate::{
 /// Looks up in Connect the activity at `timestamp` and stores its id, if a user is logged in.
 pub(in crate::logic::activities) async fn retrieve_activity_connect_id(
     pool: &DatabasePool,
-    connect: &ConnectLock,
+    connect: &ConnectHandle,
     timestamp: u32,
 ) {
-    let mut connect = connect.lock().await;
     if connect.logged_user().is_some()
         && let Ok(Some(id)) = connect.find_connect_activity(timestamp).await
     {

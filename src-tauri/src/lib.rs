@@ -94,7 +94,8 @@ pub fn check_running() -> bool {
 
 /// Shared handles to the app state, cloned into the background tasks the logic spawns.
 pub type SettingsLock = Arc<RwLock<Settings>>;
-pub type ConnectLock = Arc<tokio::sync::Mutex<ConnectClient>>;
+/// Not behind a lock: the client only locks its session, never for the length of a request.
+pub type ConnectHandle = Arc<ConnectClient>;
 pub type MtpLock = Arc<tokio::sync::Mutex<MtpClient>>;
 
 /// Opens and migrates the database and loads the settings and the Connect session. Connect sends
@@ -309,7 +310,7 @@ pub fn run(log_level: LevelFilter) {
             app.manage(prompts);
             app.manage(database);
             app.manage(SettingsLock::new(RwLock::new(settings)));
-            app.manage(ConnectLock::new(tokio::sync::Mutex::new(connect)));
+            app.manage(ConnectHandle::new(connect));
             app.manage(MtpLock::new(tokio::sync::Mutex::new(MtpClient {})));
 
             debug!("Setup finished");

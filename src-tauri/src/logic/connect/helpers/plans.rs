@@ -2,7 +2,7 @@ use rusqlite_orm::database::DatabasePool;
 use tauri_plugin_log::log::{error, info};
 
 use crate::{
-    ConnectLock, SettingsLock,
+    ConnectHandle, SettingsLock,
     dao::{workout::Workout, workout_planning::WorkoutPlanning},
     logic::report_error,
 };
@@ -14,13 +14,11 @@ use crate::logic::connect::helpers::workout_sync::send_workout_connect;
 pub async fn push_plan_to_connect(
     pool: &DatabasePool,
     settings: &SettingsLock,
-    connect_state: &ConnectLock,
+    connect: &ConnectHandle,
     date: u32,
     workout: u16,
 ) {
-    let connect = connect_state.lock().await;
     if connect.logged_user().is_some() {
-        drop(connect);
         let workout_id = match pool
             .run_in_connection(async move |conn| Ok(Workout::get(conn, workout).await?))
             .await
@@ -32,7 +30,7 @@ pub async fn push_plan_to_connect(
             Ok(None) => None,
             Ok(Some(workout)) => {
                 if workout.connect_id.is_none() {
-                    send_workout_connect(pool, settings, connect_state, workout.id)
+                    send_workout_connect(pool, settings, connect, workout.id)
                         .await
                         .ok()
                 } else {
@@ -46,7 +44,6 @@ pub async fn push_plan_to_connect(
             return;
         };
 
-        let mut connect = connect_state.lock().await;
         match connect
             .schedule_workout(workout_id.parse().unwrap(), date)
             .await
@@ -90,11 +87,9 @@ pub async fn push_plan_to_connect(
 /// Removes the schedule `schedule_id` from Connect, notifying a failure.
 pub async fn delete_plan_from_connect(
     settings: &SettingsLock,
-    connect: &ConnectLock,
+    connect: &ConnectHandle,
     schedule_id: u64,
 ) {
-    let mut connect = connect.lock().await;
-
     if let Err(e) = connect.delete_workout_schedule(schedule_id).await {
         report_error(
             e,
