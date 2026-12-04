@@ -199,6 +199,15 @@ record_date:
 repetitions:
   en: Repetitions
   es: Repeticiones
+estimated_weight:
+  en: Estimated weight
+  es: Peso estimado
+best_set:
+  en: Best set
+  es: Mejor serie
+previous_best_set:
+  en: Previous best set
+  es: Mejor serie anterior
 relative_weight:
   en: × Bodyweight
   es: × Peso corporal

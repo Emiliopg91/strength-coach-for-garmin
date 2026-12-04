@@ -12,6 +12,7 @@ import {
 } from "@mui/material";
 import CloseIcon from "@mui/icons-material/Close";
 import { ExerciseVolumeChart } from "../charts/ExerciseVolumeChart";
+import { ExerciseRepsChart } from "../charts/ExerciseRepsChart";
 import { ActivityUtils } from "@/utils/ActivityUtils";
 import EmojiEventsIcon from "@mui/icons-material/EmojiEvents";
 import { useLoadingTask } from "@/hooks/useLoadingTask";
@@ -498,6 +499,10 @@ export function ExerciseModal({
                         <ExerciseVolumeChart
                             series={exercise.activities}
                             exercise={exercise}
+                        />
+                        <ExerciseRepsChart
+                            series={exercise.activities}
+                            unilateral={unilateral}
                         />
                         <table className="full-width">
                             <colgroup>

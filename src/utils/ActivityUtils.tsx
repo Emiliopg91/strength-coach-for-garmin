@@ -30,6 +30,24 @@ export interface ExerciseChartPoint {
     relativeWeight: number | null;
 }
 
+/** Heaviest set performed with some number of reps. */
+export interface RepsBestSet {
+    /** In kg. */
+    weight: number;
+    date: number;
+}
+
+/** Point of the reps-weight curve; reps count both sides in unilateral exercises. */
+export interface RepsWeightPoint {
+    reps: number;
+    /** Heaviest weight estimated for these reps, in kg. */
+    estimate: number;
+    /** Best set of the period the estimate is taken from. */
+    recent: RepsBestSet | null;
+    /** Best set before that period, only when no recent one matches it. */
+    previous: RepsBestSet | null;
+}
+
 export interface WorkoutLoad {
     date: number;
     upper: number;
@@ -500,7 +518,18 @@ export class ActivityUtils {
 
     private static MAX_ESTIMATION_REPS = 20;
 
+    /** Seconds of sets the reps-weight curve is estimated from, as `ONE_RM_WINDOW_WEEKS`. */
+    private static REPS_CURVE_WINDOW = 8 * 7 * 24 * 60 * 60;
+
     public static estimate1rm(
+        weight: number,
+        reps: number,
+        unilateral: boolean,
+    ): number {
+        return Math.trunc(ActivityUtils.exact1rm(weight, reps, unilateral));
+    }
+
+    private static exact1rm(
         weight: number,
         reps: number,
         unilateral: boolean,
@@ -510,15 +539,84 @@ export class ActivityUtils {
         }
 
         if (reps <= 1) {
-            return Math.trunc(weight);
+            return weight;
         }
 
         const r = Math.min(reps, ActivityUtils.MAX_ESTIMATION_REPS);
 
         if (r <= 10) {
-            return Math.trunc((weight * 36) / (37 - r));
+            return (weight * 36) / (37 - r);
         }
-        return Math.trunc((100 * weight) / (101.3 - 2.67123 * r));
+        return (100 * weight) / (101.3 - 2.67123 * r);
+    }
+
+    /**
+     * Weight that can be lifted for each number of reps, estimated from the best 1RM of the weeks
+     * before the last activity, along with the heaviest sets performed. Flat beyond the reps the
+     * 1RM is estimated from, as those sets count as if they had that many. `activities` is keyed as
+     * in `exerciseChartData`. Sorted by reps; empty without loaded sets.
+     */
+    public static repsWeightCurve(
+        activities: Record<string, ExerciseActivity>,
+        unilateral: boolean,
+    ): RepsWeightPoint[] {
+        const sets = Object.entries(activities).flatMap(([key, { series }]) => {
+            const date = parseInt(key.split("\n")[1]);
+            return series
+                .map(({ reps, weight }) => ({
+                    date,
+                    reps: reps ?? 0,
+                    weight: weight ?? 0,
+                }))
+                .filter(({ reps, weight }) => reps > 0 && weight > 0);
+        });
+        if (sets.length === 0) {
+            return [];
+        }
+
+        const since =
+            sets.reduce((last, { date }) => Math.max(last, date), 0) -
+            ActivityUtils.REPS_CURVE_WINDOW;
+        const points = new Map<number, RepsWeightPoint>();
+        const pointAt = (reps: number) => {
+            let point = points.get(reps);
+            if (!point) {
+                point = { reps, estimate: 0, recent: null, previous: null };
+                points.set(reps, point);
+            }
+            return point;
+        };
+
+        let oneRm = 0;
+        sets.forEach(({ date, reps, weight }) => {
+            const point = pointAt(reps);
+            const period = date >= since ? "recent" : "previous";
+            if (weight > (point[period]?.weight ?? 0)) {
+                point[period] = { weight, date };
+            }
+            if (period === "recent") {
+                oneRm = Math.max(
+                    oneRm,
+                    ActivityUtils.exact1rm(weight, reps, unilateral),
+                );
+            }
+        });
+        points.forEach((point) => {
+            if ((point.recent?.weight ?? 0) >= (point.previous?.weight ?? 0)) {
+                point.previous = null;
+            }
+        });
+
+        const sides = unilateral ? 2 : 1;
+        for (let r = 1; r <= ActivityUtils.MAX_ESTIMATION_REPS; r++) {
+            pointAt(r * sides);
+        }
+        points.forEach((point) => {
+            point.estimate =
+                oneRm / ActivityUtils.exact1rm(1, point.reps, unilateral);
+        });
+
+        return [...points.values()].sort((a, b) => a.reps - b.reps);
     }
 
     public static maxE1rm(

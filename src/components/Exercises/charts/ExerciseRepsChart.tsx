@@ -1,0 +1,165 @@
+import { I18nSettingsContext } from "@/context/I18nSettingsContext";
+import { ExerciseActivity } from "@/utils/backend/models";
+import { ActivityUtils, RepsWeightPoint } from "@/utils/ActivityUtils";
+import { useContext } from "react";
+import {
+    CartesianGrid,
+    Legend,
+    Line,
+    LineChart,
+    ResponsiveContainer,
+    Tooltip,
+    TooltipContentProps,
+    XAxis,
+    YAxis,
+} from "recharts";
+
+type Props = {
+    series: Record<string, ExerciseActivity>;
+    unilateral: boolean;
+};
+
+const ESTIMATE_COLOR = "#f0f";
+const RECENT_COLOR = "#0f0";
+const PREVIOUS_COLOR = "#808080";
+
+function ExerciseRepsTooltip({ active, payload }: TooltipContentProps) {
+    const { translate, formatDate, formatNumber, fromKg, getWeightUnit } =
+        useContext(I18nSettingsContext);
+
+    if (!active || !payload || payload.length === 0) {
+        return null;
+    }
+    const { reps, estimate, recent, previous } = payload[0]
+        .payload as RepsWeightPoint;
+    const formatWeight = (kg: number) =>
+        `${formatNumber(fromKg(kg), 1)} ${getWeightUnit()}`;
+    return (
+        <div className="chart-tooltip">
+            <div>
+                <b>
+                    {translate("repetitions")}: {reps}
+                </b>
+            </div>
+            <div>
+                {translate("estimated_weight")}: {formatWeight(estimate)}
+            </div>
+            {recent && (
+                <div>
+                    {translate("best_set")}: {formatWeight(recent.weight)} (
+                    {formatDate(recent.date)})
+                </div>
+            )}
+            {previous && (
+                <div>
+                    {translate("previous_best_set")}:{" "}
+                    {formatWeight(previous.weight)} ({formatDate(previous.date)}
+                    )
+                </div>
+            )}
+        </div>
+    );
+}
+
+/** Weight estimated for each number of reps, with the heaviest sets performed on top. */
+export function ExerciseRepsChart({ series, unilateral }: Props) {
+    const { translate, fromKg, getWeightUnit } =
+        useContext(I18nSettingsContext);
+
+    const points = ActivityUtils.repsWeightCurve(series, unilateral);
+    if (points.length === 0) {
+        return null;
+    }
+
+    const minReps = points[0].reps;
+    const maxReps = points[points.length - 1].reps;
+    const tickStep = maxReps > 20 ? 10 : 5;
+    const ticks = [minReps];
+    for (let reps = tickStep; reps <= maxReps; reps += tickStep) {
+        ticks.push(reps);
+    }
+
+    const sets = [
+        {
+            key: "recent",
+            name: translate("best_set"),
+            color: RECENT_COLOR,
+            weight: (p: RepsWeightPoint) => p.recent?.weight,
+        },
+        {
+            key: "previous",
+            name: translate("previous_best_set"),
+            color: PREVIOUS_COLOR,
+            weight: (p: RepsWeightPoint) => p.previous?.weight,
+        },
+    ].filter(({ weight }) => points.some((p) => weight(p) !== undefined));
+
+    return (
+        <>
+            <div className="chart-container">
+                <ResponsiveContainer width="100%" height="100%">
+                    <LineChart
+                        data={points}
+                        margin={{ top: 5, right: 10, left: 5, bottom: 5 }}
+                    >
+                        <CartesianGrid
+                            stroke="#80808040"
+                            strokeDasharray="5 5"
+                        />
+                        <XAxis
+                            dataKey="reps"
+                            type="number"
+                            domain={[minReps, maxReps]}
+                            ticks={ticks}
+                            stroke="#fff"
+                            height={20}
+                        />
+                        <YAxis
+                            stroke="#fff"
+                            width={55}
+                            domain={["auto", "auto"]}
+                            unit={` ${getWeightUnit()}`}
+                        />
+                        <Line
+                            type="monotone"
+                            name={translate("estimated_weight")}
+                            dataKey={({ estimate }: RepsWeightPoint) =>
+                                fromKg(estimate)
+                            }
+                            stroke={ESTIMATE_COLOR}
+                            legendType="plainline"
+                            dot={false}
+                            activeDot={false}
+                            isAnimationActive={false}
+                        />
+                        {/* Only the dots: there is nothing to read between two sets */}
+                        {sets.map(({ key, name, color, weight }) => (
+                            <Line
+                                key={key}
+                                name={name}
+                                dataKey={(p: RepsWeightPoint) => {
+                                    const kg = weight(p);
+                                    return kg === undefined ? null : fromKg(kg);
+                                }}
+                                stroke={color}
+                                strokeWidth={0}
+                                legendType="circle"
+                                dot={{ fill: color, strokeWidth: 0, r: 4 }}
+                                activeDot={{ strokeWidth: 0, r: 5 }}
+                                isAnimationActive={false}
+                            />
+                        ))}
+                        <Tooltip
+                            isAnimationActive={false}
+                            content={(props) => (
+                                <ExerciseRepsTooltip {...props} />
+                            )}
+                        />
+                        <Legend />
+                    </LineChart>
+                </ResponsiveContainer>
+            </div>
+            <hr />
+        </>
+    );
+}

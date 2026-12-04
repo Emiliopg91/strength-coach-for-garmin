@@ -642,6 +642,110 @@ describe("ActivityUtils.maxE1rm", () => {
     });
 });
 
+describe("ActivityUtils.repsWeightCurve", () => {
+    const WEEK = 7 * 24 * 60 * 60;
+    const NOW = 100 * WEEK;
+    const activity = (...sets: [number, number][]) => ({
+        series: sets.map(([reps, weight]) => makeSet({ reps, weight })),
+        weight: null,
+    });
+    const at = (
+        curve: ReturnType<typeof ActivityUtils.repsWeightCurve>,
+        reps: number,
+    ) => curve.find((p) => p.reps === reps);
+
+    it("draws the whole curve from a single set, through it", () => {
+        const curve = ActivityUtils.repsWeightCurve(
+            { [`A\n${NOW}`]: activity([8, 68]) },
+            false,
+        );
+
+        expect(curve.map((p) => p.reps)).toEqual(
+            Array.from({ length: 20 }, (_, i) => i + 1),
+        );
+        expect(at(curve, 1)?.estimate).toBeCloseTo(84.4, 1);
+        expect(at(curve, 8)?.estimate).toBeCloseTo(68, 6);
+        expect(at(curve, 12)?.estimate).toBeCloseTo(58.5, 1);
+        expect(at(curve, 8)?.recent).toEqual({ weight: 68, date: NOW });
+        curve.slice(1).forEach((p, i) => {
+            expect(p.estimate!).toBeLessThan(curve[i].estimate!);
+        });
+    });
+
+    it("counts both sides of unilateral exercises", () => {
+        const curve = ActivityUtils.repsWeightCurve(
+            { [`A\n${NOW}`]: activity([20, 30]) },
+            true,
+        );
+
+        expect(curve.map((p) => p.reps)).toEqual(
+            Array.from({ length: 20 }, (_, i) => (i + 1) * 2),
+        );
+        expect(at(curve, 20)?.estimate).toBeCloseTo(30, 6);
+        expect(at(curve, 2)?.estimate).toBeCloseTo(40, 6);
+    });
+
+    it("goes through unilateral sets with odd reps", () => {
+        const curve = ActivityUtils.repsWeightCurve(
+            { [`A\n${NOW}`]: activity([17, 30]) },
+            true,
+        );
+
+        expect(at(curve, 17)?.estimate).toBeCloseTo(30, 6);
+    });
+
+    it("stays flat beyond the reps the formula covers, through the best set", () => {
+        const curve = ActivityUtils.repsWeightCurve(
+            { [`A\n${NOW}`]: activity([35, 86]) },
+            false,
+        );
+
+        expect(curve.at(-1)).toMatchObject({
+            reps: 35,
+            recent: { weight: 86, date: NOW },
+            previous: null,
+        });
+        expect(at(curve, 35)?.estimate).toBeCloseTo(86, 6);
+        expect(at(curve, 20)?.estimate).toBeCloseTo(86, 6);
+    });
+
+    it("estimates from the weeks before the last activity, showing older sets only when heavier", () => {
+        const old = NOW - 9 * WEEK;
+        const curve = ActivityUtils.repsWeightCurve(
+            {
+                [`A\n${NOW}`]: activity([8, 60], [10, 50]),
+                [`A\n${NOW - 8 * WEEK}`]: activity([10, 56]),
+                [`A\n${old}`]: activity([8, 80], [10, 40], [12, 50]),
+            },
+            false,
+        );
+
+        expect(at(curve, 10)).toMatchObject({
+            recent: { weight: 56, date: NOW - 8 * WEEK },
+            previous: null,
+        });
+        expect(at(curve, 10)?.estimate).toBeCloseTo(56, 6);
+        expect(at(curve, 8)).toMatchObject({
+            recent: { weight: 60, date: NOW },
+            previous: { weight: 80, date: old },
+        });
+        expect(at(curve, 12)).toMatchObject({
+            recent: null,
+            previous: { weight: 50, date: old },
+        });
+    });
+
+    it("is empty without loaded sets", () => {
+        expect(ActivityUtils.repsWeightCurve({}, false)).toEqual([]);
+        expect(
+            ActivityUtils.repsWeightCurve(
+                { [`A\n${NOW}`]: activity([10, 0], [0, 50]) },
+                false,
+            ),
+        ).toEqual([]);
+    });
+});
+
 describe("ActivityUtils.groupByExercises", () => {
     it("skips steps without exercise but keeps warm-ups with one", () => {
         const { exercises } = ActivityUtils.groupByExercises([
