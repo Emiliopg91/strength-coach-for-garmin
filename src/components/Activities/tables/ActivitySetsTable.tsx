@@ -133,6 +133,12 @@ export function ActivitySetsTable({
                                                                 serie.duration ??
                                                                     0,
                                                             )}
+                                                            {serie.duration_ref
+                                                                ? "/" +
+                                                                  formatDuration(
+                                                                      serie.duration_ref,
+                                                                  )
+                                                                : null}
                                                         </small>
                                                     </span>
                                                 </div>
