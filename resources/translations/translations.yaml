@@ -49,6 +49,24 @@ error_adding_body_measures:
 error_deleting_body_measures:
   en: Error deleting measures
   es: Error borrando mediciones
+delete_activity:
+  en: Delete activity
+  es: Eliminar actividad
+confirm_delete_activity:
+  en: The activity will be deleted. This can't be undone.
+  es: La actividad se eliminará. No se puede deshacer.
+confirm_delete_activity_connect:
+  en: The activity will be deleted from the app and from Garmin Connect. This can't be undone.
+  es: La actividad se eliminará de la aplicación y de Garmin Connect. No se puede deshacer.
+ok_delete_activity:
+  en: Activity deleted successfully
+  es: Actividad eliminada correctamente
+error_deleting_activity:
+  en: Error deleting activity
+  es: Error eliminando actividad
+confirm_delete_body_entry:
+  en: The entry will be deleted. This can't be undone.
+  es: La entrada se eliminará. No se puede deshacer.
 error_workout_details:
   en: Error getting workout details
   es: Error obteniendo detalles del entrenamiento

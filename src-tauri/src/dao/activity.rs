@@ -279,6 +279,15 @@ impl Activity {
             .map(|activity| activity.name))
     }
 
+    /// Deletes the activity started at `date` with its sets, laps and additional data; the plan it
+    /// fulfilled is left pending again. Returns the number of activities deleted.
+    pub async fn delete(conn: &Connection, date: u32) -> rusqlite_orm::errors::Result<usize> {
+        ActivityRepository::delete()
+            .where_(Where::Eq(entity::columns::DATE, date.into()))
+            .execute_in(conn)
+            .await
+    }
+
     /// Links the activity to its Garmin Connect activity.
     pub async fn set_connect_id(
         conn: &Connection,

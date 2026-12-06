@@ -12,6 +12,7 @@ import {
     Tooltip,
 } from "@mui/material";
 import CloseIcon from "@mui/icons-material/Close";
+import DeleteIcon from "@mui/icons-material/Delete";
 import DownloadIcon from "@mui/icons-material/Download";
 import { ActivityFrontDetails } from "@/utils/ActivityUtils";
 import { ActivityDetailsTable } from "../tables/ActivityDetailsTable";
@@ -21,6 +22,8 @@ import "@/styles/Activities/ActivityModal.css";
 import { MuscleModel } from "../../Exercises/charts/MuscleModel";
 import { ActivityUpdate } from "@/utils/backend/models";
 import { closeUnlessBackdrop } from "@/utils/DialogUtils";
+import { AppContext } from "@/context/AppContext";
+import { ConfirmDialog } from "../../Prompt/ConfirmDialog";
 
 // Keeps leaflet out of the startup bundle
 const ActivityMap = lazy(() =>
@@ -36,6 +39,8 @@ type Props = {
 export function ActivityModal({ activity, onClose, onUpdate }: Props) {
     const withLoading = useLoadingTask();
     const { translate, toKg } = useContext(I18nSettingsContext);
+    const { connectUser } = useContext(AppContext);
+    const [confirmDelete, setConfirmDelete] = useState(false);
     const [originalActivity] = useState(activity);
     const [localActivity, setLocalActivity] = useState({ ...activity });
     const [notes, setNotes] = useState(activity.notes);
@@ -114,6 +119,16 @@ export function ActivityModal({ activity, onClose, onUpdate }: Props) {
         withLoading(BackendClient.downloadActivity(localActivity.timestamp));
     };
 
+    const deleteActivity = () => {
+        setConfirmDelete(false);
+        withLoading(BackendClient.deleteActivity(localActivity.timestamp)).then(
+            () => {
+                onUpdate();
+                onClose();
+            },
+        );
+    };
+
     return (
         <Dialog
             open={true}
@@ -149,10 +164,32 @@ export function ActivityModal({ activity, onClose, onUpdate }: Props) {
                         </IconButton>
                     </span>
                 </Tooltip>
+                <Tooltip title={translate("delete_activity")}>
+                    <IconButton
+                        aria-label={translate("delete_activity")}
+                        className="activity-delete-button"
+                        onClick={() => setConfirmDelete(true)}
+                    >
+                        <DeleteIcon />
+                    </IconButton>
+                </Tooltip>
                 <IconButton onClick={onClose} className="modal-close-button">
                     <CloseIcon />
                 </IconButton>
             </DialogTitle>
+            {confirmDelete && (
+                <ConfirmDialog
+                    title="delete_activity"
+                    message={
+                        connectUser
+                            ? "confirm_delete_activity_connect"
+                            : "confirm_delete_activity"
+                    }
+                    confirmLabel="delete"
+                    onConfirm={deleteActivity}
+                    onCancel={() => setConfirmDelete(false)}
+                />
+            )}
 
             <DialogContent dividers>
                 {localActivity.valid_points.length > 0 && (

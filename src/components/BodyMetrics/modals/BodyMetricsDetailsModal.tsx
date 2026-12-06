@@ -2,7 +2,7 @@ import { useLoadingTask } from "@/hooks/useLoadingTask";
 import { I18nSettingsContext } from "@/context/I18nSettingsContext";
 import { BackendClient } from "@/utils/backend/client";
 import { BodyMetricListItem } from "@/utils/backend/models";
-import { useContext } from "react";
+import { useContext, useState } from "react";
 import {
     Button,
     Dialog,
@@ -12,6 +12,7 @@ import {
 } from "@mui/material";
 import CloseIcon from "@mui/icons-material/Close";
 import { closeUnlessBackdrop } from "@/utils/DialogUtils";
+import { ConfirmDialog } from "../../Prompt/ConfirmDialog";
 
 type Props = {
     measures: BodyMetricListItem;
@@ -34,7 +35,10 @@ export function BodyMetricsDetailsModal({
         formatPercent,
     } = useContext(I18nSettingsContext);
 
+    const [confirmDelete, setConfirmDelete] = useState(false);
+
     const deleteEntry = () => {
+        setConfirmDelete(false);
         withLoading(BackendClient.deleteBodyMetric(measures.date)).then(() => {
             onDelete();
             onClose();
@@ -119,12 +123,21 @@ export function BodyMetricsDetailsModal({
                         className="full-width-button"
                         variant="contained"
                         color="error"
-                        onClick={deleteEntry}
+                        onClick={() => setConfirmDelete(true)}
                     >
                         {translate("delete_entry")}
                     </Button>
                 </div>
             </DialogContent>
+            {confirmDelete && (
+                <ConfirmDialog
+                    title="delete_entry"
+                    message="confirm_delete_body_entry"
+                    confirmLabel="delete"
+                    onConfirm={deleteEntry}
+                    onCancel={() => setConfirmDelete(false)}
+                />
+            )}
         </Dialog>
     );
 }

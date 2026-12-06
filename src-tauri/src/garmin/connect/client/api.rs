@@ -106,6 +106,12 @@ impl GarminClient {
         .await
     }
 
+    /// Delete the activity `id`.
+    pub async fn delete_activity(&self, id: u64) -> Result<()> {
+        self.delete(&format!("/activity-service/activity/{}", id))
+            .await
+    }
+
     /// Get the sets of the strength activity `id`.
     pub async fn get_exercise_sets(&self, id: u64) -> Result<ExerciseSets> {
         self.get_json(&exercise_sets_path(id)).await

@@ -56,6 +56,12 @@ export class BackendClient {
 	}
 	
 
+	// From src-tauri/src/logic/activities/commands.rs:71
+	public static deleteActivity(timestamp: number): Promise<void> {
+	  return BackendClient.inner_invoke("delete_activity", { timestamp }); 
+	}
+	
+
 	// From src-tauri/src/logic/body_metrics/commands.rs:34
 	public static deleteBodyMetric(date: number): Promise<void> {
 	  return BackendClient.inner_invoke("delete_body_metric", { date }); 

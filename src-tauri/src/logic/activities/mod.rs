@@ -20,8 +20,8 @@ use crate::{
     logic::{
         activities::helpers::{
             edit::{
-                activity_file_name, apply_activity_changes, apply_hide_stats,
-                retrieve_activity_connect_id, write_activity_fit,
+                activity_file_name, apply_activity_changes, apply_delete_activity,
+                apply_hide_stats, retrieve_activity_connect_id, write_activity_fit,
             },
             import::{import_file_paths, notify_new_prs, notify_progression_available},
             queries::{fetch_activities, fetch_activity_details, heatmap_data, muscle_sets},
@@ -287,6 +287,76 @@ pub async fn set_activity_hide_stats(
             )
         })?;
 
+    if let Some(applied) = applied {
+        events.emit(BackendEvent::ProgressionsAvailable(applied.any_progression));
+        spawn_workout_sync(
+            pool,
+            settings,
+            connect,
+            mtp,
+            applied.refreshed_workouts,
+            true,
+        );
+    }
+    Ok(())
+}
+
+/// Deletes the activity at `timestamp`, first from Connect when a user is logged in, so a later
+/// Connect import doesn't bring it back, then from the database, recomputing records, percentage
+/// loads and progression suggestions of its exercises. Nothing is deleted if Connect fails.
+pub async fn delete_activity(
+    pool: &DatabasePool,
+    settings: &SettingsLock,
+    connect: &ConnectHandle,
+    mtp: &MtpLock,
+    events: &EventSink,
+    timestamp: u32,
+) -> Result<(), String> {
+    info!("Deleting activity {timestamp}");
+    let res: Result<_, String> = async {
+        if connect.logged_user().is_some() {
+            let stored = pool
+                .run_in_connection(async move |conn| {
+                    Ok(Activity::get_connect_id(conn, timestamp).await?)
+                })
+                .await
+                .map_err(|e| e.to_string())?;
+            // Not linked yet when Connect didn't have it on import
+            let connect_id = match stored {
+                Some(id) => Some(id),
+                None => connect
+                    .find_connect_activity(timestamp)
+                    .await
+                    .map_err(|e| e.to_string())?,
+            };
+            if let Some(id) = connect_id {
+                connect
+                    .delete_activity(id)
+                    .await
+                    .map_err(|e| e.to_string())?;
+            }
+        }
+
+        pool.run_in_transaction(async move |tx| Ok(apply_delete_activity(tx, timestamp).await?))
+            .await
+            .map_err(|e| e.to_string())
+    }
+    .await;
+
+    let applied = res.map_err(|e| {
+        report_error(
+            e,
+            settings,
+            "error_deleting_activity",
+            "Error deleting activity",
+        )
+    })?;
+
+    show_notification(NotificationDefinition {
+        title: translate("ok_delete_activity", settings_language(settings)),
+        body: String::new(),
+        kind: NotificationKind::Temporal,
+    });
     if let Some(applied) = applied {
         events.emit(BackendEvent::ProgressionsAvailable(applied.any_progression));
         spawn_workout_sync(

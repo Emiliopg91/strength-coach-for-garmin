@@ -44,10 +44,10 @@ use crate::{
     garmin::mtp::MtpClient,
     logic::{
         activities::commands::{
-            download_activity, get_activities, get_activity_details, get_heatmap_data,
-            get_muscle_sets, import_dropped_files, import_from_files, save_activity_changes,
-            set_activity_feeling, set_activity_hide_report, set_activity_hide_stats,
-            set_activity_rpe,
+            delete_activity, download_activity, get_activities, get_activity_details,
+            get_heatmap_data, get_muscle_sets, import_dropped_files, import_from_files,
+            save_activity_changes, set_activity_feeling, set_activity_hide_report,
+            set_activity_hide_stats, set_activity_rpe,
         },
         app::commands::{
             get_environment, get_settings, get_translations, notify_frontend_ready,
@@ -323,6 +323,7 @@ pub fn run(log_level: LevelFilter) {
             get_activities,
             get_activity_details,
             download_activity,
+            delete_activity,
             save_activity_changes,
             set_activity_rpe,
             set_activity_feeling,

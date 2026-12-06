@@ -62,6 +62,24 @@ pub async fn download_activity(
     activities::download_activity(&pool, &settings, timestamp, &file).await
 }
 
+/// Deletes the activity at `timestamp` from Connect, when logged in, and from the database,
+/// recomputing the records, percentage loads and progression suggestions of its exercises. Emits
+/// `progressions_available` and notifies on success. On failure nothing is deleted: shows a
+/// persistent error notification and rejects with the message.
+#[traced_command]
+#[tauri::command]
+pub async fn delete_activity(
+    app: AppHandle,
+    pool: State<'_, DatabasePool>,
+    settings: State<'_, SettingsLock>,
+    connect: State<'_, ConnectHandle>,
+    mtp: State<'_, MtpLock>,
+    timestamp: u32,
+) -> Result<(), String> {
+    let events = event_sink(&app);
+    activities::delete_activity(&pool, &settings, &connect, &mtp, &events, timestamp).await
+}
+
 /// Stores the edited notes and sets (reps, weight, exercise) of an activity and recomputes the
 /// records of the exercises involved. Notifies the update, new records and new progression
 /// suggestions, emits `progressions_available`, and syncs the sets to Connect in the background. On

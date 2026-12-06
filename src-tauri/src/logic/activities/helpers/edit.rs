@@ -91,8 +91,8 @@ pub(crate) struct AppliedActivityChanges {
     pub changed_notes: Option<Option<String>>,
 }
 
-/// Outcome of `apply_hide_stats`, `None` when the activity already had that value.
-pub(crate) struct AppliedHideStats {
+/// Outcome of `apply_hide_stats` and `apply_delete_activity`.
+pub(crate) struct AppliedStatsChange {
     /// Whether any exercise has a progression suggestion pending.
     pub any_progression: bool,
     /// Workouts whose percentage loads changed as the activity's sets left or joined the stats.
@@ -106,7 +106,7 @@ pub(in crate::logic::activities) async fn apply_hide_stats(
     tx: &Transaction<'_>,
     timestamp: u32,
     hide: bool,
-) -> rusqlite_orm::errors::Result<Option<AppliedHideStats>> {
+) -> rusqlite_orm::errors::Result<Option<AppliedStatsChange>> {
     if Activity::get_hide_stats(tx, timestamp)
         .await?
         .is_none_or(|h| h == hide)
@@ -124,7 +124,32 @@ pub(in crate::logic::activities) async fn apply_hide_stats(
     let refreshed_workouts =
         WorkoutStep::refresh_percent_loads(tx, Some(&exercises), now()).await?;
 
-    Ok(Some(AppliedHideStats {
+    Ok(Some(AppliedStatsChange {
+        any_progression: !progression_suggestions(tx).await?.is_empty(),
+        refreshed_workouts,
+    }))
+}
+
+/// Deletes the activity at `timestamp` and recomputes what its exercises derived from its sets:
+/// records, percentage loads and progression suggestions. `None` when there is no such activity.
+pub(in crate::logic::activities) async fn apply_delete_activity(
+    tx: &Transaction<'_>,
+    timestamp: u32,
+) -> rusqlite_orm::errors::Result<Option<AppliedStatsChange>> {
+    let exercises: HashSet<(u16, u16)> = ActivityStep::get_by_activities(tx, &[timestamp.into()])
+        .await?
+        .iter()
+        .filter_map(|s| s.ex_cat.zip(s.ex_id))
+        .collect();
+    if Activity::delete(tx, timestamp).await? == 0 {
+        return Ok(None);
+    }
+
+    ActivityStep::update_prs(tx, &exercises, &[]).await?;
+    let refreshed_workouts =
+        WorkoutStep::refresh_percent_loads(tx, Some(&exercises), now()).await?;
+
+    Ok(Some(AppliedStatsChange {
         any_progression: !progression_suggestions(tx).await?.is_empty(),
         refreshed_workouts,
     }))

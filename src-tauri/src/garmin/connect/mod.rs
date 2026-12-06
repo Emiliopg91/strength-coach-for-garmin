@@ -689,6 +689,26 @@ impl ConnectClient {
         Ok(edits)
     }
 
+    /// Deletes the activity `id`. An activity already gone counts as deleted.
+    pub async fn delete_activity(&self, id: u64) -> Result<()> {
+        info!("Deleting activity {}...", id);
+
+        let client = self.api_client().await?;
+        // Retried: a retry after a delete that did reach Connect just finds it gone
+        match with_retry(|| client.delete_activity(id)).await {
+            Ok(()) => info!("Deleted activity {}.", id),
+            Err(GarminError::NotFound(_)) => warn!("Activity {} not found, already deleted", id),
+            Err(e) => {
+                return Err(log_error(
+                    "Error deleting activity",
+                    ConnectError::DeleteActivity(id, e),
+                ));
+            }
+        }
+
+        Ok(())
+    }
+
     /// Replaces the notes (description) of the activity `id`; empty `notes` clear them.
     pub async fn update_activity_notes(&self, id: u64, notes: &str) -> Result<()> {
         info!("Updating notes of activity {}...", id);
