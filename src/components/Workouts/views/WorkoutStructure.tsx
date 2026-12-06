@@ -26,7 +26,6 @@ type Formatters = {
     exerciseName: (ex_cat: number | null, ex_id: number | null) => string;
     formatDuration: (time: number) => string;
     formatNumber: (time: number, dec: number) => string;
-    fromKg: (weight: number) => number;
     getWeightUnit: () => string;
     notesAsTooltip: boolean;
     /** Exercise notes only reach the steps of workouts with progression. */
@@ -51,7 +50,6 @@ export function WorkoutStructure({
         exerciseName,
         formatDuration,
         formatNumber,
-        fromKg,
         getWeightUnit,
         notesAsTooltip,
         inheritNotes: workout.progression,
@@ -158,7 +156,6 @@ function leafToHtml(idx: number, leaf: LeafStep, fmt: Formatters): JSX.Element {
         translate,
         formatDuration,
         formatNumber,
-        fromKg,
         getWeightUnit,
     } = fmt;
 
@@ -217,7 +214,7 @@ function leafToHtml(idx: number, leaf: LeafStep, fmt: Formatters): JSX.Element {
                 {leaf.weight !== null && (
                     <>
                         {(leaf.one_rm_pct != null ? "≈ " : "") +
-                            formatNumber(fromKg(leaf.weight), 1) +
+                            formatNumber(leaf.weight, 1) +
                             " " +
                             getWeightUnit()}
                     </>

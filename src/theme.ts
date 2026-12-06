@@ -13,7 +13,10 @@ export const theme = createTheme({
     },
     components: {
         MuiDialog: {
-            defaultProps: {},
+            styleOverrides: {
+                // Anchored to the top of the window instead of vertically centered
+                container: { alignItems: "flex-start" },
+            },
         },
     },
 });

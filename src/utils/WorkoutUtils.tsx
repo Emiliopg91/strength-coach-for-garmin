@@ -104,6 +104,36 @@ export class WorkoutUtils {
         return time;
     }
 
+    /**
+     * Estimated weight of the editor steps, in the user's unit like their loads (steps without
+     * reps or load add nothing).
+     */
+    public static calculateWeight(steps: WorkoutStepData[]): number {
+        let total = 0;
+
+        for (const step of steps) {
+            total += WorkoutUtils.isStepGroup(step)
+                ? WorkoutUtils.calculateWeightGroup(step)
+                : WorkoutUtils.calculateWeightLeaf(step);
+        }
+
+        return total;
+    }
+
+    private static calculateWeightGroup(group: StepGroup): number {
+        return group.laps * WorkoutUtils.calculateWeight(group.wrapped);
+    }
+
+    private static calculateWeightLeaf(leaf: LeafStep): number {
+        let weight = 0;
+
+        if (leaf.reps && leaf.weight) {
+            weight += leaf.reps * leaf.weight;
+        }
+
+        return weight;
+    }
+
     public static parseWorkoutSteps(
         steps: WorkoutStep[],
         fromKg: (kg: number) => number,

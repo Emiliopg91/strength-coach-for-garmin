@@ -23,6 +23,7 @@ import { BackendListener } from "@/utils/backend/listener";
 import { MuscleModel } from "../../Exercises/charts/MuscleModel";
 import { WorkoutStructure } from "../views/WorkoutStructure";
 import { closeUnlessBackdrop } from "@/utils/DialogUtils";
+import { WorkoutUtils } from "@/utils/WorkoutUtils";
 
 type Props = {
     workout: WorkoutDetails;
@@ -102,6 +103,8 @@ export function WorkoutModal({
         }
     };
 
+    const steps = WorkoutUtils.parseWorkoutSteps(workout.steps, fromKg);
+
     return (
         <Dialog
             open={true}
@@ -176,23 +179,49 @@ export function WorkoutModal({
                                                         )}
                                                 </td>
                                             </tr>
-                                            <tr>
-                                                <td>
-                                                    {translate("average_time")}
-                                                </td>
-                                                <td>
-                                                    {formatDuration(
-                                                        workout.avg_time,
-                                                    )}
-                                                </td>
-                                            </tr>
+                                        </>
+                                    )}
+                                    <tr>
+                                        <td>{translate("estimated_time")}</td>
+                                        <td>
+                                            {formatDuration(
+                                                WorkoutUtils.calculateTime(
+                                                    steps,
+                                                ),
+                                            )}
+                                        </td>
+                                    </tr>
+                                    {workout.activity_count > 0 && (
+                                        <tr>
+                                            <td>{translate("average_time")}</td>
+                                            <td>
+                                                {formatDuration(
+                                                    workout.avg_time,
+                                                )}
+                                            </td>
+                                        </tr>
+                                    )}
+                                    <tr>
+                                        <td>{translate("estimated_weight")}</td>
+                                        <td>
+                                            {formatNumber(
+                                                WorkoutUtils.calculateWeight(
+                                                    steps,
+                                                ),
+                                                1,
+                                            ) +
+                                                " " +
+                                                getWeightUnit()}
+                                        </td>
+                                    </tr>
+                                    {workout.activity_count > 0 && (
+                                        <>
                                             {workout.name.length > 0 && (
                                                 <tr>
                                                     <td>
                                                         {translate(
                                                             "average_volume",
                                                         )}
-                                                        :
                                                     </td>
                                                     <td>
                                                         {formatNumber(

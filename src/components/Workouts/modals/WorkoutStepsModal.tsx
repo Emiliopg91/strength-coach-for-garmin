@@ -32,8 +32,14 @@ type Props = {
 
 export function WorkoutStepsModal({ workout, isEdit, onClose }: Props) {
     const withLoading = useLoadingTask();
-    const { translate, fromKg, toKg, formatDuration } =
-        useContext(I18nSettingsContext);
+    const {
+        translate,
+        fromKg,
+        toKg,
+        formatDuration,
+        formatNumber,
+        getWeightUnit,
+    } = useContext(I18nSettingsContext);
     const { exercisesCatalog: fullCatalog } = useContext(AppContext);
     // Null until loaded: steps loaded with a percentage show their last saved load meanwhile
     const [loadBases, setLoadBases] = useState<PercentLoadBase[] | null>(null);
@@ -153,11 +159,6 @@ export function WorkoutStepsModal({ workout, isEdit, onClose }: Props) {
                     </DialogTitle>
 
                     <DialogContent dividers>
-                        {translate("estimated_time") +
-                            ": " +
-                            formatDuration(WorkoutUtils.calculateTime(steps))}
-                        <br />
-                        <br />
                         <TextField
                             label={translate("notes")}
                             type="text"
@@ -172,6 +173,20 @@ export function WorkoutStepsModal({ workout, isEdit, onClose }: Props) {
                             }}
                             onChange={(e) => setNotes(e.target.value)}
                         />
+                        <br />
+                        {translate("estimated_time") +
+                            ": " +
+                            formatDuration(WorkoutUtils.calculateTime(steps))}
+                        <br />
+                        {translate("estimated_weight") +
+                            ": " +
+                            formatNumber(
+                                WorkoutUtils.calculateWeight(steps),
+                                1,
+                            ) +
+                            " " +
+                            getWeightUnit()}
+                        <br />
                         <br />
                         {steps.map((step, idx) =>
                             WorkoutUtils.isStepGroup(step) ? (
