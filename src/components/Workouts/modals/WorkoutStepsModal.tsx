@@ -4,15 +4,7 @@ import {
     Workout,
     WorkoutDetails,
 } from "@/utils/backend/models";
-import {
-    Button,
-    Dialog,
-    DialogContent,
-    DialogTitle,
-    IconButton,
-    TextField,
-} from "@mui/material";
-import CloseIcon from "@mui/icons-material/Close";
+import { Button, TextField } from "@mui/material";
 import { useContext, useEffect, useEffectEvent, useState } from "react";
 import { WorkoutUtils } from "@/utils/WorkoutUtils";
 import { WorkoutSetGroup } from "../steps/WorkoutSetGroup";
@@ -22,7 +14,7 @@ import { I18nSettingsContext } from "@/context/I18nSettingsContext";
 import { BackendClient } from "@/utils/backend/client";
 import { useLoadingTask } from "@/hooks/useLoadingTask";
 import { AppContext } from "@/context/AppContext";
-import { closeUnlessBackdrop } from "@/utils/DialogUtils";
+import { Modal } from "@/components/Dialogs/Modal";
 
 type Props = {
     workout: WorkoutDetails;
@@ -135,124 +127,119 @@ export function WorkoutStepsModal({ workout, isEdit, onClose }: Props) {
     return (
         <>
             {exercisesCatalog.length > 0 && (
-                <Dialog
-                    open={true}
-                    onClose={closeUnlessBackdrop(onClose)}
-                    fullWidth
-                    maxWidth="md"
-                >
-                    <DialogTitle>
+                <Modal
+                    size="md"
+                    onClose={onClose}
+                    header={
                         <TextField
                             placeholder={translate("workout")}
                             error={name.trim().length == 0}
                             onChange={onNameChange}
                             value={name}
                             size="small"
-                            sx={{ width: 600 }}
+                            fullWidth
                         ></TextField>
-                        <IconButton
-                            onClick={onClose}
-                            className="modal-close-button"
-                        >
-                            <CloseIcon />
-                        </IconButton>
-                    </DialogTitle>
-
-                    <DialogContent dividers>
-                        <TextField
-                            label={translate("notes")}
-                            type="text"
-                            maxRows={1}
-                            size="small"
-                            sx={{ width: 685, marginBottom: "20px" }}
-                            value={notes ?? ""}
-                            slotProps={{
-                                htmlInput: {
-                                    maxLength: 200,
-                                },
-                            }}
-                            onChange={(e) => setNotes(e.target.value)}
-                        />
-                        <br />
-                        {translate("estimated_time") +
-                            ": " +
-                            formatDuration(WorkoutUtils.calculateTime(steps))}
-                        <br />
-                        {translate("estimated_weight") +
-                            ": " +
-                            formatNumber(
-                                WorkoutUtils.calculateWeight(steps),
-                                1,
-                            ) +
-                            " " +
-                            getWeightUnit()}
-                        <br />
-                        <br />
-                        {steps.map((step, idx) =>
-                            WorkoutUtils.isStepGroup(step) ? (
-                                <WorkoutSetGroup
-                                    group={step}
-                                    index={idx}
-                                    sameLevel={steps.length}
-                                    exercisesCatalog={exercisesCatalog}
-                                    key={`group-${idx}`}
-                                    updateSiblings={setSteps}
-                                />
-                            ) : (
-                                // Same frame as a group, without the repeat legend
-                                <fieldset
-                                    key={`leaf-${idx}`}
-                                    style={{
-                                        backgroundColor: "rgba(0, 0, 0, 0.15)",
-                                        borderRadius: "10px",
-                                        padding: "0 8px",
-                                        marginBottom: "12px",
-                                    }}
-                                >
-                                    <WorkoutSetLeaf
-                                        leaf={step}
+                    }
+                    body={
+                        <>
+                            <TextField
+                                label={translate("notes")}
+                                type="text"
+                                maxRows={1}
+                                size="small"
+                                sx={{ width: 685, marginBottom: "20px" }}
+                                value={notes ?? ""}
+                                slotProps={{
+                                    htmlInput: {
+                                        maxLength: 200,
+                                    },
+                                }}
+                                onChange={(e) => setNotes(e.target.value)}
+                            />
+                            <br />
+                            {translate("estimated_time") +
+                                ": " +
+                                formatDuration(
+                                    WorkoutUtils.calculateTime(steps),
+                                )}
+                            <br />
+                            {translate("estimated_weight") +
+                                ": " +
+                                formatNumber(
+                                    WorkoutUtils.calculateWeight(steps),
+                                    1,
+                                ) +
+                                " " +
+                                getWeightUnit()}
+                            <br />
+                            <br />
+                            {steps.map((step, idx) =>
+                                WorkoutUtils.isStepGroup(step) ? (
+                                    <WorkoutSetGroup
+                                        group={step}
                                         index={idx}
                                         sameLevel={steps.length}
                                         exercisesCatalog={exercisesCatalog}
+                                        key={`group-${idx}`}
                                         updateSiblings={setSteps}
                                     />
-                                </fieldset>
-                            ),
-                        )}
-                        <div
-                            style={{
-                                display: "flex",
-                                flexDirection: "row",
-                                justifyContent: "flex-end",
-                                alignItems: "center",
-                                gap: "8px",
-                            }}
-                        >
-                            <Button
-                                variant="contained"
-                                onClick={(e) =>
-                                    setAddMenuAnchor(e.currentTarget)
-                                }
+                                ) : (
+                                    // Same frame as a group, without the repeat legend
+                                    <fieldset
+                                        key={`leaf-${idx}`}
+                                        style={{
+                                            backgroundColor:
+                                                "rgba(0, 0, 0, 0.15)",
+                                            borderRadius: "10px",
+                                            padding: "0 8px",
+                                            marginBottom: "12px",
+                                        }}
+                                    >
+                                        <WorkoutSetLeaf
+                                            leaf={step}
+                                            index={idx}
+                                            sameLevel={steps.length}
+                                            exercisesCatalog={exercisesCatalog}
+                                            updateSiblings={setSteps}
+                                        />
+                                    </fieldset>
+                                ),
+                            )}
+                            <div
+                                style={{
+                                    display: "flex",
+                                    flexDirection: "row",
+                                    justifyContent: "flex-end",
+                                    alignItems: "center",
+                                    gap: "8px",
+                                }}
                             >
-                                {translate("add")}
-                            </Button>
-                            <StepTypeMenu
-                                anchor={addMenuAnchor}
-                                onClose={() => setAddMenuAnchor(null)}
-                                onSelect={addStep}
-                                onSelectGroup={addGroup}
-                            />
-                            <Button
-                                color="success"
-                                variant="contained"
-                                onClick={saveWorkout}
-                                disabled={!canSave}
-                            >
-                                {translate("save_workout")}
-                            </Button>
-                        </div>
-                    </DialogContent>
-                </Dialog>
+                                <Button
+                                    variant="contained"
+                                    onClick={(e) =>
+                                        setAddMenuAnchor(e.currentTarget)
+                                    }
+                                >
+                                    {translate("add")}
+                                </Button>
+                                <StepTypeMenu
+                                    anchor={addMenuAnchor}
+                                    onClose={() => setAddMenuAnchor(null)}
+                                    onSelect={addStep}
+                                    onSelectGroup={addGroup}
+                                />
+                                <Button
+                                    color="success"
+                                    variant="contained"
+                                    onClick={saveWorkout}
+                                    disabled={!canSave}
+                                >
+                                    {translate("save_workout")}
+                                </Button>
+                            </div>
+                        </>
+                    }
+                />
             )}
         </>
     );

@@ -3,16 +3,9 @@ import { I18nSettingsContext } from "@/context/I18nSettingsContext";
 import { BackendClient } from "@/utils/backend/client";
 import { BodyMetricListItem } from "@/utils/backend/models";
 import { useContext, useState } from "react";
-import {
-    Button,
-    Dialog,
-    DialogContent,
-    DialogTitle,
-    IconButton,
-} from "@mui/material";
-import CloseIcon from "@mui/icons-material/Close";
-import { closeUnlessBackdrop } from "@/utils/DialogUtils";
-import { ConfirmDialog } from "../../Prompt/ConfirmDialog";
+import { Button } from "@mui/material";
+import { Modal } from "@/components/Dialogs/Modal";
+import { ConfirmDialog } from "../../Dialogs/ConfirmDialog";
 
 type Props = {
     measures: BodyMetricListItem;
@@ -46,98 +39,101 @@ export function BodyMetricsDetailsModal({
     };
 
     return (
-        <Dialog open={true} onClose={closeUnlessBackdrop(onClose)}>
-            <DialogTitle>
-                {formatDate(measures.date)}
-                <IconButton onClick={onClose} className="modal-close-button">
-                    <CloseIcon />
-                </IconButton>
-            </DialogTitle>
-
-            <DialogContent dividers>
-                <table id="workout-details-table">
-                    <colgroup>
-                        <col className="col-200" />
-                        <col className="col-150" />
-                        <col />
-                    </colgroup>
-                    <tbody>
-                        <tr>
-                            <td>{translate("weight")}:</td>
-                            <td>
-                                {formatNumber(fromKg(measures.weight), 1)}{" "}
-                                {getWeightUnit()}
-                            </td>
-                        </tr>
-                        <tr>
-                            <td>{translate("fat_ratio")}:</td>
-                            <td>
-                                {formatPercent(measures.fat_ratio / 100, 1)}
-                            </td>
-                        </tr>
-                        <tr>
-                            <td>{translate("fat_mass")}:</td>
-                            <td>
-                                {formatNumber(
-                                    fromKg(
-                                        measures.weight *
-                                            (measures.fat_ratio / 100),
-                                    ),
-                                    1,
-                                )}{" "}
-                                {getWeightUnit()}
-                            </td>
-                        </tr>
-                        <tr>
-                            <td>{translate("muscle_mass")}:</td>
-                            <td>
-                                {formatNumber(fromKg(measures.muscle_mass), 1)}{" "}
-                                {getWeightUnit()}
-                            </td>
-                        </tr>
-                        <tr>
-                            <td>{translate("water_ratio")}:</td>
-                            <td>
-                                {formatPercent(measures.water_ratio / 100, 1)}
-                            </td>
-                        </tr>
-                        <tr>
-                            <td>{translate("water_mass")}:</td>
-                            <td>
-                                {formatNumber(
-                                    fromKg(
-                                        measures.weight *
-                                            (measures.water_ratio / 100),
-                                    ),
-                                    1,
-                                )}{" "}
-                                {getWeightUnit()}
-                            </td>
-                        </tr>
-                    </tbody>
-                </table>
-                <div>
-                    <hr />
-                    <Button
-                        id="import-button"
-                        className="full-width-button"
-                        variant="contained"
-                        color="error"
-                        onClick={() => setConfirmDelete(true)}
-                    >
-                        {translate("delete_entry")}
-                    </Button>
-                </div>
-            </DialogContent>
-            {confirmDelete && (
-                <ConfirmDialog
-                    title="delete_entry"
-                    message="confirm_delete_body_entry"
-                    confirmLabel="delete"
-                    onConfirm={deleteEntry}
-                    onCancel={() => setConfirmDelete(false)}
-                />
-            )}
-        </Dialog>
+        <Modal
+            onClose={onClose}
+            header={<span>{formatDate(measures.date)}</span>}
+            body={
+                <>
+                    <table id="workout-details-table">
+                        <colgroup>
+                            <col className="col-200" />
+                            <col className="col-150" />
+                            <col />
+                        </colgroup>
+                        <tbody>
+                            <tr>
+                                <td>{translate("weight")}:</td>
+                                <td>
+                                    {formatNumber(fromKg(measures.weight), 1)}{" "}
+                                    {getWeightUnit()}
+                                </td>
+                            </tr>
+                            <tr>
+                                <td>{translate("fat_ratio")}:</td>
+                                <td>
+                                    {formatPercent(measures.fat_ratio / 100, 1)}
+                                </td>
+                            </tr>
+                            <tr>
+                                <td>{translate("fat_mass")}:</td>
+                                <td>
+                                    {formatNumber(
+                                        fromKg(
+                                            measures.weight *
+                                                (measures.fat_ratio / 100),
+                                        ),
+                                        1,
+                                    )}{" "}
+                                    {getWeightUnit()}
+                                </td>
+                            </tr>
+                            <tr>
+                                <td>{translate("muscle_mass")}:</td>
+                                <td>
+                                    {formatNumber(
+                                        fromKg(measures.muscle_mass),
+                                        1,
+                                    )}{" "}
+                                    {getWeightUnit()}
+                                </td>
+                            </tr>
+                            <tr>
+                                <td>{translate("water_ratio")}:</td>
+                                <td>
+                                    {formatPercent(
+                                        measures.water_ratio / 100,
+                                        1,
+                                    )}
+                                </td>
+                            </tr>
+                            <tr>
+                                <td>{translate("water_mass")}:</td>
+                                <td>
+                                    {formatNumber(
+                                        fromKg(
+                                            measures.weight *
+                                                (measures.water_ratio / 100),
+                                        ),
+                                        1,
+                                    )}{" "}
+                                    {getWeightUnit()}
+                                </td>
+                            </tr>
+                        </tbody>
+                    </table>
+                    <div>
+                        <hr />
+                        <Button
+                            id="import-button"
+                            className="full-width-button"
+                            variant="contained"
+                            color="error"
+                            onClick={() => setConfirmDelete(true)}
+                        >
+                            {translate("delete_entry")}
+                        </Button>
+                    </div>
+                    {confirmDelete && (
+                        <ConfirmDialog
+                            title="delete_entry"
+                            message="confirm_delete_body_entry"
+                            confirmLabel="delete"
+                            onConfirm={deleteEntry}
+                            onCancel={() => setConfirmDelete(false)}
+                        />
+                    )}
+                </>
+            }
+        />
     );
 }

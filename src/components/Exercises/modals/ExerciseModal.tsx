@@ -1,16 +1,7 @@
 import { I18nSettingsContext } from "@/context/I18nSettingsContext";
 import { ExerciseDetails, ProgressionSuggestion } from "@/utils/backend/models";
 import { useContext, useEffect, useEffectEvent, useRef, useState } from "react";
-import {
-    Button,
-    Dialog,
-    DialogContent,
-    DialogTitle,
-    IconButton,
-    Switch,
-    TextField,
-} from "@mui/material";
-import CloseIcon from "@mui/icons-material/Close";
+import { Button, Switch, TextField } from "@mui/material";
 import { ExerciseVolumeChart } from "../charts/ExerciseVolumeChart";
 import { ExerciseRepsChart } from "../charts/ExerciseRepsChart";
 import { ActivityUtils } from "@/utils/ActivityUtils";
@@ -20,7 +11,7 @@ import { BackendClient } from "@/utils/backend/client";
 import { WeightField } from "../../Fields/WeightField";
 import { MuscleModel } from "../charts/MuscleModel";
 import { AppContext } from "@/context/AppContext";
-import { closeUnlessBackdrop } from "@/utils/DialogUtils";
+import { Modal } from "@/components/Dialogs/Modal";
 
 type Props = {
     exercise: ExerciseDetails;
@@ -234,363 +225,382 @@ export function ExerciseModal({
     };
 
     return (
-        <Dialog
-            open={true}
-            onClose={closeUnlessBackdrop(onClose)}
-            fullWidth
-            maxWidth="sm"
-        >
-            <DialogTitle>
-                {exerciseName(exercise.category, exercise.id)}
-                <IconButton onClick={onClose} className="modal-close-button">
-                    <CloseIcon />
-                </IconButton>
-            </DialogTitle>
-
-            <DialogContent dividers>
-                <div style={{ display: "flex" }}>
-                    <div style={{ flex: 1 }}>
-                        <table id="workout-details-table">
-                            <colgroup>
-                                <col className="col-180" />
-                                <col />
-                                <col />
-                            </colgroup>
-                            <tbody>
-                                <tr>
-                                    <td>{translate("category")}:</td>
-                                    <td>{categoryName(exercise.category)}</td>
-                                </tr>
-                                {Object.keys(exercise.activities).length >
-                                    0 && (
-                                    <>
-                                        <tr>
-                                            <td>{translate("rm")}:</td>
-                                            <td>
-                                                {formatNumber(
-                                                    fromKg(
-                                                        ActivityUtils.estimate1rm(
-                                                            exercise.weight,
-                                                            exercise.reps,
-                                                            unilateral,
+        <Modal
+            size="sm"
+            onClose={onClose}
+            header={<span>{exerciseName(exercise.category, exercise.id)}</span>}
+            body={
+                <>
+                    <div style={{ display: "flex" }}>
+                        <div style={{ flex: 1 }}>
+                            <table id="workout-details-table">
+                                <colgroup>
+                                    <col className="col-180" />
+                                    <col />
+                                    <col />
+                                </colgroup>
+                                <tbody>
+                                    <tr>
+                                        <td>{translate("category")}:</td>
+                                        <td>
+                                            {categoryName(exercise.category)}
+                                        </td>
+                                    </tr>
+                                    {Object.keys(exercise.activities).length >
+                                        0 && (
+                                        <>
+                                            <tr>
+                                                <td>{translate("rm")}:</td>
+                                                <td>
+                                                    {formatNumber(
+                                                        fromKg(
+                                                            ActivityUtils.estimate1rm(
+                                                                exercise.weight,
+                                                                exercise.reps,
+                                                                unilateral,
+                                                            ),
                                                         ),
-                                                    ),
-                                                    0,
-                                                ) +
-                                                    " " +
-                                                    getWeightUnit()}
-                                            </td>
-                                        </tr>
+                                                        0,
+                                                    ) +
+                                                        " " +
+                                                        getWeightUnit()}
+                                                </td>
+                                            </tr>
+                                            <tr>
+                                                <td>
+                                                    {translate(
+                                                        "personal_record",
+                                                    )}
+                                                    :
+                                                </td>
+                                                <td>
+                                                    {exercise.reps +
+                                                        "x" +
+                                                        formatNumber(
+                                                            fromKg(
+                                                                exercise.weight,
+                                                            ),
+                                                            1,
+                                                        ) +
+                                                        " " +
+                                                        getWeightUnit()}
+                                                </td>
+                                            </tr>
+                                            <tr>
+                                                <td>
+                                                    {translate("record_date")}:
+                                                </td>
+                                                <td>
+                                                    {formatTimeDate(
+                                                        exercise.pr_date,
+                                                    )}
+                                                </td>
+                                            </tr>
+                                        </>
+                                    )}
+                                    <tr>
+                                        <td>{translate("unilateral")}:</td>
+                                        <td>
+                                            <Switch
+                                                checked={unilateral}
+                                                onChange={toggleUnilateral}
+                                                slotProps={{
+                                                    input: {
+                                                        "aria-label":
+                                                            translate(
+                                                                "unilateral",
+                                                            ),
+                                                    },
+                                                }}
+                                            />
+                                        </td>
+                                    </tr>
+                                    <tr>
+                                        <td>
+                                            {translate(
+                                                "progression_suggestion",
+                                            )}
+                                            :
+                                        </td>
+                                        <td>
+                                            <Switch
+                                                checked={progression}
+                                                onChange={toggleProgression}
+                                                slotProps={{
+                                                    input: {
+                                                        "aria-label": translate(
+                                                            "progression_suggestion",
+                                                        ),
+                                                    },
+                                                }}
+                                            />
+                                        </td>
+                                    </tr>
+                                    {progression && progressionStatus && (
                                         <tr>
                                             <td>
-                                                {translate("personal_record")}:
+                                                {translate(
+                                                    "current_progression",
+                                                )}
+                                                :
                                             </td>
                                             <td>
-                                                {exercise.reps +
+                                                {(exercise.unilateral
+                                                    ? "2x" +
+                                                      progressionStatus.reps / 2
+                                                    : progressionStatus.reps) +
                                                     "x" +
-                                                    formatNumber(
-                                                        fromKg(exercise.weight),
-                                                        1,
+                                                    fromKg(
+                                                        progressionStatus.weight,
                                                     ) +
                                                     " " +
                                                     getWeightUnit()}
                                             </td>
                                         </tr>
-                                        <tr>
-                                            <td>{translate("record_date")}:</td>
-                                            <td>
-                                                {formatTimeDate(
-                                                    exercise.pr_date,
-                                                )}
-                                            </td>
-                                        </tr>
-                                    </>
-                                )}
-                                <tr>
-                                    <td>{translate("unilateral")}:</td>
-                                    <td>
-                                        <Switch
-                                            checked={unilateral}
-                                            onChange={toggleUnilateral}
-                                            slotProps={{
-                                                input: {
-                                                    "aria-label":
-                                                        translate("unilateral"),
-                                                },
-                                            }}
-                                        />
-                                    </td>
-                                </tr>
-                                <tr>
-                                    <td>
-                                        {translate("progression_suggestion")}:
-                                    </td>
-                                    <td>
-                                        <Switch
-                                            checked={progression}
-                                            onChange={toggleProgression}
-                                            slotProps={{
-                                                input: {
-                                                    "aria-label": translate(
-                                                        "progression_suggestion",
-                                                    ),
-                                                },
-                                            }}
-                                        />
-                                    </td>
-                                </tr>
-                                {progression && progressionStatus && (
+                                    )}
+                                </tbody>
+                            </table>
+                        </div>
+                        <div>
+                            {(exercise.primary_muscles.length > 0 ||
+                                exercise.secondary_muscles.length > 0) && (
+                                <div className="activity-muscle-model">
+                                    <MuscleModel
+                                        primary={exercise.primary_muscles}
+                                        secondary={exercise.secondary_muscles}
+                                    />
+                                </div>
+                            )}
+                        </div>
+                    </div>
+                    <table id="workout-details-table">
+                        <colgroup>
+                            <col className="col-180" />
+                            <col />
+                            <col />
+                        </colgroup>
+                        <tbody>
+                            {progression && (
+                                <>
                                     <tr>
+                                        <td>{translate("progression")}:</td>
                                         <td>
-                                            {translate("current_progression")}:
-                                        </td>
-                                        <td>
-                                            {(exercise.unilateral
-                                                ? "2x" +
-                                                  progressionStatus.reps / 2
-                                                : progressionStatus.reps) +
-                                                "x" +
-                                                fromKg(
-                                                    progressionStatus.weight,
-                                                ) +
-                                                " " +
-                                                getWeightUnit()}
+                                            <TextField
+                                                size="small"
+                                                error={parsedRange == null}
+                                                value={rangeInput}
+                                                placeholder="8-10-12"
+                                                sx={{ width: 150 }}
+                                                slotProps={{
+                                                    htmlInput: {
+                                                        inputMode: "numeric",
+                                                    },
+                                                }}
+                                                onChange={onRangeChange}
+                                                label={translate("reps_range")}
+                                            />
+                                            <WeightField
+                                                value={weightInput}
+                                                onChange={(weight) => {
+                                                    setWeightInput(weight!);
+                                                }}
+                                                sx={{ ml: 1, width: 100 }}
+                                                allowEmpty={false}
+                                            />
+                                            <Button
+                                                onClick={
+                                                    updateProgressionParameters
+                                                }
+                                                disabled={!parametersChanged}
+                                                variant="contained"
+                                                sx={{ ml: 1, mt: 0.25 }}
+                                            >
+                                                {translate("apply")}
+                                            </Button>
                                         </td>
                                     </tr>
-                                )}
-                            </tbody>
-                        </table>
-                    </div>
-                    <div>
-                        {(exercise.primary_muscles.length > 0 ||
-                            exercise.secondary_muscles.length > 0) && (
-                            <div className="activity-muscle-model">
-                                <MuscleModel
-                                    primary={exercise.primary_muscles}
-                                    secondary={exercise.secondary_muscles}
-                                />
-                            </div>
-                        )}
-                    </div>
-                </div>
-                <table id="workout-details-table">
-                    <colgroup>
-                        <col className="col-180" />
-                        <col />
-                        <col />
-                    </colgroup>
-                    <tbody>
-                        {progression && (
-                            <>
-                                <tr>
-                                    <td>{translate("progression")}:</td>
-                                    <td>
-                                        <TextField
-                                            size="small"
-                                            error={parsedRange == null}
-                                            value={rangeInput}
-                                            placeholder="8-10-12"
-                                            sx={{ width: 150 }}
-                                            slotProps={{
-                                                htmlInput: {
-                                                    inputMode: "numeric",
-                                                },
-                                            }}
-                                            onChange={onRangeChange}
-                                            label={translate("reps_range")}
-                                        />
-                                        <WeightField
-                                            value={weightInput}
-                                            onChange={(weight) => {
-                                                setWeightInput(weight!);
-                                            }}
-                                            sx={{ ml: 1, width: 100 }}
-                                            allowEmpty={false}
-                                        />
-                                        <Button
-                                            onClick={
-                                                updateProgressionParameters
-                                            }
-                                            disabled={!parametersChanged}
-                                            variant="contained"
-                                            sx={{ ml: 1, mt: 0.25 }}
-                                        >
-                                            {translate("apply")}
-                                        </Button>
-                                    </td>
-                                </tr>
-                            </>
-                        )}
-                        <tr>
-                            <td colSpan={2}>
-                                <TextField
-                                    label={translate("notes")}
-                                    type="text"
-                                    maxRows={1}
-                                    size="small"
-                                    sx={{ width: 430 }}
-                                    value={notes ?? ""}
-                                    slotProps={{
-                                        htmlInput: {
-                                            maxLength: 200,
-                                        },
-                                    }}
-                                    onChange={(e) => setNotes(e.target.value)}
-                                />
-                                <Button
-                                    variant="contained"
-                                    sx={{ ml: 1, mt: 0.25 }}
-                                    disabled={originalNotes === notes}
-                                    onClick={saveNotes}
-                                >
-                                    {translate("save")}
-                                </Button>
-                            </td>
-                        </tr>
-                    </tbody>
-                </table>
-                {progression && suggestion && (
-                    <>
-                        <hr />
-                        <table className="full-width">
-                            <tbody>
-                                <tr>
-                                    <td>
-                                        <>
-                                            {translate(
-                                                "exercises_requires_progression",
-                                                [
-                                                    suggestion.reps.toString(),
-                                                    formatNumber(
-                                                        fromKg(
-                                                            suggestion.weight,
+                                </>
+                            )}
+                            <tr>
+                                <td colSpan={2}>
+                                    <TextField
+                                        label={translate("notes")}
+                                        type="text"
+                                        maxRows={1}
+                                        size="small"
+                                        sx={{ width: 430 }}
+                                        value={notes ?? ""}
+                                        slotProps={{
+                                            htmlInput: {
+                                                maxLength: 200,
+                                            },
+                                        }}
+                                        onChange={(e) =>
+                                            setNotes(e.target.value)
+                                        }
+                                    />
+                                    <Button
+                                        variant="contained"
+                                        sx={{ ml: 1, mt: 0.25 }}
+                                        disabled={originalNotes === notes}
+                                        onClick={saveNotes}
+                                    >
+                                        {translate("save")}
+                                    </Button>
+                                </td>
+                            </tr>
+                        </tbody>
+                    </table>
+                    {progression && suggestion && (
+                        <>
+                            <hr />
+                            <table className="full-width">
+                                <tbody>
+                                    <tr>
+                                        <td>
+                                            <>
+                                                {translate(
+                                                    "exercises_requires_progression",
+                                                    [
+                                                        suggestion.reps.toString(),
+                                                        formatNumber(
+                                                            fromKg(
+                                                                suggestion.weight,
+                                                            ),
+                                                            1,
                                                         ),
-                                                        1,
-                                                    ),
-                                                    getWeightUnit(),
-                                                ],
-                                            )}
-                                        </>
-                                    </td>
-                                    <td>
-                                        <Button
-                                            variant="contained"
-                                            onClick={applySuggestion}
-                                        >
-                                            {translate("apply_suggestion")}
-                                        </Button>
-                                        <Button
-                                            variant="contained"
-                                            color="error"
-                                            onClick={dismissSuggestion}
-                                            sx={{ ml: 1 }}
-                                        >
-                                            {translate("dismiss_suggestion")}
-                                        </Button>
-                                    </td>
-                                </tr>
-                            </tbody>
-                        </table>
-                    </>
-                )}
-                {Object.keys(exercise.activities).length > 0 && (
-                    <>
-                        <hr />
-                        <ExerciseVolumeChart
-                            series={exercise.activities}
-                            exercise={exercise}
-                        />
-                        <ExerciseRepsChart
-                            series={exercise.activities}
-                            unilateral={unilateral}
-                        />
-                        <table className="full-width">
-                            <colgroup>
-                                <col className="col-350" />
-                                <col />
-                                <col className="col-120" />
-                            </colgroup>
-                            <thead>
-                                <tr>
-                                    <th>{translate("workout")}</th>
-                                    <th></th>
-                                    <th>{translate("series")}</th>
-                                </tr>
-                            </thead>
-                            <tbody>
-                                {exercise.workouts.map((workout) => {
-                                    return exercise.activities[
-                                        workout
-                                    ].series.map((activity, idx) => (
-                                        <tr key={`${workout}-${idx}`}>
-                                            {idx === 0 && (
+                                                        getWeightUnit(),
+                                                    ],
+                                                )}
+                                            </>
+                                        </td>
+                                        <td>
+                                            <Button
+                                                variant="contained"
+                                                onClick={applySuggestion}
+                                            >
+                                                {translate("apply_suggestion")}
+                                            </Button>
+                                            <Button
+                                                variant="contained"
+                                                color="error"
+                                                onClick={dismissSuggestion}
+                                                sx={{ ml: 1 }}
+                                            >
+                                                {translate(
+                                                    "dismiss_suggestion",
+                                                )}
+                                            </Button>
+                                        </td>
+                                    </tr>
+                                </tbody>
+                            </table>
+                        </>
+                    )}
+                    {Object.keys(exercise.activities).length > 0 && (
+                        <>
+                            <hr />
+                            <ExerciseVolumeChart
+                                series={exercise.activities}
+                                exercise={exercise}
+                            />
+                            <ExerciseRepsChart
+                                series={exercise.activities}
+                                unilateral={unilateral}
+                            />
+                            <table className="full-width">
+                                <colgroup>
+                                    <col className="col-350" />
+                                    <col />
+                                    <col className="col-120" />
+                                </colgroup>
+                                <thead>
+                                    <tr>
+                                        <th>{translate("workout")}</th>
+                                        <th></th>
+                                        <th>{translate("series")}</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    {exercise.workouts.map((workout) => {
+                                        return exercise.activities[
+                                            workout
+                                        ].series.map((activity, idx) => (
+                                            <tr key={`${workout}-${idx}`}>
+                                                {idx === 0 && (
+                                                    <td
+                                                        className="divider-bottom"
+                                                        rowSpan={
+                                                            exercise.activities[
+                                                                workout
+                                                            ].series.length
+                                                        }
+                                                    >
+                                                        {workout.split(
+                                                            "\n",
+                                                        )[0] +
+                                                            " @ " +
+                                                            formatTimeDate(
+                                                                parseInt(
+                                                                    workout.split(
+                                                                        "\n",
+                                                                    )[1],
+                                                                ),
+                                                            )}
+                                                    </td>
+                                                )}
                                                 <td
-                                                    className="divider-bottom"
-                                                    rowSpan={
+                                                    className={
+                                                        idx ===
                                                         exercise.activities[
                                                             workout
-                                                        ].series.length
+                                                        ].series.length -
+                                                            1
+                                                            ? "divider-bottom"
+                                                            : ""
                                                     }
+                                                    style={{
+                                                        textAlign: "right",
+                                                    }}
                                                 >
-                                                    {workout.split("\n")[0] +
-                                                        " @ " +
-                                                        formatTimeDate(
-                                                            parseInt(
-                                                                workout.split(
-                                                                    "\n",
-                                                                )[1],
-                                                            ),
-                                                        )}
+                                                    {activity.pr && (
+                                                        <EmojiEventsIcon
+                                                            fontSize="small"
+                                                            className="trophy-icon"
+                                                        />
+                                                    )}
                                                 </td>
-                                            )}
-                                            <td
-                                                className={
-                                                    idx ===
-                                                    exercise.activities[workout]
-                                                        .series.length -
-                                                        1
-                                                        ? "divider-bottom"
-                                                        : ""
-                                                }
-                                                style={{
-                                                    textAlign: "right",
-                                                }}
-                                            >
-                                                {activity.pr && (
-                                                    <EmojiEventsIcon
-                                                        fontSize="small"
-                                                        className="trophy-icon"
-                                                    />
-                                                )}
-                                            </td>
-                                            <td
-                                                className={`text-center${
-                                                    idx ===
-                                                    exercise.activities[workout]
-                                                        .series.length -
-                                                        1
-                                                        ? " divider-bottom"
-                                                        : ""
-                                                }`}
-                                            >
-                                                {activity.reps}x
-                                                {formatNumber(
-                                                    fromKg(
-                                                        activity.weight ?? 0,
-                                                    ),
-                                                    1,
-                                                ) +
-                                                    " " +
-                                                    getWeightUnit()}
-                                            </td>
-                                        </tr>
-                                    ));
-                                })}
-                            </tbody>
-                        </table>
-                    </>
-                )}
-            </DialogContent>
-        </Dialog>
+                                                <td
+                                                    className={`text-center${
+                                                        idx ===
+                                                        exercise.activities[
+                                                            workout
+                                                        ].series.length -
+                                                            1
+                                                            ? " divider-bottom"
+                                                            : ""
+                                                    }`}
+                                                >
+                                                    {activity.reps}x
+                                                    {formatNumber(
+                                                        fromKg(
+                                                            activity.weight ??
+                                                                0,
+                                                        ),
+                                                        1,
+                                                    ) +
+                                                        " " +
+                                                        getWeightUnit()}
+                                                </td>
+                                            </tr>
+                                        ));
+                                    })}
+                                </tbody>
+                            </table>
+                        </>
+                    )}
+                </>
+            }
+        />
     );
 }

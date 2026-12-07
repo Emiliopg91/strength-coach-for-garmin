@@ -3,18 +3,9 @@ import { BackendClient } from "@/utils/backend/client";
 import { useLoadingTask } from "@/hooks/useLoadingTask";
 import { BodyMetricListItem } from "@/utils/backend/models";
 import { useContext, useState } from "react";
-import {
-    Box,
-    Button,
-    Dialog,
-    DialogContent,
-    DialogTitle,
-    IconButton,
-    TextField,
-} from "@mui/material";
-import CloseIcon from "@mui/icons-material/Close";
+import { Box, Button, TextField } from "@mui/material";
 import { DatePicker } from "@mui/x-date-pickers/DatePicker";
-import { closeUnlessBackdrop } from "@/utils/DialogUtils";
+import { Modal } from "@/components/Dialogs/Modal";
 
 type Props = {
     latest: BodyMetricListItem | undefined;
@@ -116,61 +107,68 @@ export function BodyMetricsAddModal({ latest, onClose }: Props) {
     );
 
     return (
-        <Dialog open={true} onClose={closeUnlessBackdrop(onClose)}>
-            <DialogTitle>
-                {translate("add_entry")}
-                <IconButton onClick={onClose} className="modal-close-button">
-                    <CloseIcon />
-                </IconButton>
-            </DialogTitle>
-
-            <DialogContent dividers>
-                <Box
-                    sx={{
-                        display: "flex",
-                        flexDirection: "column",
-                        gap: 2,
-                        pt: 1,
-                    }}
-                >
-                    <DatePicker
-                        label={translate("date")}
-                        value={data.date}
-                        onChange={(value) => {
-                            if (value != null) {
-                                setData((prev) => ({ ...prev, date: value }));
-                            }
+        <Modal
+            onClose={onClose}
+            header={<span>{translate("add_entry")}</span>}
+            body={
+                <>
+                    <Box
+                        sx={{
+                            display: "flex",
+                            flexDirection: "column",
+                            gap: 2,
+                            pt: 1,
                         }}
-                        slotProps={{
-                            textField: { size: "small", fullWidth: true },
-                        }}
-                    />
-                    {numberField(
-                        "weight",
-                        translate("weight") + " (" + getWeightUnit() + ")",
-                        999,
-                    )}
-                    {numberField("fat_ratio", translate("fat_ratio"), 100)}
-                    {numberField(
-                        "muscle_mass",
-                        translate("muscle_mass") + " (" + getWeightUnit() + ")",
-                        999,
-                    )}
-                    {numberField("water_ratio", translate("water_ratio"), 100)}
-                </Box>
-                <hr />
-                <div>
-                    <Button
-                        id="save-measure-button"
-                        variant="contained"
-                        className="full-width-button"
-                        disabled={hasErrors}
-                        onClick={onSave}
                     >
-                        {translate("save")}
-                    </Button>
-                </div>
-            </DialogContent>
-        </Dialog>
+                        <DatePicker
+                            label={translate("date")}
+                            value={data.date}
+                            onChange={(value) => {
+                                if (value != null) {
+                                    setData((prev) => ({
+                                        ...prev,
+                                        date: value,
+                                    }));
+                                }
+                            }}
+                            slotProps={{
+                                textField: { size: "small", fullWidth: true },
+                            }}
+                        />
+                        {numberField(
+                            "weight",
+                            translate("weight") + " (" + getWeightUnit() + ")",
+                            999,
+                        )}
+                        {numberField("fat_ratio", translate("fat_ratio"), 100)}
+                        {numberField(
+                            "muscle_mass",
+                            translate("muscle_mass") +
+                                " (" +
+                                getWeightUnit() +
+                                ")",
+                            999,
+                        )}
+                        {numberField(
+                            "water_ratio",
+                            translate("water_ratio"),
+                            100,
+                        )}
+                    </Box>
+                    <hr />
+                    <div>
+                        <Button
+                            id="save-measure-button"
+                            variant="contained"
+                            className="full-width-button"
+                            disabled={hasErrors}
+                            onClick={onSave}
+                        >
+                            {translate("save")}
+                        </Button>
+                    </div>
+                </>
+            }
+        />
     );
 }

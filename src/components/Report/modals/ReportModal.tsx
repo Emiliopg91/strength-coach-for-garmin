@@ -1,20 +1,10 @@
 import { I18nSettingsContext } from "@/context/I18nSettingsContext";
 import { useContext, useState } from "react";
-import {
-    Box,
-    Button,
-    Dialog,
-    DialogContent,
-    DialogTitle,
-    IconButton,
-    MenuItem,
-    TextField,
-} from "@mui/material";
-import CloseIcon from "@mui/icons-material/Close";
+import { Box, Button, MenuItem, TextField } from "@mui/material";
 import { DatePicker } from "@mui/x-date-pickers";
 import { BackendClient } from "@/utils/backend/client";
 import { useLoadingTask } from "@/hooks/useLoadingTask";
-import { closeUnlessBackdrop } from "@/utils/DialogUtils";
+import { Modal } from "@/components/Dialogs/Modal";
 
 type Props = {
     onClose: () => void;
@@ -57,15 +47,10 @@ export function ReportModal({ onClose }: Props) {
     };
 
     return (
-        <Dialog open={true} onClose={closeUnlessBackdrop(onClose)}>
-            <DialogTitle>
-                {translate("generate_report")}
-                <IconButton onClick={onClose} className="modal-close-button">
-                    <CloseIcon />
-                </IconButton>
-            </DialogTitle>
-
-            <DialogContent dividers>
+        <Modal
+            onClose={onClose}
+            header={<span>{translate("generate_report")}</span>}
+            body={
                 <Box
                     sx={{
                         display: "flex",
@@ -135,7 +120,7 @@ export function ReportModal({ onClose }: Props) {
                         {translate("generate")}
                     </Button>
                 </Box>
-            </DialogContent>
-        </Dialog>
+            }
+        />
     );
 }

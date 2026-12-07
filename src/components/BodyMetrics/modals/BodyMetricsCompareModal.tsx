@@ -1,10 +1,8 @@
 import { I18nSettingsContext } from "@/context/I18nSettingsContext";
 import { BodyMetricListItem } from "@/utils/backend/models";
 import { useContext } from "react";
-import { Dialog, DialogContent, DialogTitle, IconButton } from "@mui/material";
-import CloseIcon from "@mui/icons-material/Close";
 import { MetricCompareRow } from "../rows/MetricCompareRow";
-import { closeUnlessBackdrop } from "@/utils/DialogUtils";
+import { Modal } from "@/components/Dialogs/Modal";
 
 type Props = {
     measures: BodyMetricListItem[];
@@ -22,15 +20,10 @@ export function BodyMetricsCompareModal({ measures, onClose }: Props) {
     } = useContext(I18nSettingsContext);
 
     return (
-        <Dialog open={true} onClose={closeUnlessBackdrop(onClose)}>
-            <DialogTitle>
-                {translate("metrics_comparaison")}
-                <IconButton onClick={onClose} className="modal-close-button">
-                    <CloseIcon />
-                </IconButton>
-            </DialogTitle>
-
-            <DialogContent dividers>
+        <Modal
+            onClose={onClose}
+            header={<span>{translate("metrics_comparaison")}</span>}
+            body={
                 <table id="workout-details-table">
                     <colgroup>
                         <col className="col-200" />
@@ -120,7 +113,7 @@ export function BodyMetricsCompareModal({ measures, onClose }: Props) {
                         />
                     </tbody>
                 </table>
-            </DialogContent>
-        </Dialog>
+            }
+        />
     );
 }

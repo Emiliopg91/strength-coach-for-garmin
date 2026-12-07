@@ -83,20 +83,6 @@
   text-align: center;
 }
 
-.activity-download-button {
-  /* Left of .modal-close-button, which takes 40px at right: 8px */
-  position: absolute;
-  right: 48px;
-  top: 8px;
-}
-
-.activity-delete-button {
-  /* Left of .activity-download-button; !important as in .modal-close-button */
-  position: absolute !important;
-  right: 88px;
-  top: 8px;
-}
-
 .activity-sets-actions {
   padding: 5px;
 }

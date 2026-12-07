@@ -885,3 +885,19 @@ describe("ActivityUtils.bodyweightAt", () => {
         expect(ActivityUtils.bodyweightAt([], 1000)).toBeNull();
     });
 });
+
+describe("ActivityUtils.isStrength", () => {
+    it("is true only for the strength training sub-sport", () => {
+        expect(ActivityUtils.isStrength({ sport: 10, sub_sport: 20 })).toBe(
+            true,
+        );
+        // Other training sub-sports, such as cardio
+        expect(ActivityUtils.isStrength({ sport: 10, sub_sport: 26 })).toBe(
+            false,
+        );
+        // Running
+        expect(ActivityUtils.isStrength({ sport: 1, sub_sport: 0 })).toBe(
+            false,
+        );
+    });
+});

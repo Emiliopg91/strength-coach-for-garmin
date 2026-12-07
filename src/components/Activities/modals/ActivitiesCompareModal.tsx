@@ -1,11 +1,9 @@
 import { AppContext } from "@/context/AppContext";
 import { I18nSettingsContext } from "@/context/I18nSettingsContext";
 import { Fragment, useContext } from "react";
-import { Dialog, DialogContent, DialogTitle, IconButton } from "@mui/material";
-import CloseIcon from "@mui/icons-material/Close";
 import { ActivityFrontDetails } from "@/utils/ActivityUtils";
 import { ActivityStepDto } from "@/utils/backend/models";
-import { closeUnlessBackdrop } from "@/utils/DialogUtils";
+import { Modal } from "@/components/Dialogs/Modal";
 
 type Props = {
     activities: ActivityFrontDetails[];
@@ -60,17 +58,16 @@ export function ActivitiesCompareModal({ activities, onClose }: Props) {
     }
 
     return (
-        <Dialog open={true} onClose={closeUnlessBackdrop(onClose)}>
-            <DialogTitle>
-                {translate("activities_comparaison") +
-                    ": " +
-                    activities[0].name}
-                <IconButton onClick={onClose} className="modal-close-button">
-                    <CloseIcon />
-                </IconButton>
-            </DialogTitle>
-
-            <DialogContent dividers>
+        <Modal
+            onClose={onClose}
+            header={
+                <span>
+                    {translate("activities_comparaison") +
+                        ": " +
+                        activities[0].name}
+                </span>
+            }
+            body={
                 <table id="activities-compare-table">
                     <colgroup>
                         <col className="col-230" />
@@ -206,7 +203,7 @@ export function ActivitiesCompareModal({ activities, onClose }: Props) {
                         ))}
                     </tbody>
                 </table>
-            </DialogContent>
-        </Dialog>
+            }
+        />
     );
 }

@@ -318,6 +318,21 @@ export class ActivityUtils {
     }
 
     /** Days shown in the load chart. */
+    /** FIT sport and sub-sport of strength training, as the report filters them in the backend. */
+    public static STRENGTH_SPORT = 10;
+    public static STRENGTH_SUB_SPORT = 20;
+
+    /** Whether the activity is a strength training session. */
+    public static isStrength(activity: {
+        sport: number;
+        sub_sport: number;
+    }): boolean {
+        return (
+            activity.sport == ActivityUtils.STRENGTH_SPORT &&
+            activity.sub_sport == ActivityUtils.STRENGTH_SUB_SPORT
+        );
+    }
+
     public static CHRONIC_DAYS = 28;
     /** Days the acute load looks back, today included. */
     private static ACUTE_WINDOW = 10;

@@ -1,6 +1,6 @@
 import { I18nSettingsContext } from "@/context/I18nSettingsContext";
 import { useLoadingTask } from "@/hooks/useLoadingTask";
-import { ActivityFrontDetails } from "@/utils/ActivityUtils";
+import { ActivityFrontDetails, ActivityUtils } from "@/utils/ActivityUtils";
 import { BackendClient } from "@/utils/backend/client";
 import { FormControl, MenuItem, Select, Switch, Tooltip } from "@mui/material";
 import { useContext, useState } from "react";
@@ -183,34 +183,43 @@ export function ActivityDetailsTable({ activity, onStatsChange }: Props) {
                         </FormControl>
                     </td>
                 </tr>
-                <tr>
-                    <td>{translate("hide_stats")}:</td>
-                    <td>
-                        <Tooltip title={translate("hide_stats_tooltip")}>
-                            <Switch
-                                size="small"
-                                checked={hideStats}
-                                onChange={(e) =>
-                                    updateHideStats(e.target.checked)
-                                }
-                            />
-                        </Tooltip>
-                    </td>
-                </tr>
-                <tr>
-                    <td>{translate("hide_report")}:</td>
-                    <td>
-                        <Tooltip title={translate("hide_report_tooltip")}>
-                            <Switch
-                                size="small"
-                                checked={hideReport}
-                                onChange={(e) =>
-                                    updateHideReport(e.target.checked)
-                                }
-                            />
-                        </Tooltip>
-                    </td>
-                </tr>
+                {/* Only strength sessions count for the stats and the report */}
+                {ActivityUtils.isStrength(activity) && (
+                    <>
+                        <tr>
+                            <td>{translate("hide_stats")}:</td>
+                            <td>
+                                <Tooltip
+                                    title={translate("hide_stats_tooltip")}
+                                >
+                                    <Switch
+                                        size="small"
+                                        checked={hideStats}
+                                        onChange={(e) =>
+                                            updateHideStats(e.target.checked)
+                                        }
+                                    />
+                                </Tooltip>
+                            </td>
+                        </tr>
+                        <tr>
+                            <td>{translate("hide_report")}:</td>
+                            <td>
+                                <Tooltip
+                                    title={translate("hide_report_tooltip")}
+                                >
+                                    <Switch
+                                        size="small"
+                                        checked={hideReport}
+                                        onChange={(e) =>
+                                            updateHideReport(e.target.checked)
+                                        }
+                                    />
+                                </Tooltip>
+                            </td>
+                        </tr>
+                    </>
+                )}
                 {activity.device && (
                     <tr>
                         <td>{translate("imported_from")}:</td>

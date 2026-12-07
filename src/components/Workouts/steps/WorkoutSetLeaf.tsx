@@ -38,6 +38,8 @@ enum LimitType {
 }
 
 enum LoadType {
+    /** No load: stored without weight nor percentage. */
+    Bodyweight,
     Weight,
     OneRmPercent,
 }
@@ -81,7 +83,11 @@ function SetLeaf({
     const loadLabelId = useId();
     const restLabelId = useId();
     const loadType =
-        leaf.one_rm_pct != null ? LoadType.OneRmPercent : LoadType.Weight;
+        leaf.one_rm_pct != null
+            ? LoadType.OneRmPercent
+            : leaf.weight == null
+              ? LoadType.Bodyweight
+              : LoadType.Weight;
     const [timeInput, setTimeInput] = useState<string | null>(null);
     const [restInput, setRestInput] = useState<string | null>(null);
     const restType =
@@ -185,19 +191,26 @@ function SetLeaf({
         onChange(obj);
     };
 
+    // A cleared field stays a weight of 0: no weight at all is the bodyweight load
     const onWeightChange = (weight: number | null) => {
         onChange({
             ...leaf,
-            weight: weight == null ? null : Math.round(weight * 10) / 10,
+            weight: weight == null ? 0 : Math.round(weight * 10) / 10,
         });
     };
 
     const onLoadTypeChange = (e: SelectChangeEvent<number>) => {
-        onChange(
-            (e.target.value as LoadType) == LoadType.OneRmPercent
-                ? { ...leaf, weight: null, one_rm_pct: 70 }
-                : { ...leaf, weight: 0, one_rm_pct: null },
-        );
+        switch (e.target.value as LoadType) {
+            case LoadType.Bodyweight:
+                onChange({ ...leaf, weight: null, one_rm_pct: null });
+                break;
+            case LoadType.Weight:
+                onChange({ ...leaf, weight: 0, one_rm_pct: null });
+                break;
+            case LoadType.OneRmPercent:
+                onChange({ ...leaf, weight: null, one_rm_pct: 70 });
+                break;
+        }
     };
 
     // Integers only; clearing the field leaves it invalid until a value is typed
@@ -356,7 +369,7 @@ function SetLeaf({
             )}
 
             {isActive && (
-                <FormControl size="small" sx={{ width: 110 }}>
+                <FormControl size="small" sx={{ width: 150 }}>
                     <InputLabel id={loadLabelId}>
                         {translate("load_type")}
                     </InputLabel>
@@ -366,6 +379,9 @@ function SetLeaf({
                         label={translate("load_type")}
                         onChange={onLoadTypeChange}
                     >
+                        <MenuItem value={LoadType.Bodyweight}>
+                            {translate("load_type_bodyweight")}
+                        </MenuItem>
                         <MenuItem value={LoadType.Weight}>
                             {getWeightUnit()}
                         </MenuItem>

@@ -1,13 +1,5 @@
 /* Generic, cross-component utility classes */
 
-.modal-close-button {
-  /* !important needed: MUI's IconButton sets its own position:relative at
-     runtime (for the ripple), injected after this file, same specificity */
-  position: absolute !important;
-  right: 8px;
-  top: 8px;
-}
-
 .full-width {
   width: 100%;
 }

@@ -2,16 +2,7 @@ import { useLoadingTask } from "@/hooks/useLoadingTask";
 import { I18nSettingsContext } from "@/context/I18nSettingsContext";
 import { BackendClient } from "@/utils/backend/client";
 import { lazy, Suspense, useContext, useState } from "react";
-import {
-    Button,
-    Dialog,
-    DialogContent,
-    DialogTitle,
-    IconButton,
-    TextareaAutosize,
-    Tooltip,
-} from "@mui/material";
-import CloseIcon from "@mui/icons-material/Close";
+import { Button, IconButton, TextareaAutosize, Tooltip } from "@mui/material";
 import DeleteIcon from "@mui/icons-material/Delete";
 import DownloadIcon from "@mui/icons-material/Download";
 import { ActivityFrontDetails } from "@/utils/ActivityUtils";
@@ -21,9 +12,9 @@ import { ActivitySetsTable } from "../tables/ActivitySetsTable";
 import "@/styles/Activities/ActivityModal.css";
 import { MuscleModel } from "../../Exercises/charts/MuscleModel";
 import { ActivityUpdate } from "@/utils/backend/models";
-import { closeUnlessBackdrop } from "@/utils/DialogUtils";
+import { Modal } from "@/components/Dialogs/Modal";
 import { AppContext } from "@/context/AppContext";
-import { ConfirmDialog } from "../../Prompt/ConfirmDialog";
+import { ConfirmDialog } from "../../Dialogs/ConfirmDialog";
 
 // Keeps leaflet out of the startup bundle
 const ActivityMap = lazy(() =>
@@ -130,17 +121,13 @@ export function ActivityModal({ activity, onClose, onUpdate }: Props) {
     };
 
     return (
-        <Dialog
-            open={true}
-            onClose={closeUnlessBackdrop(onClose)}
-            fullWidth
-            maxWidth="sm"
-        >
-            <DialogTitle>
-                {localActivity.name.length > 0 && (
+        <Modal
+            size="sm"
+            onClose={onClose}
+            header={
+                localActivity.name.length > 0 ? (
                     <span>{localActivity.name}</span>
-                )}
-                {localActivity.name.length == 0 && (
+                ) : (
                     <span>
                         {translate("sport_" + localActivity.sport) +
                             " - " +
@@ -151,124 +138,127 @@ export function ActivityModal({ activity, onClose, onUpdate }: Props) {
                                     localActivity.sub_sport,
                             )}
                     </span>
-                )}
-                <Tooltip title={translate("download_activity")}>
-                    {/* A disabled button fires no events, the tooltip needs this wrapper */}
-                    <span className="activity-download-button">
+                )
+            }
+            actions={
+                <>
+                    <Tooltip title={translate("delete_activity")}>
                         <IconButton
-                            aria-label={translate("download_activity")}
-                            disabled={changed}
-                            onClick={downloadActivity}
+                            aria-label={translate("delete_activity")}
+                            onClick={() => setConfirmDelete(true)}
                         >
-                            <DownloadIcon />
+                            <DeleteIcon />
                         </IconButton>
-                    </span>
-                </Tooltip>
-                <Tooltip title={translate("delete_activity")}>
-                    <IconButton
-                        aria-label={translate("delete_activity")}
-                        className="activity-delete-button"
-                        onClick={() => setConfirmDelete(true)}
-                    >
-                        <DeleteIcon />
-                    </IconButton>
-                </Tooltip>
-                <IconButton onClick={onClose} className="modal-close-button">
-                    <CloseIcon />
-                </IconButton>
-            </DialogTitle>
-            {confirmDelete && (
-                <ConfirmDialog
-                    title="delete_activity"
-                    message={
-                        connectUser
-                            ? "confirm_delete_activity_connect"
-                            : "confirm_delete_activity"
-                    }
-                    confirmLabel="delete"
-                    onConfirm={deleteActivity}
-                    onCancel={() => setConfirmDelete(false)}
-                />
-            )}
-
-            <DialogContent dividers>
-                {localActivity.valid_points.length > 0 && (
-                    <>
-                        <Suspense fallback={<div className="activity-map" />}>
-                            <ActivityMap
-                                validPoints={localActivity.valid_points}
-                                gpsSegments={localActivity.gps_segments}
-                                startPoint={localActivity.start_point}
-                                finishPoint={localActivity.finish_point}
-                                laps={localActivity.laps}
-                            />
-                        </Suspense>
-                        <hr />
-                    </>
-                )}
-                <div className="activity-details-row">
-                    <ActivityDetailsTable
-                        activity={localActivity}
-                        onStatsChange={onUpdate}
-                    />
-                    {(localActivity.primary_muscles.length > 0 ||
-                        localActivity.secondary_muscles.length > 0) && (
-                        <div className="activity-muscle-model">
-                            <MuscleModel
-                                primary={localActivity.primary_muscles}
-                                secondary={localActivity.secondary_muscles}
-                            />
-                        </div>
+                    </Tooltip>
+                    <Tooltip title={translate("download_activity")}>
+                        {/* A disabled button fires no events, the tooltip needs this wrapper */}
+                        <span>
+                            <IconButton
+                                aria-label={translate("download_activity")}
+                                disabled={changed}
+                                onClick={downloadActivity}
+                            >
+                                <DownloadIcon />
+                            </IconButton>
+                        </span>
+                    </Tooltip>
+                </>
+            }
+            body={
+                <>
+                    {localActivity.valid_points.length > 0 && (
+                        <>
+                            <Suspense
+                                fallback={<div className="activity-map" />}
+                            >
+                                <ActivityMap
+                                    validPoints={localActivity.valid_points}
+                                    gpsSegments={localActivity.gps_segments}
+                                    startPoint={localActivity.start_point}
+                                    finishPoint={localActivity.finish_point}
+                                    laps={localActivity.laps}
+                                />
+                            </Suspense>
+                            <hr />
+                        </>
                     )}
-                </div>
-                {localActivity.hrBreathData.length > 0 && (
-                    <>
-                        <hr />
-                        <ActivityHeartRateChart
-                            hrBreathData={localActivity.hrBreathData}
-                            hrRanges={localActivity.hrRanges}
-                            zonesTimes={localActivity.zones_times}
-                            timerTime={localActivity.timer_time}
+                    <div className="activity-details-row">
+                        <ActivityDetailsTable
+                            activity={localActivity}
+                            onStatsChange={onUpdate}
                         />
-                        <br />
-                    </>
-                )}
-                {localActivity.steps &&
-                    Object.keys(localActivity.steps).length > 0 && (
-                        <ActivitySetsTable
-                            series={localActivity.steps}
-                            onUpdateSerieRepsWeight={updateSerieRepsWeight}
-                            onUpdateSerieExercise={updateSerieExercise}
+                        {(localActivity.primary_muscles.length > 0 ||
+                            localActivity.secondary_muscles.length > 0) && (
+                            <div className="activity-muscle-model">
+                                <MuscleModel
+                                    primary={localActivity.primary_muscles}
+                                    secondary={localActivity.secondary_muscles}
+                                />
+                            </div>
+                        )}
+                    </div>
+                    {localActivity.hrBreathData.length > 0 && (
+                        <>
+                            <hr />
+                            <ActivityHeartRateChart
+                                hrBreathData={localActivity.hrBreathData}
+                                hrRanges={localActivity.hrRanges}
+                                zonesTimes={localActivity.zones_times}
+                                timerTime={localActivity.timer_time}
+                            />
+                            <br />
+                        </>
+                    )}
+                    {localActivity.steps &&
+                        Object.keys(localActivity.steps).length > 0 && (
+                            <ActivitySetsTable
+                                series={localActivity.steps}
+                                onUpdateSerieRepsWeight={updateSerieRepsWeight}
+                                onUpdateSerieExercise={updateSerieExercise}
+                            />
+                        )}
+                    <div>
+                        <TextareaAutosize
+                            minRows={4}
+                            placeholder={translate("activity_notes")}
+                            value={notes}
+                            style={{
+                                width: "100%",
+                                backgroundColor: "#202020",
+                                color: "white",
+                                resize: "none",
+                            }}
+                            onChange={(e) => {
+                                updateNote(e.target.value);
+                            }}
+                        />
+                    </div>
+                    <div className="activity-sets-actions">
+                        <Button
+                            id="import-button"
+                            variant="contained"
+                            disabled={!changed}
+                            className="full-width-button"
+                            onClick={saveChanges}
+                        >
+                            {translate("update_activity")}
+                        </Button>
+                    </div>
+                    {confirmDelete && (
+                        <ConfirmDialog
+                            title="delete_activity"
+                            message={
+                                connectUser
+                                    ? "confirm_delete_activity_connect"
+                                    : "confirm_delete_activity"
+                            }
+                            confirmLabel="delete"
+                            onConfirm={deleteActivity}
+                            onCancel={() => setConfirmDelete(false)}
                         />
                     )}
-                <div>
-                    <TextareaAutosize
-                        minRows={4}
-                        placeholder={translate("activity_notes")}
-                        value={notes}
-                        style={{
-                            width: "100%",
-                            backgroundColor: "#202020",
-                            color: "white",
-                            resize: "none",
-                        }}
-                        onChange={(e) => {
-                            updateNote(e.target.value);
-                        }}
-                    />
-                </div>
-                <div className="activity-sets-actions">
-                    <Button
-                        id="import-button"
-                        variant="contained"
-                        disabled={!changed}
-                        className="full-width-button"
-                        onClick={saveChanges}
-                    >
-                        {translate("update_activity")}
-                    </Button>
-                </div>
-            </DialogContent>
-        </Dialog>
+                </>
+            }
+        />
     );
 }

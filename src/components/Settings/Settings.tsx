@@ -9,17 +9,8 @@ import {
     WeightUnit,
 } from "@/utils/backend/models";
 import { useContext, useState } from "react";
-import {
-    Button,
-    MenuItem,
-    Select,
-    Dialog,
-    DialogContent,
-    DialogTitle,
-    IconButton,
-} from "@mui/material";
-import CloseIcon from "@mui/icons-material/Close";
-import { closeUnlessBackdrop } from "@/utils/DialogUtils";
+import { Button, MenuItem, Select } from "@mui/material";
+import { Modal } from "@/components/Dialogs/Modal";
 
 type Props = {
     onClose: () => void;
@@ -101,247 +92,257 @@ export function Settings({ onClose }: Props) {
 
     return (
         <>
-            <Dialog open={true} onClose={closeUnlessBackdrop(onClose)}>
-                <DialogTitle>
-                    {translate("settings")}
-                    <IconButton
-                        onClick={onClose}
-                        className="modal-close-button"
-                    >
-                        <CloseIcon />
-                    </IconButton>
-                </DialogTitle>
-
-                <DialogContent dividers>
-                    <fieldset>
-                        <legend>{translate("user_settings")}</legend>
-                        <table>
-                            <colgroup>
-                                <col className="col-250"></col>
-                                <col className="col-200"></col>
-                            </colgroup>
-                            <tbody>
-                                <tr>
-                                    <td>{translate("language")}</td>
-                                    <td>
-                                        <Select
-                                            size="small"
-                                            fullWidth
-                                            value={language}
-                                            onChange={(e) =>
-                                                updateLanguage(
-                                                    e.target.value as Languages,
-                                                )
-                                            }
-                                        >
-                                            <MenuItem value={Languages.English}>
-                                                {translate("lang_en")}
-                                            </MenuItem>
-                                            <MenuItem value={Languages.Spanish}>
-                                                {translate("lang_es")}
-                                            </MenuItem>
-                                        </Select>
-                                    </td>
-                                </tr>
-                                <tr>
-                                    <td>{translate("weight_unit")}</td>
-                                    <td>
-                                        <Select
-                                            size="small"
-                                            fullWidth
-                                            value={weightUnit}
-                                            onChange={(e) =>
-                                                updateWeightUnit(
-                                                    e.target
-                                                        .value as WeightUnit,
-                                                )
-                                            }
-                                        >
-                                            <MenuItem
-                                                value={WeightUnit.Kilograms}
-                                            >
-                                                {translate(
-                                                    "weight_unit_kilograms",
-                                                )}
-                                            </MenuItem>
-                                            <MenuItem value={WeightUnit.Pounds}>
-                                                {translate(
-                                                    "weight_unit_pounds",
-                                                )}
-                                            </MenuItem>
-                                        </Select>
-                                    </td>
-                                </tr>
-                                <tr>
-                                    <td>{translate("distance_unit")}</td>
-                                    <td>
-                                        <Select
-                                            size="small"
-                                            fullWidth
-                                            value={distanceUnit}
-                                            onChange={(e) =>
-                                                updateDistanceUnit(
-                                                    e.target
-                                                        .value as DistanceUnit,
-                                                )
-                                            }
-                                        >
-                                            <MenuItem
-                                                value={DistanceUnit.Kilometers}
-                                            >
-                                                {translate(
-                                                    "distance_unit_kilometers",
-                                                )}
-                                            </MenuItem>
-                                            <MenuItem
-                                                value={DistanceUnit.Miles}
-                                            >
-                                                {translate(
-                                                    "distance_unit_miles",
-                                                )}
-                                            </MenuItem>
-                                        </Select>
-                                    </td>
-                                </tr>
-                            </tbody>
-                        </table>
-                    </fieldset>
-                    <br />
-                    <fieldset>
-                        <legend>{translate("application")}</legend>
-                        <table>
-                            <colgroup>
-                                <col className="col-250"></col>
-                                <col className="col-200"></col>
-                            </colgroup>
-                            <tbody>
-                                <tr>
-                                    <td>{translate("start_on_boot")}</td>
-                                    <td>
-                                        <Select
-                                            size="small"
-                                            fullWidth
-                                            value={
-                                                startOnBoot ? "true" : "false"
-                                            }
-                                            onChange={(e) =>
-                                                updateStartOnBoot(
-                                                    e.target.value === "true",
-                                                )
-                                            }
-                                            disabled={
-                                                environment ==
-                                                AppEnvironment.Debug
-                                            }
-                                        >
-                                            <MenuItem value="false">
-                                                {translate(
-                                                    "start_on_boot_false",
-                                                )}
-                                            </MenuItem>
-                                            <MenuItem value="true">
-                                                {translate(
-                                                    "start_on_boot_true",
-                                                )}
-                                            </MenuItem>
-                                        </Select>
-                                    </td>
-                                </tr>
-                                {/* The udev rule runs a launcher the AppImage does not install */}
-                                {environment != AppEnvironment.AppImage && (
+            <Modal
+                onClose={onClose}
+                header={<span>{translate("settings")}</span>}
+                body={
+                    <>
+                        <fieldset>
+                            <legend>{translate("user_settings")}</legend>
+                            <table>
+                                <colgroup>
+                                    <col className="col-250"></col>
+                                    <col className="col-200"></col>
+                                </colgroup>
+                                <tbody>
                                     <tr>
-                                        <td>
-                                            {translate("on_device_connect")}
-                                        </td>
+                                        <td>{translate("language")}</td>
                                         <td>
                                             <Select
                                                 size="small"
                                                 fullWidth
-                                                value={
-                                                    onDeviceConnect
-                                                        ? "true"
-                                                        : "false"
-                                                }
+                                                value={language}
                                                 onChange={(e) =>
-                                                    updateOnDeviceConnect(
-                                                        e.target.value ===
-                                                            "true",
+                                                    updateLanguage(
+                                                        e.target
+                                                            .value as Languages,
                                                     )
                                                 }
                                             >
-                                                <MenuItem value="false">
-                                                    {translate("do_nothing")}
+                                                <MenuItem
+                                                    value={Languages.English}
+                                                >
+                                                    {translate("lang_en")}
                                                 </MenuItem>
-                                                <MenuItem value="true">
+                                                <MenuItem
+                                                    value={Languages.Spanish}
+                                                >
+                                                    {translate("lang_es")}
+                                                </MenuItem>
+                                            </Select>
+                                        </td>
+                                    </tr>
+                                    <tr>
+                                        <td>{translate("weight_unit")}</td>
+                                        <td>
+                                            <Select
+                                                size="small"
+                                                fullWidth
+                                                value={weightUnit}
+                                                onChange={(e) =>
+                                                    updateWeightUnit(
+                                                        e.target
+                                                            .value as WeightUnit,
+                                                    )
+                                                }
+                                            >
+                                                <MenuItem
+                                                    value={WeightUnit.Kilograms}
+                                                >
                                                     {translate(
-                                                        "start_automatically",
+                                                        "weight_unit_kilograms",
+                                                    )}
+                                                </MenuItem>
+                                                <MenuItem
+                                                    value={WeightUnit.Pounds}
+                                                >
+                                                    {translate(
+                                                        "weight_unit_pounds",
                                                     )}
                                                 </MenuItem>
                                             </Select>
                                         </td>
                                     </tr>
-                                )}
-                                <tr>
-                                    <td style={{ verticalAlign: "top" }}>
-                                        Garmin Connect
-                                    </td>
-                                    <td>
-                                        <table style={{ width: "100%" }}>
-                                            <tbody>
-                                                {connectUser && (
-                                                    <>
-                                                        <tr>
-                                                            <td>
-                                                                {connectUser}
-                                                            </td>
-                                                        </tr>
-                                                        <tr>
-                                                            <td>
-                                                                <Button
-                                                                    id="add-measure-button"
-                                                                    variant="contained"
-                                                                    className="full-width-button"
-                                                                    onClick={
-                                                                        connectLogout
+                                    <tr>
+                                        <td>{translate("distance_unit")}</td>
+                                        <td>
+                                            <Select
+                                                size="small"
+                                                fullWidth
+                                                value={distanceUnit}
+                                                onChange={(e) =>
+                                                    updateDistanceUnit(
+                                                        e.target
+                                                            .value as DistanceUnit,
+                                                    )
+                                                }
+                                            >
+                                                <MenuItem
+                                                    value={
+                                                        DistanceUnit.Kilometers
+                                                    }
+                                                >
+                                                    {translate(
+                                                        "distance_unit_kilometers",
+                                                    )}
+                                                </MenuItem>
+                                                <MenuItem
+                                                    value={DistanceUnit.Miles}
+                                                >
+                                                    {translate(
+                                                        "distance_unit_miles",
+                                                    )}
+                                                </MenuItem>
+                                            </Select>
+                                        </td>
+                                    </tr>
+                                </tbody>
+                            </table>
+                        </fieldset>
+                        <br />
+                        <fieldset>
+                            <legend>{translate("application")}</legend>
+                            <table>
+                                <colgroup>
+                                    <col className="col-250"></col>
+                                    <col className="col-200"></col>
+                                </colgroup>
+                                <tbody>
+                                    <tr>
+                                        <td>{translate("start_on_boot")}</td>
+                                        <td>
+                                            <Select
+                                                size="small"
+                                                fullWidth
+                                                value={
+                                                    startOnBoot
+                                                        ? "true"
+                                                        : "false"
+                                                }
+                                                onChange={(e) =>
+                                                    updateStartOnBoot(
+                                                        e.target.value ===
+                                                            "true",
+                                                    )
+                                                }
+                                                disabled={
+                                                    environment ==
+                                                    AppEnvironment.Debug
+                                                }
+                                            >
+                                                <MenuItem value="false">
+                                                    {translate(
+                                                        "start_on_boot_false",
+                                                    )}
+                                                </MenuItem>
+                                                <MenuItem value="true">
+                                                    {translate(
+                                                        "start_on_boot_true",
+                                                    )}
+                                                </MenuItem>
+                                            </Select>
+                                        </td>
+                                    </tr>
+                                    {/* The udev rule runs a launcher the AppImage does not install */}
+                                    {environment != AppEnvironment.AppImage && (
+                                        <tr>
+                                            <td>
+                                                {translate("on_device_connect")}
+                                            </td>
+                                            <td>
+                                                <Select
+                                                    size="small"
+                                                    fullWidth
+                                                    value={
+                                                        onDeviceConnect
+                                                            ? "true"
+                                                            : "false"
+                                                    }
+                                                    onChange={(e) =>
+                                                        updateOnDeviceConnect(
+                                                            e.target.value ===
+                                                                "true",
+                                                        )
+                                                    }
+                                                >
+                                                    <MenuItem value="false">
+                                                        {translate(
+                                                            "do_nothing",
+                                                        )}
+                                                    </MenuItem>
+                                                    <MenuItem value="true">
+                                                        {translate(
+                                                            "start_automatically",
+                                                        )}
+                                                    </MenuItem>
+                                                </Select>
+                                            </td>
+                                        </tr>
+                                    )}
+                                    <tr>
+                                        <td style={{ verticalAlign: "top" }}>
+                                            Garmin Connect
+                                        </td>
+                                        <td>
+                                            <table style={{ width: "100%" }}>
+                                                <tbody>
+                                                    {connectUser && (
+                                                        <>
+                                                            <tr>
+                                                                <td>
+                                                                    {
+                                                                        connectUser
                                                                     }
-                                                                >
-                                                                    {translate(
-                                                                        "logout",
-                                                                    )}
-                                                                </Button>
-                                                            </td>
-                                                        </tr>
-                                                    </>
-                                                )}
-                                                {!connectUser && (
-                                                    <>
-                                                        <tr>
-                                                            <td>
-                                                                <Button
-                                                                    id="add-measure-button"
-                                                                    variant="contained"
-                                                                    className="full-width-button"
-                                                                    onClick={
-                                                                        connectLogin
-                                                                    }
-                                                                >
-                                                                    {translate(
-                                                                        "login",
-                                                                    )}
-                                                                </Button>
-                                                            </td>
-                                                        </tr>
-                                                    </>
-                                                )}
-                                            </tbody>
-                                        </table>
-                                    </td>
-                                </tr>
-                            </tbody>
-                        </table>
-                    </fieldset>
-                </DialogContent>
-            </Dialog>
+                                                                </td>
+                                                            </tr>
+                                                            <tr>
+                                                                <td>
+                                                                    <Button
+                                                                        id="add-measure-button"
+                                                                        variant="contained"
+                                                                        className="full-width-button"
+                                                                        onClick={
+                                                                            connectLogout
+                                                                        }
+                                                                    >
+                                                                        {translate(
+                                                                            "logout",
+                                                                        )}
+                                                                    </Button>
+                                                                </td>
+                                                            </tr>
+                                                        </>
+                                                    )}
+                                                    {!connectUser && (
+                                                        <>
+                                                            <tr>
+                                                                <td>
+                                                                    <Button
+                                                                        id="add-measure-button"
+                                                                        variant="contained"
+                                                                        className="full-width-button"
+                                                                        onClick={
+                                                                            connectLogin
+                                                                        }
+                                                                    >
+                                                                        {translate(
+                                                                            "login",
+                                                                        )}
+                                                                    </Button>
+                                                                </td>
+                                                            </tr>
+                                                        </>
+                                                    )}
+                                                </tbody>
+                                            </table>
+                                        </td>
+                                    </tr>
+                                </tbody>
+                            </table>
+                        </fieldset>
+                    </>
+                }
+            />
         </>
     );
 }

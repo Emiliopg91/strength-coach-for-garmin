@@ -556,6 +556,9 @@ rest_none:
 load_type:
   en: Load
   es: Carga
+load_type_bodyweight:
+  en: Bodyweight
+  es: Peso corporal
 no_recent_one_rm:
   en: no 1RM
   es: sin 1RM
@@ -718,6 +721,9 @@ password:
 cancel:
   en: Cancel
   es: Cancelar
+close:
+  en: Close
+  es: Cerrar
 accept:
   en: Accept
   es: Aceptar

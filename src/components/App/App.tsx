@@ -16,7 +16,7 @@ import { Loading } from "../Loading/Loading";
 import SettingsIcon from "@mui/icons-material/Settings";
 import { Home } from "../Home/Home";
 import PriorityHighIcon from "@mui/icons-material/PriorityHigh";
-import { PromptDialog } from "../Prompt/PromptDialog";
+import { PromptDialog } from "../Dialogs/PromptDialog";
 import WatchIcon from "@mui/icons-material/Watch";
 
 // Only Home is bundled eagerly; the rest is fetched in background once Home is shown
