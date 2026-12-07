@@ -27,4 +27,5 @@ mod schema;
 mod settings;
 mod translations;
 mod weight;
+mod workload;
 mod workout_push;
