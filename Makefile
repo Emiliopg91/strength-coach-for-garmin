@@ -33,7 +33,12 @@ publish:
 
 test:
 	@pnpm test
-	@cd src-tauri && RUSTC_WRAPPER=sccache mold --run cargo test --lib --bins --tests
+	@# Instrumented for PGO when cargo-pgo is installed, so `make publish` can commit the profile
+	@cd src-tauri && if cargo pgo --version >/dev/null 2>&1; then \
+		RUSTC_WRAPPER=sccache mold --run cargo pgo test -- --lib --bins --tests; \
+	else \
+		RUSTC_WRAPPER=sccache mold --run cargo test --lib --bins --tests; \
+	fi
 
 dump:
 	@./src-tauri/target/debug/strength-coach-for-garmin --dump

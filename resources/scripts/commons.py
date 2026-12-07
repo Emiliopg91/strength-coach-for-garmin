@@ -13,6 +13,8 @@ SRC_TAURI_SRC_DIR = PROJ_DIR / "src-tauri/src"
 CARGO_TOML_FILE = SRC_TAURI_DIR / "Cargo.toml"
 CARGO_LOCK_FILE = SRC_TAURI_DIR / "Cargo.lock"
 TAURI_CONF_FILE = SRC_TAURI_DIR / "tauri.conf.json"
+# Where `cargo pgo test` (run by `make test`) leaves the raw profiles of the test run
+PGO_PROFILES_DIR = SRC_TAURI_DIR / "target" / "pgo-profiles"
 # Built by `make publish` with the publish-check profile, only to read its shared libraries
 BIN_FILE = SRC_TAURI_DIR / "target" / "publish-check" / "strength-coach-for-garmin"
 
@@ -32,6 +34,9 @@ INSTALL_PATH = ARCH_DIR / "strength-coach-for-garmin.install"
 
 SCRIPTS_DIR = RESOURCES_DIR / "scripts"
 SET_VERSION_SCRIPT = SCRIPTS_DIR / "set_version.py"
+
+# Profile of the release's test run, merged and committed with the version bump
+PGO_PROFILE_FILE = RESOURCES_DIR / "pgo" / "merged.profdata"
 
 VERSIONS_DIR = RESOURCES_DIR / "versions"
 CURRENT_VERSIONS_FILE = VERSIONS_DIR / "current.yaml"

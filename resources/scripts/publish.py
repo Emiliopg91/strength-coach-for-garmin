@@ -1,13 +1,39 @@
 import json
 import re
+from pathlib import Path
 import requests
 import subprocess
 import sys
 import time
 
-from commons import SET_VERSION_SCRIPT, PACKAGE_JSON_PATH, CARGO_TOML_FILE, PROJ_DIR, SRC_DIR, SRC_TAURI_SRC_DIR, PKGBUILD_PATH
+from commons import SET_VERSION_SCRIPT, PACKAGE_JSON_PATH, CARGO_TOML_FILE, PROJ_DIR, SRC_DIR, SRC_TAURI_SRC_DIR, PKGBUILD_PATH, PGO_PROFILES_DIR, PGO_PROFILE_FILE
 from extract_dependencies import do_extract
 from rust_version import required_rust_version
+
+def llvm_profdata():
+    """`llvm-profdata` of rustc's LLVM (llvm-tools-preview) when installed, else the one in PATH."""
+    sysroot = subprocess.check_output(["rustc", "--print", "sysroot"], text=True).strip()
+    host = subprocess.check_output(["rustc", "--print", "host-tuple"], text=True).strip()
+    bundled = Path(sysroot) / "lib" / "rustlib" / host / "bin" / "llvm-profdata"
+    return str(bundled) if bundled.exists() else "llvm-profdata"
+
+
+def has_cargo_pgo():
+    """Whether cargo-pgo is installed, so `make test` gathers PGO profiles."""
+    return subprocess.run(["cargo", "pgo", "--version"], capture_output=True).returncode == 0
+
+
+def merge_pgo_profile():
+    """Merges the raw profiles of the `make test` run into `PGO_PROFILE_FILE`, if it left any."""
+    raw_profiles = sorted(PGO_PROFILES_DIR.glob("*.profraw"))
+    if not raw_profiles:
+        print(f"No PGO profiles in {PGO_PROFILES_DIR}, the PGO profile is left as it was")
+        return False
+    print(f"Merging {len(raw_profiles)} PGO profiles into {PGO_PROFILE_FILE}...")
+    PGO_PROFILE_FILE.parent.mkdir(parents=True, exist_ok=True)
+    subprocess.check_call([llvm_profdata(), "merge", "-o", PGO_PROFILE_FILE, *raw_profiles])
+    return True
+
 
 if __name__ == "__main__":
     if subprocess.check_output(["git", "branch", "--show-current"], text=True).strip() != "main":
@@ -52,7 +78,14 @@ if __name__ == "__main__":
         cwd=CARGO_TOML_FILE.parent,
     )
 
+    # Instrumented by `cargo pgo test` when available: its profiles go in the release commit.
+    # Checked before the run, so profiles left by an older one are never merged
+    pgo = has_cargo_pgo()
     subprocess.check_call(["make", "test"])
+    if pgo:
+        pgo = merge_pgo_profile()
+    else:
+        print("cargo-pgo not installed, the PGO profile is left as it was")
 
     # The AUR package is built from source: this binary only feeds `ldd` for the PKGBUILD
     # dependencies, so it skips LTO and bundling. It still builds the release code paths
@@ -93,6 +126,9 @@ if __name__ == "__main__":
     with open(PACKAGE_JSON_PATH, "r", encoding="utf-8") as f:
         version = json.load(f)["version"]
 
+    if pgo:
+        # Untracked until the first release that includes it, which `commit -a` would leave out
+        subprocess.check_call(["git", "add", PGO_PROFILE_FILE])
     subprocess.check_call(["git", "commit", "-am", f"[release] {version}"])
     subprocess.check_call(["git", "push"])
 

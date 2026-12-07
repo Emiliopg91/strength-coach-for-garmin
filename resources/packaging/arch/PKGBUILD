@@ -33,6 +33,9 @@ build() {
     export RUSTFLAGS="-C link-arg=-fuse-ld=mold"
   fi
 
+  # Profile of the tests, committed by `make publish` when it has cargo-pgo, if this rustc reads it
+  export RUSTFLAGS="$RUSTFLAGS $(resources/packaging/pgo_flags.sh)"
+
   make build
 }
 
