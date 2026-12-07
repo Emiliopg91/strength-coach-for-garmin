@@ -68,8 +68,7 @@ function ExerciseRepsTooltip({
 
 /** Weight estimated for each number of reps, with the heaviest sets performed on top. */
 export function ExerciseRepsChart({ series, unilateral }: Props) {
-    const { translate, fromKg } =
-        useContext(I18nSettingsContext);
+    const { translate, fromKg } = useContext(I18nSettingsContext);
 
     const points = ActivityUtils.repsWeightCurve(series, unilateral);
     if (points.length === 0) {
