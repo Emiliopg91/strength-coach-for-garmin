@@ -510,7 +510,7 @@ export class ActivityUtils {
         return Math.trunc(ActivityUtils.exact1rm(weight, reps, unilateral));
     }
 
-    private static exact1rm(
+    public static exact1rm(
         weight: number,
         reps: number,
         unilateral: boolean,

@@ -254,13 +254,13 @@ export function ExerciseModal({
                                                 <td>
                                                     {formatNumber(
                                                         fromKg(
-                                                            ActivityUtils.estimate1rm(
+                                                            ActivityUtils.exact1rm(
                                                                 exercise.weight,
                                                                 exercise.reps,
                                                                 unilateral,
                                                             ),
                                                         ),
-                                                        0,
+                                                        1,
                                                     ) +
                                                         " " +
                                                         getWeightUnit()}

@@ -16,7 +16,7 @@ export function ExerciseRow({ exercise, onSelect }: Props) {
         useContext(I18nSettingsContext);
     const { exerciseName } = useContext(AppContext);
 
-    const e1rm = ActivityUtils.estimate1rm(
+    const e1rm = ActivityUtils.exact1rm(
         exercise.weight,
         exercise.reps,
         exercise.unilateral,
@@ -45,7 +45,7 @@ export function ExerciseRow({ exercise, onSelect }: Props) {
             </td>
             <td>
                 {exercise.used && exercise.weight && exercise.reps
-                    ? formatNumber(fromKg(e1rm), 0) + " " + getWeightUnit()
+                    ? formatNumber(fromKg(e1rm), 1) + " " + getWeightUnit()
                     : null}
             </td>
             <td>

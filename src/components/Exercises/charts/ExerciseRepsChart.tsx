@@ -68,7 +68,7 @@ function ExerciseRepsTooltip({
 
 /** Weight estimated for each number of reps, with the heaviest sets performed on top. */
 export function ExerciseRepsChart({ series, unilateral }: Props) {
-    const { translate, formatNumber, fromKg, getWeightUnit } =
+    const { translate, fromKg } =
         useContext(I18nSettingsContext);
 
     const points = ActivityUtils.repsWeightCurve(series, unilateral);
@@ -134,9 +134,6 @@ export function ExerciseRepsChart({ series, unilateral }: Props) {
                             ticks={[]}
                             // Both ticks sit on the edges, which the default interval hides
                             interval={0}
-                            tickFormatter={(value: number) =>
-                                `${formatNumber(value, 1)} ${getWeightUnit()}`
-                            }
                         />
                         <Line
                             type="monotone"
