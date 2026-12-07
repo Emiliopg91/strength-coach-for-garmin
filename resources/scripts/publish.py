@@ -40,7 +40,9 @@ if __name__ == "__main__":
         print("ERROR: Releases are only allowed in main branch")
         sys.exit(1)
 
-    if len(subprocess.check_output(["git", "status", "--porcelain"], text=True).strip().splitlines()) > 0:
+    # The PGO profile of an interrupted run is regenerated below
+    changes = subprocess.check_output(["git", "status", "--porcelain", "--untracked-files=all", "--", ":(top)", f":(exclude,top){PGO_PROFILE_FILE.relative_to(PROJ_DIR)}"], text=True)
+    if len(changes.strip().splitlines()) > 0:
         print("ERROR: The repository has uncommited changes")
         sys.exit(1)
 
@@ -69,7 +71,7 @@ if __name__ == "__main__":
     subprocess.check_call(["pnpm", "prettier", "--write", SRC_DIR])
     subprocess.check_call(["cargo", "fmt"], cwd=SRC_TAURI_SRC_DIR)
 
-    if len(subprocess.check_output(["git", "status", "--porcelain"], text=True).strip().splitlines()) > 0:
+    if len(subprocess.check_output(["git", "status", "--porcelain", "--untracked-files=no"], text=True).strip().splitlines()) > 0:
         subprocess.check_call(["git", "commit", "-am", "[chore] Check and format before release"])
 
     # Same command as `make lint`, so it reuses its cache
@@ -118,7 +120,7 @@ if __name__ == "__main__":
     with open(PKGBUILD_PATH, "w", encoding="utf-8") as f:
         f.write("".join(lines))
 
-    if len(subprocess.check_output(["git", "status", "--porcelain"], text=True).strip().splitlines()) > 0:
+    if len(subprocess.check_output(["git", "status", "--porcelain", "--untracked-files=no"], text=True).strip().splitlines()) > 0:
         subprocess.check_call(["git", "commit", "-am", "[chore] Update PKGBUILD"])
 
     subprocess.check_call(["python", SET_VERSION_SCRIPT])
