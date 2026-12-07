@@ -3,3 +3,8 @@
 # `-lcrypto`, which can resolve to OpenSSL's and leave its symbols undefined. Always build the
 # vendored one instead.
 AWS_LC_SYS_USE_SYSTEM = "0"
+
+# Compile-time options of the bundled SQLite, as SQLite recommends for speed: no memory statistics
+# (a mutex on every allocation), no shared-cache mode, none of the deprecated API, and double quotes
+# only for identifiers, so a mistyped column fails instead of becoming a string.
+LIBSQLITE3_FLAGS = "-DSQLITE_DEFAULT_MEMSTATUS=0 -DSQLITE_OMIT_SHARED_CACHE -DSQLITE_OMIT_DEPRECATED -DSQLITE_DQS=0"

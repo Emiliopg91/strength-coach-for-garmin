@@ -207,7 +207,7 @@ CREATE INDEX SESSION_STEP_PR ON SESSION_STEP(pr);
 CREATE UNIQUE INDEX SESSION_STEP_EXERCISE_PR ON SESSION_STEP(exercise_category, exercise_id) WHERE pr = 1;
 CREATE INDEX SESSION_STEP_SESSION_PR ON SESSION_STEP(session, pr);
 
-UPDATE session_step SET weight_ref=NULL, reps_ref=NULL WHERE kind="Rest";
-UPDATE session_step SET duration_ref=NULL WHERE kind="Exercise";
+UPDATE session_step SET weight_ref=NULL, reps_ref=NULL WHERE kind='Rest';
+UPDATE session_step SET duration_ref=NULL WHERE kind='Exercise';
 UPDATE session_step SET reps = NULL, weight = NULL WHERE kind = 'Rest';
 UPDATE workout_step SET time = time / 1000 WHERE time IS NOT NULL;
