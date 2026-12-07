@@ -1,0 +1,5 @@
+[env]
+# aws-lc-sys adopts a system AWS-LC when it finds one (e.g. libcrypto-awslc on Arch), linking
+# `-lcrypto`, which can resolve to OpenSSL's and leave its symbols undefined. Always build the
+# vendored one instead.
+AWS_LC_SYS_USE_SYSTEM = "0"

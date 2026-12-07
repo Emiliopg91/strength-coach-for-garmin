@@ -4,7 +4,8 @@ const MAX_ESTIMATION_REPS: u16 = 20;
 /// Load step, in tenths of a kg, used to round when the exercise has no weight increment.
 const DEFAULT_INCREMENT: u16 = 5;
 
-/// Estimated 1RM of a set, truncated to whole kg: Brzycki up to 10 reps, a linear fit beyond.
+/// Estimated 1RM of a set, truncated to whole kg: Brzycki up to 10 reps, Epley beyond
+/// (both give 75% of the 1RM at 10).
 /// Unilateral sets count both sides, so half their reps. Mirrors `ActivityUtils.estimate1rm`.
 pub fn estimate_1rm(weight: f32, reps: u16, unilateral: bool) -> f32 {
     let reps = if unilateral { reps / 2 } else { reps };
@@ -17,7 +18,7 @@ pub fn estimate_1rm(weight: f32, reps: u16, unilateral: bool) -> f32 {
     let estimate = if r <= 10.0 {
         weight * 36.0 / (37.0 - r)
     } else {
-        100.0 * weight / (101.3 - 2.67123 * r)
+        weight * (1.0 + r / 30.0)
     };
     estimate.trunc() as f32
 }

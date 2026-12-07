@@ -528,28 +528,38 @@ export class ActivityUtils {
         if (r <= 10) {
             return (weight * 36) / (37 - r);
         }
-        return (100 * weight) / (101.3 - 2.67123 * r);
+        return weight * (1 + r / 30);
+    }
+
+    /** Reps per side shown as both sides, as `2x10`, in unilateral exercises. */
+    public static formatReps(reps: number, unilateral: boolean): string {
+        return unilateral ? `2x${reps}` : `${reps}`;
     }
 
     /**
      * Weight that can be lifted for each number of reps, estimated from the best 1RM of the weeks
      * before the last activity, along with the heaviest sets performed. Flat beyond the reps the
      * 1RM is estimated from, as those sets count as if they had that many. `activities` is keyed as
-     * in `exerciseChartData`. Sorted by reps; empty without loaded sets.
+     * in `exerciseChartData`. Reps are per side in unilateral exercises.
+     * Sorted by reps; empty without loaded sets.
      */
     public static repsWeightCurve(
         activities: Record<string, ExerciseActivity>,
         unilateral: boolean,
     ): RepsWeightPoint[] {
+        // Reps per side in unilateral exercises, as the 1RM is estimated from
+        const sides = unilateral ? 2 : 1;
         const sets = Object.entries(activities).flatMap(([key, { series }]) => {
             const date = parseInt(key.split("\n")[1]);
             return series
+                .filter(
+                    ({ reps, weight }) => (reps ?? 0) > 0 && (weight ?? 0) > 0,
+                )
                 .map(({ reps, weight }) => ({
                     date,
-                    reps: reps ?? 0,
-                    weight: weight ?? 0,
-                }))
-                .filter(({ reps, weight }) => reps > 0 && weight > 0);
+                    reps: Math.max(1, Math.floor(reps! / sides)),
+                    weight: weight!,
+                }));
         });
         if (sets.length === 0) {
             return [];
@@ -578,7 +588,7 @@ export class ActivityUtils {
             if (period === "recent") {
                 oneRm = Math.max(
                     oneRm,
-                    ActivityUtils.exact1rm(weight, reps, unilateral),
+                    ActivityUtils.exact1rm(weight, reps, false),
                 );
             }
         });
@@ -588,13 +598,17 @@ export class ActivityUtils {
             }
         });
 
-        const sides = unilateral ? 2 : 1;
-        for (let r = 1; r <= ActivityUtils.MAX_ESTIMATION_REPS; r++) {
-            pointAt(r * sides);
+        // Every rep count up to the longest set too, so the flat stretch has a value on each tick
+        const lastReps = sets.reduce(
+            (last, { reps }) => Math.max(last, reps),
+            ActivityUtils.MAX_ESTIMATION_REPS,
+        );
+        for (let r = 1; r <= lastReps; r++) {
+            pointAt(r);
         }
         points.forEach((point) => {
             point.estimate =
-                oneRm / ActivityUtils.exact1rm(1, point.reps, unilateral);
+                oneRm / ActivityUtils.exact1rm(1, point.reps, false);
         });
 
         return [...points.values()].sort((a, b) => a.reps - b.reps);

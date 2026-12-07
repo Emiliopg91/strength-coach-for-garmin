@@ -27,7 +27,7 @@ const NOW: u32 = 100 * WEEK;
 fn estimate_1rm_matches_the_frontend_formula() {
     assert_eq!(estimate_1rm(100.0, 1, false), 100.0);
     assert_eq!(estimate_1rm(90.0, 5, false), 101.0);
-    assert_eq!(estimate_1rm(60.0, 12, false), 86.0);
+    assert_eq!(estimate_1rm(60.0, 12, false), 84.0);
     // Unilateral sets count half their reps
     assert_eq!(estimate_1rm(90.0, 10, true), 101.0);
     // Beyond 20 reps, estimated as 20

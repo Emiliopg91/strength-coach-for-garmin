@@ -687,7 +687,7 @@ describe("ActivityUtils.repsWeightCurve", () => {
         );
         expect(at(curve, 1)?.estimate).toBeCloseTo(84.4, 1);
         expect(at(curve, 8)?.estimate).toBeCloseTo(68, 6);
-        expect(at(curve, 12)?.estimate).toBeCloseTo(58.5, 1);
+        expect(at(curve, 12)?.estimate).toBeCloseTo(60.3, 1);
         expect(at(curve, 8)?.recent).toEqual({ weight: 68, date: NOW });
         curve.slice(1).forEach((p, i) => {
             expect(p.estimate!).toBeLessThan(curve[i].estimate!);
@@ -701,19 +701,21 @@ describe("ActivityUtils.repsWeightCurve", () => {
         );
 
         expect(curve.map((p) => p.reps)).toEqual(
-            Array.from({ length: 20 }, (_, i) => (i + 1) * 2),
+            Array.from({ length: 20 }, (_, i) => i + 1),
         );
-        expect(at(curve, 20)?.estimate).toBeCloseTo(30, 6);
-        expect(at(curve, 2)?.estimate).toBeCloseTo(40, 6);
+        expect(at(curve, 10)?.estimate).toBeCloseTo(30, 6);
+        expect(at(curve, 10)?.recent).toEqual({ weight: 30, date: NOW });
+        expect(at(curve, 1)?.estimate).toBeCloseTo(40, 6);
     });
 
-    it("goes through unilateral sets with odd reps", () => {
+    it("groups unilateral sets with odd reps with the reps per side below", () => {
         const curve = ActivityUtils.repsWeightCurve(
             { [`A\n${NOW}`]: activity([17, 30]) },
             true,
         );
 
-        expect(at(curve, 17)?.estimate).toBeCloseTo(30, 6);
+        expect(at(curve, 8)?.estimate).toBeCloseTo(30, 6);
+        expect(at(curve, 8)?.recent).toEqual({ weight: 30, date: NOW });
     });
 
     it("stays flat beyond the reps the formula covers, through the best set", () => {
@@ -727,7 +729,11 @@ describe("ActivityUtils.repsWeightCurve", () => {
             recent: { weight: 86, date: NOW },
             previous: null,
         });
+        expect(curve.map((p) => p.reps)).toEqual(
+            Array.from({ length: 35 }, (_, i) => i + 1),
+        );
         expect(at(curve, 35)?.estimate).toBeCloseTo(86, 6);
+        expect(at(curve, 30)?.estimate).toBeCloseTo(86, 6);
         expect(at(curve, 20)?.estimate).toBeCloseTo(86, 6);
     });
 
@@ -899,5 +905,12 @@ describe("ActivityUtils.isStrength", () => {
         expect(ActivityUtils.isStrength({ sport: 1, sub_sport: 0 })).toBe(
             false,
         );
+    });
+});
+
+describe("ActivityUtils.formatReps", () => {
+    it("shows both sides of unilateral exercises", () => {
+        expect(ActivityUtils.formatReps(10, true)).toBe("2x10");
+        expect(ActivityUtils.formatReps(10, false)).toBe("10");
     });
 });

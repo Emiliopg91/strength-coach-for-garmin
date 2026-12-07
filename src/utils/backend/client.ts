@@ -128,13 +128,13 @@ export class BackendClient {
 	}
 	
 
-	// From src-tauri/src/logic/activities/commands.rs:189
+	// From src-tauri/src/logic/activities/commands.rs:207
 	public static getHeatmapData(): Promise<[number, number][][]> {
 	  return BackendClient.inner_invoke("get_heatmap_data"); 
 	}
 	
 
-	// From src-tauri/src/logic/activities/commands.rs:200
+	// From src-tauri/src/logic/activities/commands.rs:218
 	public static getMuscleSets(since: number): Promise<Record<string, MuscleSets>> {
 	  return BackendClient.inner_invoke("get_muscle_sets", { since }); 
 	}
@@ -218,7 +218,7 @@ export class BackendClient {
 	}
 	
 
-	// From src-tauri/src/logic/activities/commands.rs:155
+	// From src-tauri/src/logic/activities/commands.rs:173
 	public static importFromFiles(): Promise<number> {
 	  return BackendClient.inner_invoke("import_from_files"); 
 	}
@@ -254,7 +254,7 @@ export class BackendClient {
 	}
 	
 
-	// From src-tauri/src/logic/activities/commands.rs:71
+	// From src-tauri/src/logic/activities/commands.rs:89
 	public static saveActivityChanges(details: ActivityUpdate): Promise<void> {
 	  return BackendClient.inner_invoke("save_activity_changes", { details }); 
 	}
@@ -284,25 +284,25 @@ export class BackendClient {
 	}
 	
 
-	// From src-tauri/src/logic/activities/commands.rs:138
+	// From src-tauri/src/logic/activities/commands.rs:156
 	public static setActivityFeeling(timestamp: number, feeling: number | null): Promise<void> {
 	  return BackendClient.inner_invoke("set_activity_feeling", { timestamp, feeling }); 
 	}
 	
 
-	// From src-tauri/src/logic/activities/commands.rs:124
+	// From src-tauri/src/logic/activities/commands.rs:142
 	public static setActivityHideReport(timestamp: number, hide: boolean): Promise<void> {
 	  return BackendClient.inner_invoke("set_activity_hide_report", { timestamp, hide }); 
 	}
 	
 
-	// From src-tauri/src/logic/activities/commands.rs:105
+	// From src-tauri/src/logic/activities/commands.rs:123
 	public static setActivityHideStats(timestamp: number, hide: boolean): Promise<void> {
 	  return BackendClient.inner_invoke("set_activity_hide_stats", { timestamp, hide }); 
 	}
 	
 
-	// From src-tauri/src/logic/activities/commands.rs:88
+	// From src-tauri/src/logic/activities/commands.rs:106
 	public static setActivityRpe(timestamp: number, rpe: number | null): Promise<void> {
 	  return BackendClient.inner_invoke("set_activity_rpe", { timestamp, rpe }); 
 	}

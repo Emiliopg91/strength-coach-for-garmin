@@ -27,7 +27,8 @@ function ExerciseVolumeTooltip({
     active,
     payload,
     label,
-}: TooltipContentProps) {
+    unilateral,
+}: TooltipContentProps & { unilateral: boolean }) {
     const { translate, formatDate, formatNumber, fromKg } =
         useContext(I18nSettingsContext);
 
@@ -44,7 +45,12 @@ function ExerciseVolumeTooltip({
                 {translate("weight")}: {formatNumber(fromKg(data.weight), 1)}
             </div>
             <div>
-                {translate("repetitions")}: {formatNumber(data.reps, 0)}
+                {translate("repetitions")}:{" "}
+                {/* Reps per side, below when the average is odd */}
+                {ActivityUtils.formatReps(
+                    unilateral ? Math.floor(data.reps / 2) : data.reps,
+                    unilateral,
+                )}
             </div>
             <div>
                 {translate("rm")}: {formatNumber(fromKg(data.e1rm), 0)}
@@ -191,7 +197,10 @@ export function ExerciseVolumeChart({ series, exercise }: Props) {
                                 <Tooltip
                                     isAnimationActive={false}
                                     content={(props) => (
-                                        <ExerciseVolumeTooltip {...props} />
+                                        <ExerciseVolumeTooltip
+                                            {...props}
+                                            unilateral={exercise.unilateral}
+                                        />
                                     )}
                                 />
                                 <Legend

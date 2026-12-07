@@ -23,7 +23,11 @@ const ESTIMATE_COLOR = "#f0f";
 const RECENT_COLOR = "#0f0";
 const PREVIOUS_COLOR = "#808080";
 
-function ExerciseRepsTooltip({ active, payload }: TooltipContentProps) {
+function ExerciseRepsTooltip({
+    active,
+    payload,
+    unilateral,
+}: TooltipContentProps & { unilateral: boolean }) {
     const { translate, formatDate, formatNumber, fromKg, getWeightUnit } =
         useContext(I18nSettingsContext);
 
@@ -38,7 +42,8 @@ function ExerciseRepsTooltip({ active, payload }: TooltipContentProps) {
         <div className="chart-tooltip">
             <div>
                 <b>
-                    {translate("repetitions")}: {reps}
+                    {translate("repetitions")}:{" "}
+                    {ActivityUtils.formatReps(reps, unilateral)}
                 </b>
             </div>
             <div>
@@ -63,7 +68,7 @@ function ExerciseRepsTooltip({ active, payload }: TooltipContentProps) {
 
 /** Weight estimated for each number of reps, with the heaviest sets performed on top. */
 export function ExerciseRepsChart({ series, unilateral }: Props) {
-    const { translate, fromKg, getWeightUnit } =
+    const { translate, formatNumber, fromKg, getWeightUnit } =
         useContext(I18nSettingsContext);
 
     const points = ActivityUtils.repsWeightCurve(series, unilateral);
@@ -78,6 +83,11 @@ export function ExerciseRepsChart({ series, unilateral }: Props) {
     for (let reps = tickStep; reps <= maxReps; reps += tickStep) {
         ticks.push(reps);
     }
+
+    // From the estimated 1RM down to the weight estimated for 20 reps
+    const estimateAt = (reps: number) =>
+        fromKg(points.find((p) => p.reps === reps)?.estimate ?? 0);
+    const yTicks = [estimateAt(20), estimateAt(1)];
 
     const sets = [
         {
@@ -100,7 +110,7 @@ export function ExerciseRepsChart({ series, unilateral }: Props) {
                 <ResponsiveContainer width="100%" height="100%">
                     <LineChart
                         data={points}
-                        margin={{ top: 5, right: 10, left: 5, bottom: 5 }}
+                        margin={{ top: 10, right: 10, left: 5, bottom: 5 }}
                     >
                         <CartesianGrid
                             stroke="#80808040"
@@ -113,12 +123,20 @@ export function ExerciseRepsChart({ series, unilateral }: Props) {
                             ticks={ticks}
                             stroke="#fff"
                             height={20}
+                            tickFormatter={(reps: number) =>
+                                ActivityUtils.formatReps(reps, unilateral)
+                            }
                         />
                         <YAxis
                             stroke="#fff"
-                            width={55}
-                            domain={["auto", "auto"]}
-                            unit={` ${getWeightUnit()}`}
+                            width={0}
+                            domain={[yTicks[0] * 0.95, yTicks[1]]}
+                            ticks={[]}
+                            // Both ticks sit on the edges, which the default interval hides
+                            interval={0}
+                            tickFormatter={(value: number) =>
+                                `${formatNumber(value, 1)} ${getWeightUnit()}`
+                            }
                         />
                         <Line
                             type="monotone"
@@ -152,7 +170,10 @@ export function ExerciseRepsChart({ series, unilateral }: Props) {
                         <Tooltip
                             isAnimationActive={false}
                             content={(props) => (
-                                <ExerciseRepsTooltip {...props} />
+                                <ExerciseRepsTooltip
+                                    {...props}
+                                    unilateral={unilateral}
+                                />
                             )}
                         />
                         <Legend />
