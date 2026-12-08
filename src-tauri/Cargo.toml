@@ -108,5 +108,7 @@ incremental = true
 strip = false
 
 [dev-dependencies]
+# Virtual MTP devices backed by a folder, for the USB transfer tests
+mtp-rs = { version = "^0", features = ["virtual-device"] }
 tauri = { version = "^2", features = ["test"] }
 tokio = { version = "^1", features = ["macros", "rt-multi-thread"] }

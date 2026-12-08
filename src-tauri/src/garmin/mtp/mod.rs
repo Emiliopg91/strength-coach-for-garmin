@@ -1,7 +1,7 @@
 use std::time::Instant;
 
 use bytes::Bytes;
-use mtp_rs::{MtpDevice, NewObjectInfo, ObjectHandle, ObjectInfo, Storage};
+use mtp_rs::{MtpDevice, MtpDeviceInfo, NewObjectInfo, ObjectHandle, ObjectInfo, Storage};
 use tauri_plugin_log::log::{debug, error, info};
 
 use crate::{
@@ -17,6 +17,25 @@ pub mod errors;
 
 pub struct MtpClient {}
 
+/// Vendor id mtp-rs reports for its virtual devices (feature `virtual-device`).
+const VIRTUAL_VENDOR_ID: u16 = 0xFFFF;
+
+/// Whether the app may reach the listed device `info`. Tests only reach the virtual devices they
+/// register, never the watches plugged in the machine.
+fn is_reachable(info: &MtpDeviceInfo) -> bool {
+    !cfg!(test) || info.vendor_id == VIRTUAL_VENDOR_ID
+}
+
+/// Whether the listed device `info` is a Garmin one, judged without opening (claiming) it. In tests,
+/// any virtual device: whether it reports itself as Garmin is checked once opened.
+fn is_garmin(info: &MtpDeviceInfo) -> bool {
+    if cfg!(test) {
+        info.vendor_id == VIRTUAL_VENDOR_ID
+    } else {
+        info.vendor_id == constants::MTP_GARMIN_VENDOR_ID
+    }
+}
+
 /// True for regular files with a `.fit` extension (case-insensitive); skips folders and anything else.
 fn is_fit_file(obj: &ObjectInfo) -> bool {
     obj.is_file()
@@ -31,11 +50,7 @@ async fn open_device(serial: &str) -> Result<MtpDevice> {
     let devices_info = MtpDevice::list_devices().map_err(MtpError::ListDevices)?;
     let device_info = devices_info
         .iter()
-        .find(|d| {
-            d.serial_number
-                .as_ref()
-                .is_some_and(|serial_n| serial_n == serial)
-        })
+        .find(|d| is_reachable(d) && d.serial_number.as_deref() == Some(serial))
         .ok_or_else(|| MtpError::MissingDevice(serial.to_string()))?;
 
     let device = MtpDevice::builder()
@@ -229,18 +244,13 @@ async fn upload_file(
 impl MtpClient {
     /// Lists MTP devices currently connected over USB, filtered to Garmin ones.
     pub async fn get_connected_devices(&self) -> Result<Vec<Device>> {
-        // Tests must never reach the devices plugged in the machine
-        if cfg!(test) {
-            return Ok(Vec::new());
-        }
-
         let mut res = Vec::new();
 
         let devices = MtpDevice::list_devices().map_err(MtpError::ListDevices)?;
 
         for device_info in devices {
             // Skip non-Garmin devices without opening (claiming) them.
-            if device_info.vendor_id != constants::MTP_GARMIN_VENDOR_ID {
+            if !is_garmin(&device_info) {
                 continue;
             }
 
@@ -262,15 +272,11 @@ impl MtpClient {
     /// True if a device with serial number `serial` is currently connected over USB. Does not
     /// open (claim) the device.
     pub async fn is_device_connected(&self, serial: &str) -> Result<bool> {
-        if cfg!(test) {
-            return Ok(false);
-        }
-
         let devices = MtpDevice::list_devices().map_err(MtpError::ListDevices)?;
 
         Ok(devices
             .iter()
-            .any(|d| d.serial_number.as_deref() == Some(serial)))
+            .any(|d| is_reachable(d) && d.serial_number.as_deref() == Some(serial)))
     }
 
     /// Downloads into memory the `.FIT` activity files newer than `date` from the device's
