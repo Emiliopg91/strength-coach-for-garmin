@@ -242,7 +242,8 @@ async fn upload_file(
 }
 
 impl MtpClient {
-    /// Lists MTP devices currently connected over USB, filtered to Garmin ones.
+    /// Lists MTP devices currently connected over USB, filtered to Garmin ones. A device that can't
+    /// be opened is logged and left out.
     pub async fn get_connected_devices(&self) -> Result<Vec<Device>> {
         let mut res = Vec::new();
 
@@ -254,9 +255,14 @@ impl MtpClient {
                 continue;
             }
 
-            let device = MtpDevice::open_by_location(device_info.location_id)
-                .await
-                .map_err(|e| MtpError::OpenDevice(device_info.location_id, e))?;
+            // One that can't be opened (busy, or unplugged meanwhile) is left out, not the others
+            let device = match MtpDevice::open_by_location(device_info.location_id).await {
+                Ok(device) => device,
+                Err(e) => {
+                    error!("{}", MtpError::OpenDevice(device_info.location_id, e));
+                    continue;
+                }
+            };
 
             let info = device.device_info();
             if let Ok(device) = Device::try_from(info) {
