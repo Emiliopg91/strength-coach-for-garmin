@@ -14,7 +14,7 @@ import { useBackendEvent } from "@/hooks/useBackendEvent";
 import { WorkoutVolumeChart } from "../charts/WorkoutVolumeChart";
 import { WorkoutActionsMenu } from "../menus/WorkoutActionsMenu";
 import { BackendListener } from "@/utils/backend/listener";
-import { MuscleModel } from "../../Exercises/charts/MuscleModel";
+import { ExercisesMuscleModel } from "../../Exercises/charts/ExercisesMuscleModel";
 import { WorkoutStructure } from "../views/WorkoutStructure";
 import { Modal } from "@/components/Dialogs/Modal";
 import { WorkoutUtils } from "@/utils/WorkoutUtils";
@@ -52,7 +52,6 @@ export function WorkoutModal({
     const [enabled, setEnabled] = useState(initialWorkout.enabled);
     // Needed by the structure for unilateral reps and inherited notes, loaded on first expand
     const [exercises, setExercises] = useState<ExerciseListItem[]>();
-
     // Reset to the new prop during render instead of in an effect
     const [prevInitialWorkout, setPrevInitialWorkout] =
         useState(initialWorkout);
@@ -275,11 +274,10 @@ export function WorkoutModal({
                                 {(workout.primary_muscles.length > 0 ||
                                     workout.secondary_muscles.length > 0) && (
                                     <div className="activity-muscle-model">
-                                        <MuscleModel
-                                            primary={workout.primary_muscles}
-                                            secondary={
-                                                workout.secondary_muscles
-                                            }
+                                        <ExercisesMuscleModel
+                                            exercises={WorkoutUtils.stepExercises(
+                                                steps,
+                                            )}
                                         />
                                     </div>
                                 )}

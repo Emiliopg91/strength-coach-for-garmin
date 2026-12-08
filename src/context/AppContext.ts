@@ -6,6 +6,8 @@ export type ExerciseOption = {
     ex_cat: number;
     ex_id: number;
     notes: string | null;
+    primary_muscles: string[];
+    secondary_muscles: string[];
     // Only filled where steps loaded with a percentage of the 1RM are previewed
     /** Current estimated 1RM, in kg; null without recent loaded sets. */
     one_rm?: number | null;

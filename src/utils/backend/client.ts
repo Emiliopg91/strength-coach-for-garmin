@@ -2,7 +2,7 @@
 
 import { invoke, InvokeArgs } from "@tauri-apps/api/core";
 
-import { ActivityDetails, ActivityListItem, ActivityUpdate, AppEnvironment, BodyMetricListItem, DeviceListItem, ExerciseDetails, ExerciseListItem, MuscleSets, PercentLoadBase, ProgressionSuggestion, ReportData, Settings, Workout, WorkoutDetails, WorkoutListItem, WorkoutPlanListItem } from "./models";
+import { ActivityDetails, ActivityListItem, ActivityUpdate, AppEnvironment, BodyMetricListItem, CatalogExercise, DeviceListItem, ExerciseDetails, ExerciseListItem, MuscleSets, PercentLoadBase, ProgressionSuggestion, ReportData, Settings, Workout, WorkoutDetails, WorkoutListItem, WorkoutPlanListItem } from "./models";
 
 export class BackendClient {
 
@@ -123,7 +123,7 @@ export class BackendClient {
 	
 
 	// From src-tauri/src/logic/exercises/commands.rs:42
-	public static getExercisesCatalog(): Promise<Record<number, number[]>> {
+	public static getExercisesCatalog(): Promise<Record<number, CatalogExercise[]>> {
 	  return BackendClient.inner_invoke("get_exercises_catalog"); 
 	}
 	

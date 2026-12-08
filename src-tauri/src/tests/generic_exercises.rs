@@ -117,6 +117,25 @@ async fn catalog_skips_generics_with_a_real_exercise_of_the_same_name() {
         .unwrap();
 
     // Squats have a real SQUAT exercise; hyperextensions only the generic one
-    assert!(!catalog[&28].contains(&GENERIC_EXERCISE_ID));
-    assert!(catalog[&13].contains(&GENERIC_EXERCISE_ID));
+    assert!(!catalog[&28].iter().any(|e| e.id == GENERIC_EXERCISE_ID));
+    assert!(catalog[&13].iter().any(|e| e.id == GENERIC_EXERCISE_ID));
+}
+
+#[tokio::test]
+async fn catalog_comes_with_the_muscles_of_each_exercise() {
+    let db = common::test_db().await;
+    let catalog = db
+        .run_in_connection(async move |conn| Ok(exercises_catalog(conn).await?))
+        .await
+        .unwrap();
+
+    let squats = &catalog[&28];
+    assert!(squats.iter().any(|e| !e.primary_muscles.is_empty()));
+    for e in squats {
+        assert!(
+            e.secondary_muscles
+                .iter()
+                .all(|m| !e.primary_muscles.contains(m))
+        );
+    }
 }

@@ -16,6 +16,18 @@ export interface StepGroup {
 
 export type WorkoutStepData = LeafStep | StepGroup;
 
+/// An exercise, by category and id
+export interface ExerciseKey {
+    ex_cat: number;
+    ex_id: number;
+}
+
+/// An exercise with the muscles it works, as the catalog brings it
+export interface ExerciseMuscles extends ExerciseKey {
+    primary_muscles: string[];
+    secondary_muscles: string[];
+}
+
 /// Applies an edit to the latest steps of a level of the editor, like a state setter
 export type UpdateSteps = (
     edit: (steps: WorkoutStepData[]) => WorkoutStepData[],
@@ -132,6 +144,51 @@ export class WorkoutUtils {
         }
 
         return weight;
+    }
+
+    /** Exercises of the editor steps, nested ones included, each once in order of appearance. */
+    public static stepExercises(steps: WorkoutStepData[]): ExerciseKey[] {
+        const exercises = new Map<string, ExerciseKey>();
+        const collect = (steps: WorkoutStepData[]) => {
+            for (const step of steps) {
+                if (WorkoutUtils.isStepGroup(step)) {
+                    collect(step.wrapped);
+                } else if (step.ex_cat != null && step.ex_id != null) {
+                    exercises.set(`${step.ex_cat}-${step.ex_id}`, {
+                        ex_cat: step.ex_cat,
+                        ex_id: step.ex_id,
+                    });
+                }
+            }
+        };
+        collect(steps);
+        return [...exercises.values()];
+    }
+
+    /**
+     * Muscles worked by `exercises`, looked up in `catalog`, like the backend's `split_muscles`: a
+     * muscle primary for some exercise and secondary for another counts as primary. Also the
+     * exercises of the catalog found, in the order of `exercises`.
+     */
+    public static workedMuscles<T extends ExerciseMuscles>(
+        exercises: ExerciseKey[],
+        catalog: T[],
+    ): { primary: string[]; secondary: string[]; exercises: T[] } {
+        const byKey = new Map(
+            catalog.map((e) => [`${e.ex_cat}-${e.ex_id}`, e]),
+        );
+        const found = exercises.flatMap((e) => {
+            const entry = byKey.get(`${e.ex_cat}-${e.ex_id}`);
+            return entry ? [entry] : [];
+        });
+
+        const primary = new Set(found.flatMap((e) => e.primary_muscles));
+        const secondary = new Set(found.flatMap((e) => e.secondary_muscles));
+        return {
+            primary: [...primary],
+            secondary: [...secondary].filter((m) => !primary.has(m)),
+            exercises: found,
+        };
     }
 
     public static parseWorkoutSteps(

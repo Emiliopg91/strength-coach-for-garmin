@@ -14,7 +14,8 @@ use crate::{
     },
     dto::{
         activities::ActivityStepDto,
-        exercises::{ExerciseDetails, ExerciseListItem},
+        exercises::{CatalogExercise, ExerciseDetails, ExerciseListItem},
+        split_muscles,
     },
 };
 
@@ -89,17 +90,19 @@ fn build_exercise_details(
     res
 }
 
-/// Exercises that can be picked, by category. The generic exercise of a category is left out when
-/// the category already has a real exercise with its same name (e.g. `SQUAT` within squats).
+/// Exercises that can be picked, with the muscles they work, by category. The generic exercise of a
+/// category is left out when the category already has a real exercise with its same name (e.g.
+/// `SQUAT` within squats).
 pub(crate) async fn exercises_catalog(
     conn: &Connection,
-) -> rusqlite_orm::errors::Result<HashMap<u16, Vec<u16>>> {
+) -> rusqlite_orm::errors::Result<HashMap<u16, Vec<CatalogExercise>>> {
     let category_names: HashMap<u16, String> = ExerciseCategory::get_all(conn)
         .await?
         .into_iter()
         .map(|c| (c.id, c.name))
         .collect();
-    let exercises = Exercise::get_all(conn).await?;
+    let mut exercises = Exercise::get_all(conn).await?;
+    Exercise::fill_muscles(conn, &mut exercises).await?;
     let named_as_category: HashSet<u16> = exercises
         .iter()
         .filter(|e| {
@@ -111,10 +114,18 @@ pub(crate) async fn exercises_catalog(
         .map(|e| e.category)
         .collect();
 
-    let mut catalog: HashMap<u16, Vec<u16>> = HashMap::new();
+    let mut catalog: HashMap<u16, Vec<CatalogExercise>> = HashMap::new();
     for e in &exercises {
         if e.id != GENERIC_EXERCISE_ID || !named_as_category.contains(&e.category) {
-            catalog.entry(e.category).or_default().push(e.id);
+            let (primary_muscles, secondary_muscles) = split_muscles(std::slice::from_ref(e));
+            catalog
+                .entry(e.category)
+                .or_default()
+                .push(CatalogExercise {
+                    id: e.id,
+                    primary_muscles,
+                    secondary_muscles,
+                });
         }
     }
 

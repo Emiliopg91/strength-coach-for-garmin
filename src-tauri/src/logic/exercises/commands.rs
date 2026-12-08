@@ -6,7 +6,7 @@ use tauri::State;
 
 use crate::{
     ConnectHandle, MtpLock, SettingsLock,
-    dto::exercises::{ExerciseDetails, ExerciseListItem, ProgressionSuggestion},
+    dto::exercises::{CatalogExercise, ExerciseDetails, ExerciseListItem, ProgressionSuggestion},
     logic::exercises,
 };
 
@@ -35,13 +35,13 @@ pub async fn get_exercise_details(
     exercises::get_exercise_details(&pool, &settings, category, id).await
 }
 
-/// Exercises that can be picked, as exercise ids by category. A category's generic exercise is left
-/// out when the category has a real exercise with the same name.
+/// Exercises that can be picked, with the muscles they work, by category. A category's generic
+/// exercise is left out when the category has a real exercise with the same name.
 #[traced_command]
 #[tauri::command]
 pub async fn get_exercises_catalog(
     pool: State<'_, DatabasePool>,
-) -> Result<HashMap<u16, Vec<u16>>, String> {
+) -> Result<HashMap<u16, Vec<CatalogExercise>>, String> {
     exercises::get_exercises_catalog(&pool).await
 }
 

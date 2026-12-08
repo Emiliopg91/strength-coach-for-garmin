@@ -633,7 +633,7 @@ async fn catalog_lists_the_seeded_exercises() {
     let app = test_app().await;
     let catalog = exercises::get_exercises_catalog(&app.pool).await.unwrap();
 
-    assert!(catalog[&BENCH.0].contains(&BENCH.1));
+    assert!(catalog[&BENCH.0].iter().any(|e| e.id == BENCH.1));
 }
 
 // Report

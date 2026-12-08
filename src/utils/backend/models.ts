@@ -94,6 +94,13 @@ export interface BodyMetricListItem {
   weight: number;
 }
 
+// From src-tauri/src/dto/exercises.rs:9
+export interface CatalogExercise {
+  id: number;
+  primary_muscles: string[];
+  secondary_muscles: string[];
+}
+
 // From src-tauri/src/dto/devices.rs:6
 export interface DeviceListItem {
   connect_registered: boolean;
@@ -126,7 +133,7 @@ export interface Exercise {
   weight: number;
 }
 
-// From src-tauri/src/dto/exercises.rs:41
+// From src-tauri/src/dto/exercises.rs:49
 export interface ExerciseActivity {
   series: ActivityStepDto[];
   weight: number | null;
@@ -138,7 +145,7 @@ export interface ExerciseCategory {
   name: string;
 }
 
-// From src-tauri/src/dto/exercises.rs:47
+// From src-tauri/src/dto/exercises.rs:55
 export interface ExerciseDetails {
   activities: Record<string, ExerciseActivity>;
   category: number;
@@ -156,7 +163,7 @@ export interface ExerciseDetails {
   workouts: string[];
 }
 
-// From src-tauri/src/dto/exercises.rs:8
+// From src-tauri/src/dto/exercises.rs:16
 export interface ExerciseListItem {
   active: boolean;
   category: number;
@@ -219,7 +226,7 @@ export interface PercentLoadBase {
   one_rm: number;
 }
 
-// From src-tauri/src/dto/exercises.rs:106
+// From src-tauri/src/dto/exercises.rs:114
 export interface ProgressionSuggestion {
   reps: number;
   weight: number;

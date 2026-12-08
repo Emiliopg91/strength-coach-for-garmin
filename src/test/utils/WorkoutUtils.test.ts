@@ -22,6 +22,56 @@ const parse = (step: WorkoutStep) =>
     WorkoutUtils.parseWorkoutSteps([step], (kg) => kg);
 
 describe("WorkoutUtils", () => {
+    it("collects the muscles of the exercises, nested ones included, primary first", () => {
+        const catalog = [
+            {
+                ex_cat: 0,
+                ex_id: 1,
+                primary_muscles: ["chest"],
+                secondary_muscles: ["triceps"],
+            },
+            {
+                ex_cat: 1,
+                ex_id: 2,
+                primary_muscles: ["triceps"],
+                secondary_muscles: ["deltoids"],
+            },
+            {
+                ex_cat: 2,
+                ex_id: 3,
+                primary_muscles: ["quadriceps"],
+                secondary_muscles: [],
+            },
+        ];
+        const leaf = (ex_cat: number | null, ex_id: number | null) => ({
+            ...WorkoutUtils.DEFAULT_EXERCISE,
+            ex_cat,
+            ex_id,
+        });
+
+        const exercises = WorkoutUtils.stepExercises([
+            leaf(1, 2),
+            leaf(null, null),
+            WorkoutUtils.DEFAULT_REST,
+            {
+                laps: 3,
+                wrapped: [{ laps: 2, wrapped: [leaf(0, 1), leaf(1, 2)] }],
+            },
+            leaf(9, 9),
+        ]);
+        expect(exercises).toEqual([
+            { ex_cat: 1, ex_id: 2 },
+            { ex_cat: 0, ex_id: 1 },
+            { ex_cat: 9, ex_id: 9 },
+        ]);
+
+        const worked = WorkoutUtils.workedMuscles(exercises, catalog);
+        expect(worked.primary.sort()).toEqual(["chest", "triceps"]);
+        expect(worked.secondary).toEqual(["deltoids"]);
+        // Exercises missing from the catalog are left out
+        expect(worked.exercises).toEqual([catalog[1], catalog[0]]);
+    });
+
     it("only requires an exercise on plain exercise steps", () => {
         const noExercise = { ex_cat: null, ex_id: null };
 

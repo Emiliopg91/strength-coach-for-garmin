@@ -4,6 +4,14 @@ use serde::{Deserialize, Serialize};
 
 use crate::{dao::exercise::Exercise, dto::activities::ActivityStepDto, utils::weight::to_kg};
 
+/// An exercise that can be picked, with the muscles it works.
+#[derive(Serialize)]
+pub struct CatalogExercise {
+    pub id: u16,
+    pub primary_muscles: Vec<String>,
+    pub secondary_muscles: Vec<String>,
+}
+
 #[derive(Serialize)]
 pub struct ExerciseListItem {
     pub category: u16,

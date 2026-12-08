@@ -1,6 +1,6 @@
 import { BackendClient } from "@/utils/backend/client";
 import { BackendListener } from "@/utils/backend/listener";
-import { AppEnvironment } from "@/utils/backend/models";
+import { AppEnvironment, CatalogExercise } from "@/utils/backend/models";
 import { useContext, useEffect, useEffectEvent, useState } from "react";
 import { JSX } from "react/jsx-runtime";
 import { AppContext, ExerciseOption } from "./AppContext";
@@ -21,7 +21,9 @@ export function AppProvider({
     const [activitiesVersion, setActivitiesVersion] = useState(0);
     const [progressionsAvailable, setProgressionsAvailableVal] =
         useState(false);
-    const [rawCatalog, setRawCatalog] = useState<Record<number, number[]>>({});
+    const [rawCatalog, setRawCatalog] = useState<
+        Record<number, CatalogExercise[]>
+    >({});
     // Keyed by "<ex_cat>-<ex_id>"; only exercises with non-empty notes
     const [exerciseNotes, setExerciseNotes] = useState<Map<string, string>>(
         () => new Map(),
@@ -133,14 +135,20 @@ export function AppProvider({
     };
 
     const exercisesCatalog: ExerciseOption[] = [];
-    for (const [cat, ex_ids] of Object.entries(rawCatalog)) {
+    for (const [cat, exercises] of Object.entries(rawCatalog)) {
         const ex_cat = Number(cat);
-        for (const ex_id of ex_ids) {
+        for (const {
+            id: ex_id,
+            primary_muscles,
+            secondary_muscles,
+        } of exercises) {
             exercisesCatalog.push({
                 ex_cat,
                 ex_id,
                 label: exerciseName(ex_cat, ex_id),
                 notes: exerciseNotes.get(`${ex_cat}-${ex_id}`) ?? null,
+                primary_muscles,
+                secondary_muscles,
             });
         }
     }

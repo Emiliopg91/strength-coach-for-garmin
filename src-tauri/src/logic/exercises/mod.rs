@@ -13,7 +13,7 @@ use crate::{
         exercise::Exercise, workout::Workout, workout_device::WorkoutDevice,
         workout_step::WorkoutStep,
     },
-    dto::exercises::{ExerciseDetails, ExerciseListItem, ProgressionSuggestion},
+    dto::exercises::{CatalogExercise, ExerciseDetails, ExerciseListItem, ProgressionSuggestion},
     logic::{
         exercises::helpers::{
             progressions::{
@@ -73,7 +73,9 @@ pub async fn get_exercise_details(
     })
 }
 
-pub async fn get_exercises_catalog(pool: &DatabasePool) -> Result<HashMap<u16, Vec<u16>>, String> {
+pub async fn get_exercises_catalog(
+    pool: &DatabasePool,
+) -> Result<HashMap<u16, Vec<CatalogExercise>>, String> {
     pool.run_in_connection(async move |conn| Ok(exercises_catalog(conn).await?))
         .await
         .map_err(|e: DatabaseError| e.to_string())

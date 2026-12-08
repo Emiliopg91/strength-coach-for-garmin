@@ -4,7 +4,7 @@ import {
     Workout,
     WorkoutDetails,
 } from "@/utils/backend/models";
-import { Button, TextField } from "@mui/material";
+import { Box, Button, TextField } from "@mui/material";
 import { useContext, useEffect, useEffectEvent, useState } from "react";
 import { WorkoutUtils } from "@/utils/WorkoutUtils";
 import { WorkoutSetGroup } from "../steps/WorkoutSetGroup";
@@ -15,6 +15,7 @@ import { BackendClient } from "@/utils/backend/client";
 import { useLoadingTask } from "@/hooks/useLoadingTask";
 import { AppContext } from "@/context/AppContext";
 import { Modal } from "@/components/Dialogs/Modal";
+import { ExercisesMuscleModel } from "@/components/Exercises/charts/ExercisesMuscleModel";
 
 type Props = {
     workout: WorkoutDetails;
@@ -142,37 +143,64 @@ export function WorkoutStepsModal({ workout, isEdit, onClose }: Props) {
                     }
                     body={
                         <>
-                            <TextField
-                                label={translate("notes")}
-                                type="text"
-                                maxRows={1}
-                                size="small"
-                                sx={{ width: 685, marginBottom: "20px" }}
-                                value={notes ?? ""}
-                                slotProps={{
-                                    htmlInput: {
-                                        maxLength: 200,
-                                    },
+                            {/* Pinned to the top of the dialog content once scrolled past; the
+                                negative offset covers its padding, the background the steps below.
+                                The model sits right of the notes and estimates, so it doesn't push
+                                the steps down */}
+                            <Box
+                                sx={{
+                                    position: "sticky",
+                                    top: -16,
+                                    zIndex: 2,
+                                    pb: 1,
+                                    mb: 2,
+                                    display: "flex",
+                                    alignItems: "center",
+                                    gap: 2,
+                                    bgcolor: "background.paper",
+                                    backgroundImage: "var(--Paper-overlay)",
                                 }}
-                                onChange={(e) => setNotes(e.target.value)}
-                            />
-                            <br />
-                            {translate("estimated_time") +
-                                ": " +
-                                formatDuration(
-                                    WorkoutUtils.calculateTime(steps),
-                                )}
-                            <br />
-                            {translate("estimated_weight") +
-                                ": " +
-                                formatNumber(
-                                    WorkoutUtils.calculateWeight(steps),
-                                    1,
-                                ) +
-                                " " +
-                                getWeightUnit()}
-                            <br />
-                            <br />
+                            >
+                                <Box sx={{ flex: 1, minWidth: 0, pt: 1 }}>
+                                    <TextField
+                                        label={translate("notes")}
+                                        type="text"
+                                        maxRows={1}
+                                        size="small"
+                                        fullWidth
+                                        sx={{ marginBottom: "12px" }}
+                                        value={notes ?? ""}
+                                        slotProps={{
+                                            htmlInput: {
+                                                maxLength: 200,
+                                            },
+                                        }}
+                                        onChange={(e) =>
+                                            setNotes(e.target.value)
+                                        }
+                                    />
+                                    {translate("estimated_time") +
+                                        ": " +
+                                        formatDuration(
+                                            WorkoutUtils.calculateTime(steps),
+                                        )}
+                                    <br />
+                                    {translate("estimated_weight") +
+                                        ": " +
+                                        formatNumber(
+                                            WorkoutUtils.calculateWeight(steps),
+                                            1,
+                                        ) +
+                                        " " +
+                                        getWeightUnit()}
+                                </Box>
+                                <ExercisesMuscleModel
+                                    exercises={WorkoutUtils.stepExercises(
+                                        steps,
+                                    )}
+                                    scale={MUSCLE_MODEL_SCALE}
+                                />
+                            </Box>
                             {steps.map((step, idx) =>
                                 WorkoutUtils.isStepGroup(step) ? (
                                     <WorkoutSetGroup
@@ -244,3 +272,7 @@ export function WorkoutStepsModal({ workout, isEdit, onClose }: Props) {
         </>
     );
 }
+
+// Each body model is 200 * scale px wide and twice as tall: about as tall as the notes and the
+// estimates beside it
+const MUSCLE_MODEL_SCALE = 0.3;
