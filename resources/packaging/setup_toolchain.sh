@@ -17,6 +17,17 @@ apt-get install -y --no-install-recommends \
 
 curl -fsSL https://sh.rustup.rs | sh -s -- -y --profile minimal --default-toolchain stable
 
+# Clang and lld of the LLVM rustc is built on, for the cross-language LTO (see cross_lto.sh),
+# downloaded unless installed. Not fatal: without them the packages are built without it
+LLVM_MAJOR=$("$HOME/.cargo/bin/rustc" -vV | sed -n 's/^LLVM version: \([0-9]*\).*/\1/p')
+if [ ! -x "/usr/lib/llvm-$LLVM_MAJOR/bin/clang" ] || [ ! -x "/usr/lib/llvm-$LLVM_MAJOR/bin/ld.lld" ]; then
+    # The tools llvm.sh runs, part of the download too
+    if ! { apt-get install -y --no-install-recommends gnupg lsb-release software-properties-common wget &&
+        curl -fsSL https://apt.llvm.org/llvm.sh | bash -s -- "$LLVM_MAJOR"; }; then
+        echo "Could not download clang and lld of LLVM $LLVM_MAJOR, building without cross-language LTO" >&2
+    fi
+fi
+
 NODE_VERSION=$(curl -fsSL https://nodejs.org/dist/index.json |
     python3 -c "import json,sys; print(next(r['version'] for r in json.load(sys.stdin) if r['version'].startswith('v$NODE_MAJOR.')))")
 curl -fsSL "https://nodejs.org/dist/$NODE_VERSION/node-$NODE_VERSION-linux-x64.tar.xz" |
