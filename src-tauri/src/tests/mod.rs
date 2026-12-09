@@ -2,6 +2,7 @@ mod activity_names;
 mod additional_data;
 mod appimage;
 mod batch_queries;
+mod bindings;
 mod commands;
 mod common;
 mod connect;
