@@ -24,9 +24,9 @@ use crate::{
     garmin::connect::{
         client::{
             ActivityDetails, ActivityEffortSummary, ActivityEffortUpdate, ActivitySummary,
-            CalendarItem, DeviceMessage, DeviceSummary, ExerciseSetType,
-            ExerciseSets, GarminClient, GarminError, OAuth1Token, OAuth2Token, SsoClient,
-            WeightEntry, WeightRange, WorkoutSchedule, WorkoutScheduleExport, WorkoutSummary,
+            CalendarItem, DeviceMessage, DeviceSummary, ExerciseSetType, ExerciseSets,
+            GarminClient, GarminError, OAuth1Token, OAuth2Token, SsoClient, WeightEntry,
+            WeightRange, WorkoutSchedule, WorkoutScheduleExport, WorkoutSummary,
         },
         errors::{ConnectError, Result},
     },
