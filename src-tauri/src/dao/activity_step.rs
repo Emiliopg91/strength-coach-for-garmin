@@ -51,6 +51,17 @@ pub struct ActivityStep {
     pub exercise: Option<Exercise>,
 }
 
+/// Sums of the sets of one activity, done and planned.
+#[derive(Default, Clone, Copy)]
+pub struct ActivityTotals {
+    /// In kg
+    pub volume: f32,
+    /// In kg
+    pub volume_ref: f32,
+    pub reps: u32,
+    pub reps_ref: u32,
+}
+
 /// Values of `(category, id)` keys, for a `Where::InMultiple` over the exercise columns.
 /// A set competing for an exercise's personal record.
 struct PrCandidate {
@@ -410,16 +421,19 @@ impl ActivityStep {
             .collect())
     }
 
-    /// Volume (reps by weight) lifted in every activity of the workout `name` that has sets.
-    pub async fn get_volume_by_activity(
+    /// Volume (reps by weight) and reps, done and planned, in every activity of the workout
+    /// `workout` that has sets.
+    pub async fn get_totals_by_activity(
         conn: &Connection,
         workout: u16,
-    ) -> rusqlite_orm::errors::Result<HashMap<u32, f32>> {
+    ) -> rusqlite_orm::errors::Result<HashMap<u32, ActivityTotals>> {
         let series = ActivityStepRepository::select()
             .columns(&[
                 entity::columns::ACTIVITY,
                 entity::columns::REPS,
                 entity::columns::WEIGHT,
+                entity::columns::REPS_REF,
+                entity::columns::WEIGHT_REF,
             ])
             .where_(Where::And(vec![
                 // Rest steps have neither reps nor weight
@@ -435,20 +449,34 @@ impl ActivityStep {
             .fetch_in(conn)
             .await?;
 
-        let mut volume_by_activity = HashMap::new();
+        let mut totals_by_activity: HashMap<u32, ActivityTotals> = HashMap::new();
         for serie in &series {
-            *volume_by_activity
-                .entry(serie.get_u32(entity::columns::ACTIVITY.as_ref()))
-                .or_insert(0.0) += serie
+            let reps = serie
                 .get_u16_nullable(entity::columns::REPS.as_ref())
-                .unwrap_or_default() as f32
-                * to_kg(
-                    serie
-                        .get_u16_nullable(entity::columns::WEIGHT.as_ref())
-                        .unwrap_or_default(),
-                );
+                .unwrap_or_default();
+            let reps_ref = serie
+                .get_u16_nullable(entity::columns::REPS_REF.as_ref())
+                .unwrap_or_default();
+            let weight = to_kg(
+                serie
+                    .get_u16_nullable(entity::columns::WEIGHT.as_ref())
+                    .unwrap_or_default(),
+            );
+            let weight_ref = to_kg(
+                serie
+                    .get_u16_nullable(entity::columns::WEIGHT_REF.as_ref())
+                    .unwrap_or_default(),
+            );
+
+            let totals = totals_by_activity
+                .entry(serie.get_u32(entity::columns::ACTIVITY.as_ref()))
+                .or_default();
+            totals.volume += reps as f32 * weight;
+            totals.volume_ref += reps_ref as f32 * weight_ref;
+            totals.reps += reps as u32;
+            totals.reps_ref += reps_ref as u32;
         }
-        Ok(volume_by_activity)
+        Ok(totals_by_activity)
     }
 
     /// Recomputes the `pr` flag for each affected exercise. Only exercise sets of activities

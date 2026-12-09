@@ -46,7 +46,7 @@ export interface LeafErrors {
 
 // Longest time the MM:SS fields can hold
 const MAX_TIME = 99 * 60 + 59;
-const TIME_PER_REP = 4;
+const TIME_PER_REP = 4.5;
 
 export class WorkoutUtils {
     public static isStepGroup(step: WorkoutStepData): step is StepGroup {

@@ -218,7 +218,7 @@ export interface MuscleWorkedBy {
   is_primary: boolean;
 }
 
-// From src-tauri/src/dto/workouts.rs:58
+// From src-tauri/src/dto/workouts.rs:64
 export interface PercentLoadBase {
   ex_cat: number;
   ex_id: number;
@@ -296,11 +296,14 @@ export interface Workout {
 export interface WorkoutActivity {
   date: number;
   hide_stats: boolean;
+  reps: number;
+  reps_ref: number;
   time: number;
   volume: number;
+  volume_ref: number;
 }
 
-// From src-tauri/src/dto/workouts.rs:40
+// From src-tauri/src/dto/workouts.rs:46
 export interface WorkoutDetails {
   activities: WorkoutActivity[];
   activity_count: number;
@@ -329,7 +332,7 @@ export interface WorkoutListItem {
   name: string;
 }
 
-// From src-tauri/src/dto/workouts.rs:68
+// From src-tauri/src/dto/workouts.rs:74
 export interface WorkoutPlanListItem {
   activity: number | null;
   date: number;

@@ -23,6 +23,11 @@ type Props = {
     onClose: () => void;
 };
 
+// Each body model is 200 * scale px wide and twice as tall: about as tall as the notes and the
+// estimates beside it
+const MUSCLE_MODEL_SCALE = 0.3;
+
+
 export function WorkoutStepsModal({ workout, isEdit, onClose }: Props) {
     const withLoading = useLoadingTask();
     const {
@@ -272,7 +277,3 @@ export function WorkoutStepsModal({ workout, isEdit, onClose }: Props) {
         </>
     );
 }
-
-// Each body model is 200 * scale px wide and twice as tall: about as tall as the notes and the
-// estimates beside it
-const MUSCLE_MODEL_SCALE = 0.3;

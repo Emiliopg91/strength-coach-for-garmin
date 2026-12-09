@@ -114,8 +114,9 @@ export function ActivityDetailsTable({ activity, onStatsChange }: Props) {
                     <tr>
                         <td>{translate("volume")}:</td>
                         <td>
-                            {formatNumber(fromKg(activity.volume), 1)}{" "}
-                            {getWeightUnit()}
+                            {formatNumber(fromKg(activity.volume), 1) +
+                                " " +
+                                getWeightUnit()}
                         </td>
                     </tr>
                 )}

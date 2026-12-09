@@ -98,6 +98,9 @@ export function WorkoutModal({
 
     const steps = WorkoutUtils.parseWorkoutSteps(workout.steps, fromKg);
 
+    const showVolume = workout.avg_volume > 0;
+    const showReps = workout.activities.some((a) => a.reps > 0);
+
     return (
         <Modal
             size="md"
@@ -337,41 +340,53 @@ export function WorkoutModal({
                             <hr />
                             <table>
                                 <colgroup>
-                                    <col
-                                        className={
-                                            workout.avg_volume > 0
-                                                ? "col-230"
-                                                : "col-370"
-                                        }
-                                    />
-                                    <col
-                                        className={
-                                            workout.avg_volume > 0
-                                                ? "col-120"
-                                                : "col-260"
-                                        }
-                                    />
-                                    {workout.avg_volume > 0 && (
-                                        <col className="col-280" />
+                                    {showVolume ? (
+                                        <>
+                                            <col className="col-150" />
+                                            <col className="col-100" />
+                                            <col className="col-250" />
+                                            <col className="col-150" />
+                                        </>
+                                    ) : showReps ? (
+                                        <>
+                                            <col className="col-230" />
+                                            <col className="col-120" />
+                                            <col className="col-280" />
+                                        </>
+                                    ) : (
+                                        <>
+                                            <col className="col-370" />
+                                            <col className="col-260" />
+                                        </>
                                     )}
                                 </colgroup>
                                 <thead>
                                     <tr>
                                         <th>{translate("date")}</th>
                                         <th>{translate("time")}</th>
-                                        {workout.avg_volume > 0 && (
+                                        {showVolume && (
                                             <th>{translate("volume")}</th>
+                                        )}
+                                        {showReps && (
+                                            <th>{translate("repetitions")}</th>
                                         )}
                                     </tr>
                                 </thead>
                                 <tbody>
                                     {workout.activities.map((activity, idx) => {
-                                        // Hidden activities show their volume, but don't compare
+                                        // Hidden activities show their totals, but don't compare
                                         const previous = activity.hide_stats
                                             ? undefined
                                             : workout.activities
                                                   .slice(idx + 1)
                                                   .find((a) => !a.hide_stats);
+                                        const change = (
+                                            value: number,
+                                            prev: number | undefined,
+                                        ) =>
+                                            prev
+                                                ? ` (${formatPercent((value - prev) / prev, 2, true)})`
+                                                : "";
                                         return (
                                             <tr
                                                 key={idx}
@@ -387,25 +402,38 @@ export function WorkoutModal({
                                                         activity.time,
                                                     )}
                                                 </td>
-                                                {workout.avg_volume > 0 && (
+                                                {/* Done / planned, with the change from the previous activity */}
+                                                {showVolume && (
                                                     <td className="text-center">
                                                         {formatNumber(
                                                             fromKg(
                                                                 activity.volume,
                                                             ),
                                                             1,
+                                                        )}
+                                                        {" / "}
+                                                        {formatNumber(
+                                                            fromKg(
+                                                                activity.volume_ref,
+                                                            ),
+                                                            1,
                                                         )}{" "}
                                                         {getWeightUnit()}
-                                                        {previous &&
-                                                            " (" +
-                                                                formatPercent(
-                                                                    (activity.volume -
-                                                                        previous.volume) /
-                                                                        previous.volume,
-                                                                    2,
-                                                                    true,
-                                                                ) +
-                                                                ")"}
+                                                        {change(
+                                                            activity.volume,
+                                                            previous?.volume,
+                                                        )}
+                                                    </td>
+                                                )}
+                                                {showReps && (
+                                                    <td className="text-center">
+                                                        {activity.reps}
+                                                        {" / "}
+                                                        {activity.reps_ref}
+                                                        {change(
+                                                            activity.reps,
+                                                            previous?.reps,
+                                                        )}
                                                     </td>
                                                 )}
                                             </tr>

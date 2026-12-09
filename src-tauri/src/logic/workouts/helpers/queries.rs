@@ -94,14 +94,15 @@ pub(in crate::logic::workouts) async fn workout_details(
     let mut time = 0_u32;
     let mut volume = 0_f32;
 
-    let volume_by_activity = ActivityStep::get_volume_by_activity(conn, id).await?;
+    let totals_by_activity = ActivityStep::get_totals_by_activity(conn, id).await?;
 
     let mut activity_list = Vec::new();
     for activity in &activities {
-        let local_volume = volume_by_activity
+        let totals = totals_by_activity
             .get(&activity.date)
             .copied()
-            .unwrap_or(0.0);
+            .unwrap_or_default();
+        let local_volume = totals.volume;
         // Hidden activities are listed but left out of the averages
         if !activity.hide_stats {
             count += 1;
@@ -110,6 +111,9 @@ pub(in crate::logic::workouts) async fn workout_details(
         }
         let mut wk_sess = WorkoutActivity::from(activity);
         wk_sess.volume = local_volume;
+        wk_sess.volume_ref = totals.volume_ref;
+        wk_sess.reps = totals.reps;
+        wk_sess.reps_ref = totals.reps_ref;
         activity_list.push(wk_sess);
     }
 
