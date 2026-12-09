@@ -51,12 +51,23 @@ pub(crate) fn start_device_watcher(
     );
     tauri::async_runtime::spawn(async move {
         match mtp_rs::mtp::watch_devices() {
-            Ok(w) => {
+            Ok(mut watch) => {
                 let mut devices: HashMap<String, Device> = HashMap::new();
                 let mut locations: HashMap<u64, String> = HashMap::new();
 
-                let mut watch = w;
-                while let Some(event) = watch.next().await {
+                // The watch only reads the udev netlink socket while polled, and a sync below can
+                // take minutes: uevents of every subsystem pile up meanwhile until the kernel drops
+                // them with ENOBUFS. A separate task keeps polling it and queues the events.
+                let (tx, mut rx) = tokio::sync::mpsc::unbounded_channel();
+                tauri::async_runtime::spawn(async move {
+                    while let Some(event) = watch.next().await {
+                        if tx.send(event).is_err() {
+                            break;
+                        }
+                    }
+                });
+
+                while let Some(event) = rx.recv().await {
                     match event {
                         HotplugEvent::Arrived(info) => {
                             if info.vendor_id != constants::MTP_GARMIN_VENDOR_ID {
