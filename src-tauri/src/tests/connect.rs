@@ -22,7 +22,7 @@ use crate::{
             api::{calendar_month_path, workout_schedule_path},
             models::{ActivityDescriptionUpdate, ActivityEffortSummary, ActivityEffortUpdate},
         },
-        connect_activity_id, next_schedule_window, take_activity_locations,
+        next_schedule_window, take_activity_locations,
     },
     tests::common,
 };
@@ -726,24 +726,6 @@ fn activity_effort_update_body_only_carries_the_edited_value() {
         }),
         json!({"activityId": 25225092358_u64, "summaryDTO": {"directWorkoutFeel": null}})
     );
-}
-
-#[test]
-fn connect_activity_is_the_one_started_with_the_activity() {
-    let item = |id, item_type, start_timestamp_local| CalendarItem {
-        id,
-        item_type,
-        date: day(2026, 11, 9),
-        start_timestamp_local,
-    };
-    let items = [
-        item(Some(1), CalendarItemType::Weight, Some(1000)),
-        item(Some(2), CalendarItemType::Activity, Some(900)),
-        item(Some(3), CalendarItemType::Activity, Some(1000)),
-    ];
-
-    assert_eq!(connect_activity_id(&items, 1000), Some(3));
-    assert_eq!(connect_activity_id(&items, 1100), None);
 }
 
 #[test]

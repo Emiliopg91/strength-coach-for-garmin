@@ -24,7 +24,7 @@ use crate::{
     garmin::connect::{
         client::{
             ActivityDetails, ActivityEffortSummary, ActivityEffortUpdate, ActivitySummary,
-            CalendarItem, CalendarItemType, DeviceMessage, DeviceSummary, ExerciseSetType,
+            CalendarItem, DeviceMessage, DeviceSummary, ExerciseSetType,
             ExerciseSets, GarminClient, GarminError, OAuth1Token, OAuth2Token, SsoClient,
             WeightEntry, WeightRange, WorkoutSchedule, WorkoutScheduleExport, WorkoutSummary,
         },
@@ -80,17 +80,6 @@ pub fn calendar_page_items(
                 && (from..=to).contains(&item.date)
         })
         .collect()
-}
-
-/// Id of the activity of `items` that started at `timestamp`, as activities are keyed by their start.
-pub fn connect_activity_id(items: &[CalendarItem], timestamp: u32) -> Option<u64> {
-    items
-        .iter()
-        .find(|item| {
-            item.item_type == CalendarItemType::Activity
-                && item.start_timestamp_local == Some(timestamp)
-        })
-        .and_then(|item| item.id)
 }
 
 /// Days to search for the activities started at `timestamps`: their UTC days widened by one on
@@ -494,40 +483,13 @@ impl ConnectClient {
     }
 
     /// Id of the Connect activity that started at `timestamp`, or `None` when
-    /// Connect does not have it (yet, if the device has not synced it).
+    /// Connect does not have it (yet, if the device has not synced it). Matched on the UTC start,
+    /// so the timezone the activity was recorded in does not matter.
     pub async fn find_connect_activity(&self, timestamp: u32) -> Result<Option<u64>> {
-        info!(
-            "Looking for the Connect activity started at {}...",
-            timestamp
-        );
-
-        let date = Local
-            .timestamp_opt(i64::from(timestamp), 0)
-            .single()
-            .ok_or_else(|| {
-                log_error(
-                    "Error parsing activity timestamp",
-                    ConnectError::InvalidTimestamp(timestamp),
-                )
-            })?
-            .date_naive();
-        let (year, month) = (date.year() as u16, date.month() as u8);
-
-        let client = self.api_client().await?;
-        let page = with_retry(|| client.list_calendar_month(year, month))
-            .await
-            .map_err(|e| log_error("Error fetching calendar", ConnectError::FetchCalendar(e)))?;
-
-        let id = connect_activity_id(
-            &calendar_page_items(page, year, month, date, date),
-            timestamp,
-        );
-        match id {
-            Some(id) => info!("Activity {} is Connect activity {}.", timestamp, id),
-            None => info!("Activity {} not found in Connect.", timestamp),
-        }
-
-        Ok(id)
+        Ok(self
+            .find_connect_activities(&[timestamp])
+            .await?
+            .remove(&timestamp))
     }
 
     /// Details of the activity `id`.
