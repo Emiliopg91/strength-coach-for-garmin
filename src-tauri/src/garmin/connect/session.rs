@@ -1,0 +1,237 @@
+use futures_util::future::BoxFuture;
+use serde::{Serialize, de::DeserializeOwned};
+use tauri_plugin_log::log::{info, warn};
+
+use super::{ConnectClient, Session, log_error, with_retry};
+use crate::{
+    garmin::connect::{
+        client::{GarminError, SsoClient},
+        errors::{ConnectError, Result},
+    },
+    utils::constants,
+};
+
+pub(super) const KEYRING_EMAIL: &str = "garmin-email";
+pub(super) const KEYRING_OAUTH1: &str = "garmin-oauth1";
+pub(super) const KEYRING_OAUTH2: &str = "garmin-oauth2";
+
+/// Asks the user for the inputs a Garmin Connect login needs. Each future resolves to `None` if
+/// the user cancels.
+pub trait ConnectPrompter: Send + Sync {
+    /// Email and password, with the email of the last attempt and the error it failed with.
+    fn credentials(
+        &self,
+        email: Option<String>,
+        error: Option<String>,
+    ) -> BoxFuture<'static, Option<(String, String)>>;
+
+    /// MFA verification code, sent through `method` (e.g. `email`).
+    fn mfa_code(&self, method: String) -> BoxFuture<'static, Option<String>>;
+}
+
+impl ConnectClient {
+    pub fn logged_user(&self) -> Option<String> {
+        self.session.read().unwrap().email.clone()
+    }
+
+    pub async fn disconnect(&self) -> Result<()> {
+        let _auth = self.auth.lock().await;
+        Self::delete_keyring(KEYRING_OAUTH2).await?;
+        self.session.write().unwrap().oauth2 = None;
+        Self::delete_keyring(KEYRING_OAUTH1).await?;
+        self.session.write().unwrap().oauth1 = None;
+        Self::delete_keyring(KEYRING_EMAIL).await?;
+        self.session.write().unwrap().email = None;
+
+        (self.on_user_change)(None);
+
+        Ok(())
+    }
+
+    /// Must be called with `auth` held.
+    async fn login(&self, email: &str, password: &str) -> Result<()> {
+        info!("Logging in Garmin Connect for user {}...", email);
+        let sso = SsoClient::new()
+            .map_err(|e| log_error("Error creating SSO client", ConnectError::Login(e)))?;
+
+        let prompter = self.prompter.clone();
+        let (oauth1, oauth2) = sso
+            .login(
+                email,
+                password,
+                Some(move |method: String| {
+                    info!("Garmin Connect requested MFA via {}", method);
+                    prompter.mfa_code(method)
+                }),
+            )
+            .await
+            .map_err(|e| match e {
+                GarminError::MfaCancelled => {
+                    warn!("Garmin Connect MFA cancelled by the user");
+                    ConnectError::LoginCancelledByUser()
+                }
+                e => log_error("Error logging in", ConnectError::Login(e)),
+            })?;
+
+        Self::write_keyring(KEYRING_EMAIL, &email.to_string()).await?;
+        Self::write_keyring(KEYRING_OAUTH1, &oauth1).await?;
+        Self::write_keyring(KEYRING_OAUTH2, &oauth2).await?;
+        *self.session.write().unwrap() = Session {
+            email: Some(email.to_string()),
+            oauth1: Some(oauth1),
+            oauth2: Some(oauth2),
+        };
+
+        info!("Logged in succesfully");
+        (self.on_user_change)(Some(email.to_string()));
+
+        Ok(())
+    }
+
+    /// Asks for the credentials until the login succeeds or the user cancels.
+    pub async fn prompt_login(&self) -> Result<()> {
+        let _auth = self.auth.lock().await;
+        self.login_with_prompts().await
+    }
+
+    /// `prompt_login`, to be called with `auth` held.
+    async fn login_with_prompts(&self) -> Result<()> {
+        let mut email = self.logged_user();
+        let mut error = None;
+        loop {
+            let Some((entered_email, password)) =
+                self.prompter.credentials(email.take(), error.take()).await
+            else {
+                warn!("Garmin Connect login cancelled by the user");
+                return Err(ConnectError::LoginCancelledByUser());
+            };
+
+            match self.login(&entered_email, &password).await {
+                Ok(()) => return Ok(()),
+                Err(e @ ConnectError::LoginCancelledByUser()) => return Err(e),
+                // Shown on the next prompt, along with the email to retry with
+                Err(e) => {
+                    email = Some(entered_email);
+                    error = Some(e.to_string());
+                }
+            }
+        }
+    }
+
+    /// Gets a new token, asking for a new login if the session was rejected. Must be called with
+    /// `auth` held.
+    pub(super) async fn refresh_token(&self) -> Result<()> {
+        // Never logged in: the login is only started on demand from the settings
+        let oauth1 = self.session.read().unwrap().oauth1.clone();
+        let Some(oauth1) = &oauth1 else {
+            return Err(ConnectError::LoginRequired());
+        };
+
+        info!("Refreshing OAuth2 token...");
+        {
+            let sso = SsoClient::with_domain(oauth1.domain.clone()).map_err(|e| {
+                log_error("Error creating SSO client", ConnectError::OAuthRefresh(e))
+            })?;
+            match with_retry(|| sso.refresh_oauth2(oauth1)).await {
+                Ok(oauth2) => {
+                    Self::write_keyring(KEYRING_OAUTH2, &oauth2).await?;
+                    self.session.write().unwrap().oauth2 = Some(oauth2);
+
+                    info!("Token refreshed successfully");
+
+                    return Ok(());
+                }
+                Err(e @ (GarminError::Authentication(_) | GarminError::NotAuthenticated)) => {
+                    // OAuth1 token likely expired or revoked: ask for a new login, which
+                    // overwrites the stored tokens on success and keeps them if cancelled
+                    warn!("Stored Garmin session was rejected ({}), login required", e);
+                }
+                Err(e) => {
+                    return Err(log_error(
+                        "Error refreshing OAuth2 token",
+                        ConnectError::OAuthRefresh(e),
+                    ));
+                }
+            }
+        }
+
+        match self.login_with_prompts().await {
+            Ok(_) => Ok(()),
+            Err(_) => Err(ConnectError::LoginRequired()),
+        }
+    }
+
+    pub(super) fn read_keyring<T: DeserializeOwned>(key: &str) -> Result<Option<T>> {
+        // Tests must never see nor touch the credentials of the real user
+        if cfg!(test) {
+            return Ok(None);
+        }
+
+        let entry = Self::keyring_entry(key)?;
+        match entry.get_password() {
+            Ok(json) => Ok(Some(serde_json::from_str(&json).map_err(|e| {
+                log_error(
+                    &format!("Error deserializing token '{}'", key),
+                    ConnectError::Serialization(e),
+                )
+            })?)),
+            Err(keyring::Error::NoEntry) => Ok(None),
+            Err(e) => Err(log_error(
+                &format!("Error reading token '{}' from keyring", key),
+                ConnectError::Keyring(e),
+            )),
+        }
+    }
+
+    /// Keyring calls go through D-Bus and can wait on the user unlocking it, so they run on the
+    /// blocking thread pool.
+    async fn write_keyring<T: Serialize>(key: &'static str, value: &T) -> Result<()> {
+        if cfg!(test) {
+            return Ok(());
+        }
+
+        let json = serde_json::to_string(value).map_err(|e| {
+            log_error(
+                &format!("Error serializing key '{}'", key),
+                ConnectError::Serialization(e),
+            )
+        })?;
+        tokio::task::spawn_blocking(move || {
+            Self::keyring_entry(key)?.set_password(&json).map_err(|e| {
+                log_error(
+                    &format!("Error writing key '{}' to keyring", key),
+                    ConnectError::Keyring(e),
+                )
+            })
+        })
+        .await
+        .expect("Keyring task panicked")
+    }
+
+    async fn delete_keyring(key: &'static str) -> Result<()> {
+        if cfg!(test) {
+            return Ok(());
+        }
+
+        tokio::task::spawn_blocking(
+            move || match Self::keyring_entry(key)?.delete_credential() {
+                Ok(()) | Err(keyring::Error::NoEntry) => Ok(()),
+                Err(e) => Err(log_error(
+                    &format!("Error deleting key '{}' from keyring", key),
+                    ConnectError::Keyring(e),
+                )),
+            },
+        )
+        .await
+        .expect("Keyring task panicked")
+    }
+
+    fn keyring_entry(key: &str) -> Result<keyring::Entry> {
+        keyring::Entry::new(&constants::APP_NAME, key).map_err(|e| {
+            log_error(
+                &format!("Error opening keyring entry '{}'", key),
+                ConnectError::Keyring(e),
+            )
+        })
+    }
+}

@@ -14,7 +14,8 @@ use crate::{
     },
     dto::connect::{self, ConnectWorkout},
     garmin::connect::{
-        activity_search_range, calendar_months, calendar_page_items,
+        activities::{activity_search_range, take_activity_locations},
+        calendar::{calendar_months, calendar_page_items},
         client::{
             ActivitySummary, CalendarItem, CalendarItemType, CalendarMonth, ExerciseSetType,
             ExerciseSets, ScheduledWorkout, WorkoutSchedule, WorkoutScheduleExport,
@@ -22,7 +23,7 @@ use crate::{
             api::{calendar_month_path, workout_schedule_path},
             models::{ActivityDescriptionUpdate, ActivityEffortSummary, ActivityEffortUpdate},
         },
-        next_schedule_window, take_activity_locations,
+        workouts::next_schedule_window,
     },
     tests::common,
 };

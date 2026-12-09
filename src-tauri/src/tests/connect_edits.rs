@@ -10,7 +10,8 @@ use crate::{
         exercise::{Exercise, GENERIC_EXERCISE_ID},
     },
     garmin::connect::{
-        ConnectActivityEdits, ConnectSetEdit, activity_edits,
+        ConnectActivityEdits,
+        activities::{ConnectSetEdit, activity_edits},
         client::{ActivityDetails, ExerciseSets},
     },
     logic::activities::helpers::{
