@@ -1,6 +1,6 @@
 import { I18nSettingsContext } from "@/context/I18nSettingsContext";
 import { ExerciseDetails, ProgressionSuggestion } from "@/utils/backend/models";
-import { useContext, useEffect, useEffectEvent, useRef, useState } from "react";
+import { useContext, useState } from "react";
 import { Button, Switch, TextField } from "@mui/material";
 import { ExerciseVolumeChart } from "../charts/ExerciseVolumeChart";
 import { ExerciseRepsChart } from "../charts/ExerciseRepsChart";
@@ -8,10 +8,12 @@ import { ActivityUtils } from "@/utils/ActivityUtils";
 import EmojiEventsIcon from "@mui/icons-material/EmojiEvents";
 import { useLoadingTask } from "@/hooks/useLoadingTask";
 import { BackendClient } from "@/utils/backend/client";
-import { WeightField } from "../../Fields/WeightField";
 import { MuscleModel } from "../charts/MuscleModel";
 import { AppContext } from "@/context/AppContext";
 import { Modal } from "@/components/Dialogs/Modal";
+import { useProgression } from "./progression/useProgression";
+import { ProgressionParametersRow } from "./progression/ProgressionParametersRow";
+import { ProgressionSuggestionBox } from "./progression/ProgressionSuggestionBox";
 
 type Props = {
     exercise: ExerciseDetails;
@@ -28,101 +30,25 @@ export function ExerciseModal({
     onProgressionApplied,
     onSuggestionChange,
 }: Props) {
-    const {
-        translate,
-        fromKg,
-        toKg,
-        getWeightUnit,
-        formatTimeDate,
-        formatNumber,
-    } = useContext(I18nSettingsContext);
+    const { translate, fromKg, getWeightUnit, formatTimeDate, formatNumber } =
+        useContext(I18nSettingsContext);
     const { updateExerciseNotes, exerciseName, categoryName } =
         useContext(AppContext);
 
     const [unilateral, setUnilateral] = useState(exercise.unilateral);
-    const [progression, setProgression] = useState(exercise.progression);
-    const [suggestion, setSuggestion] = useState<ProgressionSuggestion | null>(
-        suggestionInput,
-    );
-    const [progressionStatus, setProgressionStatus] =
-        useState<ProgressionSuggestion | null>(null);
-    const [range, setRange] = useState(exercise.reps_range);
     const [notes, setNotes] = useState(exercise.notes);
     const [originalNotes, setOriginalNotes] = useState(() => exercise.notes);
-    // Value being edited as "N-N-...-N"; the range above only changes once saved
-    const [rangeInput, setRangeInput] = useState(exercise.reps_range);
-    const [weightInput, setWeightInput] = useState(
-        fromKg(exercise.prog_weight),
-    );
-    const [weigh, setWeight] = useState(fromKg(exercise.prog_weight));
-    const parsedRange = (() => {
-        if (!/^\d+(-\d+)+$/.test(rangeInput)) {
-            return null;
-        }
-        const steps = rangeInput.split("-").map((s) => parseInt(s));
-        const valid =
-            steps[0] > 0 && steps.every((s, i) => i == 0 || s > steps[i - 1]);
-        return valid ? steps : null;
-    })();
-    const parametersChanged =
-        parsedRange != null &&
-        (parsedRange.join("-") !== range || weightInput !== weigh);
     const loadingTask = useLoadingTask();
 
-    // Effect events, so the parent's callback identity never retriggers the effect below
-    const reportSuggestion = useEffectEvent(
-        (sug: ProgressionSuggestion | null) => {
-            setSuggestion(sug);
-            onSuggestionChange(sug);
-        },
+    const progressionState = useProgression(
+        exercise,
+        unilateral,
+        suggestionInput,
+        onSuggestionChange,
+        onProgressionApplied,
     );
-
-    const fetchSuggestion = useEffectEvent(() => {
-        loadingTask(
-            BackendClient.getProgressionSuggestion(
-                exercise.category,
-                exercise.id,
-            ),
-        ).then(reportSuggestion);
-    });
-
-    const reportProgressionStatus = useEffectEvent(
-        (sug: ProgressionSuggestion | null) => {
-            setProgressionStatus(sug);
-        },
-    );
-
-    const fetchProgressionStatus = useEffectEvent(() => {
-        loadingTask(
-            BackendClient.getProgressionStatus(exercise.category, exercise.id),
-        ).then(reportProgressionStatus);
-    });
-
-    const settingsKey = `${exercise.category}|${exercise.id}|${progression}|${unilateral}|${range}|${weigh}`;
-    // Settings the current suggestion was fetched for; the initial one comes from the parent
-    const fetchedFor = useRef<string | null>(settingsKey);
-
-    // Debounced so a burst of setting changes only fetches once
-    useEffect(() => {
-        fetchProgressionStatus();
-
-        if (!progression) {
-            if (fetchedFor.current !== null) {
-                fetchedFor.current = null;
-                reportSuggestion(null);
-            }
-            return;
-        }
-        if (fetchedFor.current === settingsKey) {
-            return;
-        }
-
-        const timer = setTimeout(() => {
-            fetchedFor.current = settingsKey;
-            fetchSuggestion();
-        }, 200);
-        return () => clearTimeout(timer);
-    }, [settingsKey, progression]);
+    const { progression, suggestion, progressionStatus, toggleProgression } =
+        progressionState;
 
     const toggleUnilateral = () => {
         loadingTask(
@@ -133,81 +59,6 @@ export function ExerciseModal({
             ),
         ).then(() => {
             setUnilateral((prev) => !prev);
-        });
-    };
-
-    const applySuggestion = () => {
-        loadingTask(
-            BackendClient.applyProgressionSuggestion(
-                exercise.category,
-                exercise.id,
-                suggestion!,
-            ),
-        )
-            .then(() => {
-                setSuggestion(null);
-                onProgressionApplied();
-                // Applying only raises lower steps, so the resulting status may differ from the suggestion
-                return loadingTask(
-                    BackendClient.getProgressionStatus(
-                        exercise.category,
-                        exercise.id,
-                    ),
-                );
-            })
-            .then(setProgressionStatus);
-    };
-
-    const dismissSuggestion = () => {
-        loadingTask(
-            BackendClient.dismissProgressionSuggestion(
-                exercise.category,
-                exercise.id,
-            ),
-        ).then(() => {
-            setSuggestion(null);
-            onProgressionApplied();
-        });
-    };
-
-    const toggleProgression = () => {
-        loadingTask(
-            BackendClient.setExerciseProgression(
-                exercise.category,
-                exercise.id,
-                !progression,
-            ),
-        ).then(() => {
-            setProgression((prev) => !prev);
-        });
-    };
-
-    // Keystrokes that break the "N-N-...-N" pattern are dropped
-    const onRangeChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-        const value = e.target.value;
-        if (/^\d{0,3}(-\d{0,3})*$/.test(value)) {
-            setRangeInput(value);
-        }
-    };
-
-    const updateProgressionParameters = () => {
-        if (!parsedRange) {
-            return;
-        }
-        const normalized = parsedRange.join("-");
-
-        setRangeInput(normalized);
-
-        loadingTask(
-            BackendClient.setExerciseProgressionParameters(
-                exercise.category,
-                exercise.id,
-                normalized,
-                toKg(weightInput),
-            ),
-        ).then(() => {
-            setRange(normalized);
-            setWeight(weightInput);
         });
     };
 
@@ -381,45 +232,9 @@ export function ExerciseModal({
                         </colgroup>
                         <tbody>
                             {progression && (
-                                <>
-                                    <tr>
-                                        <td>{translate("progression")}:</td>
-                                        <td>
-                                            <TextField
-                                                size="small"
-                                                error={parsedRange == null}
-                                                value={rangeInput}
-                                                placeholder="8-10-12"
-                                                sx={{ width: 150 }}
-                                                slotProps={{
-                                                    htmlInput: {
-                                                        inputMode: "numeric",
-                                                    },
-                                                }}
-                                                onChange={onRangeChange}
-                                                label={translate("reps_range")}
-                                            />
-                                            <WeightField
-                                                value={weightInput}
-                                                onChange={(weight) => {
-                                                    setWeightInput(weight!);
-                                                }}
-                                                sx={{ ml: 1, width: 100 }}
-                                                allowEmpty={false}
-                                            />
-                                            <Button
-                                                onClick={
-                                                    updateProgressionParameters
-                                                }
-                                                disabled={!parametersChanged}
-                                                variant="contained"
-                                                sx={{ ml: 1, mt: 0.25 }}
-                                            >
-                                                {translate("apply")}
-                                            </Button>
-                                        </td>
-                                    </tr>
-                                </>
+                                <ProgressionParametersRow
+                                    progression={progressionState}
+                                />
                             )}
                             <tr>
                                 <td colSpan={2}>
@@ -452,50 +267,11 @@ export function ExerciseModal({
                         </tbody>
                     </table>
                     {progression && suggestion && (
-                        <>
-                            <hr />
-                            <table className="full-width">
-                                <tbody>
-                                    <tr>
-                                        <td>
-                                            <>
-                                                {translate(
-                                                    "exercises_requires_progression",
-                                                    [
-                                                        suggestion.reps.toString(),
-                                                        formatNumber(
-                                                            fromKg(
-                                                                suggestion.weight,
-                                                            ),
-                                                            1,
-                                                        ),
-                                                        getWeightUnit(),
-                                                    ],
-                                                )}
-                                            </>
-                                        </td>
-                                        <td>
-                                            <Button
-                                                variant="contained"
-                                                onClick={applySuggestion}
-                                            >
-                                                {translate("apply_suggestion")}
-                                            </Button>
-                                            <Button
-                                                variant="contained"
-                                                color="error"
-                                                onClick={dismissSuggestion}
-                                                sx={{ ml: 1 }}
-                                            >
-                                                {translate(
-                                                    "dismiss_suggestion",
-                                                )}
-                                            </Button>
-                                        </td>
-                                    </tr>
-                                </tbody>
-                            </table>
-                        </>
+                        <ProgressionSuggestionBox
+                            suggestion={suggestion}
+                            onApply={progressionState.applySuggestion}
+                            onDismiss={progressionState.dismissSuggestion}
+                        />
                     )}
                     {Object.keys(exercise.activities).length > 0 && (
                         <>

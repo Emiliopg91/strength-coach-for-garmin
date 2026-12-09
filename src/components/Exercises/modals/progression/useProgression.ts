@@ -1,0 +1,194 @@
+import { I18nSettingsContext } from "@/context/I18nSettingsContext";
+import { useLoadingTask } from "@/hooks/useLoadingTask";
+import { BackendClient } from "@/utils/backend/client";
+import { ExerciseDetails, ProgressionSuggestion } from "@/utils/backend/models";
+import { useContext, useEffect, useEffectEvent, useRef, useState } from "react";
+
+/**
+ * Progression of an exercise: whether it is on, its parameters (reps range and weight increment)
+ * being edited, the current status and the pending suggestion, refetched as the settings change.
+ */
+export function useProgression(
+    exercise: ExerciseDetails,
+    unilateral: boolean,
+    suggestionInput: ProgressionSuggestion | null,
+    onSuggestionChange: (sug: ProgressionSuggestion | null) => void,
+    onProgressionApplied: () => void,
+) {
+    const { fromKg, toKg } = useContext(I18nSettingsContext);
+
+    const [progression, setProgression] = useState(exercise.progression);
+    const [suggestion, setSuggestion] = useState<ProgressionSuggestion | null>(
+        suggestionInput,
+    );
+    const [progressionStatus, setProgressionStatus] =
+        useState<ProgressionSuggestion | null>(null);
+    const [range, setRange] = useState(exercise.reps_range);
+    // Value being edited as "N-N-...-N"; the range above only changes once saved
+    const [rangeInput, setRangeInput] = useState(exercise.reps_range);
+    const [weightInput, setWeightInput] = useState(
+        fromKg(exercise.prog_weight),
+    );
+    const [weigh, setWeight] = useState(fromKg(exercise.prog_weight));
+    const parsedRange = (() => {
+        if (!/^\d+(-\d+)+$/.test(rangeInput)) {
+            return null;
+        }
+        const steps = rangeInput.split("-").map((s) => parseInt(s));
+        const valid =
+            steps[0] > 0 && steps.every((s, i) => i == 0 || s > steps[i - 1]);
+        return valid ? steps : null;
+    })();
+    const parametersChanged =
+        parsedRange != null &&
+        (parsedRange.join("-") !== range || weightInput !== weigh);
+    const loadingTask = useLoadingTask();
+
+    // Effect events, so the parent's callback identity never retriggers the effect below
+    const reportSuggestion = useEffectEvent(
+        (sug: ProgressionSuggestion | null) => {
+            setSuggestion(sug);
+            onSuggestionChange(sug);
+        },
+    );
+
+    const fetchSuggestion = useEffectEvent(() => {
+        loadingTask(
+            BackendClient.getProgressionSuggestion(
+                exercise.category,
+                exercise.id,
+            ),
+        ).then(reportSuggestion);
+    });
+
+    const reportProgressionStatus = useEffectEvent(
+        (sug: ProgressionSuggestion | null) => {
+            setProgressionStatus(sug);
+        },
+    );
+
+    const fetchProgressionStatus = useEffectEvent(() => {
+        loadingTask(
+            BackendClient.getProgressionStatus(exercise.category, exercise.id),
+        ).then(reportProgressionStatus);
+    });
+
+    const settingsKey = `${exercise.category}|${exercise.id}|${progression}|${unilateral}|${range}|${weigh}`;
+    // Settings the current suggestion was fetched for; the initial one comes from the parent
+    const fetchedFor = useRef<string | null>(settingsKey);
+
+    // Debounced so a burst of setting changes only fetches once
+    useEffect(() => {
+        fetchProgressionStatus();
+
+        if (!progression) {
+            if (fetchedFor.current !== null) {
+                fetchedFor.current = null;
+                reportSuggestion(null);
+            }
+            return;
+        }
+        if (fetchedFor.current === settingsKey) {
+            return;
+        }
+
+        const timer = setTimeout(() => {
+            fetchedFor.current = settingsKey;
+            fetchSuggestion();
+        }, 200);
+        return () => clearTimeout(timer);
+    }, [settingsKey, progression]);
+
+    const applySuggestion = () => {
+        loadingTask(
+            BackendClient.applyProgressionSuggestion(
+                exercise.category,
+                exercise.id,
+                suggestion!,
+            ),
+        )
+            .then(() => {
+                setSuggestion(null);
+                onProgressionApplied();
+                // Applying only raises lower steps, so the resulting status may differ from the suggestion
+                return loadingTask(
+                    BackendClient.getProgressionStatus(
+                        exercise.category,
+                        exercise.id,
+                    ),
+                );
+            })
+            .then(setProgressionStatus);
+    };
+
+    const dismissSuggestion = () => {
+        loadingTask(
+            BackendClient.dismissProgressionSuggestion(
+                exercise.category,
+                exercise.id,
+            ),
+        ).then(() => {
+            setSuggestion(null);
+            onProgressionApplied();
+        });
+    };
+
+    const toggleProgression = () => {
+        loadingTask(
+            BackendClient.setExerciseProgression(
+                exercise.category,
+                exercise.id,
+                !progression,
+            ),
+        ).then(() => {
+            setProgression((prev) => !prev);
+        });
+    };
+
+    // Keystrokes that break the "N-N-...-N" pattern are dropped
+    const onRangeChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+        const value = e.target.value;
+        if (/^\d{0,3}(-\d{0,3})*$/.test(value)) {
+            setRangeInput(value);
+        }
+    };
+
+    const updateProgressionParameters = () => {
+        if (!parsedRange) {
+            return;
+        }
+        const normalized = parsedRange.join("-");
+
+        setRangeInput(normalized);
+
+        loadingTask(
+            BackendClient.setExerciseProgressionParameters(
+                exercise.category,
+                exercise.id,
+                normalized,
+                toKg(weightInput),
+            ),
+        ).then(() => {
+            setRange(normalized);
+            setWeight(weightInput);
+        });
+    };
+
+    return {
+        progression,
+        suggestion,
+        progressionStatus,
+        rangeInput,
+        weightInput,
+        setWeightInput,
+        parsedRange,
+        parametersChanged,
+        toggleProgression,
+        applySuggestion,
+        dismissSuggestion,
+        onRangeChange,
+        updateProgressionParameters,
+    };
+}
+
+export type Progression = ReturnType<typeof useProgression>;

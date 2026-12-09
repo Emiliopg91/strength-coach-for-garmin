@@ -1,26 +1,16 @@
 import { I18nSettingsContext } from "@/context/I18nSettingsContext";
 import { StepType } from "@/utils/backend/models";
 import { LeafStep, UpdateSteps, WorkoutUtils } from "@/utils/WorkoutUtils";
-import {
-    Box,
-    FormControl,
-    IconButton,
-    InputAdornment,
-    InputLabel,
-    MenuItem,
-    Select,
-    SelectChangeEvent,
-    TextField,
-    Tooltip,
-} from "@mui/material";
-import { memo, useContext, useId, useState } from "react";
-import ArrowUpwardIcon from "@mui/icons-material/ArrowUpward";
-import ArrowDownwardIcon from "@mui/icons-material/ArrowDownward";
-import ClearIcon from "@mui/icons-material/Clear";
+import { Box, SelectChangeEvent } from "@mui/material";
+import { memo, useContext, useState } from "react";
 import { ExerciseOption } from "@/context/AppContext";
 import { ExerciseField } from "@/components/Fields/ExerciseField";
-import { RepetitionsField } from "@/components/Fields/RepetitionsField";
-import { WeightField } from "@/components/Fields/WeightField";
+import { LimitType, LoadType, RestType } from "./leaf/types";
+import { StepTypeSelect } from "./leaf/StepTypeSelect";
+import { LimitControls } from "./leaf/LimitControls";
+import { RestControls } from "./leaf/RestControls";
+import { StepNotesField } from "./leaf/StepNotesField";
+import { StepActions } from "./leaf/StepActions";
 
 type Props = {
     leaf: LeafStep;
@@ -30,25 +20,6 @@ type Props = {
     // Must be stable, or every step would re-render on each keystroke
     updateSiblings: UpdateSteps;
 };
-
-enum LimitType {
-    Time,
-    Lap,
-    Reps,
-}
-
-enum LoadType {
-    /** No load: stored without weight nor percentage. */
-    Bodyweight,
-    Weight,
-    OneRmPercent,
-}
-
-enum RestType {
-    None,
-    Lap,
-    Time,
-}
 
 /// Seconds as "MM:SS"
 function formatTime(seconds: number): string {
@@ -78,10 +49,6 @@ function SetLeaf({
 }: Props) {
     const { translate, formatNumber, getWeightUnit, fromKg } =
         useContext(I18nSettingsContext);
-    const typeLabelId = useId();
-    const limitLabelId = useId();
-    const loadLabelId = useId();
-    const restLabelId = useId();
     const loadType =
         leaf.one_rm_pct != null
             ? LoadType.OneRmPercent
@@ -277,281 +244,6 @@ function SetLeaf({
         });
     };
 
-    const typeSelect = (
-        <FormControl size="small" sx={{ width: 160 }}>
-            <InputLabel id={typeLabelId}>{translate("step_type")}</InputLabel>
-            <Select
-                labelId={typeLabelId}
-                value={leaf.kind}
-                label={translate("step_type")}
-                onChange={onTypeChange}
-                MenuProps={{
-                    slotProps: { paper: { style: { maxHeight: 300 } } },
-                }}
-            >
-                <MenuItem value={StepType.Exercise}>
-                    {translate("step_type_exercise")}
-                </MenuItem>
-                <MenuItem value={StepType.Warmup}>
-                    {translate("step_type_warmup")}
-                </MenuItem>
-                <MenuItem value={StepType.Cooldown}>
-                    {translate("step_type_cooldown")}
-                </MenuItem>
-                <MenuItem value={StepType.Recovery}>
-                    {translate("step_type_recovery")}
-                </MenuItem>
-                <MenuItem value={StepType.Rest}>
-                    {translate("step_type_rest")}
-                </MenuItem>
-                <MenuItem value={StepType.Other}>
-                    {translate("step_type_other")}
-                </MenuItem>
-            </Select>
-        </FormControl>
-    );
-
-    const limitControls = (
-        <>
-            <FormControl size="small" sx={{ width: 140 }}>
-                <InputLabel id={limitLabelId}>
-                    {translate("step_limit_type")}
-                </InputLabel>
-                <Select
-                    labelId={limitLabelId}
-                    value={limit}
-                    label={translate("step_limit_type")}
-                    onChange={onLimitChange}
-                    MenuProps={{
-                        slotProps: { paper: { style: { maxHeight: 300 } } },
-                    }}
-                >
-                    <MenuItem value={LimitType.Time}>
-                        {translate("limit_type_time")}
-                    </MenuItem>
-                    <MenuItem value={LimitType.Lap}>
-                        {translate("limit_type_lap")}
-                    </MenuItem>
-                    {isActive && (
-                        <MenuItem value={LimitType.Reps}>
-                            {translate("limit_type_reps")}
-                        </MenuItem>
-                    )}
-                </Select>
-            </FormControl>
-
-            {isActive && limit == LimitType.Reps && (
-                <RepetitionsField
-                    label="repetitions"
-                    value={leaf.reps}
-                    min={1}
-                    error={errors.reps}
-                    onChange={onRepsChange}
-                    sx={{ width: 100 }}
-                />
-            )}
-            {limit == LimitType.Time && (
-                <TextField
-                    label={translate("time") + " (MM:SS)"}
-                    error={errors.time}
-                    size="small"
-                    sx={{ width: 120 }}
-                    value={timeInput ?? formattedTime}
-                    placeholder="00:00"
-                    slotProps={{
-                        htmlInput: {
-                            inputMode: "numeric",
-                        },
-                    }}
-                    onChange={onTimeChange}
-                    onBlur={() => setTimeInput(null)}
-                />
-            )}
-
-            {isActive && (
-                <FormControl size="small" sx={{ width: 150 }}>
-                    <InputLabel id={loadLabelId}>
-                        {translate("load_type")}
-                    </InputLabel>
-                    <Select
-                        labelId={loadLabelId}
-                        value={loadType}
-                        label={translate("load_type")}
-                        onChange={onLoadTypeChange}
-                    >
-                        <MenuItem value={LoadType.Bodyweight}>
-                            {translate("load_type_bodyweight")}
-                        </MenuItem>
-                        <MenuItem value={LoadType.Weight}>
-                            {getWeightUnit()}
-                        </MenuItem>
-                        <MenuItem
-                            value={LoadType.OneRmPercent}
-                            // Percentages resolve against the 1RM of the exercise
-                            disabled={leaf.ex_cat == null || leaf.ex_id == null}
-                        >
-                            {"% " + translate("rm")}
-                        </MenuItem>
-                    </Select>
-                </FormControl>
-            )}
-            {isActive && loadType == LoadType.Weight && (
-                <WeightField
-                    allowEmpty
-                    error={errors.weight}
-                    value={leaf.weight}
-                    onChange={onWeightChange}
-                    sx={{ width: 100 }}
-                />
-            )}
-            {isActive && loadType == LoadType.OneRmPercent && (
-                <Tooltip title={translate("one_rm_pct_hint")}>
-                    <TextField
-                        label={"% " + translate("rm")}
-                        error={errors.oneRmPct}
-                        size="small"
-                        sx={{ width: 170 }}
-                        value={leaf.one_rm_pct || ""}
-                        slotProps={{
-                            htmlInput: {
-                                inputMode: "numeric",
-                                style: { textAlign: "center" },
-                            },
-                            input: {
-                                endAdornment:
-                                    percentPreview != null ? (
-                                        <InputAdornment
-                                            position="end"
-                                            sx={{ ml: 0 }}
-                                        >
-                                            {percentPreview}
-                                        </InputAdornment>
-                                    ) : undefined,
-                            },
-                        }}
-                        onChange={onPercentChange}
-                    />
-                </Tooltip>
-            )}
-        </>
-    );
-
-    // The rest type and its time wrap together, never one on each line
-    const restControls = (
-        <Box sx={{ display: "flex", gap: 1, flexShrink: 0 }}>
-            <FormControl size="small" sx={{ width: 140 }}>
-                <InputLabel id={restLabelId}>
-                    {translate("step_rest")}
-                </InputLabel>
-                <Select
-                    labelId={restLabelId}
-                    value={restType}
-                    label={translate("step_rest")}
-                    onChange={onRestTypeChange}
-                >
-                    <MenuItem value={RestType.None}>
-                        {translate("rest_none")}
-                    </MenuItem>
-                    <MenuItem value={RestType.Lap}>
-                        {translate("limit_type_lap")}
-                    </MenuItem>
-                    <MenuItem value={RestType.Time}>
-                        {translate("limit_type_time")}
-                    </MenuItem>
-                </Select>
-            </FormControl>
-            {restType == RestType.Time && (
-                <TextField
-                    label={translate("time") + " (MM:SS)"}
-                    error={errors.rest}
-                    size="small"
-                    sx={{ width: 120 }}
-                    value={restInput ?? formattedRest}
-                    placeholder="00:00"
-                    slotProps={{
-                        htmlInput: {
-                            inputMode: "numeric",
-                        },
-                    }}
-                    onChange={onRestTimeChange}
-                    onBlur={() => setRestInput(null)}
-                />
-            )}
-        </Box>
-    );
-
-    const notesBlk = (
-        <TextField
-            label={translate("notes")}
-            type="text"
-            maxRows={1}
-            size="small"
-            sx={{ flex: 1, minWidth: 200 }}
-            value={leaf.notes ?? ""}
-            placeholder={notesPlaceholder}
-            slotProps={{
-                htmlInput: {
-                    maxLength: 200,
-                },
-                // Keep the label shrunk so the exercise notes placeholder is visible
-                inputLabel: notesPlaceholder ? { shrink: true } : undefined,
-            }}
-            onChange={(e) => onChange({ ...leaf, notes: e.target.value })}
-        />
-    );
-
-    const actions = (
-        <Box
-            sx={{
-                display: "flex",
-                gap: 0.5,
-                flexDirection: "row",
-                justifyContent: "flex-end",
-                alignItems: "center",
-                // Same height as a single-line field, so the buttons line up with its first line
-                height: 40,
-                marginLeft: "auto",
-            }}
-        >
-            <Tooltip title={translate("move_up")}>
-                <span>
-                    <IconButton
-                        size="small"
-                        color="inherit"
-                        disabled={index == 0}
-                        onClick={() => onMove(index - 1)}
-                    >
-                        <ArrowUpwardIcon fontSize="small" />
-                    </IconButton>
-                </span>
-            </Tooltip>
-            <Tooltip title={translate("move_down")}>
-                <span>
-                    <IconButton
-                        size="small"
-                        color="inherit"
-                        disabled={index == sameLevel - 1}
-                        onClick={() => onMove(index + 1)}
-                    >
-                        <ArrowDownwardIcon fontSize="small" />
-                    </IconButton>
-                </span>
-            </Tooltip>
-            <Tooltip title={translate("delete")}>
-                <span>
-                    <IconButton
-                        size="small"
-                        color="error"
-                        disabled={sameLevel <= 1}
-                        onClick={onDelete}
-                    >
-                        <ClearIcon fontSize="small" />
-                    </IconButton>
-                </span>
-            </Tooltip>
-        </Box>
-    );
-
     return (
         <Box
             sx={{
@@ -571,7 +263,7 @@ function SetLeaf({
                     gap: 1,
                 }}
             >
-                {typeSelect}
+                <StepTypeSelect value={leaf.kind} onChange={onTypeChange} />
                 {isActive && (
                     <ExerciseField
                         selected={selected}
@@ -596,7 +288,12 @@ function SetLeaf({
                         sx={{ flex: 1, minWidth: 250 }}
                     />
                 )}
-                {actions}
+                <StepActions
+                    index={index}
+                    sameLevel={sameLevel}
+                    onMove={onMove}
+                    onDelete={onDelete}
+                />
             </Box>
 
             <Box
@@ -607,7 +304,22 @@ function SetLeaf({
                     gap: 1,
                 }}
             >
-                {limitControls}
+                <LimitControls
+                    leaf={leaf}
+                    isActive={isActive}
+                    errors={errors}
+                    limit={limit}
+                    loadType={loadType}
+                    timeValue={timeInput ?? formattedTime}
+                    percentPreview={percentPreview}
+                    onLimitChange={onLimitChange}
+                    onRepsChange={onRepsChange}
+                    onTimeChange={onTimeChange}
+                    onTimeBlur={() => setTimeInput(null)}
+                    onLoadTypeChange={onLoadTypeChange}
+                    onWeightChange={onWeightChange}
+                    onPercentChange={onPercentChange}
+                />
                 {/* The rest selector always stays on the line of the notes */}
                 <Box
                     sx={{
@@ -617,8 +329,21 @@ function SetLeaf({
                         flex: 1,
                     }}
                 >
-                    {isActive && restControls}
-                    {notesBlk}
+                    {isActive && (
+                        <RestControls
+                            restType={restType}
+                            error={errors.rest}
+                            timeValue={restInput ?? formattedRest}
+                            onRestTypeChange={onRestTypeChange}
+                            onRestTimeChange={onRestTimeChange}
+                            onRestTimeBlur={() => setRestInput(null)}
+                        />
+                    )}
+                    <StepNotesField
+                        value={leaf.notes ?? ""}
+                        placeholder={notesPlaceholder}
+                        onChange={(notes) => onChange({ ...leaf, notes })}
+                    />
                 </Box>
             </Box>
         </Box>
