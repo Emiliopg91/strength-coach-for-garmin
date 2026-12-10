@@ -487,33 +487,20 @@ impl ActivityStep {
         exercises: &HashSet<(u16, u16)>,
         activities: &[u32],
     ) -> rusqlite_orm::errors::Result<bool> {
-        Self::recompute_prs(tx, exercises, activities, true).await
-    }
-
-    /// [`Self::update_prs`], leaving out the activities hidden from the stats only if
-    /// `counted_only`: migrations before the `hide_stats` column existed can't filter by it.
-    async fn recompute_prs(
-        tx: &Transaction<'_>,
-        exercises: &HashSet<(u16, u16)>,
-        activities: &[u32],
-        counted_only: bool,
-    ) -> rusqlite_orm::errors::Result<bool> {
         if exercises.is_empty() {
             return Ok(false);
         }
 
         // A single query for every set of the exercises; the best of each is picked here
         // (heaviest, then most reps, then earliest), as one query per exercise would
-        let mut conditions = vec![
+        let conditions = vec![
             Where::Eq(entity::columns::KIND, StepType::Exercise.into()),
             Where::InMultiple(
                 vec![entity::columns::EX_CAT, entity::columns::EX_ID],
                 exercise_key_values(exercises),
             ),
+            in_counted_activities(),
         ];
-        if counted_only {
-            conditions.push(in_counted_activities());
-        }
         let mut best: HashMap<(u16, u16), PrCandidate> = HashMap::new();
         for row in ActivityStepRepository::select()
             .columns(&[
@@ -575,13 +562,4 @@ impl ActivityStep {
 
         Ok(new_prs)
     }
-}
-
-/// Records used to be picked among every step kind: they are recomputed among exercise sets only.
-pub async fn migration_42(tx: &Transaction<'_>) -> rusqlite_orm::errors::Result<()> {
-    let exercises = ActivityStep::get_performed_exercises(tx).await?;
-    // Runs before the `hide_stats` column exists
-    ActivityStep::recompute_prs(tx, &exercises, &[], false)
-        .await
-        .map(|_| ())
 }

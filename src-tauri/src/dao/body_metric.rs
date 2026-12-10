@@ -1,10 +1,9 @@
-use std::collections::{BTreeSet, HashSet};
+use std::collections::BTreeSet;
 
 use rusqlite_orm::{
     Entity,
     dao::Repository,
     database::DatabasePool,
-    errors::DatabaseError,
     rusqlite::{Connection, Transaction},
     types::{order_by::OrderBy, where_clause::Where},
 };
@@ -115,43 +114,4 @@ impl BodyMetric {
         }
         insert.execute_in(tx).await
     }
-}
-
-pub async fn migration_21(tx: &Transaction<'_>) -> Result<(), DatabaseError> {
-    tx.execute_batch(
-        "CREATE TEMP TABLE BODY_METRIC_OLD AS SELECT * FROM BODY_METRIC;
-         DELETE FROM BODY_METRIC;",
-    )
-    .map_err(DatabaseError::Delete)?;
-
-    let rows: Vec<(i64, u32)> = tx
-        .prepare("SELECT rowid, date FROM BODY_METRIC_OLD ORDER BY date DESC")
-        .and_then(|mut stmt| {
-            stmt.query_map([], |r| Ok((r.get(0)?, r.get(1)?)))?
-                .collect()
-        })
-        .map_err(DatabaseError::Select)?;
-
-    let mut handled = HashSet::new();
-    for (rowid, date) in rows {
-        let date = local_midnight(date.into()).unwrap_or(date);
-        if handled.insert(date) {
-            tx.execute(
-                "UPDATE BODY_METRIC_OLD SET date = ?1 WHERE rowid = ?2",
-                (date, rowid),
-            )
-            .and_then(|_| {
-                tx.execute(
-                    "INSERT INTO BODY_METRIC SELECT * FROM BODY_METRIC_OLD WHERE rowid = ?1",
-                    [rowid],
-                )
-            })
-            .map_err(DatabaseError::Insert)?;
-        }
-    }
-
-    tx.execute_batch("DROP TABLE BODY_METRIC_OLD;")
-        .map_err(DatabaseError::Delete)?;
-
-    Ok(())
 }

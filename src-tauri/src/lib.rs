@@ -33,8 +33,6 @@ use tokio::signal::unix::{SignalKind, signal};
 
 use crate::{
     dao::{
-        activity_step::migration_42,
-        body_metric::migration_21,
         settings::{self, settings_keys},
         workout_device::WorkoutDevice,
         workout_step::WorkoutStep,
@@ -181,19 +179,10 @@ fn initialize(events: &EventSink, prompts: &Prompts) -> (DatabasePool, Settings,
     }
 }
 
-/// Schema DDLs sorted by version, with the data update hooks attached to their migration.
+/// Schema DDLs sorted by version.
 fn schema_ddls() -> Vec<DdlVersion> {
     let mut ddls = ddls!("../resources/ddl").to_vec();
     ddls.sort_by_key(|ddl| ddl.version);
-
-    for ddl in &mut ddls {
-        ddl.update_fn = match ddl.version {
-            21 => Some(|tx| Box::pin(migration_21(tx))),
-            42 => Some(|tx| Box::pin(migration_42(tx))),
-            _ => None,
-        };
-    }
-
     ddls
 }
 
