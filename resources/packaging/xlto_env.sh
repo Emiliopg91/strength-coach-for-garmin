@@ -2,7 +2,7 @@
 # Prints the exports to build with cross-language LTO: the C code built from source (the bundled
 # SQLite and aws-lc, the TLS crypto of rustls) is compiled by clang to LLVM bitcode and optimized at
 # link time together with the Rust code, so calls between them can be inlined. The C code also gets
-# the PGO profile `make publish` commits, when clang can read it. Use it as
+# the PGO profile `just publish` commits, when clang can read it. Use it as
 # `eval "$(resources/packaging/xlto_env.sh)"` after setting RUSTFLAGS, CFLAGS and CXXFLAGS.
 #
 # With `--pgo-generate <dir>` it prints instead the exports to instrument the C code for PGO, so the
@@ -45,7 +45,7 @@ fi
 
 command -v llvm-ar >/dev/null || skip "llvm-ar not installed"
 # mold, the linker of the other builds, needs the LLVM plugin, which clang hands it when linking
-# with -flto. lld reads bitcode by itself, but `mold --run` (make build) would turn it into mold.
+# with -flto. lld reads bitcode by itself, but `mold --run` (just build) would turn it into mold.
 if command -v mold >/dev/null && [ -f "$(dirname "$(readlink -f "$(command -v clang)")")/../lib/LLVMgold.so" ]; then
     LINK_ARGS="-Clink-arg=-fuse-ld=mold -Clink-arg=-flto"
 elif command -v ld.lld >/dev/null; then

@@ -32,7 +32,7 @@ fit together and the conventions the code follows.
 | `resources/translations/` | `translations.yaml` (UI strings, `en`/`es`) and `catalog/*.yaml` (exercises, muscles, sports) |
 | `resources/linux/` | Files for the user's system: udev rules, launcher run by them and AppStream metadata |
 | `resources/packaging/` | One folder per package format (`arch`, `deb`, `rpm`, `appimage`) and the toolchain setup the release workflow runs |
-| `resources/scripts/` | Python scripts behind `make release`, `publish` and `update` |
+| `resources/scripts/` | Python scripts behind `just release`, `publish` and `update` |
 | `resources/versions/` | Dependency versions of the current and previous release, for the changelog |
 
 Extra entry points: `workout.html`/`src/workout.tsx` (printable workout) and
@@ -63,7 +63,7 @@ Extra entry points: `workout.html`/`src/workout.tsx` (printable workout) and
    `app.emit`: there the payload is bound to a typed local
    (`let payload: T = ...; app.emit("x", payload)`), because the TS generator reads the type from
    that binding and panics otherwise. Tests build an `EventSink` that records the events.
-6. **Regenerate TS bindings** — they're written when the debug binary starts (`make run`, or
+6. **Regenerate TS bindings** — they're written when the debug binary starts (`just run`, or
    any debug run of `strength-coach-for-garmin` without `IN_DEBUG` set). Commit the regenerated
    `src/utils/backend/*.ts` with the change. Diffs that only move `// From file:line` comments are
    expected noise.
@@ -99,8 +99,8 @@ Extra entry points: `workout.html`/`src/workout.tsx` (printable workout) and
 ## Verifying a change
 
 ```bash
-make lint   # eslint --fix + tsc, clippy on macros and backend
-make test   # vitest + cargo test
+just lint   # eslint --fix + tsc, clippy on macros and backend
+just test   # vitest + cargo test
 ```
 
 For a quicker loop: `npx tsc --noEmit -p .`, `npx prettier --check <file>`,
@@ -108,7 +108,7 @@ For a quicker loop: `npx tsc --noEmit -p .`, `npx prettier --check <file>`,
 
 ## Running and using the app
 
-- `make run` — dev mode (`pnpm tauri dev`, verbose logs, sccache + mold). `make build` for a
+- `just run` — dev mode (`pnpm tauri dev`, verbose logs, sccache + mold). `just build` for a
   release bundle.
 - Data: `~/.local/share/strength-coach-for-garmin/database.db` (SQLite) and `logs/` next to it.
   This is the maintainer's real training data — read it freely, but never write to it, delete it
@@ -117,7 +117,7 @@ For a quicker loop: `npx tsc --noEmit -p .`, `npx prettier --check <file>`,
   `sqlite3 <db> "VACUUM INTO '<scratchpad>/db.db'"` instead of copying the file.
 - Garmin Connect tokens live in the system keyring, not in the DB.
 - Debug-only CLI flags on the debug binary (`src-tauri/target/debug/strength-coach-for-garmin`):
-  `--decode <file.fit>...` (dump a FIT file; also `make decode FILE=...`), `--encode`,
+  `--decode <file.fit>...` (dump a FIT file; also `just decode <file.fit>...`), `--encode`,
   `--dump` (copy a plugged device's files into `./dump`), `--dump-delete <path>`,
   `--ls-mtp [path]`. `-v` enables debug logging.
 - Only one instance runs at a time (`utils/single_instance.rs`).

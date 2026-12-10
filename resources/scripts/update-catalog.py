@@ -347,7 +347,7 @@ def main():
 
     add_translations(EXERCISES_YAML_FILE, "exercise", exercise_names)
     add_translations(CATEGORIES_YAML_FILE, "category", category_names)
-    # Last, as a running `make run` applies the migration as soon as it is written
+    # Last, as a running `just run` applies the migration as soon as it is written
     ddl_file = DDL_DIR / f"{last_ddl + 1:03}_garmin_catalog_update.sql"
     ddl_file.write_text(build_ddl(new_categories, ready), encoding="utf-8")
 

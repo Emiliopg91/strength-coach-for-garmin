@@ -1,4 +1,4 @@
-//! A realistic use of the app over months of training, mainly for the PGO profile `make test`
+//! A realistic use of the app over months of training, mainly for the PGO profile `just pgo`
 //! gathers: the other tests run their paths over one or two activities, whereas the app spends
 //! its time importing activities and reading and aggregating hundreds of them. Every argument is
 //! deserialized and every result serialized as the IPC does on their way from and to the frontend.

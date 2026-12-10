@@ -63,7 +63,7 @@ jobs:
       - name: Generate release artifacts
         if: steps.check_version.outputs.different == 'true'
         run: |
-          make release
+          python resources/scripts/release.py
 
       - name: Setup SSH for AUR
         env:

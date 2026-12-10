@@ -108,13 +108,13 @@ Built with [Tauri](https://tauri.app/): a Rust backend with a React + TypeScript
 
 ```bash
 pnpm install
-make run          # runs the app in dev mode
-make test         # frontend and backend tests
-make pgo          # the tests instrumented for PGO, run by `make publish` for the release profile
-make lint         # eslint, tsc and clippy
+just run          # runs the app in dev mode
+just test         # frontend and backend tests
+just pgo          # the tests instrumented for PGO, run by `just publish` for the release profile
+just lint         # eslint, tsc and clippy
 ```
 
-The `Makefile` uses [`mold`](https://github.com/rui314/mold) and [`sccache`](https://github.com/mozilla/sccache).
+The `justfile` ([`just`](https://github.com/casey/just)) uses [`mold`](https://github.com/rui314/mold) and [`sccache`](https://github.com/mozilla/sccache).
 
 ## Acknowledgements
 

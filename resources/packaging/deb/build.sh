@@ -8,7 +8,7 @@ cd "$(dirname "$0")/../../.."
 CONF=src-tauri/tauri.conf.json
 BIN=src-tauri/target/release/strength-coach-for-garmin
 
-# Profile of the tests, committed by `make publish` when it has cargo-pgo, if this rustc reads it
+# Profile of the tests, committed by `just publish` when it has cargo-pgo, if this rustc reads it
 RUSTFLAGS="${RUSTFLAGS:-} $(resources/packaging/pgo_flags.sh)"
 export RUSTFLAGS
 # Cross-language LTO with the bundled C code when clang matches the LLVM of rustc

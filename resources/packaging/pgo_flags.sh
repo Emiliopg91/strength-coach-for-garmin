@@ -1,5 +1,5 @@
 #!/bin/bash
-# Prints the rustc flag to build with the PGO profile `make publish` commits, or nothing when there
+# Prints the rustc flag to build with the PGO profile `just publish` commits, or nothing when there
 # is none or this rustc can't read it (e.g. written by a newer LLVM). rustc then only warns and
 # builds without it, so the profile is tried on an empty program first.
 set -euo pipefail

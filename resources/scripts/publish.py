@@ -19,12 +19,12 @@ def llvm_profdata():
 
 
 def has_cargo_pgo():
-    """Whether cargo-pgo is installed, so `make pgo` can gather PGO profiles."""
+    """Whether cargo-pgo is installed, so `just pgo` can gather PGO profiles."""
     return subprocess.run(["cargo", "pgo", "--version"], capture_output=True).returncode == 0
 
 
 def merge_pgo_profile():
-    """Merges the raw profiles of the `make pgo` run into `PGO_PROFILE_FILE`, if it left any."""
+    """Merges the raw profiles of the `just pgo` run into `PGO_PROFILE_FILE`, if it left any."""
     raw_profiles = sorted(PGO_PROFILES_DIR.glob("*.profraw"))
     if not raw_profiles:
         print(f"No PGO profiles in {PGO_PROFILES_DIR}, the PGO profile is left as it was")
@@ -74,7 +74,7 @@ if __name__ == "__main__":
     if len(subprocess.check_output(["git", "status", "--porcelain", "--untracked-files=no"], text=True).strip().splitlines()) > 0:
         subprocess.check_call(["git", "commit", "-am", "[chore] Check and format before release"])
 
-    # Same command as `make lint`, so it reuses its cache
+    # Same command as `just lint`, so it reuses its cache
     subprocess.check_call(
         ["cargo", "clippy", "--all-targets", "--", "-D", "warnings"],
         cwd=CARGO_TOML_FILE.parent,
@@ -83,7 +83,7 @@ if __name__ == "__main__":
     # Instrumented for PGO when cargo-pgo is available: its profiles go in the release commit.
     # Checked before the run, so profiles left by an older one are never merged
     pgo = has_cargo_pgo()
-    subprocess.check_call(["make", "pgo" if pgo else "test"])
+    subprocess.check_call(["just", "pgo" if pgo else "test"])
     if pgo:
         pgo = merge_pgo_profile()
     else:
