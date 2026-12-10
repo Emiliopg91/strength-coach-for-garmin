@@ -17,6 +17,20 @@ apt-get install -y --no-install-recommends \
 
 curl -fsSL https://sh.rustup.rs | sh -s -- -y --profile minimal --default-toolchain stable
 
+# clang, lld and llvm-ar of the LLVM version rustc uses, for cross-language LTO and PGO of the bundled
+# C code (xlto_env.sh), under the plain names it looks for. Optional: without them the build only
+# leaves the C code out
+LLVM_MAJOR=$("$HOME/.cargo/bin/rustc" -vV | sed -n 's/^LLVM version: \([0-9]*\).*/\1/p')
+apt-get install -y --no-install-recommends gnupg lsb-release software-properties-common wget
+if curl -fsSL https://apt.llvm.org/llvm.sh | bash -s -- "$LLVM_MAJOR" &&
+    apt-get install -y --no-install-recommends "clang-$LLVM_MAJOR" "lld-$LLVM_MAJOR" "llvm-$LLVM_MAJOR"; then
+    for tool in clang clang++ ld.lld llvm-ar; do
+        ln -sf "/usr/lib/llvm-$LLVM_MAJOR/bin/$tool" /usr/local/bin/
+    done
+else
+    echo "No LLVM $LLVM_MAJOR packages for this system, building without cross-language LTO" >&2
+fi
+
 NODE_VERSION=$(curl -fsSL https://nodejs.org/dist/index.json |
     python3 -c "import json,sys; print(next(r['version'] for r in json.load(sys.stdin) if r['version'].startswith('v$NODE_MAJOR.')))")
 curl -fsSL "https://nodejs.org/dist/$NODE_VERSION/node-$NODE_VERSION-linux-x64.tar.xz" |

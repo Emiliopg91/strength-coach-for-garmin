@@ -11,6 +11,8 @@ BIN=src-tauri/target/release/strength-coach-for-garmin
 # Profile of the tests, committed by `make publish` when it has cargo-pgo, if this rustc reads it
 RUSTFLAGS="${RUSTFLAGS:-} $(resources/packaging/pgo_flags.sh)"
 export RUSTFLAGS
+# Cross-language LTO with the bundled C code when clang matches the LLVM of rustc
+eval "$(resources/packaging/xlto_env.sh)"
 
 pnpm install --frozen-lockfile
 pnpm tauri build --no-bundle
