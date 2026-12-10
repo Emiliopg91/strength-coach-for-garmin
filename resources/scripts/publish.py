@@ -20,10 +20,10 @@ RELEASE_STEPS = {
     "RPM package": "Upload RPM package to GitHub release",
     "AppImage": "Upload AppImage to GitHub release",
 }
-# Unauthenticated, the GitHub API allows 60 requests an hour: one every 20s keeps under it for the
-# whole run. A token, as `gh auth token` prints, lifts the limit
+# Unauthenticated, the GitHub API allows 60 requests an hour, which polling every 5s spends in 5
+# minutes: then nothing moves until the hour is over. A token, as `gh auth token` prints, lifts it
 GITHUB_TOKEN = os.environ.get("GITHUB_TOKEN") or os.environ.get("GH_TOKEN")
-POLL_SECONDS = 20
+POLL_SECONDS = 5
 
 
 def github_get(path):
@@ -209,6 +209,8 @@ if __name__ == "__main__":
     subprocess.check_call(["git", "push"])
 
     sha = subprocess.check_output(["git", "rev-parse", "HEAD"], text=True).strip()
+    if not GITHUB_TOKEN:
+        print("⚠️ No GITHUB_TOKEN nor GH_TOKEN: the GitHub API allows 60 requests an hour, about 5 minutes of checks")
     run = wait_until("the release workflow to start", lambda: find_release_run(sha))
     print(f"Release workflow: {run['html_url']}")
     # Checked together, each marked done as soon as it is out: the release job creates the GitHub
