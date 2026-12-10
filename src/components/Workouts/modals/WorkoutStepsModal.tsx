@@ -27,7 +27,6 @@ type Props = {
 // estimates beside it
 const MUSCLE_MODEL_SCALE = 0.3;
 
-
 export function WorkoutStepsModal({ workout, isEdit, onClose }: Props) {
     const withLoading = useLoadingTask();
     const {
