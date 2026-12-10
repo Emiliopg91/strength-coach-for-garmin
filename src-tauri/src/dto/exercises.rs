@@ -20,7 +20,10 @@ pub struct ExerciseListItem {
     pub weight: f32,
     pub date: u32,
     pub unilateral: bool,
+    /// Whether it has a suggestion pending.
     pub progression: bool,
+    /// Whether that suggestion is a deload after a stall.
+    pub stall: bool,
     pub notes: Option<String>,
     /// Whether it has a personal record; planned-only exercises come with no record data.
     pub used: bool,
@@ -38,6 +41,7 @@ impl From<&Exercise> for ExerciseListItem {
             date: 0,
             unilateral: value.unilateral,
             progression: false,
+            stall: false,
             notes: value.notes.clone(),
             used: false,
             active: false,
@@ -116,4 +120,5 @@ pub struct ProgressionSuggestion {
     #[serde(with = "crate::utils::weight::kg")]
     pub weight: u16,
     pub reps: u16,
+    pub stall: bool,
 }

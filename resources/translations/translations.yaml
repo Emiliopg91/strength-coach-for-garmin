@@ -646,6 +646,9 @@ unilateral:
 exercises_requires_progression:
   en: It is recommended to progress to {}x{} {}
   es: Se recomienda progresar a {}x{} {}
+exercises_requires_deload:
+  en: The rep targets were missed in the latest sessions. It is recommended to go back to {}x{} {}
+  es: No se han alcanzado los objetivos de repeticiones en las últimas sesiones. Se recomienda volver a {}x{} {}
 progression_suggestion:
   en: Suggest progression
   es: Sugerir progresión
@@ -670,6 +673,9 @@ apply:
 progression_suggested:
   en: Progression suggested
   es: Progresión sugerida
+deload_suggested:
+  en: Stall, deload suggested
+  es: Estancamiento, descarga sugerida
 unilateral_note_title:
   en: Note on unilateral exercises
   es: Nota sobre ejercicios unilaterales

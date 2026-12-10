@@ -135,6 +135,7 @@ fn suggested(weight: f32, reps: u16) -> Option<ProgressionSuggestion> {
     Some(ProgressionSuggestion {
         weight: from_kg(weight),
         reps,
+        stall: false,
     })
 }
 
@@ -477,7 +478,12 @@ async fn progression_suggestions_lists_only_exercises_with_a_suggestion() {
         .await
         .unwrap();
 
-    assert_eq!(suggested, std::collections::HashSet::from([BENCH]));
+    assert_eq!(
+        suggested
+            .into_keys()
+            .collect::<std::collections::HashSet<_>>(),
+        std::collections::HashSet::from([BENCH])
+    );
     assert!(suggestion(&db, CABLE_ROW).await.is_none());
 }
 
@@ -546,4 +552,75 @@ async fn changing_progression_parameters_clears_dismissal() {
     .unwrap();
 
     assert_eq!(suggestion(&db, BENCH).await, suggested(102.5, 8));
+}
+
+// Applying a deload
+
+/// Applies `weight` x `reps` to the steps of `exercise`, as a deload or a raise.
+async fn apply(db: &DatabasePool, exercise: (u16, u16), weight: f32, reps: u16, deload: bool) {
+    db.run_in_transaction(async move |tx| {
+        Ok(WorkoutStep::apply_progression(
+            tx,
+            exercise.0,
+            exercise.1,
+            from_kg(weight),
+            reps,
+            deload,
+        )
+        .await?)
+    })
+    .await
+    .unwrap();
+}
+
+/// Loads programmed for `exercise`, as `(weight in tenths of a kg, reps)`.
+async fn programmed_loads(db: &DatabasePool, exercise: (u16, u16)) -> Vec<(u16, u16)> {
+    db.run_in_connection(async move |conn| {
+        Ok(WorkoutStep::get_programmed_loads(conn, &[exercise].into()).await?)
+    })
+    .await
+    .unwrap()
+    .into_iter()
+    .map(|(_, weight, reps)| (weight, reps))
+    .collect()
+}
+
+#[tokio::test]
+async fn deload_lowers_heavier_steps() {
+    let db = common::test_db().await;
+    program(&db, BENCH, 100.0, 12).await;
+
+    apply(&db, BENCH, 97.5, 8, true).await;
+
+    assert_eq!(programmed_loads(&db, BENCH).await, vec![(975, 8); 3]);
+}
+
+#[tokio::test]
+async fn deload_lowers_reps_at_the_same_weight() {
+    let db = common::test_db().await;
+    program(&db, BENCH, 97.5, 12).await;
+
+    apply(&db, BENCH, 97.5, 8, true).await;
+
+    assert_eq!(programmed_loads(&db, BENCH).await, vec![(975, 8); 3]);
+}
+
+#[tokio::test]
+async fn deload_never_raises_lighter_steps() {
+    let db = common::test_db().await;
+    program(&db, BENCH, 95.0, 12).await;
+
+    apply(&db, BENCH, 97.5, 8, true).await;
+
+    assert_eq!(programmed_loads(&db, BENCH).await, vec![(950, 12); 3]);
+}
+
+#[tokio::test]
+async fn raise_never_lowers_heavier_steps() {
+    let db = common::test_db().await;
+    program(&db, BENCH, 100.0, 12).await;
+
+    apply(&db, BENCH, 97.5, 8, false).await;
+
+    assert_eq!(programmed_loads(&db, BENCH).await, vec![(1000, 12); 3]);
 }

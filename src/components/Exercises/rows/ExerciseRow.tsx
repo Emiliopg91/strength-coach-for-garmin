@@ -3,6 +3,7 @@ import { I18nSettingsContext } from "@/context/I18nSettingsContext";
 import { ActivityUtils } from "@/utils/ActivityUtils";
 import { useContext } from "react";
 import PriorityHighIcon from "@mui/icons-material/PriorityHigh";
+import TrendingDownIcon from "@mui/icons-material/TrendingDown";
 import { Tooltip } from "@mui/material";
 import { ExerciseListEntry } from "../ExercisesList";
 
@@ -28,9 +29,14 @@ export function ExerciseRow({ exercise, onSelect }: Props) {
             onClick={() => onSelect(exercise.category, exercise.id)}
         >
             <td className="text-left" style={{ paddingLeft: "5px" }}>
-                {exercise.progression && (
+                {exercise.progression && !exercise.stall && (
                     <Tooltip title={translate("progression_suggested")}>
                         <PriorityHighIcon className="warn-icon" />
+                    </Tooltip>
+                )}
+                {exercise.progression && exercise.stall && (
+                    <Tooltip title={translate("deload_suggested")}>
+                        <TrendingDownIcon className="warn-icon" />
                     </Tooltip>
                 )}
                 {exerciseName(exercise.category, exercise.id)}

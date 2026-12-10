@@ -463,6 +463,7 @@ async fn applying_a_progression_leaves_warmups_untouched() {
         ProgressionSuggestion {
             weight: 1020,
             reps: 8,
+            stall: false,
         },
     )
     .await
@@ -498,6 +499,7 @@ async fn applied_progression_skips_workouts_without_progression() {
         ProgressionSuggestion {
             weight: 1020,
             reps: 8,
+            stall: false,
         },
     )
     .await
@@ -528,6 +530,7 @@ async fn progression_status_ignores_workouts_without_progression() {
         Some(ProgressionSuggestion {
             weight: 1000,
             reps: 8,
+            stall: false
         })
     );
 }
@@ -598,6 +601,7 @@ async fn progression_status_ignores_warmups() {
         Some(ProgressionSuggestion {
             weight: 1000,
             reps: 8,
+            stall: false
         })
     );
 }

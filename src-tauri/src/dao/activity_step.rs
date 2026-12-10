@@ -308,22 +308,25 @@ impl ActivityStep {
         Ok(counts)
     }
 
-    /// Exercise sets of the latest activity counted for the stats of each exercise in `keys`, as
-    /// `(exercise, activity, weight, reps)`, a missing weight or reps counting as 0.
+    /// Exercise sets of the latest `n` activities counted for the stats of each exercise in `keys`,
+    /// newest activity first and in order within each activity.
     pub async fn get_latest_exercise_sets(
         conn: &Connection,
         keys: &HashSet<(u16, u16)>,
-    ) -> rusqlite_orm::errors::Result<Vec<((u16, u16), u32, u16, u16)>> {
-        if keys.is_empty() {
+        n: u8,
+    ) -> rusqlite_orm::errors::Result<Vec<ActivityStep>> {
+        if keys.is_empty() || n == 0 {
             return Ok(Vec::new());
         }
 
-        // Latest activity of each exercise
-        let latest_activities = ActivityStepRepository::select()
-            .columns(&[
-                entity::columns::EX_CAT.into(),
-                entity::columns::EX_ID.into(),
-                entity::columns::ACTIVITY.max(),
+        // Activities of each exercise, newest first, keeping the first `n` of each: a per-exercise
+        // limit would take a window function, which the query builder doesn't have
+        let mut taken: HashMap<(u16, u16), u8> = HashMap::new();
+        let latest: Vec<Vec<Value>> = ActivityStepRepository::select()
+            .distinct(&[
+                entity::columns::EX_CAT,
+                entity::columns::EX_ID,
+                entity::columns::ACTIVITY,
             ])
             .where_(Where::And(vec![
                 Where::Eq(entity::columns::KIND, StepType::Exercise.into()),
@@ -333,45 +336,43 @@ impl ActivityStep {
                 ),
                 in_counted_activities(),
             ]))
-            .group_by(&[entity::columns::EX_CAT, entity::columns::EX_ID])
-            .to_subquery();
+            .order_by(OrderBy::Desc(entity::columns::ACTIVITY))
+            .fetch_in(conn)
+            .await?
+            .iter()
+            .filter_map(|row| {
+                let key = (
+                    row.get_u16(entity::columns::EX_CAT.as_ref()),
+                    row.get_u16(entity::columns::EX_ID.as_ref()),
+                );
+                let count = taken.entry(key).or_default();
+                (*count < n).then(|| {
+                    *count += 1;
+                    let activity = row.get_u32(entity::columns::ACTIVITY.as_ref());
+                    vec![key.0.into(), key.1.into(), activity.into()]
+                })
+            })
+            .collect();
+        if latest.is_empty() {
+            return Ok(Vec::new());
+        }
 
-        Ok(ActivityStepRepository::select()
-            .columns(&[
-                entity::columns::EX_CAT,
-                entity::columns::EX_ID,
-                entity::columns::ACTIVITY,
-                entity::columns::WEIGHT,
-                entity::columns::REPS,
-            ])
+        ActivityStepRepository::select()
             .where_(Where::And(vec![
                 Where::Eq(entity::columns::KIND, StepType::Exercise.into()),
-                Where::InMultipleSub(
+                Where::InMultiple(
                     vec![
                         entity::columns::EX_CAT,
                         entity::columns::EX_ID,
                         entity::columns::ACTIVITY,
                     ],
-                    latest_activities,
+                    latest,
                 ),
             ]))
+            .order_by(OrderBy::Desc(entity::columns::ACTIVITY))
+            .order_by(OrderBy::Asc(entity::columns::IDX))
             .fetch_in(conn)
-            .await?
-            .iter()
-            .map(|row| {
-                (
-                    (
-                        row.get_u16(entity::columns::EX_CAT.as_ref()),
-                        row.get_u16(entity::columns::EX_ID.as_ref()),
-                    ),
-                    row.get_u32(entity::columns::ACTIVITY.as_ref()),
-                    row.get_u16_nullable(entity::columns::WEIGHT.as_ref())
-                        .unwrap_or_default(),
-                    row.get_u16_nullable(entity::columns::REPS.as_ref())
-                        .unwrap_or_default(),
-                )
-            })
-            .collect())
+            .await
     }
 
     /// Exercise sets of the exercises in `keys`, or of every exercise with `None`, performed in

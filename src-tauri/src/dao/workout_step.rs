@@ -227,15 +227,17 @@ impl WorkoutStep {
             }))
     }
 
-    /// Raises the exercise steps programmed below `weight` x `reps` in workouts with progression and
-    /// queues those workouts for the devices. Returns whether any step changed and the workouts
-    /// with progression programming the exercise.
+    /// Raises the exercise steps programmed below `weight` x `reps` in workouts with progression,
+    /// or with `deload` lowers those programmed above it, and queues those workouts for the
+    /// devices. Returns whether any step changed and the workouts with progression programming the
+    /// exercise.
     pub async fn apply_progression(
         tx: &Transaction<'_>,
         category: u16,
         id: u16,
         weight: u16,
         reps: u16,
+        deload: bool,
     ) -> rusqlite_orm::errors::Result<(bool, Vec<u16>)> {
         let of_exercise = || {
             vec![
@@ -250,7 +252,11 @@ impl WorkoutStep {
         // Reps go first: the weight update would otherwise change which steps are below
         let mut conditions = of_exercise();
         conditions.push(Where::NotNull(entity::columns::REPS));
-        conditions.push(below_load(weight, reps));
+        conditions.push(if deload {
+            above_load(weight, reps)
+        } else {
+            below_load(weight, reps)
+        });
         let mut modified = WorkoutStepRepository::update()
             .set(entity::columns::REPS, reps.into())
             .where_(Where::And(conditions))
@@ -258,7 +264,11 @@ impl WorkoutStep {
             .await?;
 
         let mut conditions = of_exercise();
-        conditions.push(weight_below(weight));
+        conditions.push(if deload {
+            weight_above(weight)
+        } else {
+            weight_below(weight)
+        });
         modified += WorkoutStepRepository::update()
             .set(entity::columns::WEIGHT, weight.into())
             .where_(Where::And(conditions))
@@ -464,6 +474,22 @@ fn weight_below(weight: u16) -> Where<WorkoutStep> {
     } else {
         lt
     }
+}
+
+/// Steps programmed above `weight` x `reps`; steps already at or below it are never raised.
+fn above_load(weight: u16, reps: u16) -> Where<WorkoutStep> {
+    Where::Or(vec![
+        weight_above(weight),
+        Where::And(vec![
+            weight_equals(weight),
+            Where::Gt(entity::columns::REPS, reps.into()),
+        ]),
+    ])
+}
+
+/// Steps loaded above `weight`. A missing load counts as 0, which is never above any.
+fn weight_above(weight: u16) -> Where<WorkoutStep> {
+    Where::Gt(entity::columns::WEIGHT, weight.into())
 }
 
 /// Steps loaded with exactly `weight`, a missing load counting as 0.

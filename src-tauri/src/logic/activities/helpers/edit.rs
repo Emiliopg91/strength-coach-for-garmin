@@ -244,7 +244,7 @@ pub(in crate::logic::activities) async fn apply_activity_changes(
     let suggested_after = progression_suggestions(tx).await?;
     let newly_suggested = exercises
         .iter()
-        .any(|ex| !suggested_before.contains(ex) && suggested_after.contains(ex));
+        .any(|ex| !suggested_before.contains(ex) && suggested_after.contains_key(ex));
     Ok(AppliedActivityChanges {
         new_prs,
         newly_suggested,

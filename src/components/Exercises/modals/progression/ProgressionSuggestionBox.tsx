@@ -9,7 +9,7 @@ type Props = {
     onDismiss: () => void;
 };
 
-/** Pending progression suggestion, with the buttons to apply or dismiss it. */
+/** Pending suggestion, raising the load or deloading after a stall, with the buttons to apply or dismiss it. */
 export function ProgressionSuggestionBox({
     suggestion,
     onApply,
@@ -26,11 +26,19 @@ export function ProgressionSuggestionBox({
                     <tr>
                         <td>
                             <>
-                                {translate("exercises_requires_progression", [
-                                    suggestion.reps.toString(),
-                                    formatNumber(fromKg(suggestion.weight), 1),
-                                    getWeightUnit(),
-                                ])}
+                                {translate(
+                                    suggestion.stall
+                                        ? "exercises_requires_deload"
+                                        : "exercises_requires_progression",
+                                    [
+                                        suggestion.reps.toString(),
+                                        formatNumber(
+                                            fromKg(suggestion.weight),
+                                            1,
+                                        ),
+                                        getWeightUnit(),
+                                    ],
+                                )}
                             </>
                         </td>
                         <td>

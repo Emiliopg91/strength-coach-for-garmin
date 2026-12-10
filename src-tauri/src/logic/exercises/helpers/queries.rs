@@ -19,7 +19,7 @@ use crate::{
     },
 };
 
-use crate::logic::exercises::helpers::progressions::progression_suggestions_for;
+use crate::logic::exercises::helpers::progressions::suggestions_for;
 
 /// Loads the personal record and full per-activity set history for one exercise.
 pub(crate) async fn fetch_exercise_details(
@@ -163,7 +163,7 @@ pub(in crate::logic::exercises) async fn exercise_list(
             .map(|e| ((e.category, e.id), e))
             .collect();
 
-    let suggested_progressions = progression_suggestions_for(
+    let suggested_progressions = suggestions_for(
         conn,
         exercises
             .iter()
@@ -185,6 +185,7 @@ pub(in crate::logic::exercises) async fn exercise_list(
                 date: pr.activity,
                 unilateral: exercise.is_some_and(|e| e.unilateral),
                 progression: suggested_progressions.contains_key(&key),
+                stall: suggested_progressions.get(&key).is_some_and(|s| s.stall),
                 notes: exercise.and_then(|e| e.notes.clone()),
                 used: true,
                 active: active.contains(&key),
@@ -203,6 +204,7 @@ pub(in crate::logic::exercises) async fn exercise_list(
                 date: 0,
                 unilateral: false,
                 progression: false,
+                stall: false,
                 notes: None,
                 used: false,
                 active: active.contains(key),

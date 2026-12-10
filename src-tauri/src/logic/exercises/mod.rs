@@ -9,15 +9,13 @@ use tauri_plugin_log::log::info;
 use crate::utils::weight::from_kg;
 use crate::{
     ConnectHandle, MtpLock, SettingsLock,
-    dao::{
-        exercise::Exercise, workout::Workout, workout_device::WorkoutDevice,
-        workout_step::WorkoutStep,
-    },
+    dao::{exercise::Exercise, workout_device::WorkoutDevice, workout_step::WorkoutStep},
     dto::exercises::{CatalogExercise, ExerciseDetails, ExerciseListItem, ProgressionSuggestion},
     logic::{
         exercises::helpers::{
             progressions::{
-                any_progression_suggestion, dismiss_progression, fetch_progression_suggestion,
+                any_progression_suggestion, dismiss_progression, fetch_progression_status,
+                fetch_progression_suggestion,
             },
             queries::{exercise_list, exercises_catalog, fetch_exercise_details},
         },
@@ -165,12 +163,10 @@ pub async fn get_progression_status(
     category: u16,
     id: u16,
 ) -> Result<Option<ProgressionSuggestion>, String> {
-    pool.run_in_connection(async move |conn| {
-        let workouts = Workout::with_progression(conn).await?;
-        Ok(WorkoutStep::get_highest_load(conn, category, id, &workouts).await?)
-    })
+    pool.run_in_connection(
+        async move |conn| Ok(fetch_progression_status(conn, category, id).await?),
+    )
     .await
-    .map(|load| load.map(|(weight, reps)| ProgressionSuggestion { weight, reps }))
     .map_err(|e: DatabaseError| e.to_string())
 }
 
@@ -203,6 +199,7 @@ pub async fn apply_progression_suggestion(
                 id,
                 suggestion.weight,
                 suggestion.reps,
+                suggestion.stall,
             )
             .await?;
             // Committed with the change, so the upload is retried if the background one never runs

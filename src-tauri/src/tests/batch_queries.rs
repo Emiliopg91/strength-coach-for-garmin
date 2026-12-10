@@ -1,7 +1,12 @@
 use rusqlite_orm::{dao::Repository, database::DatabasePool, types::where_clause::Where};
 
+use std::collections::HashSet;
+
 use crate::{
-    dao::exercise::{self, Exercise, ExerciseRepository},
+    dao::{
+        activity_step::ActivityStep,
+        exercise::{self, Exercise, ExerciseRepository},
+    },
     dto::activities::ActivityDetails,
     logic::activities::helpers::queries::{fetch_activities_details, fetch_activity_details},
     tests::common,
@@ -125,4 +130,88 @@ async fn no_activities_give_no_details() {
         .unwrap();
 
     assert!(details.is_empty());
+}
+
+/// Inserts an activity on `date` with one set per `(exercise, reps)`, all at 50 kg with a target
+/// of 10 reps.
+async fn log_sets(db: &DatabasePool, date: u32, hide_stats: bool, sets: &[((u16, u16), u16)]) {
+    let sets = sets.to_vec();
+    db.run_in_transaction(async move |tx| {
+        let mut activity = common::activity(date);
+        activity.hide_stats = hide_stats;
+        activity.steps = sets
+            .iter()
+            .enumerate()
+            .map(|(idx, &(exercise, reps))| {
+                let mut set = common::set(date, idx as u8, exercise, reps, 50.0);
+                set.reps_ref = Some(10);
+                set
+            })
+            .collect();
+        common::insert_activity(tx, activity).await;
+        Ok(())
+    })
+    .await
+    .unwrap();
+}
+
+#[tokio::test]
+async fn latest_exercise_sets_take_the_last_n_activities_of_each_exercise() {
+    let db = common::test_db().await;
+    log_sets(&db, 1, false, &[(BENCH, 8), (CABLE_ROW, 8)]).await;
+    log_sets(&db, 2, false, &[(BENCH, 9), (BENCH, 7)]).await;
+    log_sets(&db, 3, false, &[(BENCH, 10)]).await;
+    // Hidden from the stats, so it isn't among the latest
+    log_sets(&db, 4, true, &[(BENCH, 12), (CABLE_ROW, 12)]).await;
+    log_sets(&db, 5, false, &[(PULL_UP, 6)]).await;
+
+    let keys: HashSet<(u16, u16)> = [BENCH, CABLE_ROW].into();
+    let sets = db
+        .run_in_connection(async move |conn| {
+            Ok(ActivityStep::get_latest_exercise_sets(conn, &keys, 2).await?)
+        })
+        .await
+        .unwrap();
+
+    let got: Vec<_> = sets
+        .iter()
+        .map(|s| {
+            (
+                s.activity,
+                s.idx,
+                (s.ex_cat.unwrap(), s.ex_id.unwrap()),
+                s.reps,
+            )
+        })
+        .collect();
+    assert_eq!(
+        got,
+        vec![
+            (3, 0, BENCH, Some(10)),
+            (2, 0, BENCH, Some(9)),
+            (2, 1, BENCH, Some(7)),
+            (1, 1, CABLE_ROW, Some(8)),
+        ]
+    );
+    // Every field comes populated, not only the ones the progression reads
+    assert!(
+        sets.iter()
+            .all(|s| s.reps_ref == Some(10) && s.weight.is_some())
+    );
+}
+
+#[tokio::test]
+async fn latest_exercise_sets_of_no_activities_are_empty() {
+    let db = common::test_db().await;
+    log_sets(&db, 1, false, &[(BENCH, 8)]).await;
+
+    let sets = db
+        .run_in_connection(async move |conn| {
+            let none = ActivityStep::get_latest_exercise_sets(conn, &[BENCH].into(), 0).await?;
+            let other = ActivityStep::get_latest_exercise_sets(conn, &[PULL_UP].into(), 3).await?;
+            Ok((none.len(), other.len()))
+        })
+        .await
+        .unwrap();
+    assert_eq!(sets, (0, 0));
 }

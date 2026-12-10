@@ -76,14 +76,19 @@ export function ExercisesList() {
         });
     };
 
+    // The row reflects the suggestion pending, if any, and whether it is a deload
     const setPendingProgression = (
         exercise: ExerciseDetails,
-        pending: boolean,
+        pending: ProgressionSuggestion | null,
     ) => {
         setExercises((prevs) => {
             const newItems = prevs.map((cur) =>
                 cur.category == exercise.category && cur.id == exercise.id
-                    ? { ...cur, progression: pending }
+                    ? {
+                          ...cur,
+                          progression: pending != null,
+                          stall: pending?.stall ?? false,
+                      }
                     : cur,
             );
 
@@ -149,10 +154,10 @@ export function ExercisesList() {
                         exercise={exerciseDetails}
                         suggestion={suggestion}
                         onProgressionApplied={() => {
-                            setPendingProgression(exerciseDetails, false);
+                            setPendingProgression(exerciseDetails, null);
                         }}
                         onSuggestionChange={(sug) =>
-                            setPendingProgression(exerciseDetails, sug != null)
+                            setPendingProgression(exerciseDetails, sug)
                         }
                         onClose={() => setExerciseDetails(undefined)}
                     />

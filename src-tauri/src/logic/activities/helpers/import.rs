@@ -368,7 +368,7 @@ pub(crate) async fn import_file_list(
         let suggested = progression_suggestions(tx).await?;
         (
             new_prs,
-            handled_exercises.iter().any(|e| suggested.contains(e)),
+            handled_exercises.iter().any(|e| suggested.contains_key(e)),
             Some(!suggested.is_empty()),
             refreshed,
         )

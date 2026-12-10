@@ -220,16 +220,15 @@ async fn percent_steps_stay_out_of_the_progression() {
         .unwrap()
         .expect("the fixed step progresses");
     db.run_in_transaction(async move |tx| {
-        Ok(
-            WorkoutStep::apply_progression(
-                tx,
-                BENCH.0,
-                BENCH.1,
-                suggestion.weight,
-                suggestion.reps,
-            )
-            .await?,
+        Ok(WorkoutStep::apply_progression(
+            tx,
+            BENCH.0,
+            BENCH.1,
+            suggestion.weight,
+            suggestion.reps,
+            false,
         )
+        .await?)
     })
     .await
     .unwrap();

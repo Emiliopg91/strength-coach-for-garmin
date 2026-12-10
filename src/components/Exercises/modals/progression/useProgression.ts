@@ -110,7 +110,8 @@ export function useProgression(
             .then(() => {
                 setSuggestion(null);
                 onProgressionApplied();
-                // Applying only raises lower steps, so the resulting status may differ from the suggestion
+                // Applying only raises lower steps, or lowers heavier ones on a deload, so the
+                // resulting status may differ from the suggestion
                 return loadingTask(
                     BackendClient.getProgressionStatus(
                         exercise.category,
