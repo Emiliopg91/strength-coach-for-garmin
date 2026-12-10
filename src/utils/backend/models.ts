@@ -263,7 +263,7 @@ export interface Settings {
   weight_unit: WeightUnit;
 }
 
-// From src-tauri/src/dao/workout_step.rs:475
+// From src-tauri/src/dao/workout_step.rs:480
 export enum StepType {
 	Exercise = "Exercise",
 	Warmup = "Warmup",
@@ -339,7 +339,7 @@ export interface WorkoutPlanListItem {
   workout: number;
 }
 
-// From src-tauri/src/dao/workout_step.rs:36
+// From src-tauri/src/dao/workout_step.rs:38
 export interface WorkoutStep {
   begin_idx: number | null;
   ex_cat: number | null;

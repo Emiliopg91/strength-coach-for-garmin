@@ -17,7 +17,9 @@ use crate::{
         activity_step::{ActivityStep, exercise_key_values},
         exercise::{self, Exercise},
         workout::{WorkoutRepository, entity::columns as workout_cols},
-        workout_device::{WorkoutDeviceRepository, entity::columns as workout_device_cols},
+        workout_device::{
+            WorkoutDevice, WorkoutDeviceRepository, entity::columns as workout_device_cols,
+        },
     },
     utils::{
         strength::{estimate_1rm, percent_load},
@@ -293,7 +295,7 @@ impl WorkoutStep {
     /// of every exercise with `None`, against the best estimated 1RM of the sets performed in the
     /// [`ONE_RM_WINDOW_WEEKS`] before `now`, rounded to the weight increment of the exercise. A
     /// step without sets to estimate from goes unloaded. Workouts with a changed load are queued
-    /// for the devices; returns their ids.
+    /// for the devices that have them and for Connect; returns their ids.
     pub async fn refresh_percent_loads(
         tx: &Transaction<'_>,
         exercises: Option<&HashSet<(u16, u16)>>,
@@ -387,6 +389,7 @@ impl WorkoutStep {
             changed.insert(workout);
         }
 
+        let changed: Vec<u16> = changed.into_iter().collect();
         if !changed.is_empty() {
             WorkoutDeviceRepository::update()
                 .set(workout_device_cols::PENDING, true.into())
@@ -396,9 +399,11 @@ impl WorkoutStep {
                 ))
                 .execute_in(tx)
                 .await?;
+            // Also those never uploaded to Connect, which have no entry for it yet
+            WorkoutDevice::set_connect_pending(tx, &changed, true).await?;
         }
 
-        Ok(changed.into_iter().collect())
+        Ok(changed)
     }
 }
 

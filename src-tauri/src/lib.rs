@@ -35,7 +35,6 @@ use tokio::signal::unix::{SignalKind, signal};
 use crate::{
     dao::{
         settings::{self, settings_keys},
-        workout_device::WorkoutDevice,
         workout_step::WorkoutStep,
     },
     dto::app::Settings,
@@ -142,12 +141,7 @@ fn initialize(events: &EventSink, prompts: &Prompts) -> (DatabasePool, Settings,
                 // on their next push and Connect with the pending uploads retried once logged in
                 if let Err(e) = database
                     .run_in_transaction(async |tx| {
-                        let changed =
-                            WorkoutStep::refresh_percent_loads(tx, None, utils::time::now())
-                                .await?;
-                        if !changed.is_empty() {
-                            WorkoutDevice::set_connect_pending(tx, &changed, true).await?;
-                        }
+                        WorkoutStep::refresh_percent_loads(tx, None, utils::time::now()).await?;
                         Ok(())
                     })
                     .await
