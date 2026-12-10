@@ -18,11 +18,6 @@ def llvm_profdata():
     return str(bundled) if bundled.exists() else "llvm-profdata"
 
 
-def has_cargo_pgo():
-    """Whether cargo-pgo is installed, so `just pgo` can gather PGO profiles."""
-    return subprocess.run(["cargo", "pgo", "--version"], capture_output=True).returncode == 0
-
-
 def merge_pgo_profile():
     """Merges the raw profiles of the `just pgo` run into `PGO_PROFILE_FILE`, if it left any."""
     raw_profiles = sorted(PGO_PROFILES_DIR.glob("*.profraw"))
@@ -80,14 +75,11 @@ if __name__ == "__main__":
         cwd=CARGO_TOML_FILE.parent,
     )
 
-    # Instrumented for PGO when cargo-pgo is available: its profiles go in the release commit.
-    # Checked before the run, so profiles left by an older one are never merged
-    pgo = has_cargo_pgo()
-    subprocess.check_call(["just", "pgo" if pgo else "test"])
-    if pgo:
-        pgo = merge_pgo_profile()
-    else:
-        print("cargo-pgo not installed, the PGO profile is left as it was")
+    subprocess.check_call(["just", "test"])
+    # The profile of an instrumented release run goes in the release commit. `just pgo` clears the
+    # profiles of older runs before
+    subprocess.check_call(["just", "pgo"])
+    pgo = merge_pgo_profile()
 
     # The AUR package is built from source: this binary only feeds `ldd` for the PKGBUILD
     # dependencies, so it skips LTO and bundling. It still builds the release code paths

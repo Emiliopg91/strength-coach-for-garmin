@@ -19,16 +19,20 @@ test:
     pnpm test
     cd src-tauri && RUSTC_WRAPPER=sccache mold --run cargo test --lib --bins --tests
 
-# The tests instrumented for PGO, Rust and the bundled C code when clang matches the LLVM of rustc:
-# `just publish` merges and commits the profiles they leave
+# Gathers the PGO profile `just publish` merges and commits: the release binary, built as the
+# release but instrumented (Rust, and the bundled C code when clang matches the LLVM of rustc), runs
+# the workload of src-tauri/src/pgo.rs. Built as the release because the profile names each Rust
+# function after its crate, which cargo hashes from the features and targets of the build
 pgo:
     #!/usr/bin/env bash
     set -euo pipefail
-    cargo pgo --version >/dev/null 2>&1 || { echo "cargo-pgo not installed: cargo install cargo-pgo"; exit 1; }
-    pnpm test
-    cd src-tauri
-    eval "$(../resources/packaging/xlto_env.sh --pgo-generate "$PWD/target/pgo-profiles")"
-    RUSTC_WRAPPER=sccache mold --run cargo pgo test -- --lib --bins --tests
+    PROFILES="$PWD/src-tauri/target/pgo-profiles"
+    export RUSTFLAGS="${RUSTFLAGS:-} -Cprofile-generate=$PROFILES"
+    eval "$(resources/packaging/xlto_env.sh --pgo-generate "$PROFILES")"
+    RUSTC_WRAPPER=sccache mold --run pnpm tauri build --no-bundle
+    # Left by the build scripts and proc macros, instrumented too as there is no --target
+    rm -rf -- "${PROFILES:?}"
+    src-tauri/target/release/strength-coach-for-garmin --pgo-workload src-tauri/src/tests/fixtures
 
 # eslint, tsc and clippy
 lint:

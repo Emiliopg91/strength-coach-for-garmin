@@ -13,6 +13,10 @@ fn main() {
     match args.get(1).map(String::as_str) {
         Some("--poll") => exit(i32::from(check_running())),
         Some("--on-connect") => {}
+        // Run by `just pgo` on an instrumented release build
+        Some("--pgo-workload") => exit(strength_coach_for_garmin_lib::pgo::run_from_cli(
+            args.get(2),
+        )),
         _ => {}
     }
 

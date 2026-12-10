@@ -5,12 +5,12 @@ use tauri_plugin_log::log::error;
 use crate::{
     constants::{APP_TITLE, ICON_PATH},
     dto::notifications::NotificationDefinition,
-    utils::appimage::system_command,
+    utils::{appimage::system_command, isolation::is_isolated},
 };
 
 /// Fires a native desktop notification via `notify-send`, on a background thread.
 pub fn show_notification(notification: NotificationDefinition) {
-    if cfg!(test) {
+    if is_isolated() {
         return;
     }
 

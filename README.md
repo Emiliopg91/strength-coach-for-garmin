@@ -110,7 +110,7 @@ Built with [Tauri](https://tauri.app/): a Rust backend with a React + TypeScript
 pnpm install
 just run          # runs the app in dev mode
 just test         # frontend and backend tests
-just pgo          # the tests instrumented for PGO, run by `just publish` for the release profile
+just pgo          # PGO profile of an instrumented release run, gathered by `just publish`
 just lint         # eslint, tsc and clippy
 ```
 

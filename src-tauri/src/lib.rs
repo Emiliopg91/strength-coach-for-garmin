@@ -5,6 +5,7 @@ mod dto;
 mod fit;
 mod garmin;
 mod logic;
+pub mod pgo;
 mod udev;
 mod utils;
 

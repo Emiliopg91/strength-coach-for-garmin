@@ -8,7 +8,7 @@ use crate::{
     dao::device::Device,
     fit::FitFile,
     garmin::mtp::errors::{MtpError, Result},
-    utils::constants,
+    utils::{constants, isolation::is_isolated},
 };
 
 #[cfg(debug_assertions)]
@@ -20,10 +20,10 @@ pub struct MtpClient {}
 /// Vendor id mtp-rs reports for its virtual devices (feature `virtual-device`).
 const VIRTUAL_VENDOR_ID: u16 = 0xFFFF;
 
-/// Whether the app may reach the listed device `info`. Tests only reach the virtual devices they
-/// register, never the watches plugged in the machine.
+/// Whether the app may reach the listed device `info`. Isolated runs, as tests, only reach the
+/// virtual devices tests register, never the watches plugged in the machine.
 fn is_reachable(info: &MtpDeviceInfo) -> bool {
-    !cfg!(test) || info.vendor_id == VIRTUAL_VENDOR_ID
+    !is_isolated() || info.vendor_id == VIRTUAL_VENDOR_ID
 }
 
 /// Whether the listed device `info` is a Garmin one, judged without opening (claiming) it. In tests,

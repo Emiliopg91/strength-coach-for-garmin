@@ -6,7 +6,7 @@
 # `eval "$(resources/packaging/xlto_env.sh)"` after setting RUSTFLAGS, CFLAGS and CXXFLAGS.
 #
 # With `--pgo-generate <dir>` it prints instead the exports to instrument the C code for PGO, so the
-# instrumented Rust build of `cargo pgo test` writes its counters to the profiles in <dir> too.
+# instrumented Rust build of `just pgo` writes its counters to the profiles in <dir> too.
 #
 # Prints nothing, and the build leaves the C code out, unless clang, llvm-ar and a linker able to do
 # LTO are installed and clang uses the same LLVM major version as rustc: the linker can't read

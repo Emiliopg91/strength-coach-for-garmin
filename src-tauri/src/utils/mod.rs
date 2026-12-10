@@ -1,6 +1,7 @@
 pub mod appimage;
 pub mod constants;
 pub mod http;
+pub mod isolation;
 pub mod single_instance;
 pub mod strength;
 pub mod time;

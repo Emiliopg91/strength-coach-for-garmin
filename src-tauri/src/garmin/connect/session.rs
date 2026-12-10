@@ -8,7 +8,7 @@ use crate::{
         client::{GarminError, SsoClient},
         errors::{ConnectError, Result},
     },
-    utils::constants,
+    utils::{constants, isolation::is_isolated},
 };
 
 pub(super) const KEYRING_EMAIL: &str = "garmin-email";
@@ -162,8 +162,7 @@ impl ConnectClient {
     }
 
     pub(super) fn read_keyring<T: DeserializeOwned>(key: &str) -> Result<Option<T>> {
-        // Tests must never see nor touch the credentials of the real user
-        if cfg!(test) {
+        if is_isolated() {
             return Ok(None);
         }
 
@@ -186,7 +185,7 @@ impl ConnectClient {
     /// Keyring calls go through D-Bus and can wait on the user unlocking it, so they run on the
     /// blocking thread pool.
     async fn write_keyring<T: Serialize>(key: &'static str, value: &T) -> Result<()> {
-        if cfg!(test) {
+        if is_isolated() {
             return Ok(());
         }
 
@@ -209,7 +208,7 @@ impl ConnectClient {
     }
 
     async fn delete_keyring(key: &'static str) -> Result<()> {
-        if cfg!(test) {
+        if is_isolated() {
             return Ok(());
         }
 
