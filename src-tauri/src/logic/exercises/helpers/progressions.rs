@@ -232,7 +232,7 @@ type DeloadSet = (u16, u16, u16);
 
 /// Pending deload suggestions for the already loaded `exercises`, by key: those whose latest
 /// `DELOAD_ACTIVITIES_COUNT` activities all missed the rep target in some set, at the highest
-/// weight programmed for them. Exercises with progression disabled, unloaded sets, those with no
+/// weight programmed for them, without the latest one doing more reps than the oldest. Exercises with progression disabled, unloaded sets, those with no
 /// target, and dismissed suggestions are left out. Takes two queries whatever the number of
 /// exercises.
 pub(super) async fn deload_suggestions_for<'a>(
@@ -273,14 +273,19 @@ pub(super) async fn deload_suggestions_for<'a>(
             .push((weight, step.reps.unwrap_or_default(), reps_ref));
     }
 
-    // Stalled when every activity missed the target in some set. A suggestion dismissed on the
-    // latest activity stays hidden until a newer one
+    // Stalled when every activity missed the target in some set and the reps didn't grow over
+    // them: missing it by less each time is progress. A suggestion dismissed on the latest
+    // activity stays hidden until a newer one
+    let total_reps =
+        |sets: &[DeloadSet]| -> u32 { sets.iter().map(|&(_, reps, _)| u32::from(reps)).sum() };
     let candidates: HashMap<_, _> = latest
         .iter()
         .filter(|(key, activities)| {
-            let (Some(exercise), Some(latest_activity)) =
-                (exercises.get(*key), activities.keys().max())
-            else {
+            let (Some(exercise), Some(latest_activity), Some(oldest_activity)) = (
+                exercises.get(*key),
+                activities.keys().max(),
+                activities.keys().min(),
+            ) else {
                 return false;
             };
             activities.len() as u8 >= DELOAD_ACTIVITIES_COUNT
@@ -288,6 +293,8 @@ pub(super) async fn deload_suggestions_for<'a>(
                 && !activities
                     .values()
                     .any(|sets| sets.iter().all(|&(_, reps, reps_ref)| reps >= reps_ref))
+                && total_reps(&activities[latest_activity])
+                    <= total_reps(&activities[oldest_activity])
         })
         .collect();
 

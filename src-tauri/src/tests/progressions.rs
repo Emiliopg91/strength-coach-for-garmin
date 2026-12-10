@@ -624,3 +624,96 @@ async fn raise_never_lowers_heavier_steps() {
 
     assert_eq!(programmed_loads(&db, BENCH).await, vec![(1000, 12); 3]);
 }
+
+// Deload after a stall
+
+/// Logs an activity on `date` with one set of `exercise` per `(reps, weight)` pair, all with a
+/// target of `reps_ref`.
+async fn log_targeted(
+    db: &DatabasePool,
+    date: u32,
+    exercise: (u16, u16),
+    sets: &[(u16, f32)],
+    reps_ref: u16,
+) {
+    let sets = sets.to_vec();
+    db.run_in_transaction(async move |tx| {
+        let mut activity = common::activity(date);
+        activity.steps = sets
+            .iter()
+            .enumerate()
+            .map(|(idx, &(reps, weight))| {
+                let mut set = common::set(date, idx as u8, exercise, reps, weight);
+                set.reps_ref = Some(reps_ref);
+                set
+            })
+            .collect();
+        common::insert_activity(tx, activity).await;
+        Ok(())
+    })
+    .await
+    .unwrap();
+}
+
+/// Logs one targeted activity per item of `last_set_reps`, on consecutive dates: two sets
+/// reaching the 12 reps target, then the last one with those reps, all at 100 kg.
+async fn log_sessions(db: &DatabasePool, last_set_reps: &[u16]) {
+    for (date, &last) in (1..).zip(last_set_reps) {
+        log_targeted(
+            db,
+            date,
+            BENCH,
+            &[(12, 100.0), (12, 100.0), (last, 100.0)],
+            12,
+        )
+        .await;
+    }
+}
+
+fn deload(weight: f32, reps: u16) -> Option<ProgressionSuggestion> {
+    Some(ProgressionSuggestion {
+        weight: from_kg(weight),
+        reps,
+        stall: true,
+    })
+}
+
+#[tokio::test]
+async fn missing_the_target_without_progress_suggests_a_deload() {
+    let db = common::test_db().await;
+    configure(&db, BENCH, false, "8-10-12").await;
+    program(&db, BENCH, 100.0, 12).await;
+    log_sessions(&db, &[10, 9, 10, 10, 10]).await;
+
+    assert_eq!(suggestion(&db, BENCH).await, deload(98.0, 8));
+}
+
+#[tokio::test]
+async fn missing_the_target_by_less_each_time_is_no_stall() {
+    let db = common::test_db().await;
+    configure(&db, BENCH, false, "8-10-12").await;
+    program(&db, BENCH, 100.0, 12).await;
+    log_sessions(&db, &[8, 9, 9, 10, 11]).await;
+
+    assert_eq!(suggestion(&db, BENCH).await, None);
+}
+
+#[tokio::test]
+async fn reaching_the_target_once_is_no_stall() {
+    let db = common::test_db().await;
+    configure(&db, BENCH, false, "8-10-12").await;
+    program(&db, BENCH, 100.0, 12).await;
+    log_sessions(&db, &[10, 12, 10, 10, 10]).await;
+
+    assert_eq!(suggestion(&db, BENCH).await, None);
+}
+
+#[tokio::test]
+async fn fewer_sessions_than_the_window_are_no_stall() {
+    let db = common::test_db().await;
+    configure(&db, BENCH, false, "8-10-12").await;
+    program(&db, BENCH, 100.0, 12).await;
+    log_sessions(&db, &[10, 10, 10, 10]).await;
+
+    assert_eq!(suggestion(&db, BENCH).await, None);
+}
