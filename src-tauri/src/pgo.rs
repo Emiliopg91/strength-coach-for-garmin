@@ -24,7 +24,13 @@ use serde_json::Value;
 use crate::{
     ConnectHandle, MtpLock, SettingsLock,
     dao::{workout::Workout, workout_planning::WorkoutPlanning},
-    dto::{activities::ActivityUpdate, app::Settings, body_metrics::BodyMetricListItem},
+    dto::{
+        activities::{ActivityListItem, ActivityUpdate},
+        app::Settings,
+        body_metrics::BodyMetricListItem,
+        exercises::ExerciseListItem,
+        workouts::WorkoutListItem,
+    },
     fit::FitFile,
     garmin::{connect::ConnectClient, mtp::MtpClient},
     logic::{
@@ -162,22 +168,48 @@ fn received_str(json: &Value) -> &str {
     <&str>::deserialize(json).unwrap()
 }
 
+/// The state the commands get, as the app holds it.
+struct App<'a> {
+    pool: &'a DatabasePool,
+    settings: SettingsLock,
+    events: EventSink,
+    connect: ConnectHandle,
+    mtp: MtpLock,
+}
+
 /// Imports months of training into `pool`, an empty database with the schema, then browses every
 /// tab and edits activities, workouts and exercises as the frontend does. Panics on any failure.
 pub(crate) async fn run(pool: &DatabasePool, fixtures: &Path) {
-    let settings = SettingsLock::new(RwLock::new(Settings::load(pool).await));
     let events = EventSink::new(|_| Ok(()));
     let prompter = AppPrompter::new(Prompts::default(), events.clone());
-    let connect = ConnectHandle::new(ConnectClient::new(|_| {}, prompter));
-    let mtp = MtpLock::new(tokio::sync::Mutex::new(MtpClient {}));
+    let app = App {
+        pool,
+        settings: SettingsLock::new(RwLock::new(Settings::load(pool).await)),
+        connect: ConnectHandle::new(ConnectClient::new(|_| {}, prompter)),
+        mtp: MtpLock::new(tokio::sync::Mutex::new(MtpClient {})),
+        events,
+    };
 
-    let files = fixture_files(fixtures);
-    import_weeks(pool, &files).await;
+    import_weeks(pool, &fixture_files(fixtures)).await;
+    add_body_measures(&app).await;
 
+    let listed = browse_activities(&app).await;
+    let latest = listed.iter().map(|a| a.timestamp).max().unwrap();
+    let exercises_list = browse_exercises(&app).await;
+    let workout_list = browse_workouts(&app, latest).await;
+    view_reports(&app, latest).await;
+
+    edit_activities(&app, &listed).await;
+    edit_workouts(&app, &workout_list, latest).await;
+    edit_exercises(&app, &exercises_list).await;
+}
+
+/// A weight measure per week, then the body metrics tab.
+async fn add_body_measures(app: &App<'_>) {
     for week in 0..WEEKS {
         body_metrics::add_body_measures(
-            pool,
-            &settings,
+            app.pool,
+            &app.settings,
             received(BodyMetricListItem {
                 date: 1_700_000_000 + week * WEEK,
                 weight: 80.0 - week as f32 / 10.0,
@@ -190,48 +222,62 @@ pub(crate) async fn run(pool: &DatabasePool, fixtures: &Path) {
         .unwrap();
     }
     sent(
-        body_metrics::get_body_measures(pool, &settings)
+        body_metrics::get_body_measures(app.pool, &app.settings)
             .await
             .unwrap(),
     );
+}
 
-    // Activities tab and home screen
+/// Activities tab and home screen. Returns every activity listed.
+async fn browse_activities(app: &App<'_>) -> Vec<ActivityListItem> {
     let listed = sent(
-        activities::get_activities(pool, &settings, received(None))
+        activities::get_activities(app.pool, &app.settings, received(None))
             .await
             .unwrap(),
     );
     assert_eq!(listed.len(), FIXTURES.len() * WEEKS as usize);
     for item in listed.iter().step_by(5) {
         sent(
-            activities::get_activity_details(pool, &settings, &connect, received(item.timestamp))
-                .await
-                .unwrap(),
+            activities::get_activity_details(
+                app.pool,
+                &app.settings,
+                &app.connect,
+                received(item.timestamp),
+            )
+            .await
+            .unwrap(),
         );
     }
     sent(
-        activities::get_activities(pool, &settings, received(Some(5)))
+        activities::get_activities(app.pool, &app.settings, received(Some(5)))
             .await
             .unwrap(),
     );
-    sent(activities::get_heatmap_data(pool).await.unwrap());
+    sent(activities::get_heatmap_data(app.pool).await.unwrap());
     let latest = listed.iter().map(|a| a.timestamp).max().unwrap();
     for days in [7, 30, 90] {
         sent(
-            activities::get_muscle_sets(pool, received(latest - days * DAY))
+            activities::get_muscle_sets(app.pool, received(latest - days * DAY))
                 .await
                 .unwrap(),
         );
     }
+    listed
+}
 
-    // Exercises tab, with the progressions of each exercise
-    let exercises_list = sent(exercises::get_exercises(pool, &settings).await.unwrap());
+/// Exercises tab, with the progressions of each exercise. Returns every exercise listed.
+async fn browse_exercises(app: &App<'_>) -> Vec<ExerciseListItem> {
+    let exercises_list = sent(
+        exercises::get_exercises(app.pool, &app.settings)
+            .await
+            .unwrap(),
+    );
     assert!(!exercises_list.is_empty());
     for ex in &exercises_list {
         sent(
             exercises::get_exercise_details(
-                pool,
-                &settings,
+                app.pool,
+                &app.settings,
                 received(ex.category),
                 received(ex.id),
             )
@@ -239,55 +285,71 @@ pub(crate) async fn run(pool: &DatabasePool, fixtures: &Path) {
             .unwrap(),
         );
         sent(
-            exercises::get_progression_status(pool, ex.category, ex.id)
+            exercises::get_progression_status(app.pool, ex.category, ex.id)
                 .await
                 .unwrap(),
         );
         sent(
-            exercises::get_progression_suggestion(pool, ex.category, ex.id)
+            exercises::get_progression_suggestion(app.pool, ex.category, ex.id)
                 .await
                 .unwrap(),
         );
     }
-    sent(exercises::get_exercises_catalog(pool).await.unwrap());
-    exercises::available_any_progression_suggestions(pool).await;
+    sent(exercises::get_exercises_catalog(app.pool).await.unwrap());
+    exercises::available_any_progression_suggestions(app.pool).await;
+    exercises_list
+}
 
-    // Workouts tab, with the workouts the activities followed planned for the coming weeks
-    let workout_list = sent(workouts::get_workout_list(pool, &settings).await.unwrap());
+/// Workouts tab, with the workouts the activities followed planned for the four weeks after
+/// `latest`. Returns every workout listed.
+async fn browse_workouts(app: &App<'_>, latest: u32) -> Vec<WorkoutListItem> {
+    let workout_list = sent(
+        workouts::get_workout_list(app.pool, &app.settings)
+            .await
+            .unwrap(),
+    );
     assert!(!workout_list.is_empty());
     let ids: Vec<u16> = workout_list.iter().map(|w| w.id).collect();
-    pool.run_in_transaction(async move |tx| {
-        for (i, id) in ids.iter().enumerate() {
-            for week in 0..4 {
-                WorkoutPlanning::insert_or_ignore(tx, latest + (week * 7 + i as u32) * DAY, *id)
+    app.pool
+        .run_in_transaction(async move |tx| {
+            for (i, id) in ids.iter().enumerate() {
+                for week in 0..4 {
+                    WorkoutPlanning::insert_or_ignore(
+                        tx,
+                        latest + (week * 7 + i as u32) * DAY,
+                        *id,
+                    )
                     .await?;
+                }
             }
-        }
-        Ok(())
-    })
-    .await
-    .unwrap();
+            Ok(())
+        })
+        .await
+        .unwrap();
     for workout in &workout_list {
         sent(
-            workouts::get_workout_details(pool, &settings, received(workout.id))
+            workouts::get_workout_details(app.pool, &app.settings, received(workout.id))
                 .await
                 .unwrap(),
         );
     }
     sent(
-        workouts::get_percent_load_bases(pool, &settings)
+        workouts::get_percent_load_bases(app.pool, &app.settings)
             .await
             .unwrap(),
     );
-    sent(workouts::get_planned_workouts(pool).await.unwrap());
-    sent(workouts::get_next_planned_workout(pool).await.unwrap());
+    sent(workouts::get_planned_workouts(app.pool).await.unwrap());
+    sent(workouts::get_next_planned_workout(app.pool).await.unwrap());
+    workout_list
+}
 
-    // Report of the last month, the last quarter and the whole period
+/// Report of the last month, the last quarter and the whole period up to `latest`.
+async fn view_reports(app: &App<'_>, latest: u32) {
     for days in [30, 90, WEEKS * 7] {
         sent(
             report::get_report_data(
-                pool,
-                &settings,
+                app.pool,
+                &app.settings,
                 received(latest - days * DAY),
                 received(latest + DAY),
             )
@@ -295,18 +357,21 @@ pub(crate) async fn run(pool: &DatabasePool, fixtures: &Path) {
             .unwrap(),
         );
     }
+}
 
-    // Edits, with the payloads the frontend sends back: whole activities and workouts
+/// Saves one in ten activities as the frontend sends them back, whole, and rates its effort.
+async fn edit_activities(app: &App<'_>, listed: &[ActivityListItem]) {
     for item in listed.iter().step_by(10) {
-        let details = activities::get_activity_details(pool, &settings, &connect, item.timestamp)
-            .await
-            .unwrap();
+        let details =
+            activities::get_activity_details(app.pool, &app.settings, &app.connect, item.timestamp)
+                .await
+                .unwrap();
         activities::save_activity_changes(
-            pool,
-            &settings,
-            &connect,
-            &mtp,
-            &events,
+            app.pool,
+            &app.settings,
+            &app.connect,
+            &app.mtp,
+            &app.events,
             received(ActivityUpdate {
                 timestamp: item.timestamp,
                 sets: details.steps,
@@ -316,17 +381,22 @@ pub(crate) async fn run(pool: &DatabasePool, fixtures: &Path) {
         .await
         .unwrap();
         activities::set_activity_rpe(
-            pool,
-            &connect,
-            &settings,
+            app.pool,
+            &app.connect,
+            &app.settings,
             received(item.timestamp),
             received(Some(7)),
         )
         .await
         .unwrap();
     }
-    for workout in &workout_list {
-        let details = workouts::get_workout_details(pool, &settings, workout.id)
+}
+
+/// Saves every workout as the frontend sends it back, whole, and plans the first one for four more
+/// weeks after `latest`.
+async fn edit_workouts(app: &App<'_>, workout_list: &[WorkoutListItem], latest: u32) {
+    for workout in workout_list {
+        let details = workouts::get_workout_details(app.pool, &app.settings, workout.id)
             .await
             .unwrap();
         let edited = Workout {
@@ -340,10 +410,10 @@ pub(crate) async fn run(pool: &DatabasePool, fixtures: &Path) {
             progression: details.progression,
         };
         workouts::save_workout(
-            pool,
-            &settings,
-            &connect,
-            &mtp,
+            app.pool,
+            &app.settings,
+            &app.connect,
+            &app.mtp,
             received(true),
             received(edited),
         )
@@ -351,25 +421,30 @@ pub(crate) async fn run(pool: &DatabasePool, fixtures: &Path) {
         .unwrap();
     }
     workouts::add_planned_workout(
-        pool,
-        &settings,
-        &connect,
-        &mtp,
+        app.pool,
+        &app.settings,
+        &app.connect,
+        &app.mtp,
         received((5..9).map(|week| latest + week * WEEK).collect()),
         received(workout_list[0].id),
     )
     .await
     .unwrap();
+}
+
+/// Sets the progression parameters and notes of the first five exercises, and applies their
+/// progression suggestion when there is one.
+async fn edit_exercises(app: &App<'_>, exercises_list: &[ExerciseListItem]) {
     for ex in exercises_list.iter().take(5) {
-        let details = exercises::get_exercise_details(pool, &settings, ex.category, ex.id)
+        let details = exercises::get_exercise_details(app.pool, &app.settings, ex.category, ex.id)
             .await
             .unwrap();
         let reps = Value::from(details.reps_range);
         exercises::set_exercise_progression_parameters(
-            pool,
-            &settings,
-            &connect,
-            &mtp,
+            app.pool,
+            &app.settings,
+            &app.connect,
+            &app.mtp,
             (received(ex.category), received(ex.id)),
             received_str(&reps),
             received(details.prog_weight),
@@ -378,25 +453,26 @@ pub(crate) async fn run(pool: &DatabasePool, fixtures: &Path) {
         .unwrap();
         let notes = Value::from("Keep the elbows tucked");
         exercises::save_exercise_notes(
-            pool,
-            &settings,
-            &connect,
-            &mtp,
+            app.pool,
+            &app.settings,
+            &app.connect,
+            &app.mtp,
             ex.category,
             ex.id,
             received_str(&notes),
         )
         .await
         .unwrap();
-        if let Some(suggestion) = exercises::get_progression_suggestion(pool, ex.category, ex.id)
-            .await
-            .unwrap()
+        if let Some(suggestion) =
+            exercises::get_progression_suggestion(app.pool, ex.category, ex.id)
+                .await
+                .unwrap()
         {
             exercises::apply_progression_suggestion(
-                pool,
-                &settings,
-                &connect,
-                &mtp,
+                app.pool,
+                &app.settings,
+                &app.connect,
+                &app.mtp,
                 ex.category,
                 ex.id,
                 received(suggestion),
