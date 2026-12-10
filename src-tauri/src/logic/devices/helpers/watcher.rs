@@ -25,7 +25,10 @@ use crate::{
 };
 
 use crate::logic::devices::helpers::{
-    queue::{delete_pending_workouts, download_pending_workouts, push_pending_workouts},
+    queue::{
+        delete_pending_workouts, download_pending_workouts, push_pending_activities,
+        push_pending_workouts,
+    },
     schedule::send_schedule_to_device,
 };
 
@@ -189,6 +192,7 @@ pub(super) async fn on_device_connected(
         download_pending_workouts(pool, mtp, events, serial).await;
         delete_pending_workouts(pool, settings, mtp, serial).await;
         push_pending_workouts(pool, settings, mtp, serial).await;
+        push_pending_activities(pool, settings, mtp, serial).await;
         // After the workouts, so the device already has the ones the schedule points to
         send_schedule_to_device(pool, settings, mtp, serial, false).await;
 

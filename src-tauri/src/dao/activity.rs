@@ -398,15 +398,16 @@ impl Activity {
     }
 
     /// Stores the workout recorded with an activity: updates the notes of the stored one with its
-    /// name, or creates it, and stores its steps if it has none yet. Only workouts read with their
-    /// steps carry notes. Returns its id.
+    /// name, if it has any, or creates it, and stores its steps if it has none yet. Only workouts read
+    /// with their steps carry notes. Returns its id.
     async fn store_workout(
         tx: &Transaction<'_>,
         workout: &Workout,
     ) -> rusqlite_orm::errors::Result<u16> {
         let id = match Workout::get_id(tx, &workout.name).await? {
             Some(id) => {
-                if !workout.steps.is_empty() {
+                // Files written by the app carry no notes, which must not clear the stored ones
+                if !workout.steps.is_empty() && workout.notes.is_some() {
                     WorkoutRepository::update()
                         .set(workout_cols::NOTES, workout.notes.clone().into())
                         .where_(Where::Eq(workout_cols::ID, id.into()))

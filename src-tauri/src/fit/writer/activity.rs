@@ -191,7 +191,8 @@ fn workout_messages(
         id: workout_id,
         name: activity.name.clone(),
         enabled: true,
-        notes: activity.workout_obj.as_ref().and_then(|w| w.notes.clone()),
+        // Those of the workout now, which may have changed since the activity
+        notes: None,
         connect_id: activity
             .workout_obj
             .as_ref()

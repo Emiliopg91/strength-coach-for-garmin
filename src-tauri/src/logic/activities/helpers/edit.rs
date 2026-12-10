@@ -10,7 +10,11 @@ use crate::utils::weight::from_kg;
 use crate::{
     ConnectHandle,
     dao::{
-        activity::Activity, activity_step::ActivityStep, settings::WeightUnit,
+        activity::{Activity, ActivityRepository},
+        activity_device::ActivityDevice,
+        activity_step::ActivityStep,
+        device::Device,
+        settings::WeightUnit,
         workout_step::WorkoutStep,
     },
     dto::activities::ActivityUpdate,
@@ -18,7 +22,7 @@ use crate::{
     logic::exercises::helpers::progressions::{
         progression_suggestions, progression_suggestions_among,
     },
-    utils::{time::now, translations::Languages},
+    utils::{constants, time::now, translations::Languages},
 };
 
 /// Looks up in Connect the activity at `timestamp` and stores its id, if a user is logged in.
@@ -77,6 +81,30 @@ pub(crate) async fn write_activity_fit(
     .expect("FIT writing task panicked")
 }
 
+/// Queues the edited activity at `timestamp` for the only places its edits go: Connect, when it is
+/// linked to a Connect activity, and the device that recorded it.
+pub(crate) async fn queue_activity_edit(
+    conn: &Connection,
+    timestamp: u32,
+) -> rusqlite_orm::errors::Result<()> {
+    let Some(activity) = ActivityRepository::select_by_id_in(conn, timestamp).await? else {
+        return Ok(());
+    };
+    let mut devices = Vec::new();
+    if activity.connect_id.is_some() {
+        devices.push(constants::CONNECT_DEVICE_SERIAL.to_string());
+    }
+    // Even one not used over USB yet, so a later plug gets the file. Only a registered device, as
+    // the entry references it
+    if let Some(serial) = activity.device
+        && serial != constants::CONNECT_DEVICE_SERIAL
+        && Device::get(conn, &serial).await?.is_some()
+    {
+        devices.push(serial);
+    }
+    ActivityDevice::set_pending(conn, timestamp, &devices).await
+}
+
 /// Outcome of `apply_activity_changes`.
 pub(crate) struct AppliedActivityChanges {
     /// Whether the edited activity now holds a new personal record.
@@ -87,8 +115,8 @@ pub(crate) struct AppliedActivityChanges {
     pub any_progression: bool,
     /// Workouts whose percentage loads changed with the edited sets.
     pub refreshed_workouts: Vec<u16>,
-    /// The notes stored, when they changed; `Some(None)` when they were cleared.
-    pub changed_notes: Option<Option<String>>,
+    /// Whether the activity was queued for Connect and its device, as its sets or notes changed.
+    pub queued: bool,
 }
 
 /// Outcome of `apply_hide_stats` and `apply_delete_activity`.
@@ -203,6 +231,11 @@ pub(in crate::logic::activities) async fn apply_activity_changes(
         .await?;
     }
 
+    let queued = !details.sets.is_empty() || changed_notes.is_some();
+    if queued {
+        queue_activity_edit(tx, details.timestamp).await?;
+    }
+
     let new_prs = ActivityStep::update_prs(tx, &exercises, &[details.timestamp]).await?;
     let refreshed_workouts =
         WorkoutStep::refresh_percent_loads(tx, Some(&exercises), now()).await?;
@@ -217,6 +250,6 @@ pub(in crate::logic::activities) async fn apply_activity_changes(
         newly_suggested,
         any_progression: !suggested_after.is_empty(),
         refreshed_workouts,
-        changed_notes,
+        queued,
     })
 }

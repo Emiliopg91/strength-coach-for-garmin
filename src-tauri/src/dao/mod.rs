@@ -1,5 +1,6 @@
 pub mod activity;
 pub mod activity_data;
+pub mod activity_device;
 pub mod activity_lap;
 pub mod activity_step;
 pub mod body_metric;

@@ -12,7 +12,9 @@ use crate::{
     utils::constants,
 };
 
-use crate::logic::connect::helpers::plans::push_plan_to_connect;
+use crate::logic::connect::helpers::{
+    activity_sync::push_pending_activities_connect, plans::push_plan_to_connect,
+};
 
 /// Uploads the workout `id` to Connect, notifying the user if it fails.
 /// The workout is left pending of upload on failure and cleared on success.
@@ -55,7 +57,8 @@ pub(crate) async fn sync_workouts_connect(
     }
 }
 
-/// Retries the upload of the workouts left pending for Connect, if a user is logged in.
+/// Retries the upload of the workouts, plans and activity edits left pending for Connect, if a user
+/// is logged in.
 /// Failures are only logged, as they stay pending for the next attempt.
 pub(crate) async fn up_to_date_connect(
     pool: &DatabasePool,
@@ -104,6 +107,8 @@ pub(crate) async fn up_to_date_connect(
             push_plan_to_connect(pool, settings, connect, date, workout).await;
         }
     }
+
+    push_pending_activities_connect(pool, connect).await;
 }
 
 /// Copies into the database the Connect creation time of the workouts already uploaded.

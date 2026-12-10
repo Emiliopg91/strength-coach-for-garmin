@@ -32,11 +32,11 @@ async fn schema_version_matches_last_ddl() {
 }
 
 #[test]
-fn schema_ddls_start_from_a_single_migration_without_hooks() {
+fn schema_ddls_are_consecutive_from_the_initial_one_without_hooks() {
     let ddls = schema_ddls();
 
     let versions: Vec<_> = ddls.iter().map(|d| d.version).collect();
-    assert_eq!(versions, [1]);
+    assert_eq!(versions, (1..=versions.len() as u16).collect::<Vec<_>>());
     assert!(ddls.iter().all(|d| d.update_fn.is_none()));
 }
 

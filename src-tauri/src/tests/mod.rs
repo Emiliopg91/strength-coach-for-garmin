@@ -1,4 +1,5 @@
 mod activity_names;
+mod activity_queue;
 mod additional_data;
 mod appimage;
 mod batch_queries;

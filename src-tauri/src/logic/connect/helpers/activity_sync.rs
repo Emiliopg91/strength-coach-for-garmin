@@ -1,32 +1,83 @@
 use std::collections::{BTreeSet, HashMap};
 
 use rusqlite_orm::database::DatabasePool;
-use tauri_plugin_log::log::error;
+use tauri_plugin_log::log::{error, info};
 
 use crate::{
     ConnectHandle,
     dao::{
-        activity::Activity, activity_step::ActivityStep, exercise::Exercise, workout_step::StepType,
+        activity::Activity, activity_device::ActivityDevice, activity_step::ActivityStep,
+        exercise::Exercise, workout_step::StepType,
     },
     dto::activities::ActivityStepDto,
     garmin::connect::{
         ActivityEffort,
         client::{ExerciseCandidate, ExerciseSet, ExerciseSetType, ExerciseSets},
     },
+    utils::constants,
 };
 
 /// Serializes the edits sent to Connect, so they land in order and none of them is lost.
 static ACTIVITY_EDIT_LOCK: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
 
-/// Replaces the sets of an activity's Connect activity with every local one, read after the edit was
-/// saved, if the activity is linked to one and a user is logged in. Connect-only data (start times,
-/// velocity metrics) is lost. Runs after the local save, so failures are only logged.
-pub(crate) async fn sync_activity_sets_connect(
+/// Sends the queued edits of the activity at `timestamp` to Connect, if a user is logged in;
+/// otherwise they stay queued for the next login. Runs after the local save, so failures are only
+/// logged, leaving the edits queued.
+pub(crate) async fn sync_activity_edits_connect(
     pool: &DatabasePool,
     connect: &ConnectHandle,
     timestamp: u32,
 ) {
-    let res = pool
+    if connect.logged_user().is_none() {
+        return;
+    }
+    if let Err(e) = push_activity_connect(pool, connect, timestamp).await {
+        error!("Error sending the edits of activity {timestamp} to Connect: {e}");
+    }
+}
+
+/// Sends the activities queued for Connect, if a user is logged in. Failures are only logged, as
+/// they stay queued for the next attempt.
+pub(crate) async fn push_pending_activities_connect(pool: &DatabasePool, connect: &ConnectHandle) {
+    if connect.logged_user().is_none() {
+        return;
+    }
+    let pending = match pool
+        .run_in_connection(async move |conn| {
+            Ok(ActivityDevice::get_pending(conn, constants::CONNECT_DEVICE_SERIAL).await?)
+        })
+        .await
+    {
+        Ok(pending) => pending,
+        Err(e) => {
+            error!("Error fetching activities pending of upload to Connect: {e}");
+            return;
+        }
+    };
+    if pending.is_empty() {
+        return;
+    }
+
+    info!(
+        "Sending the edits of {} activities to Connect",
+        pending.len()
+    );
+    for timestamp in pending {
+        if let Err(e) = push_activity_connect(pool, connect, timestamp).await {
+            error!("Error sending the edits of activity {timestamp} to Connect: {e}");
+        }
+    }
+}
+
+/// Replaces the sets and notes of the Connect activity linked to the activity at `timestamp` with
+/// the local ones, then takes it off the Connect queue. Connect-only data of the sets (start times,
+/// velocity metrics) is lost.
+async fn push_activity_connect(
+    pool: &DatabasePool,
+    connect: &ConnectHandle,
+    timestamp: u32,
+) -> Result<(), String> {
+    let loaded = pool
         .run_in_connection(async move |conn| {
             let Some(connect_id) = Activity::get_connect_id(conn, timestamp).await? else {
                 return Ok(None);
@@ -37,10 +88,6 @@ pub(crate) async fn sync_activity_sets_connect(
                     .iter()
                     .map(ActivityStepDto::from)
                     .collect();
-            // Never wipe the sets on Connect
-            if sets.is_empty() {
-                return Ok(None);
-            }
 
             let keys: BTreeSet<(u16, u16)> =
                 sets.iter().filter_map(|s| s.ex_cat.zip(s.ex_id)).collect();
@@ -53,27 +100,42 @@ pub(crate) async fn sync_activity_sets_connect(
                     })
                     .collect();
 
-            Ok(Some(build_exercise_sets(connect_id, &sets, &names)))
+            // Never wipe the sets on Connect
+            let sets = (!sets.is_empty()).then(|| build_exercise_sets(connect_id, &sets, &names));
+            let notes = Activity::get_notes(conn, timestamp).await?;
+            Ok(Some((connect_id, sets, notes)))
         })
-        .await;
+        .await
+        .map_err(|e| e.to_string())?;
 
-    let sets = match res {
-        Ok(Some(sets)) => sets,
-        Ok(None) => return,
-        Err(e) => {
-            error!(
-                "Error loading sets of activity {} for Connect: {}",
-                timestamp, e
-            );
-            return;
-        }
+    // Not on Connect yet: kept queued until it is linked
+    let Some((id, sets, notes)) = loaded else {
+        return Ok(());
     };
-    let _guard = ACTIVITY_EDIT_LOCK.lock().await;
-    if connect.logged_user().is_none() {
-        return;
+
+    {
+        let _guard = ACTIVITY_EDIT_LOCK.lock().await;
+        if let Some(sets) = &sets {
+            connect
+                .update_activity_sets(sets)
+                .await
+                .map_err(|e| e.to_string())?;
+        }
+        connect
+            .update_activity_notes(id, notes.as_deref().unwrap_or_default())
+            .await
+            .map_err(|e| e.to_string())?;
     }
-    // Already logged by the client
-    let _ = connect.update_activity_sets(&sets).await;
+
+    pool.run_in_connection(async move |conn| {
+        Ok(
+            ActivityDevice::clear_pending(conn, timestamp, constants::CONNECT_DEVICE_SERIAL)
+                .await?,
+        )
+    })
+    .await
+    .map_err(|e| e.to_string())?;
+    Ok(())
 }
 
 /// Builds the whole set list of the Connect activity `id` from the local `steps`, as a replacement
@@ -136,40 +198,6 @@ pub(crate) fn build_exercise_sets(
         exercise_sets,
         extra: Default::default(),
     }
-}
-
-/// Mirrors the edited `notes` of an activity on its Connect activity (`None` clears them there), if
-/// the activity is linked to one and a user is logged in. Runs after the local save, so failures are
-/// only logged.
-pub(crate) async fn sync_activity_notes_connect(
-    pool: &DatabasePool,
-    connect: &ConnectHandle,
-    timestamp: u32,
-    notes: Option<String>,
-) {
-    let id = match pool
-        .run_in_connection(async move |conn| Ok(Activity::get_connect_id(conn, timestamp).await?))
-        .await
-    {
-        Ok(Some(id)) => id,
-        Ok(None) => return,
-        Err(e) => {
-            error!(
-                "Error loading the Connect id of activity {}: {}",
-                timestamp, e
-            );
-            return;
-        }
-    };
-
-    let _guard = ACTIVITY_EDIT_LOCK.lock().await;
-    if connect.logged_user().is_none() {
-        return;
-    }
-    // Already logged by the client
-    let _ = connect
-        .update_activity_notes(id, notes.as_deref().unwrap_or_default())
-        .await;
 }
 
 pub(crate) async fn sync_activity_rpe(

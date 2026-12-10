@@ -27,9 +27,9 @@ use crate::{
             queries::{fetch_activities, fetch_activity_details, heatmap_data, muscle_sets},
         },
         connect::helpers::activity_sync::{
-            sync_activity_feeling, sync_activity_notes_connect, sync_activity_rpe,
-            sync_activity_sets_connect,
+            sync_activity_edits_connect, sync_activity_feeling, sync_activity_rpe,
         },
+        devices::helpers::queue::push_pending_to_usb,
         events::{BackendEvent, EventSink},
         fit_settings,
         notifications::show_notification,
@@ -152,8 +152,9 @@ pub async fn download_activity(
 }
 
 /// Applies user edits (activity notes and reps/weight/exercise of its series) and recomputes personal
-/// records. The edits are then mirrored on the Connect activity, if linked: the sets, and the notes
-/// when they changed.
+/// records. The edited activity is queued for Connect (its sets and notes, if linked) and for the USB
+/// device that recorded it (a regenerated `.fit` file), and sent right away to those reachable; the
+/// rest get it on the next login or plug.
 pub async fn save_activity_changes(
     pool: &DatabasePool,
     settings: &SettingsLock,
@@ -170,7 +171,7 @@ pub async fn save_activity_changes(
             .to_rfc3339()
     );
     let lang = settings_language(settings);
-    let (timestamp, edited_sets) = (details.timestamp, !details.sets.is_empty());
+    let timestamp = details.timestamp;
 
     let res = pool
         .run_in_transaction(async move |tx| Ok(apply_activity_changes(tx, &details).await?))
@@ -179,7 +180,7 @@ pub async fn save_activity_changes(
     match res {
         Ok(changes) => {
             info!("Activity updated succesfully");
-            let changed_notes = changes.changed_notes.clone();
+            let queued = changes.queued;
             show_notification(NotificationDefinition {
                 title: translate("ok_update_activity", lang),
                 body: String::new(),
@@ -203,16 +204,14 @@ pub async fn save_activity_changes(
                 true,
             );
 
-            let (pool, connect) = (pool.clone(), connect.clone());
-            tauri::async_runtime::spawn(async move {
-                if edited_sets {
-                    sync_activity_sets_connect(&pool, &connect, timestamp).await;
-                }
-                // Only sent when edited, as it replaces the notes on Connect
-                if let Some(notes) = changed_notes {
-                    sync_activity_notes_connect(&pool, &connect, timestamp, notes).await;
-                }
-            });
+            if queued {
+                let (pool, settings, connect, mtp) =
+                    (pool.clone(), settings.clone(), connect.clone(), mtp.clone());
+                tauri::async_runtime::spawn(async move {
+                    sync_activity_edits_connect(&pool, &connect, timestamp).await;
+                    push_pending_to_usb(&pool, &settings, &mtp).await;
+                });
+            }
 
             Ok(())
         }
