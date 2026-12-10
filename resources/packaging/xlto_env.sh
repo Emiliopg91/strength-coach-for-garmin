@@ -24,7 +24,11 @@ command -v clang >/dev/null || skip "clang not installed"
 RUST_LLVM=$(rustc -vV | sed -n 's/^LLVM version: \([0-9]*\).*/\1/p')
 CLANG_LLVM=$(clang -dumpversion | cut -d. -f1)
 [ "$RUST_LLVM" = "$CLANG_LLVM" ] || skip "rustc uses LLVM $RUST_LLVM and clang LLVM $CLANG_LLVM"
-TARGET=$(rustc -vV | sed -n 's/^host: //p')
+# The LLVM triple of rustc, not its host name: distributions patch it (Arch uses x86_64-pc-linux-gnu)
+# and the linker warns when the modules it merges have different triples
+TARGET=$(echo '' | rustc --crate-type=lib --crate-name=triple --emit=llvm-ir -o - - |
+    sed -n 's/^target triple = "\(.*\)"/\1/p')
+[ -n "$TARGET" ] || skip "can't read the LLVM target triple of rustc"
 
 if [ "${1:-}" = "--pgo-generate" ]; then
     [ -n "${2:-}" ] || { echo "Usage: $0 --pgo-generate <profiles dir>" >&2; exit 1; }

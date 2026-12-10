@@ -154,6 +154,9 @@ jobs:
           ref: ${{ needs.release.outputs.version }}
 
       - name: Setup toolchain
+        env:
+          # For the GitHub API, if it has to find the LLVM release matching rustc
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           resources/packaging/setup_toolchain.sh
           echo "$HOME/.cargo/bin" >> "$GITHUB_PATH"
