@@ -655,19 +655,20 @@ async fn log_targeted(
     .unwrap();
 }
 
-/// Logs one targeted activity per item of `last_set_reps`, on consecutive dates: two sets
+const DAY: u32 = 24 * 60 * 60;
+
+/// Logs one targeted activity per item of `last_set_reps`, `every` seconds apart: two sets
 /// reaching the 12 reps target, then the last one with those reps, all at 100 kg.
-async fn log_sessions(db: &DatabasePool, last_set_reps: &[u16]) {
-    for (date, &last) in (1..).zip(last_set_reps) {
-        log_targeted(
-            db,
-            date,
-            BENCH,
-            &[(12, 100.0), (12, 100.0), (last, 100.0)],
-            12,
-        )
-        .await;
+async fn log_sessions_every(db: &DatabasePool, every: u32, last_set_reps: &[u16]) {
+    for (n, &last) in (1..).zip(last_set_reps) {
+        let sets = [(12, 100.0), (12, 100.0), (last, 100.0)];
+        log_targeted(db, n * every, BENCH, &sets, 12).await;
     }
+}
+
+/// Logs the sessions of `log_sessions_every` a week apart.
+async fn log_sessions(db: &DatabasePool, last_set_reps: &[u16]) {
+    log_sessions_every(db, 7 * DAY, last_set_reps).await;
 }
 
 fn deload(weight: f32, reps: u16) -> Option<ProgressionSuggestion> {
@@ -683,7 +684,7 @@ async fn missing_the_target_without_progress_suggests_a_deload() {
     let db = common::test_db().await;
     configure(&db, BENCH, false, "8-10-12").await;
     program(&db, BENCH, 100.0, 12).await;
-    log_sessions(&db, &[10, 9, 10, 10, 10]).await;
+    log_sessions(&db, &[11, 10, 9, 10]).await;
 
     assert_eq!(suggestion(&db, BENCH).await, deload(98.0, 8));
 }
@@ -693,7 +694,7 @@ async fn missing_the_target_by_less_each_time_is_no_stall() {
     let db = common::test_db().await;
     configure(&db, BENCH, false, "8-10-12").await;
     program(&db, BENCH, 100.0, 12).await;
-    log_sessions(&db, &[8, 9, 9, 10, 11]).await;
+    log_sessions(&db, &[8, 9, 10]).await;
 
     assert_eq!(suggestion(&db, BENCH).await, None);
 }
@@ -703,7 +704,7 @@ async fn reaching_the_target_once_is_no_stall() {
     let db = common::test_db().await;
     configure(&db, BENCH, false, "8-10-12").await;
     program(&db, BENCH, 100.0, 12).await;
-    log_sessions(&db, &[10, 12, 10, 10, 10]).await;
+    log_sessions(&db, &[10, 12, 10, 10]).await;
 
     assert_eq!(suggestion(&db, BENCH).await, None);
 }
@@ -713,7 +714,40 @@ async fn fewer_sessions_than_the_window_are_no_stall() {
     let db = common::test_db().await;
     configure(&db, BENCH, false, "8-10-12").await;
     program(&db, BENCH, 100.0, 12).await;
-    log_sessions(&db, &[10, 10, 10, 10]).await;
+    log_sessions(&db, &[10, 10]).await;
 
     assert_eq!(suggestion(&db, BENCH).await, None);
+}
+
+#[tokio::test]
+async fn misses_closer_than_the_minimum_span_are_no_stall() {
+    let db = common::test_db().await;
+    configure(&db, BENCH, false, "8-10-12").await;
+    program(&db, BENCH, 100.0, 12).await;
+    // Three sessions within a week
+    log_sessions_every(&db, 2 * DAY, &[10, 10, 10]).await;
+
+    assert_eq!(suggestion(&db, BENCH).await, None);
+}
+
+#[tokio::test]
+async fn frequent_misses_spanning_the_minimum_suggest_a_deload() {
+    let db = common::test_db().await;
+    configure(&db, BENCH, false, "8-10-12").await;
+    program(&db, BENCH, 100.0, 12).await;
+    // Every other day for two weeks
+    log_sessions_every(&db, 2 * DAY, &[10, 10, 10, 10, 10, 10, 10, 10]).await;
+
+    assert_eq!(suggestion(&db, BENCH).await, deload(98.0, 8));
+}
+
+#[tokio::test]
+async fn sessions_before_the_window_do_not_count() {
+    let db = common::test_db().await;
+    configure(&db, BENCH, false, "8-10-12").await;
+    program(&db, BENCH, 100.0, 12).await;
+    // The target was reached before the last three weekly sessions
+    log_sessions(&db, &[12, 10, 10, 10]).await;
+
+    assert_eq!(suggestion(&db, BENCH).await, deload(98.0, 8));
 }

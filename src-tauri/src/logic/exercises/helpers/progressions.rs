@@ -224,17 +224,25 @@ fn rep_range(exercise: &Exercise) -> Vec<u16> {
         .collect()
 }
 
-/// Latest activities of an exercise looked at to tell whether it stalled.
-const DELOAD_ACTIVITIES_COUNT: u8 = 5;
+/// Fewest latest activities an exercise must miss its rep targets in to count as stalled.
+const STALL_ACTIVITIES: usize = 3;
+
+/// Fewest days those activities must span, so a few bad sessions close together, as at a high
+/// training frequency, don't count as a stall.
+const STALL_DAYS: u32 = 14;
+
+/// Latest activities fetched per exercise, enough to span `STALL_DAYS` training it daily.
+const STALL_LOOKBACK: u8 = 15;
 
 /// A loaded set with a rep target, as `(weight in tenths of a kg, reps, target reps)`.
 type DeloadSet = (u16, u16, u16);
 
-/// Pending deload suggestions for the already loaded `exercises`, by key: those whose latest
-/// `DELOAD_ACTIVITIES_COUNT` activities all missed the rep target in some set, at the highest
-/// weight programmed for them, without the latest one doing more reps than the oldest. Exercises with progression disabled, unloaded sets, those with no
-/// target, and dismissed suggestions are left out. Takes two queries whatever the number of
-/// exercises.
+/// Pending deload suggestions for the already loaded `exercises`, by key: those that missed the
+/// rep target in some set of every one of their latest activities, at least `STALL_ACTIVITIES`
+/// spanning at least `STALL_DAYS`, without doing more reps in the latest than in the oldest, all at
+/// the highest weight programmed for them. Exercises with progression disabled, unloaded sets,
+/// those with no target, and dismissed suggestions are left out. Takes two queries whatever the
+/// number of exercises.
 pub(super) async fn deload_suggestions_for<'a>(
     conn: &Connection,
     exercises: impl IntoIterator<Item = &'a Exercise>,
@@ -248,11 +256,10 @@ pub(super) async fn deload_suggestions_for<'a>(
         return Ok(HashMap::new());
     }
 
-    // Latest N activities of each exercise and their loaded sets with a target
+    // Latest activities of each exercise and their loaded sets with a target
     let keys: HashSet<(u16, u16)> = exercises.keys().copied().collect();
     let mut latest: HashMap<(u16, u16), HashMap<u32, Vec<DeloadSet>>> = HashMap::new();
-    for step in ActivityStep::get_latest_exercise_sets(conn, &keys, DELOAD_ACTIVITIES_COUNT).await?
-    {
+    for step in ActivityStep::get_latest_exercise_sets(conn, &keys, STALL_LOOKBACK).await? {
         // Only exercise steps of the given keys come back, so both ids are set
         let (Some(ex_cat), Some(ex_id)) = (step.ex_cat, step.ex_id) else {
             continue;
@@ -273,28 +280,22 @@ pub(super) async fn deload_suggestions_for<'a>(
             .push((weight, step.reps.unwrap_or_default(), reps_ref));
     }
 
-    // Stalled when every activity missed the target in some set and the reps didn't grow over
-    // them: missing it by less each time is progress. A suggestion dismissed on the latest
-    // activity stays hidden until a newer one
+    // Stalled when every activity of the window missed the target in some set and the reps didn't
+    // grow over them: missing it by less each time is progress. A suggestion dismissed on the
+    // latest activity stays hidden until a newer one
     let total_reps =
         |sets: &[DeloadSet]| -> u32 { sets.iter().map(|&(_, reps, _)| u32::from(reps)).sum() };
-    let candidates: HashMap<_, _> = latest
+    let candidates: HashMap<(u16, u16), Vec<&[DeloadSet]>> = latest
         .iter()
-        .filter(|(key, activities)| {
-            let (Some(exercise), Some(latest_activity), Some(oldest_activity)) = (
-                exercises.get(*key),
-                activities.keys().max(),
-                activities.keys().min(),
-            ) else {
-                return false;
-            };
-            activities.len() as u8 >= DELOAD_ACTIVITIES_COUNT
-                && exercise.dismissed_progression != Some(*latest_activity)
-                && !activities
-                    .values()
+        .filter_map(|(key, activities)| {
+            let exercise = exercises.get(key)?;
+            let (latest_activity, window) = stall_window(activities)?;
+            let stalled = exercise.dismissed_progression != Some(latest_activity)
+                && !window
+                    .iter()
                     .any(|sets| sets.iter().all(|&(_, reps, reps_ref)| reps >= reps_ref))
-                && total_reps(&activities[latest_activity])
-                    <= total_reps(&activities[oldest_activity])
+                && total_reps(window.first()?) <= total_reps(window.last()?);
+            stalled.then_some((*key, window))
         })
         .collect();
 
@@ -312,19 +313,40 @@ pub(super) async fn deload_suggestions_for<'a>(
     // Only stalls at the programmed weight: once lowered, the old sets no longer match it
     Ok(candidates
         .into_iter()
-        .filter_map(|(key, activities)| {
-            let programmed = programmed.get(key)?;
-            if activities
-                .values()
+        .filter_map(|(key, window)| {
+            let programmed = programmed.get(&key)?;
+            if window
+                .iter()
+                .copied()
                 .flatten()
                 .any(|&(weight, _, _)| weight != programmed.0)
             {
                 return None;
             }
-            deload_suggestion_for_exercise(exercises.get(key)?, programmed)
-                .map(|suggestion| (*key, suggestion))
+            deload_suggestion_for_exercise(exercises.get(&key)?, programmed)
+                .map(|suggestion| (key, suggestion))
         })
         .collect())
+}
+
+/// Latest activity of an exercise and the sets of the activities that tell whether it stalled,
+/// newest first: the fewest latest ones that are at least `STALL_ACTIVITIES` and span at least
+/// `STALL_DAYS`. `None` when its history is shorter than that.
+fn stall_window(activities: &HashMap<u32, Vec<DeloadSet>>) -> Option<(u32, Vec<&[DeloadSet]>)> {
+    let mut dates: Vec<u32> = activities.keys().copied().collect();
+    dates.sort_unstable_by(|a, b| b.cmp(a));
+    let &latest = dates.first()?;
+
+    let len = 1 + dates.iter().enumerate().position(|(idx, &date)| {
+        idx + 1 >= STALL_ACTIVITIES && latest - date >= STALL_DAYS * 24 * 60 * 60
+    })?;
+    Some((
+        latest,
+        dates[..len]
+            .iter()
+            .map(|date| activities[date].as_slice())
+            .collect(),
+    ))
 }
 
 /// Load to go back to when `exercise` stalls at the `programmed` one: one weight increment less,
