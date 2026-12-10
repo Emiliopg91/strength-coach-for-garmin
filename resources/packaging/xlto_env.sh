@@ -8,12 +8,16 @@
 # With `--pgo-generate <dir>` it prints instead the exports to instrument the C code for PGO, so the
 # instrumented Rust build of `just pgo` writes its counters to the profiles in <dir> too.
 #
-# Prints nothing, and the build leaves the C code out, unless clang, llvm-ar and a linker able to do
-# LTO are installed and clang uses the same LLVM major version as rustc: the linker can't read
-# bitcode written by a newer LLVM, nor rustc's profiling runtime the counters of another LLVM.
+# Prints nothing in either mode, and the build leaves the C code out and keeps the fat LTO of the
+# release profile, unless clang, llvm-ar and a linker able to do LTO are installed and clang uses
+# the same LLVM major version as rustc: the linker can't read bitcode written by a newer LLVM, nor
+# rustc's profiling runtime the counters of another LLVM.
 #
-# The C code gets full LTO (-flto), not ThinLTO: the release profile does fat LTO, and the linker
-# does not inline across the regular and the ThinLTO partitions.
+# The linker does ThinLTO over the Rust and the C code: rustc builds without LTO of its own
+# (CARGO_PROFILE_RELEASE_LTO=off) and the C code gets -flto=thin. With the fat LTO of the release
+# profile rustc would run the LTO passes before the linker runs them again: with PGO, both add the
+# "CG Profile" flag and lld rejects the module. As cargo hashes the LTO setting into the crate names
+# the Rust profile is keyed by, `--pgo-generate` sets it too, so the profile matches the build.
 #
 # Static C functions are named in the profile after the source path the build script gave clang:
 # relative for SQLite, so they match on any machine, but absolute for aws-lc, whose static functions
@@ -30,19 +34,6 @@ TARGET=$(echo '' | rustc --crate-type=lib --crate-name=triple --emit=llvm-ir -o 
     sed -n 's/^target triple = "\(.*\)"/\1/p')
 [ -n "$TARGET" ] || skip "can't read the LLVM target triple of rustc"
 
-if [ "${1:-}" = "--pgo-generate" ]; then
-    [ -n "${2:-}" ] || { echo "Usage: $0 --pgo-generate <profiles dir>" >&2; exit 1; }
-    echo "Instrumenting the C code for PGO (LLVM $RUST_LLVM)" >&2
-    C_PGO="--target=$TARGET -fprofile-generate=$2"
-    cat <<EOF
-export CC=clang
-export CXX=clang++
-export CFLAGS="${CFLAGS:-} $C_PGO"
-export CXXFLAGS="${CXXFLAGS:-} $C_PGO"
-EOF
-    exit 0
-fi
-
 command -v llvm-ar >/dev/null || skip "llvm-ar not installed"
 # mold, the linker of the other builds, needs the LLVM plugin, which clang hands it when linking
 # with -flto. lld reads bitcode by itself, but `mold --run` (just build) would turn it into mold.
@@ -53,10 +44,24 @@ elif command -v ld.lld >/dev/null; then
 else
     skip "neither lld nor mold with the LLVM plugin (LLVMgold.so) installed"
 fi
+if [ "${1:-}" = "--pgo-generate" ]; then
+    [ -n "${2:-}" ] || { echo "Usage: $0 --pgo-generate <profiles dir>" >&2; exit 1; }
+    echo "Instrumenting the C code for PGO (LLVM $RUST_LLVM)" >&2
+    C_PGO="--target=$TARGET -fprofile-generate=$2"
+    cat <<EOF
+export CARGO_PROFILE_RELEASE_LTO=off
+export CC=clang
+export CXX=clang++
+export CFLAGS="${CFLAGS:-} $C_PGO"
+export CXXFLAGS="${CXXFLAGS:-} $C_PGO"
+EOF
+    exit 0
+fi
+
 # Same CPU as the Rust code: code built for more CPU features than its caller can't be inlined there
 MARCH=""
 case "${RUSTFLAGS:-}" in *target-cpu=native*) MARCH="-march=native" ;; esac
-C_FLAGS="-flto --target=$TARGET $MARCH"
+C_FLAGS="-flto=thin --target=$TARGET $MARCH"
 
 PROFILE="$(cd "$(dirname "$0")/../.." && pwd)/resources/pgo/merged.profdata"
 # The profile holds every Rust function too, and the C functions not run by the tests: only
@@ -77,6 +82,7 @@ fi
 
 echo "Building with cross-language LTO (LLVM $RUST_LLVM)" >&2
 cat <<EOF
+export CARGO_PROFILE_RELEASE_LTO=off
 export CC=clang
 export CXX=clang++
 export AR=llvm-ar
