@@ -1,11 +1,8 @@
 set shell := ["bash", "-euo", "pipefail", "-c"]
 set quiet
 
-# Lists the recipes
-_default:
-    just --list --unsorted
-
-# Runs the app in dev mode, with verbose logs
+# Runs the app in dev mode, with verbose logs. The first recipe, so `just` alone runs it; `just --list`
+# lists them all
 run:
     RUSTC_WRAPPER=sccache mold --run pnpm tauri dev -- -- -v
 
