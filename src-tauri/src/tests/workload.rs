@@ -1,19 +1,20 @@
 //! A realistic use of the app over months of training, mainly for the PGO profile `make test`
 //! gathers: the other tests run their paths over one or two activities, whereas the app spends
-//! its time importing activities and reading and aggregating hundreds of them. Every result is
-//! serialized as the IPC does on its way to the frontend.
+//! its time importing activities and reading and aggregating hundreds of them. Every argument is
+//! deserialized and every result serialized as the IPC does on their way from and to the frontend.
 
 use std::sync::RwLock;
 
 use rusqlite_orm::database::DatabasePool;
-use serde::Serialize;
+use serde::{Deserialize, Serialize, de::DeserializeOwned};
+use serde_json::Value;
 
 use crate::{
-    ConnectHandle, SettingsLock,
-    dao::workout_planning::WorkoutPlanning,
-    dto::{app::Settings, body_metrics::BodyMetricListItem},
+    ConnectHandle, MtpLock, SettingsLock,
+    dao::{workout::Workout, workout_planning::WorkoutPlanning},
+    dto::{activities::ActivityUpdate, app::Settings, body_metrics::BodyMetricListItem},
     fit::FitFile,
-    garmin::connect::ConnectClient,
+    garmin::{connect::ConnectClient, mtp::MtpClient},
     logic::{
         activities::{self, helpers::import::import_file_list, helpers::import::parse_files},
         body_metrics,
@@ -97,12 +98,26 @@ fn sent<T: Serialize>(value: T) -> T {
     value
 }
 
+/// Received as the IPC passes an argument to its command, deserialized from a reference to its
+/// JSON value, so the profile covers the deserialization too.
+fn received<T: Serialize + DeserializeOwned>(value: T) -> T {
+    let json = serde_json::to_value(&value).unwrap();
+    T::deserialize(&json).unwrap()
+}
+
+/// `received` for the `&str` arguments, which borrow from the JSON value.
+fn received_str(json: &Value) -> &str {
+    <&str>::deserialize(json).unwrap()
+}
+
 #[tokio::test(flavor = "multi_thread")]
-async fn months_of_training_are_imported_and_browsed() {
+async fn months_of_training_are_imported_browsed_and_edited() {
     let pool = common::test_db().await;
     let settings = SettingsLock::new(RwLock::new(Settings::load(&pool).await));
-    let prompter = AppPrompter::new(Prompts::default(), EventSink::new(|_| Ok(())));
+    let events = EventSink::new(|_| Ok(()));
+    let prompter = AppPrompter::new(Prompts::default(), events.clone());
     let connect = ConnectHandle::new(ConnectClient::new(|_| {}, prompter));
+    let mtp = MtpLock::new(tokio::sync::Mutex::new(MtpClient {}));
 
     let files = fixture_files();
     import_weeks(&pool, &files).await;
@@ -111,13 +126,13 @@ async fn months_of_training_are_imported_and_browsed() {
         body_metrics::add_body_measures(
             &pool,
             &settings,
-            BodyMetricListItem {
+            received(BodyMetricListItem {
                 date: 1_700_000_000 + week * WEEK,
                 weight: 80.0 - week as f32 / 10.0,
                 fat_ratio: 15.0,
                 muscle_mass: 60.0,
                 water_ratio: 55.0,
-            },
+            }),
         )
         .await
         .unwrap();
@@ -130,20 +145,20 @@ async fn months_of_training_are_imported_and_browsed() {
 
     // Activities tab and home screen
     let listed = sent(
-        activities::get_activities(&pool, &settings, None)
+        activities::get_activities(&pool, &settings, received(None))
             .await
             .unwrap(),
     );
     assert_eq!(listed.len(), FIXTURES.len() * WEEKS as usize);
     for item in listed.iter().step_by(5) {
         sent(
-            activities::get_activity_details(&pool, &settings, &connect, item.timestamp)
+            activities::get_activity_details(&pool, &settings, &connect, received(item.timestamp))
                 .await
                 .unwrap(),
         );
     }
     sent(
-        activities::get_activities(&pool, &settings, Some(5))
+        activities::get_activities(&pool, &settings, received(Some(5)))
             .await
             .unwrap(),
     );
@@ -151,7 +166,7 @@ async fn months_of_training_are_imported_and_browsed() {
     let latest = listed.iter().map(|a| a.timestamp).max().unwrap();
     for days in [7, 30, 90] {
         sent(
-            activities::get_muscle_sets(&pool, latest - days * DAY)
+            activities::get_muscle_sets(&pool, received(latest - days * DAY))
                 .await
                 .unwrap(),
         );
@@ -162,9 +177,14 @@ async fn months_of_training_are_imported_and_browsed() {
     assert!(!exercises_list.is_empty());
     for ex in &exercises_list {
         sent(
-            exercises::get_exercise_details(&pool, &settings, ex.category, ex.id)
-                .await
-                .unwrap(),
+            exercises::get_exercise_details(
+                &pool,
+                &settings,
+                received(ex.category),
+                received(ex.id),
+            )
+            .await
+            .unwrap(),
         );
         sent(
             exercises::get_progression_status(&pool, ex.category, ex.id)
@@ -197,7 +217,7 @@ async fn months_of_training_are_imported_and_browsed() {
     .unwrap();
     for workout in &workout_list {
         sent(
-            workouts::get_workout_details(&pool, &settings, workout.id)
+            workouts::get_workout_details(&pool, &settings, received(workout.id))
                 .await
                 .unwrap(),
         );
@@ -213,9 +233,124 @@ async fn months_of_training_are_imported_and_browsed() {
     // Report of the last month, the last quarter and the whole period
     for days in [30, 90, WEEKS * 7] {
         sent(
-            report::get_report_data(&pool, &settings, latest - days * DAY, latest + DAY)
-                .await
-                .unwrap(),
+            report::get_report_data(
+                &pool,
+                &settings,
+                received(latest - days * DAY),
+                received(latest + DAY),
+            )
+            .await
+            .unwrap(),
         );
+    }
+
+    // Edits, with the payloads the frontend sends back: whole activities and workouts
+    for item in listed.iter().step_by(10) {
+        let details = activities::get_activity_details(&pool, &settings, &connect, item.timestamp)
+            .await
+            .unwrap();
+        activities::save_activity_changes(
+            &pool,
+            &settings,
+            &connect,
+            &mtp,
+            &events,
+            received(ActivityUpdate {
+                timestamp: item.timestamp,
+                sets: details.steps,
+                notes: Some(details.notes),
+            }),
+        )
+        .await
+        .unwrap();
+        activities::set_activity_rpe(
+            &pool,
+            &connect,
+            &settings,
+            received(item.timestamp),
+            received(Some(7)),
+        )
+        .await
+        .unwrap();
+    }
+    for workout in &workout_list {
+        let details = workouts::get_workout_details(&pool, &settings, workout.id)
+            .await
+            .unwrap();
+        let edited = Workout {
+            id: details.id,
+            name: details.name,
+            enabled: details.enabled,
+            notes: details.notes,
+            connect_id: None,
+            connect_created_time: None,
+            steps: details.steps,
+            progression: details.progression,
+        };
+        workouts::save_workout(
+            &pool,
+            &settings,
+            &connect,
+            &mtp,
+            received(true),
+            received(edited),
+        )
+        .await
+        .unwrap();
+    }
+    workouts::add_planned_workout(
+        &pool,
+        &settings,
+        &connect,
+        &mtp,
+        received((5..9).map(|week| latest + week * WEEK).collect()),
+        received(workout_list[0].id),
+    )
+    .await
+    .unwrap();
+    for ex in exercises_list.iter().take(5) {
+        let details = exercises::get_exercise_details(&pool, &settings, ex.category, ex.id)
+            .await
+            .unwrap();
+        let reps = Value::from(details.reps_range);
+        exercises::set_exercise_progression_parameters(
+            &pool,
+            &settings,
+            &connect,
+            &mtp,
+            (received(ex.category), received(ex.id)),
+            received_str(&reps),
+            received(details.prog_weight),
+        )
+        .await
+        .unwrap();
+        let notes = Value::from("Keep the elbows tucked");
+        exercises::save_exercise_notes(
+            &pool,
+            &settings,
+            &connect,
+            &mtp,
+            ex.category,
+            ex.id,
+            received_str(&notes),
+        )
+        .await
+        .unwrap();
+        if let Some(suggestion) = exercises::get_progression_suggestion(&pool, ex.category, ex.id)
+            .await
+            .unwrap()
+        {
+            exercises::apply_progression_suggestion(
+                &pool,
+                &settings,
+                &connect,
+                &mtp,
+                ex.category,
+                ex.id,
+                received(suggestion),
+            )
+            .await
+            .unwrap();
+        }
     }
 }
