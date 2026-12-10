@@ -80,6 +80,12 @@
   color: orange;
 }
 
+/* Above the size MUI gives every icon, which loads after this file */
+svg.warn-icon {
+  margin-right: 5px;
+  font-size: smaller;
+}
+
 .list-action-bar {
   padding: 5px;
   width: 100%;
