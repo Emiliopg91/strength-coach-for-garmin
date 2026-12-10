@@ -170,7 +170,7 @@ pub async fn save_activity_changes(
             .to_rfc3339()
     );
     let lang = settings_language(settings);
-    let (timestamp, sets) = (details.timestamp, details.sets.clone());
+    let (timestamp, edited_sets) = (details.timestamp, !details.sets.is_empty());
 
     let res = pool
         .run_in_transaction(async move |tx| Ok(apply_activity_changes(tx, &details).await?))
@@ -205,7 +205,9 @@ pub async fn save_activity_changes(
 
             let (pool, connect) = (pool.clone(), connect.clone());
             tauri::async_runtime::spawn(async move {
-                sync_activity_sets_connect(&pool, &connect, timestamp, sets).await;
+                if edited_sets {
+                    sync_activity_sets_connect(&pool, &connect, timestamp).await;
+                }
                 // Only sent when edited, as it replaces the notes on Connect
                 if let Some(notes) = changed_notes {
                     sync_activity_notes_connect(&pool, &connect, timestamp, notes).await;

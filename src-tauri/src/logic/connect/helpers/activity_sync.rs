@@ -5,28 +5,42 @@ use tauri_plugin_log::log::error;
 
 use crate::{
     ConnectHandle,
-    dao::{activity::Activity, exercise::Exercise},
-    dto::{activities::ActivityStepDto, connect::ConnectUpdateSets},
-    garmin::connect::{ActivityEffort, ConnectClient, client::ExerciseCandidate},
+    dao::{
+        activity::Activity, activity_step::ActivityStep, exercise::Exercise, workout_step::StepType,
+    },
+    dto::activities::ActivityStepDto,
+    garmin::connect::{
+        ActivityEffort,
+        client::{ExerciseCandidate, ExerciseSet, ExerciseSetType, ExerciseSets},
+    },
 };
 
-/// Serializes the edits sent to Connect, so they land in order and none of them is lost: the sets
-/// are read and sent back whole.
+/// Serializes the edits sent to Connect, so they land in order and none of them is lost.
 static ACTIVITY_EDIT_LOCK: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
 
-/// Mirrors the user edits of an activity's sets on its Connect activity, if the activity is linked to
-/// one and a user is logged in. Runs after the local save, so failures are only logged.
+/// Replaces the sets of an activity's Connect activity with every local one, read after the edit was
+/// saved, if the activity is linked to one and a user is logged in. Connect-only data (start times,
+/// velocity metrics) is lost. Runs after the local save, so failures are only logged.
 pub(crate) async fn sync_activity_sets_connect(
     pool: &DatabasePool,
     connect: &ConnectHandle,
     timestamp: u32,
-    sets: Vec<ActivityStepDto>,
 ) {
     let res = pool
         .run_in_connection(async move |conn| {
             let Some(connect_id) = Activity::get_connect_id(conn, timestamp).await? else {
                 return Ok(None);
             };
+            let sets: Vec<ActivityStepDto> =
+                ActivityStep::get_by_activities(conn, &[timestamp.into()])
+                    .await?
+                    .iter()
+                    .map(ActivityStepDto::from)
+                    .collect();
+            // Never wipe the sets on Connect
+            if sets.is_empty() {
+                return Ok(None);
+            }
 
             let keys: BTreeSet<(u16, u16)> =
                 sets.iter().filter_map(|s| s.ex_cat.zip(s.ex_id)).collect();
@@ -39,27 +53,13 @@ pub(crate) async fn sync_activity_sets_connect(
                     })
                     .collect();
 
-            let updates: Vec<ConnectUpdateSets> = sets
-                .iter()
-                .filter_map(|set| {
-                    let (exercise_category, exercise_id) =
-                        names.get(&set.ex_cat.zip(set.ex_id)?)?.clone();
-                    Some(ConnectUpdateSets {
-                        idx: set.idx as u16,
-                        reps: set.reps,
-                        weight: set.weight,
-                        exercise_category,
-                        exercise_id,
-                    })
-                })
-                .collect();
-            Ok(Some((connect_id, updates)))
+            Ok(Some(build_exercise_sets(connect_id, &sets, &names)))
         })
         .await;
 
-    let (id, updates) = match res {
-        Ok(Some((id, updates))) if !updates.is_empty() => (id, updates),
-        Ok(_) => return,
+    let sets = match res {
+        Ok(Some(sets)) => sets,
+        Ok(None) => return,
         Err(e) => {
             error!(
                 "Error loading sets of activity {} for Connect: {}",
@@ -72,7 +72,70 @@ pub(crate) async fn sync_activity_sets_connect(
     if connect.logged_user().is_none() {
         return;
     }
-    update_activity_sets(connect, id, updates).await;
+    // Already logged by the client
+    let _ = connect.update_activity_sets(&sets).await;
+}
+
+/// Builds the whole set list of the Connect activity `id` from the local `steps`, as a replacement
+/// of what Connect has. `names` maps each exercise key to its Connect category and exercise names.
+pub(crate) fn build_exercise_sets(
+    id: u64,
+    steps: &[ActivityStepDto],
+    names: &HashMap<(u16, u16), (String, String)>,
+) -> ExerciseSets {
+    let mut steps: Vec<&ActivityStepDto> = steps.iter().collect();
+    steps.sort_by_key(|s| s.idx);
+
+    let exercise_sets = steps
+        .into_iter()
+        .map(|step| {
+            let duration = step.duration.map(f64::from);
+            let message_index = Some(step.idx as u16);
+            if step.kind == StepType::Rest {
+                return ExerciseSet {
+                    exercises: vec![],
+                    duration,
+                    repetition_count: None,
+                    weight: None,
+                    set_type: ExerciseSetType::Rest,
+                    start_time: None,
+                    wkt_step_index: None,
+                    message_index,
+                    extra: Default::default(),
+                };
+            }
+            let exercises = step
+                .ex_cat
+                .zip(step.ex_id)
+                .and_then(|key| names.get(&key))
+                .map(|(category, name)| ExerciseCandidate {
+                    category: category.clone(),
+                    // Generic exercises go without name, just with their category
+                    name: Some(name.clone()).filter(|name| !name.is_empty()),
+                    probability: 100_f64,
+                })
+                .into_iter()
+                .collect();
+            ExerciseSet {
+                exercises,
+                duration,
+                repetition_count: step.reps,
+                // Stored in kg, Connect expects grams
+                weight: step.weight.map(|v| (v as f64 * 1000.0).round()),
+                set_type: ExerciseSetType::Active,
+                start_time: None,
+                wkt_step_index: None,
+                message_index,
+                extra: Default::default(),
+            }
+        })
+        .collect();
+
+    ExerciseSets {
+        activity_id: id,
+        exercise_sets,
+        extra: Default::default(),
+    }
 }
 
 /// Mirrors the edited `notes` of an activity on its Connect activity (`None` clears them there), if
@@ -154,38 +217,4 @@ async fn sync_activity_effort(
     }
     // Already logged by the client
     let _ = connect.update_activity_effort(id, effort).await;
-}
-
-/// Applies `sets` over the current sets of the Connect activity `id` and sends them back.
-/// Sets are matched by their FIT message index, which is the local set index.
-pub(super) async fn update_activity_sets(
-    connect: &ConnectClient,
-    id: u64,
-    sets: Vec<ConnectUpdateSets>,
-) {
-    let Ok(mut original_sets) = connect.get_activity_sets(id).await else {
-        return;
-    };
-
-    for set in &sets {
-        let Some(target) = original_sets
-            .exercise_sets
-            .iter_mut()
-            .find(|s| s.message_index == Some(set.idx))
-        else {
-            error!("Set {} not found in Connect activity {}", set.idx, id);
-            continue;
-        };
-        // Stored in kg, Connect expects grams
-        target.weight = set.weight.map(|v| (v as f64 * 1000.0).round());
-        target.repetition_count = set.reps;
-        target.exercises = vec![ExerciseCandidate {
-            category: set.exercise_category.clone(),
-            // Generic exercises go without name, just with their category
-            name: Some(set.exercise_id.clone()).filter(|name| !name.is_empty()),
-            probability: 100_f64,
-        }];
-    }
-
-    let _ = connect.update_activity_sets(&original_sets).await;
 }

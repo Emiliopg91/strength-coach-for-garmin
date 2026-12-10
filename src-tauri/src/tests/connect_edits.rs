@@ -8,15 +8,20 @@ use crate::{
         activity::ActivityRepository,
         activity_step::ActivityStepRepository,
         exercise::{Exercise, GENERIC_EXERCISE_ID},
+        workout_step::StepType,
     },
+    dto::activities::ActivityStepDto,
     garmin::connect::{
         ConnectActivityEdits,
         activities::{ConnectSetEdit, activity_edits},
-        client::{ActivityDetails, ExerciseSets},
+        client::{ActivityDetails, ExerciseCandidate, ExerciseSetType, ExerciseSets},
     },
-    logic::activities::helpers::{
-        connect_edits::apply_connect_edits,
-        import::{ParsedFiles, import_file_list},
+    logic::{
+        activities::helpers::{
+            connect_edits::apply_connect_edits,
+            import::{ParsedFiles, import_file_list},
+        },
+        connect::helpers::activity_sync::build_exercise_sets,
     },
     tests::common,
 };
@@ -317,4 +322,111 @@ async fn only_unnamed_activities_with_gps_are_named_after_their_place() {
         .unwrap();
 
     assert_eq!(names, ["Granada", "", "Full Body A"]);
+}
+
+fn step(
+    idx: u8,
+    kind: StepType,
+    key: Option<(u16, u16)>,
+    reps: Option<u16>,
+    weight: Option<f32>,
+    duration: Option<u32>,
+) -> ActivityStepDto {
+    ActivityStepDto {
+        ex_cat: key.map(|k| k.0),
+        ex_id: key.map(|k| k.1),
+        idx,
+        reps,
+        reps_ref: None,
+        weight,
+        weight_ref: None,
+        pr: false,
+        kind,
+        duration,
+        duration_ref: None,
+    }
+}
+
+#[test]
+fn sets_sent_to_connect_replace_them_with_the_local_ones() {
+    let names = HashMap::from([
+        (
+            BENCH,
+            ("BENCH_PRESS".to_string(), "BARBELL_BENCH_PRESS".to_string()),
+        ),
+        (EZ_CURL, ("CURL".to_string(), String::new())),
+    ]);
+    let steps = [
+        step(2, StepType::Rest, None, None, None, Some(90)),
+        step(
+            0,
+            StepType::Warmup,
+            Some(BENCH),
+            Some(10),
+            Some(20.0),
+            Some(30),
+        ),
+        step(
+            1,
+            StepType::Exercise,
+            Some(BENCH),
+            Some(8),
+            Some(62.5),
+            None,
+        ),
+        step(
+            3,
+            StepType::Exercise,
+            Some(EZ_CURL),
+            Some(12),
+            None,
+            Some(40),
+        ),
+        step(
+            4,
+            StepType::Exercise,
+            Some((99, 99)),
+            Some(5),
+            Some(10.0),
+            None,
+        ),
+    ];
+
+    let sets = build_exercise_sets(42, &steps, &names);
+
+    assert_eq!(sets.activity_id, 42);
+    let sent = &sets.exercise_sets;
+    assert_eq!(
+        sent.iter().map(|s| s.message_index).collect::<Vec<_>>(),
+        (0..5).map(Some).collect::<Vec<_>>()
+    );
+    assert_eq!(sent[0].set_type, ExerciseSetType::Active);
+    assert_eq!(sent[0].weight, Some(20000.0));
+    assert_eq!(sent[0].duration, Some(30.0));
+    assert_eq!(sent[1].weight, Some(62500.0));
+    assert_eq!(sent[1].repetition_count, Some(8));
+    assert_eq!(
+        sent[1].exercises,
+        vec![ExerciseCandidate {
+            category: "BENCH_PRESS".to_string(),
+            name: Some("BARBELL_BENCH_PRESS".to_string()),
+            probability: 100.0,
+        }]
+    );
+    assert_eq!(sent[2].set_type, ExerciseSetType::Rest);
+    assert_eq!(sent[2].duration, Some(90.0));
+    assert!(sent[2].exercises.is_empty());
+    assert_eq!((sent[2].repetition_count, sent[2].weight), (None, None));
+    assert_eq!(sent[3].exercises[0].name, None);
+    assert!(sent[4].exercises.is_empty());
+    assert!(sent.iter().all(|s| s.start_time.is_none()));
+
+    let json = serde_json::to_value(&sets).unwrap();
+    let mut keys: Vec<&String> = json.as_object().unwrap().keys().collect();
+    keys.sort();
+    assert_eq!(keys, ["activityId", "exerciseSets"]);
+    assert_eq!(
+        json["exerciseSets"][0]["startTime"],
+        serde_json::Value::Null
+    );
 }

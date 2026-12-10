@@ -443,8 +443,8 @@ impl ConnectClient {
         Ok(sets)
     }
 
-    /// Replaces every set of the strength activity `sets.activity_id` with `sets`, which should
-    /// come from `get_exercise_sets` so the fields not modelled are kept.
+    /// Replaces every set of the strength activity `sets.activity_id` with `sets`. Fields left out
+    /// of `sets` (such as start times or velocity metrics) are lost on Connect.
     pub async fn update_activity_sets(&self, sets: &ExerciseSets) -> Result<()> {
         let id = sets.activity_id;
         info!("Updating exercise sets of activity {}...", id);
