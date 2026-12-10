@@ -8,11 +8,19 @@ import {
     referenceInputStyle,
     referenceOutlineSx,
 } from "./centeredFieldStyles";
+import { ReferenceInput } from "./ReferenceInput";
+
+const parseWeight = (text: string) => {
+    const weight = parseFloat(text);
+    return isNaN(weight) || weight < 0 ? null : weight;
+};
 
 type Props = {
     value: number | undefined | null;
     // Read-only target shown after the value ("80/100"); the value may exceed it
     reference?: number | null;
+    // Makes the reference editable, shown even while empty
+    onReferenceChange?: (weight: number | null) => void;
     // Clearing the field reports null instead of reverting
     allowEmpty?: boolean;
     error?: boolean;
@@ -24,6 +32,7 @@ type Props = {
 export function WeightField({
     value,
     reference,
+    onReferenceChange,
     allowEmpty = false,
     error,
     sx,
@@ -68,7 +77,7 @@ export function WeightField({
         setInput(null);
     };
 
-    const hasReference = reference != null;
+    const hasReference = reference != null || onReferenceChange != null;
     const displayed =
         input ?? (value == null ? "" : WeightUtils.display(value, unit));
 
@@ -94,7 +103,17 @@ export function WeightField({
                 },
                 input: {
                     sx: hasReference ? referenceOutlineSx : centeredOutlineSx,
-                    endAdornment: hasReference ? (
+                    endAdornment: onReferenceChange ? (
+                        <ReferenceInput
+                            value={reference ?? null}
+                            format={(w) => String(WeightUtils.display(w, unit))}
+                            parse={parseWeight}
+                            snap={(w) => WeightUtils.snap(w, unit)}
+                            inputMode="decimal"
+                            step={WeightUtils.step(unit)}
+                            onChange={onReferenceChange}
+                        />
+                    ) : reference != null ? (
                         <InputAdornment position="end" sx={{ ml: 0 }}>
                             {`/${WeightUtils.display(reference, unit)}`}
                         </InputAdornment>

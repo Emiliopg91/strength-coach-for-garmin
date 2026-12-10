@@ -7,6 +7,12 @@ import {
     referenceInputStyle,
     referenceOutlineSx,
 } from "./centeredFieldStyles";
+import { ReferenceInput } from "./ReferenceInput";
+
+const parseReps = (text: string) => {
+    const reps = Number(text);
+    return text != "" && Number.isInteger(reps) && reps >= 0 ? reps : null;
+};
 
 type Props = {
     label: string;
@@ -15,6 +21,8 @@ type Props = {
     max?: number | undefined;
     // Read-only target shown after the value ("12/15"); the value may exceed it
     reference?: number | null;
+    // Makes the reference editable, shown even while empty
+    onReferenceChange?: (reps: number | null) => void;
     // Clearing the field reports null instead of reverting
     allowEmpty?: boolean;
     error?: boolean;
@@ -29,6 +37,7 @@ export function RepetitionsField({
     min = 0,
     max = undefined,
     reference,
+    onReferenceChange,
     allowEmpty = false,
     error,
     sx,
@@ -64,7 +73,7 @@ export function RepetitionsField({
         onChange(reps);
     };
 
-    const hasReference = reference != null;
+    const hasReference = reference != null || onReferenceChange != null;
     const displayed = input ?? value ?? "";
 
     return (
@@ -89,7 +98,16 @@ export function RepetitionsField({
                 },
                 input: {
                     sx: hasReference ? referenceOutlineSx : centeredOutlineSx,
-                    endAdornment: hasReference ? (
+                    endAdornment: onReferenceChange ? (
+                        <ReferenceInput
+                            value={reference ?? null}
+                            format={String}
+                            parse={parseReps}
+                            inputMode="numeric"
+                            step={1}
+                            onChange={onReferenceChange}
+                        />
+                    ) : reference != null ? (
                         <InputAdornment position="end" sx={{ ml: 0 }}>
                             {`/${reference}`}
                         </InputAdornment>

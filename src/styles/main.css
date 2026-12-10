@@ -44,3 +44,14 @@ body {
   -moz-appearance: textfield;
   appearance: textfield;
 }
+
+/* Editable target after a field value ("12/15"), styled as the rest of the field's text */
+.reference-input {
+  font: inherit;
+  color: inherit;
+  background: transparent;
+  border: none;
+  outline: none;
+  padding: 0;
+  text-align: left;
+}

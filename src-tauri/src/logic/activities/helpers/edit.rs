@@ -225,8 +225,8 @@ pub(in crate::logic::activities) async fn apply_activity_changes(
             details.timestamp,
             serie.idx,
             (serie.ex_cat, serie.ex_id),
-            serie.reps,
-            serie.weight.map(from_kg),
+            (serie.reps, serie.reps_ref),
+            (serie.weight.map(from_kg), serie.weight_ref.map(from_kg)),
         )
         .await?;
     }

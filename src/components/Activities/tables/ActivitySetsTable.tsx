@@ -13,8 +13,8 @@ type Props = {
     series: ActivityStepDto[];
     onUpdateSerieRepsWeight: (
         idx: number,
-        field: "reps" | "weight",
-        value: number,
+        field: "reps" | "weight" | "reps_ref" | "weight_ref",
+        value: number | null,
     ) => void;
     onUpdateSerieExercise: (idx: number, category: number, id: number) => void;
 };
@@ -34,6 +34,11 @@ export function ActivitySetsTable({
 
     const [hasRests] = useState(
         series.find((s) => s.kind == StepType.Rest) !== undefined,
+    );
+
+    // Targets come from the workout followed: without any, sets get no target fields to fill
+    const [hasTargets] = useState(
+        series.some((s) => s.reps_ref != null || s.weight_ref != null),
     );
 
     const [groupedSets, setGroupedSets] = useState(false);
@@ -57,6 +62,16 @@ export function ActivitySetsTable({
 
     const updateSerieWeightOld = (idx: number, weight: number | null) => {
         onUpdateSerieRepsWeight(idx, "weight", weight ?? 0);
+    };
+
+    // Missing targets show as 0 where editable
+    const updateSerieTarget = (
+        idx: number,
+        field: "reps_ref" | "weight_ref",
+        value: number | null,
+    ) => {
+        // A zero target is no target, as the watch records it
+        onUpdateSerieRepsWeight(idx, field, value || null);
     };
 
     const onExerciseChange = (idx: number, exerciseOption: ExerciseOption) => {
@@ -183,7 +198,20 @@ export function ActivitySetsTable({
                                                         allowEmpty
                                                         value={serie.reps}
                                                         reference={
-                                                            serie.reps_ref
+                                                            serie.reps_ref ??
+                                                            (hasTargets
+                                                                ? 0
+                                                                : null)
+                                                        }
+                                                        onReferenceChange={
+                                                            hasTargets
+                                                                ? (e) =>
+                                                                      updateSerieTarget(
+                                                                          idx,
+                                                                          "reps_ref",
+                                                                          e,
+                                                                      )
+                                                                : undefined
                                                         }
                                                         sx={{
                                                             width: 100,
@@ -211,7 +239,20 @@ export function ActivitySetsTable({
                                                         }}
                                                         value={serie.weight}
                                                         reference={
-                                                            serie.weight_ref
+                                                            serie.weight_ref ??
+                                                            (hasTargets
+                                                                ? 0
+                                                                : null)
+                                                        }
+                                                        onReferenceChange={
+                                                            hasTargets
+                                                                ? (e) =>
+                                                                      updateSerieTarget(
+                                                                          idx,
+                                                                          "weight_ref",
+                                                                          e,
+                                                                      )
+                                                                : undefined
                                                         }
                                                         onChange={(e) => {
                                                             updateSerieWeight(
@@ -314,7 +355,20 @@ export function ActivitySetsTable({
                                             label="repetitions"
                                             allowEmpty
                                             value={serie.reps}
-                                            reference={serie.reps_ref}
+                                            reference={
+                                                serie.reps_ref ??
+                                                (hasTargets ? 0 : null)
+                                            }
+                                            onReferenceChange={
+                                                hasTargets
+                                                    ? (e) =>
+                                                          updateSerieTarget(
+                                                              idxS,
+                                                              "reps_ref",
+                                                              e,
+                                                          )
+                                                    : undefined
+                                            }
                                             sx={{ width: 100 }}
                                             style={{ marginTop: "5px" }}
                                             onChange={(e) => {
@@ -326,7 +380,20 @@ export function ActivitySetsTable({
                                             sx={{ width: 104, ml: 1 }}
                                             style={{ marginTop: "5px" }}
                                             value={serie.weight}
-                                            reference={serie.weight_ref}
+                                            reference={
+                                                serie.weight_ref ??
+                                                (hasTargets ? 0 : null)
+                                            }
+                                            onReferenceChange={
+                                                hasTargets
+                                                    ? (e) =>
+                                                          updateSerieTarget(
+                                                              idxS,
+                                                              "weight_ref",
+                                                              e,
+                                                          )
+                                                    : undefined
+                                            }
                                             onChange={(e) => {
                                                 updateSerieWeightOld(idxS, e);
                                             }}

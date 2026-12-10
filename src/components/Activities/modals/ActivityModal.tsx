@@ -11,7 +11,7 @@ import { ActivityHeartRateChart } from "../charts/ActivityHeartRateChart";
 import { ActivitySetsTable } from "../tables/ActivitySetsTable";
 import "@/styles/Activities/ActivityModal.css";
 import { MuscleModel } from "../../Exercises/charts/MuscleModel";
-import { ActivityUpdate } from "@/utils/backend/models";
+import { ActivityStepDto, ActivityUpdate } from "@/utils/backend/models";
 import { Modal } from "@/components/Dialogs/Modal";
 import { AppContext } from "@/context/AppContext";
 import { ConfirmDialog } from "../../Dialogs/ConfirmDialog";
@@ -20,6 +20,15 @@ import { ConfirmDialog } from "../../Dialogs/ConfirmDialog";
 const ActivityMap = lazy(() =>
     import("../charts/ActivityMap").then((m) => ({ default: m.ActivityMap })),
 );
+
+// Whether the editable fields of a set differ from the stored ones
+const stepChanged = (original: ActivityStepDto, step: ActivityStepDto) =>
+    step.reps != original.reps ||
+    step.reps_ref != original.reps_ref ||
+    step.weight != original.weight ||
+    step.weight_ref != original.weight_ref ||
+    step.ex_cat != original.ex_cat ||
+    step.ex_id != original.ex_id;
 
 type Props = {
     activity: ActivityFrontDetails;
@@ -38,12 +47,8 @@ export function ActivityModal({ activity, onClose, onUpdate }: Props) {
 
     const changed =
         notes != originalActivity.notes ||
-        localActivity.steps.some(
-            (step, idx) =>
-                step.reps != originalActivity.steps[idx].reps ||
-                step.weight != originalActivity.steps[idx].weight ||
-                step.ex_cat != originalActivity.steps[idx].ex_cat ||
-                step.ex_id != originalActivity.steps[idx].ex_id,
+        localActivity.steps.some((step, idx) =>
+            stepChanged(originalActivity.steps[idx], step),
         );
 
     const updateSerieExercise = (
@@ -62,8 +67,8 @@ export function ActivityModal({ activity, onClose, onUpdate }: Props) {
 
     const updateSerieRepsWeight = (
         idx: number,
-        field: "reps" | "weight",
-        value: number,
+        field: "reps" | "weight" | "reps_ref" | "weight_ref",
+        value: number | null,
     ) => {
         setLocalActivity((prev) => {
             const steps = prev.steps.slice();
@@ -88,15 +93,14 @@ export function ActivityModal({ activity, onClose, onUpdate }: Props) {
             notes: notes.length > 0 ? notes : null,
         };
         localActivity.steps.forEach((steps, serIdx) => {
-            if (
-                originalActivity.steps[serIdx].reps != steps.reps ||
-                originalActivity.steps[serIdx].weight != steps.weight ||
-                originalActivity.steps[serIdx].ex_cat != steps.ex_cat ||
-                originalActivity.steps[serIdx].ex_id != steps.ex_id
-            ) {
+            if (stepChanged(originalActivity.steps[serIdx], steps)) {
                 update.sets.push({
                     ...steps,
                     weight: steps.weight === null ? null : toKg(steps.weight),
+                    weight_ref:
+                        steps.weight_ref === null
+                            ? null
+                            : toKg(steps.weight_ref),
                 });
             }
         });

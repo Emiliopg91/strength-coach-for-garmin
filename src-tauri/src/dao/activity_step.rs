@@ -195,18 +195,21 @@ impl ActivityStep {
             .collect())
     }
 
-    /// Overwrites the exercise, reps and weight of the step `idx` of the activity.
+    /// Overwrites the exercise, reps and weight, done and targeted, of the step `idx` of the
+    /// activity.
     pub async fn update_set(
         tx: &Transaction<'_>,
         activity: u32,
         idx: u8,
         exercise: (Option<u16>, Option<u16>),
-        reps: Option<u16>,
-        weight: Option<u16>,
+        (reps, reps_ref): (Option<u16>, Option<u16>),
+        (weight, weight_ref): (Option<u16>, Option<u16>),
     ) -> rusqlite_orm::errors::Result<usize> {
         ActivityStepRepository::update()
             .set(entity::columns::REPS, reps.into())
+            .set(entity::columns::REPS_REF, reps_ref.into())
             .set(entity::columns::WEIGHT, weight.into())
+            .set(entity::columns::WEIGHT_REF, weight_ref.into())
             .set(entity::columns::EX_CAT, exercise.0.into())
             .set(entity::columns::EX_ID, exercise.1.into())
             .where_(Where::And(vec![

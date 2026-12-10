@@ -709,6 +709,8 @@ async fn activity_changes_are_saved_and_records_recomputed() {
         .unwrap();
     let mut sets: Vec<ActivityStepDto> = details.steps;
     sets[0].weight = Some(70.0);
+    sets[0].reps_ref = Some(12);
+    sets[0].weight_ref = Some(72.5);
 
     activities::save_activity_changes(
         &app.pool,
@@ -729,6 +731,8 @@ async fn activity_changes_are_saved_and_records_recomputed() {
         .await
         .unwrap();
     assert_eq!(details.steps[0].weight, Some(70.0));
+    assert_eq!(details.steps[0].reps_ref, Some(12));
+    assert_eq!(details.steps[0].weight_ref, Some(72.5));
     assert_eq!(details.notes, "Felt strong");
 
     let records = exercises::get_exercises(&app.pool, settings).await.unwrap();
