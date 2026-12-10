@@ -110,6 +110,7 @@ Built with [Tauri](https://tauri.app/): a Rust backend with a React + TypeScript
 pnpm install
 make run          # runs the app in dev mode
 make test         # frontend and backend tests
+make pgo          # the tests instrumented for PGO, run by `make publish` for the release profile
 make lint         # eslint, tsc and clippy
 ```
 

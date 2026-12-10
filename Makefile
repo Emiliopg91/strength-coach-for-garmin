@@ -34,14 +34,15 @@ publish:
 
 test:
 	@pnpm test
-	@# Instrumented for PGO when cargo-pgo is installed, so `make publish` can commit the profile.
-	@# The bundled C code too, when clang matches the LLVM of rustc
-	@cd src-tauri && if cargo pgo --version >/dev/null 2>&1; then \
-		eval "$$(../resources/packaging/xlto_env.sh --pgo-generate "$$PWD/target/pgo-profiles")" && \
-		RUSTC_WRAPPER=sccache mold --run cargo pgo test -- --lib --bins --tests; \
-	else \
-		RUSTC_WRAPPER=sccache mold --run cargo test --lib --bins --tests; \
-	fi
+	@cd src-tauri && RUSTC_WRAPPER=sccache mold --run cargo test --lib --bins --tests
+
+pgo:
+	@# The tests instrumented for PGO, Rust and the bundled C code when clang matches the LLVM of
+	@# rustc: `make publish` merges and commits the profiles they leave
+	@cargo pgo --version >/dev/null 2>&1 || { echo "cargo-pgo not installed: cargo install cargo-pgo"; exit 1; }
+	@pnpm test
+	@cd src-tauri && eval "$$(../resources/packaging/xlto_env.sh --pgo-generate "$$PWD/target/pgo-profiles")" && \
+		RUSTC_WRAPPER=sccache mold --run cargo pgo test -- --lib --bins --tests
 
 dump:
 	@./src-tauri/target/debug/strength-coach-for-garmin --dump

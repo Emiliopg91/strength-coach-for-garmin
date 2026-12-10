@@ -13,7 +13,7 @@ SRC_TAURI_SRC_DIR = PROJ_DIR / "src-tauri/src"
 CARGO_TOML_FILE = SRC_TAURI_DIR / "Cargo.toml"
 CARGO_LOCK_FILE = SRC_TAURI_DIR / "Cargo.lock"
 TAURI_CONF_FILE = SRC_TAURI_DIR / "tauri.conf.json"
-# Where `cargo pgo test` (run by `make test`) leaves the raw profiles of the test run
+# Where `cargo pgo test` (run by `make pgo`) leaves the raw profiles of the test run
 PGO_PROFILES_DIR = SRC_TAURI_DIR / "target" / "pgo-profiles"
 # Built by `make publish` with the publish-check profile, only to read its shared libraries
 BIN_FILE = SRC_TAURI_DIR / "target" / "publish-check" / "strength-coach-for-garmin"
