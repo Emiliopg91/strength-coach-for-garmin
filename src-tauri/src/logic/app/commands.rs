@@ -74,16 +74,14 @@ pub async fn get_environment() -> AppEnvironment {
 
 /// Stores the setting `name` (a `settings_keys` constant) as `value`, given as text (`"true"` /
 /// `"false"` for flags, the enum name for units and language), and applies its side effect:
-/// autostart for `START_ON_BOOT`, udev rules for `ON_DEVICE_CONNECT` (asked for before storing, so
-/// a cancelled password prompt leaves the setting untouched). Notifies on success. On failure,
-/// shows a persistent error notification and rejects with the message.
+/// autostart for `START_ON_BOOT`. Notifies on success. On failure, shows a persistent error
+/// notification and rejects with the message.
 #[traced_command]
 #[tauri::command]
 pub async fn update_settings_value(
     app: AppHandle,
     pool: State<'_, DatabasePool>,
     settings: State<'_, SettingsLock>,
-    prompts: State<'_, Prompts>,
     name: &str,
     value: &str,
 ) -> Result<(), String> {
@@ -95,16 +93,7 @@ pub async fn update_settings_value(
         }
         .map_err(|e| e.to_string())
     };
-    app::update_settings_value(
-        &pool,
-        &settings,
-        &prompts,
-        &event_sink(&app),
-        name,
-        value,
-        set_autostart,
-    )
-    .await
+    app::update_settings_value(&pool, &settings, name, value, set_autostart).await
 }
 
 /// Every translation key resolved to the current language, to bootstrap the frontend i18n.

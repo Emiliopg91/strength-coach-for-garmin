@@ -14,7 +14,6 @@ export const DEFAULT_SETTINGS: Settings = {
     weight_unit: WeightUnit.Kilograms,
     start_boot: false,
     language: Languages.English,
-    on_device_connect: false,
 };
 
 interface I18nSettingsContextType {

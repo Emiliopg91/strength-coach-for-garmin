@@ -20,7 +20,6 @@ pub struct Settings {
     pub weight_unit: WeightUnit,
     pub start_boot: bool,
     pub language: Languages,
-    pub on_device_connect: bool,
 }
 
 impl Settings {
@@ -31,7 +30,6 @@ impl Settings {
             language: settings::Settings::get_language(database).await,
             start_boot: settings::Settings::get_start_on_boot(database).await,
             weight_unit: settings::Settings::get_weight_unit(database).await,
-            on_device_connect: settings::Settings::get_on_device_connect(database).await,
         }
     }
 
@@ -42,10 +40,6 @@ impl Settings {
             (settings_keys::WEIGHT_UNIT, self.weight_unit.to_string()),
             (settings_keys::START_ON_BOOT, self.start_boot.to_string()),
             (settings_keys::LANGUAGE, self.language.to_string()),
-            (
-                settings_keys::ON_DEVICE_CONNECT,
-                self.on_device_connect.to_string(),
-            ),
         ];
         database
             .run_in_transaction(async move |tx| {

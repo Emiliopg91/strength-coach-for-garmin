@@ -11,7 +11,6 @@ pub mod settings_keys {
     pub const LANGUAGE: &str = "language";
     pub const START_ON_BOOT: &str = "start_boot";
     pub const WEIGHT_UNIT: &str = "weight_unit";
-    pub const ON_DEVICE_CONNECT: &str = "on_device_connect";
     pub const VERSION: &str = "version";
 }
 
@@ -70,11 +69,6 @@ impl Settings {
         Self::value(db, settings_keys::LANGUAGE)
             .await
             .map_or(*constants::SYSTEM_LANGUAGE, |v| Languages::from(v.as_str()))
-    }
-
-    /// Reads whether auto-sync on device connect is enabled, defaulting to `false` if unset.
-    pub async fn get_on_device_connect(db: &DatabasePool) -> bool {
-        Self::flag(db, settings_keys::ON_DEVICE_CONNECT).await
     }
 
     /// Reads whether launch-on-boot is enabled, defaulting to `false` if unset.

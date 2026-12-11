@@ -6,10 +6,8 @@ use std::collections::HashMap;
 use rusqlite_orm::database::DatabasePool;
 
 use crate::{
-    ConnectHandle, MtpLock, SettingsLock, constants,
-    dao::settings::settings_keys::{
-        DISTANCE_UNIT, LANGUAGE, ON_DEVICE_CONNECT, START_ON_BOOT, WEIGHT_UNIT,
-    },
+    ConnectHandle, MtpLock, SettingsLock,
+    dao::settings::settings_keys::{DISTANCE_UNIT, LANGUAGE, START_ON_BOOT, WEIGHT_UNIT},
     dto::{
         app::{AppEnvironment, Settings},
         notifications::{NotificationDefinition, NotificationKind},
@@ -26,6 +24,7 @@ use crate::{
         prompts::helpers::requests::Prompts,
         report_error, settings_language,
     },
+    udev::UdevManager,
     utils::{
         appimage::APPDIR,
         translations::{Languages, TRANSLATIONS, translate},
@@ -37,7 +36,7 @@ pub async fn get_settings(settings: &SettingsLock) -> Result<Settings, String> {
     Ok(settings.read().unwrap().clone())
 }
 
-/// Startup work that needs the frontend: installs the udev rules if missing (the password dialog
+/// Startup work that needs the frontend: installs the udev rules if missing or outdated (the password dialog
 /// lives in the frontend), starts the USB device watcher, syncs the Connect devices and retries the
 /// pending Connect uploads. Fails only if the udev rules could not be installed, before anything
 /// else is done.
@@ -49,11 +48,8 @@ pub async fn startup_sync(
     prompts: &Prompts,
     events: &EventSink,
 ) -> Result<(), String> {
-    // The rule starting the app runs a launcher the AppImage can't install: the setting may only be
-    // enabled there by another package sharing the database
-    let auto_run = settings.read().unwrap().on_device_connect && APPDIR.is_none();
-    if !std::fs::exists(constants::RULE_FILE).unwrap_or(false) {
-        install_udev_rules(prompts, events, auto_run).await?;
+    if !UdevManager::rules_up_to_date() {
+        install_udev_rules(prompts, events).await?;
     }
 
     // Before the Connect calls: a plugged in device must not wait for the network
@@ -89,31 +85,16 @@ pub async fn get_environment() -> AppEnvironment {
 }
 
 /// Updates a single named setting: persists it to the DB, applies its side effect (`set_autostart`
-/// with the new flag for `START_ON_BOOT`, the udev rules for `ON_DEVICE_CONNECT`) and refreshes the
-/// in-memory settings.
+/// with the new flag for `START_ON_BOOT`) and refreshes the in-memory settings.
 pub async fn update_settings_value(
     pool: &DatabasePool,
     settings: &SettingsLock,
-    prompts: &Prompts,
-    events: &EventSink,
     name: &str,
     value: &str,
     set_autostart: impl FnOnce(bool) -> Result<(), String>,
 ) -> Result<(), String> {
     let name = name.to_string();
     let value = value.to_string();
-
-    // Installed before persisting, so a cancelled password prompt leaves the setting untouched
-    if name == ON_DEVICE_CONNECT
-        && let Err(e) = install_udev_rules(prompts, events, value == "true").await
-    {
-        return Err(report_error(
-            e,
-            settings,
-            "error_update_settings",
-            "Error updating settings",
-        ));
-    }
 
     let res: Result<Languages, String> = async {
         let flag = value == "true";
@@ -123,7 +104,6 @@ pub async fn update_settings_value(
             WEIGHT_UNIT => updated.weight_unit = value.as_str().try_into()?,
             LANGUAGE => updated.language = Languages::from_name(&value),
             START_ON_BOOT => updated.start_boot = flag,
-            ON_DEVICE_CONNECT => updated.on_device_connect = flag,
             _ => unreachable!(),
         }
         updated.save(pool).await.map_err(|e| e.to_string())?;

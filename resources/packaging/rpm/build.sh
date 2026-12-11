@@ -1,6 +1,6 @@
 #!/bin/bash
 # Bundles the release binary as an RPM package with its real dependencies: the shared libraries it
-# links and the glibc version it needs, plus the commands it and its launcher spawn, listed in
+# links and the glibc version it needs, plus the commands it spawns, listed in
 # tauri.conf.json. They are required by library or file name unless the package has the same name in
 # Fedora and openSUSE. Meant to run after deb/build.sh, whose binary it reuses.
 set -euo pipefail

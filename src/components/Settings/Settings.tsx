@@ -26,9 +26,6 @@ export function Settings({ onClose }: Props) {
     const [distanceUnit, setDistanceUnit] = useState(settings.distance_unit);
     const [startOnBoot, setStartOnBoot] = useState(settings.start_boot);
     const [language, setLanguage] = useState(settings.language);
-    const [onDeviceConnect, setOnDeviceConnect] = useState(
-        settings.on_device_connect,
-    );
 
     const updateWeightUnit = (value: WeightUnit) => {
         withLoading(
@@ -68,18 +65,6 @@ export function Settings({ onClose }: Props) {
                 refreshTranslations();
             },
         );
-    };
-
-    const updateOnDeviceConnect = (value: boolean) => {
-        withLoading(
-            BackendClient.updateSettingsValue(
-                "on_device_connect",
-                value ? "true" : "false",
-            ),
-        ).then(() => {
-            setOnDeviceConnect(value);
-            updateSettings({ on_device_connect: value });
-        });
     };
 
     const connectLogin = () => {
@@ -243,42 +228,6 @@ export function Settings({ onClose }: Props) {
                                             </Select>
                                         </td>
                                     </tr>
-                                    {/* The udev rule runs a launcher the AppImage does not install */}
-                                    {environment != AppEnvironment.AppImage && (
-                                        <tr>
-                                            <td>
-                                                {translate("on_device_connect")}
-                                            </td>
-                                            <td>
-                                                <Select
-                                                    size="small"
-                                                    fullWidth
-                                                    value={
-                                                        onDeviceConnect
-                                                            ? "true"
-                                                            : "false"
-                                                    }
-                                                    onChange={(e) =>
-                                                        updateOnDeviceConnect(
-                                                            e.target.value ===
-                                                                "true",
-                                                        )
-                                                    }
-                                                >
-                                                    <MenuItem value="false">
-                                                        {translate(
-                                                            "do_nothing",
-                                                        )}
-                                                    </MenuItem>
-                                                    <MenuItem value="true">
-                                                        {translate(
-                                                            "start_automatically",
-                                                        )}
-                                                    </MenuItem>
-                                                </Select>
-                                            </td>
-                                        </tr>
-                                    )}
                                     <tr>
                                         <td style={{ verticalAlign: "top" }}>
                                             Garmin Connect

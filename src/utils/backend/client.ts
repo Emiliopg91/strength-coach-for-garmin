@@ -188,7 +188,7 @@ export class BackendClient {
 	}
 	
 
-	// From src-tauri/src/logic/app/commands.rs:113
+	// From src-tauri/src/logic/app/commands.rs:102
 	public static getTranslations(): Promise<Record<string, string>> {
 	  return BackendClient.inner_invoke("get_translations"); 
 	}
@@ -344,7 +344,7 @@ export class BackendClient {
 	}
 	
 
-	// From src-tauri/src/logic/app/commands.rs:82
+	// From src-tauri/src/logic/app/commands.rs:81
 	public static updateSettingsValue(name: string, value: string): Promise<void> {
 	  return BackendClient.inner_invoke("update_settings_value", { name, value }); 
 	}

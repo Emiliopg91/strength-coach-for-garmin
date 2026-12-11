@@ -9,6 +9,10 @@ use errors::{Result, UdevError};
 
 use crate::utils::{appimage::system_command, constants};
 
+/// Rules granting the user access to Garmin devices and keeping them out of the desktop's MTP stack.
+const RULES: &str =
+    include_str!("../../../resources/linux/udev/99-strength-coach-for-garmin.rules");
+
 /// Writes the rules `$1` to the file `$2`, removes the rest of arguments and applies the rules.
 const INSTALL_SCRIPT: &str = r#"set -e
 printf '%s\n' "$1" > "$2"
@@ -24,10 +28,16 @@ impl UdevManager {
         unsafe { libc::geteuid() == 0 }
     }
 
+    /// Whether the installed rules file holds the current rules: missing or outdated (as when it
+    /// still has the rule starting the app on device connection, since removed) means reinstalling.
+    pub fn rules_up_to_date() -> bool {
+        std::fs::read_to_string(constants::RULE_FILE).is_ok_and(|s| s.trim() == RULES.trim())
+    }
+
     /// Writes the rules file and reloads udev. Must run as root.
-    pub fn write_rules_file(auto_run: bool) -> Result<()> {
+    pub fn write_rules_file() -> Result<()> {
         let mut command = system_command("sh");
-        Self::add_install_args(&mut command, auto_run);
+        Self::add_install_args(&mut command);
         Self::check_status(command.status()?)
     }
 
@@ -36,11 +46,11 @@ impl UdevManager {
     ///
     /// Root runs a shell script and not this executable, which it can't read inside an AppImage:
     /// the mount is only accessible to the user.
-    pub fn write_rules_file_with_sudo(auto_run: bool, password: &str) -> Result<()> {
+    pub fn write_rules_file_with_sudo(password: &str) -> Result<()> {
         let mut command = system_command("sudo");
         // Ignore cached credentials, read the password from stdin and print no prompt
         command.args(["-k", "-S", "-p", "", "sh"]);
-        Self::add_install_args(&mut command, auto_run);
+        Self::add_install_args(&mut command);
 
         let mut child = command
             // sudo's messages are matched below, so they must not be localized
@@ -66,18 +76,9 @@ impl UdevManager {
     }
 
     /// Adds to `command`, a shell, the arguments to run the installation script.
-    fn add_install_args(command: &mut Command, auto_run: bool) {
-        let mut rules =
-            include_str!("../../../resources/linux/udev/99-strength-coach-for-garmin.rules")
-                .to_string();
-        if auto_run {
-            rules.push('\n');
-            rules.push_str(include_str!(
-                "../../../resources/linux/udev/99-strength-coach-for-garmin-launch.rules"
-            ));
-        }
+    fn add_install_args(command: &mut Command) {
         command
-            .args(["-c", INSTALL_SCRIPT, "sh", &rules, constants::RULE_FILE])
+            .args(["-c", INSTALL_SCRIPT, "sh", RULES, constants::RULE_FILE])
             .args(constants::LEGACY_RULE_FILES);
     }
 

@@ -11,7 +11,7 @@ from concurrent.futures import ThreadPoolExecutor
 from commons import BIN_FILE, ENV_C
 
 # Packages providing the commands the app spawns, which ldd cannot see:
-# notify-send, sudo and xdg-open. udevadm, loginctl, runuser and flock come with base
+# notify-send, sudo and xdg-open. udevadm comes with base
 COMMAND_DEPENDENCIES = ["libnotify", "sudo", "xdg-utils"]
 
 def get_direct_deps(package: str) -> set[str]:

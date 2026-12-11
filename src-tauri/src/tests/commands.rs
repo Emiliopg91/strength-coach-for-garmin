@@ -150,17 +150,9 @@ async fn insert_activity(app: &TestApp, date: u32, reps: u16, weight: f32) {
 #[tokio::test]
 async fn settings_are_read_and_updated_in_memory_and_database() {
     let app = test_app().await;
-    app::update_settings_value(
-        &app.pool,
-        &app.settings,
-        &app.prompts,
-        &app.events,
-        DISTANCE_UNIT,
-        "Miles",
-        |_| Ok(()),
-    )
-    .await
-    .unwrap();
+    app::update_settings_value(&app.pool, &app.settings, DISTANCE_UNIT, "Miles", |_| Ok(()))
+        .await
+        .unwrap();
 
     let settings = app::get_settings(&app.settings).await.unwrap();
     assert!(matches!(settings.distance_unit, DistanceUnit::Miles));

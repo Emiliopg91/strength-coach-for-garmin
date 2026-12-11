@@ -370,15 +370,6 @@ compare:
 metrics_comparaison:
   en: Metrics comparaison
   es: Comparación de métricas
-on_device_connect:
-  en: On device connected
-  es: Al conectar dispositivo
-do_nothing:
-  en: Do nothing
-  es: No hacer nada
-start_automatically:
-  en: Start automatically
-  es: Iniciar automaticamente
 import_from_disk:
   en: Import from disk
   es: Importar desde disco

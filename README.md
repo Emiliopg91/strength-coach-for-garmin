@@ -48,7 +48,7 @@ Plug in your watch and your activities are imported, analyzed and turned into yo
 
 ### Desktop
 
-- Starts on boot or when a device is connected.
+- Starts on boot.
 - Notifications for imports, records and new releases.
 - English and Spanish, metric and imperial units.
 - Data in a local SQLite database; Garmin Connect session in the system keyring.
@@ -87,7 +87,7 @@ chmod +x Strength_Coach_for_Garmin.AppImage
 ./Strength_Coach_for_Garmin.AppImage
 ```
 
-Requires `sudo`, `udev`, `notify-send` and `xdg-open`. It can't start when a device is connected, and starting on boot must be enabled again if you move the file.
+Requires `sudo`, `udev`, `notify-send` and `xdg-open`. Starting on boot must be enabled again if you move the file.
 
 Tools such as [AppImageUpdate](https://github.com/AppImageCommunity/AppImageUpdate) or [Gear Lever](https://github.com/mijorus/gearlever) can update it, downloading only what changed.
 

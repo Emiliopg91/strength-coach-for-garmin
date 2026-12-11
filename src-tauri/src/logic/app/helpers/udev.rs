@@ -14,11 +14,10 @@ use crate::{
 pub(in crate::logic::app) async fn install_udev_rules(
     prompts: &Prompts,
     events: &EventSink,
-    auto_run: bool,
 ) -> Result<(), String> {
     info!("Installing udev rules...");
     if UdevManager::is_root() {
-        return tokio::task::spawn_blocking(move || UdevManager::write_rules_file(auto_run))
+        return tokio::task::spawn_blocking(UdevManager::write_rules_file)
             .await
             .map_err(|e| e.to_string())?
             .map_err(|e| e.to_string());
@@ -38,11 +37,10 @@ pub(in crate::logic::app) async fn install_udev_rules(
             return Err("Udev rules installation cancelled by the user".to_string());
         };
 
-        let res = tokio::task::spawn_blocking(move || {
-            UdevManager::write_rules_file_with_sudo(auto_run, &password)
-        })
-        .await
-        .map_err(|e| e.to_string())?;
+        let res =
+            tokio::task::spawn_blocking(move || UdevManager::write_rules_file_with_sudo(&password))
+                .await
+                .map_err(|e| e.to_string())?;
 
         match res {
             Ok(()) => {

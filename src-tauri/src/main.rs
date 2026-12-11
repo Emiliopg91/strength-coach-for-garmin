@@ -3,21 +3,17 @@
 
 use std::process::exit;
 
-use strength_coach_for_garmin_lib::check_running;
 use tauri_plugin_log::log::LevelFilter;
 
 /// Binary entrypoint: handles the debug-only options, sets up env vars, and hands off to `run()`.
 fn main() {
     let args: Vec<_> = std::env::args().collect();
 
-    match args.get(1).map(String::as_str) {
-        Some("--poll") => exit(i32::from(check_running())),
-        Some("--on-connect") => {}
-        // Run by `just pgo` on an instrumented release build
-        Some("--pgo-workload") => exit(strength_coach_for_garmin_lib::pgo::run_from_cli(
+    // Run by `just pgo` on an instrumented release build
+    if args.get(1).map(String::as_str) == Some("--pgo-workload") {
+        exit(strength_coach_for_garmin_lib::pgo::run_from_cli(
             args.get(2),
-        )),
-        _ => {}
+        ));
     }
 
     // Only debug runs generate the TypeScript bindings, but a profile can't drop a dependency:

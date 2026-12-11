@@ -112,7 +112,7 @@ export interface DeviceListItem {
   usb_registered: boolean;
 }
 
-// From src-tauri/src/dao/settings.rs:104
+// From src-tauri/src/dao/settings.rs:98
 export enum DistanceUnit {
 	Kilometers = "Kilometers",
 	Miles = "Miles",
@@ -260,7 +260,6 @@ export interface ReportData {
 export interface Settings {
   distance_unit: DistanceUnit;
   language: Languages;
-  on_device_connect: boolean;
   start_boot: boolean;
   weight_unit: WeightUnit;
 }
@@ -276,7 +275,7 @@ export enum StepType {
 	Repeat = "Repeat",
 }
 
-// From src-tauri/src/dao/settings.rs:132
+// From src-tauri/src/dao/settings.rs:126
 export enum WeightUnit {
 	Kilograms = "Kilograms",
 	Pounds = "Pounds",

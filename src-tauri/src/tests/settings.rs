@@ -28,7 +28,6 @@ async fn seeded_defaults() {
     let db = common::test_db().await;
 
     assert!(!Settings::get_start_on_boot(&db).await);
-    assert!(!Settings::get_on_device_connect(&db).await);
     assert!(matches!(
         Settings::get_weight_unit(&db).await,
         WeightUnit::Kilograms
@@ -46,7 +45,6 @@ async fn setters_roundtrip() {
 
     for (name, value) in [
         (settings_keys::START_ON_BOOT, "true".to_string()),
-        (settings_keys::ON_DEVICE_CONNECT, "true".to_string()),
         (settings_keys::WEIGHT_UNIT, WeightUnit::Pounds.to_string()),
         (
             settings_keys::DISTANCE_UNIT,
@@ -59,7 +57,6 @@ async fn setters_roundtrip() {
     }
 
     assert!(Settings::get_start_on_boot(&db).await);
-    assert!(Settings::get_on_device_connect(&db).await);
     assert!(matches!(
         Settings::get_weight_unit(&db).await,
         WeightUnit::Pounds
@@ -76,7 +73,6 @@ async fn setters_roundtrip() {
 
     let settings = app::Settings::load(&db).await;
     assert!(settings.start_boot);
-    assert!(settings.on_device_connect);
     assert!(matches!(settings.weight_unit, WeightUnit::Pounds));
     assert!(matches!(settings.distance_unit, DistanceUnit::Miles));
     assert!(matches!(settings.language, Languages::Spanish));
@@ -119,7 +115,6 @@ async fn save_persists_every_setting() {
 
     let mut settings = app::Settings::load(&db).await;
     settings.start_boot = true;
-    settings.on_device_connect = true;
     settings.weight_unit = WeightUnit::Pounds;
     settings.distance_unit = DistanceUnit::Miles;
     settings.language = Languages::Spanish;
@@ -127,7 +122,6 @@ async fn save_persists_every_setting() {
 
     let loaded = app::Settings::load(&db).await;
     assert!(loaded.start_boot);
-    assert!(loaded.on_device_connect);
     assert!(matches!(loaded.weight_unit, WeightUnit::Pounds));
     assert!(matches!(loaded.distance_unit, DistanceUnit::Miles));
     assert!(matches!(loaded.language, Languages::Spanish));

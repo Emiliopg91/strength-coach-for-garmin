@@ -86,10 +86,6 @@ use crate::{
 #[cfg(debug_assertions)]
 use crate::logic::exercises::helpers::records::update_all_prs;
 
-pub fn check_running() -> bool {
-    SingleInstance::is_app_running().0
-}
-
 /// Shared handles to the app state, cloned into the background tasks the logic spawns.
 pub type SettingsLock = Arc<RwLock<Settings>>;
 /// Not behind a lock: the client only locks its session, never for the length of a request.

@@ -17,7 +17,7 @@ static LOCK_FILE_HANDLE: OnceLock<File> = OnceLock::new();
 pub struct SingleInstance {}
 
 impl SingleInstance {
-    pub fn is_app_running() -> (bool, File) {
+    fn is_app_running() -> (bool, File) {
         let file = OpenOptions::new()
             .create(true)
             .write(true)
