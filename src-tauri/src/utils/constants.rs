@@ -1,7 +1,10 @@
 use std::{fs, path::PathBuf, sync::LazyLock};
 
 use semver::Version;
-use tauri_plugin_log::RotationStrategy;
+use tauri_plugin_log::{
+    RotationStrategy,
+    log::{info, warn},
+};
 
 #[cfg(not(debug_assertions))]
 use crate::utils::appimage::APPDIR;
@@ -74,11 +77,62 @@ pub static DATA_LOCAL_DIR: LazyLock<PathBuf> = LazyLock::new(|| {
     }
     ensure_dir(dir)
 });
+
+pub static LATEST_PROFILE_PATH: LazyLock<PathBuf> =
+    LazyLock::new(|| DATA_LOCAL_DIR.join("latestProfile"));
+pub static PROFILE_NAME: LazyLock<String> = LazyLock::new(|| {
+    let val = match std::env::var("ST4G_PROFILE") {
+        // An explicit profile that can't be used is a user error: better to stop than to open
+        // a different one
+        Ok(val) if is_valid_profile_name(&val) => val,
+        Ok(val) => panic!("Invalid profile name: '{}'", val),
+        Err(_) => fs::read_to_string(&*LATEST_PROFILE_PATH)
+            .ok()
+            .map(|content| content.trim().to_string())
+            .filter(|name| {
+                let valid = is_valid_profile_name(name);
+                if !valid {
+                    warn!("Ignoring invalid latest profile '{}'", name);
+                }
+                valid
+            })
+            .inspect(|_| info!("Fetched latest profile from file"))
+            .or_else(|| {
+                std::env::var("USER")
+                    .ok()
+                    .filter(|u| is_valid_profile_name(u))
+            })
+            .unwrap_or_else(|| "default".into()),
+    };
+
+    info!("Starting '{}' profile", val);
+    if let Err(e) = fs::write(&*LATEST_PROFILE_PATH, &val) {
+        warn!("Could not save latest profile: {e}");
+    }
+
+    val
+});
+pub static PROFILES_DIR: LazyLock<PathBuf> =
+    LazyLock::new(|| ensure_dir(DATA_LOCAL_DIR.join("profiles")));
+pub static PROFILE_DIR: LazyLock<PathBuf> =
+    LazyLock::new(|| ensure_dir(PROFILES_DIR.join(&*PROFILE_NAME)));
+
 /// Package names used before each rename, newest first, kept to migrate existing user data.
 pub static LEGACY_APP_NAMES: [&str; 2] = ["strength-tracker-rs", "garmin-tracker-rs"];
 
 // Database block
-pub static DB_FILE: LazyLock<PathBuf> = LazyLock::new(|| DATA_LOCAL_DIR.join("database.db"));
+pub static OLD_DB_FILE: LazyLock<PathBuf> = LazyLock::new(|| DATA_LOCAL_DIR.join("database.db"));
+pub static DB_FILE: LazyLock<PathBuf> = LazyLock::new(|| {
+    let val = PROFILE_DIR.join("database.db");
+    // WAL mode: an unclean shutdown leaves the -wal and -shm files holding uncheckpointed commits
+    for suffix in ["", "-wal", "-shm"] {
+        migrate_to_profile(
+            &PathBuf::from(format!("{}{suffix}", OLD_DB_FILE.display())),
+            &PathBuf::from(format!("{}{suffix}", val.display())),
+        );
+    }
+    val
+});
 
 // Logs block
 pub static LOGS_DIR: LazyLock<PathBuf> = LazyLock::new(|| ensure_dir(DATA_LOCAL_DIR.join("logs")));
@@ -87,7 +141,13 @@ pub static LOG_FILE_ROTATION_STRATEGY: RotationStrategy = RotationStrategy::Keep
 
 // Pending files block: the downloaded files whose parse or import failed, in one subfolder per
 // source (named after its serial). Uploads are encoded and sent from memory
-pub static PENDING_FOLDER: LazyLock<PathBuf> = LazyLock::new(|| DATA_LOCAL_DIR.join("pending"));
+pub static OLD_PENDING_FOLDER: LazyLock<PathBuf> = LazyLock::new(|| DATA_LOCAL_DIR.join("pending"));
+
+pub static PENDING_FOLDER: LazyLock<PathBuf> = LazyLock::new(|| {
+    let val = PROFILE_DIR.join("pending");
+    migrate_to_profile(&OLD_PENDING_FOLDER, &val);
+    val
+});
 pub static PENDING_DOWNLOAD_ACTIVITIES_FOLDER: LazyLock<PathBuf> =
     LazyLock::new(|| PENDING_FOLDER.join("download").join("activities"));
 pub static PENDING_DOWNLOAD_WORKOUTS_FOLDER: LazyLock<PathBuf> =
@@ -141,6 +201,38 @@ fn migrate_legacy_dir(legacy: &PathBuf, dir: &PathBuf) {
                 dir.display()
             )
         });
+    }
+}
+
+/// Profile names become a folder name: plain ASCII, no hidden or relative (`.`, `..`) entries.
+fn is_valid_profile_name(name: &str) -> bool {
+    !name.is_empty()
+        && !name.starts_with('.')
+        && name
+            .chars()
+            .all(|c| c.is_ascii_alphanumeric() || matches!(c, '.' | '-' | '_'))
+}
+
+/// Moves pre-profiles data into the profile, unless the profile already has its own copy.
+fn migrate_to_profile(old: &PathBuf, new: &PathBuf) {
+    if !old.exists() {
+        return;
+    }
+    if new.exists() {
+        warn!(
+            "Not migrating {}: {} already exists",
+            old.display(),
+            new.display()
+        );
+        return;
+    }
+    match fs::rename(old, new) {
+        Ok(()) => info!("Migrated {} to {}", old.display(), new.display()),
+        Err(e) => warn!(
+            "Could not migrate {} to {}: {e}",
+            old.display(),
+            new.display()
+        ),
     }
 }
 

@@ -65,6 +65,7 @@ impl ConnectClient {
         on_user_change: impl Fn(Option<String>) + Send + Sync + 'static,
         prompter: impl ConnectPrompter + 'static,
     ) -> Self {
+        Self::migrate_legacy_keyring();
         Self {
             on_user_change: Box::new(on_user_change),
             prompter: Arc::new(prompter),

@@ -16,7 +16,7 @@ use crate::{
         events::{BackendEvent, EventSink},
         settings_language,
     },
-    utils::{appimage::system_command, translations::translate},
+    utils::{appimage::system_command, constants, translations::translate},
 };
 
 /// Sink that emits each [`BackendEvent`] to the frontend as its Tauri event. Every event is
@@ -73,15 +73,18 @@ pub(crate) fn event_sink<R: Runtime>(app: &AppHandle<R>) -> EventSink {
 
 /// Shows, unminimizes and focuses the main window, creating it if it was closed.
 pub(crate) fn show_main_window<R: Runtime>(app: &AppHandle<R>) -> tauri::Result<()> {
-    if let Some(w) = app.get_webview_window("main") {
-        w.show()?;
-        w.unminimize()?;
-        w.set_focus()?;
+    let w = app.get_webview_window("main").unwrap();
 
-        return Ok(());
+    let mut title = w.title().unwrap();
+    let sufix = format!(" - {}", &*constants::PROFILE_NAME);
+    if !title.ends_with(&sufix) {
+        title = format!("{}{}", title, sufix);
+        let _ = w.set_title(&title);
     }
 
-    open_window(app, "main", None)?.set_focus()?;
+    w.show()?;
+    w.unminimize()?;
+    w.set_focus()?;
 
     Ok(())
 }

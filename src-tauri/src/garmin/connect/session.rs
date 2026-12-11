@@ -11,6 +11,8 @@ use crate::{
     utils::{constants, isolation::is_isolated},
 };
 
+/// Keyring keys, stored prefixed with the profile name (see `keyring_entry`). Before profiles they
+/// were stored as is.
 pub(super) const KEYRING_EMAIL: &str = "garmin-email";
 pub(super) const KEYRING_OAUTH1: &str = "garmin-oauth1";
 pub(super) const KEYRING_OAUTH2: &str = "garmin-oauth2";
@@ -161,6 +163,41 @@ impl ConnectClient {
         }
     }
 
+    /// Moves the pre-profiles keyring entries to the current profile's keys, unless it already
+    /// has its own. Runs once per entry: the legacy one is deleted after the copy.
+    pub(super) fn migrate_legacy_keyring() {
+        if is_isolated() {
+            return;
+        }
+
+        for key in [KEYRING_EMAIL, KEYRING_OAUTH1, KEYRING_OAUTH2] {
+            if let Err(e) = Self::migrate_keyring_entry(key) {
+                warn!("Could not migrate keyring entry '{key}' to the profile: {e}");
+            }
+        }
+    }
+
+    fn migrate_keyring_entry(key: &str) -> Result<()> {
+        let legacy_entry = keyring::Entry::new(&constants::APP_NAME, key)?;
+        let value = match legacy_entry.get_password() {
+            Ok(value) => value,
+            Err(keyring::Error::NoEntry) => return Ok(()),
+            Err(e) => return Err(ConnectError::Keyring(e)),
+        };
+
+        let entry = Self::keyring_entry(key)?;
+        match entry.get_password() {
+            Ok(_) => warn!("Not migrating keyring entry '{key}': the profile already has it"),
+            Err(keyring::Error::NoEntry) => {
+                entry.set_password(&value)?;
+                info!("Migrated keyring entry '{key}' to the profile");
+            }
+            Err(e) => return Err(ConnectError::Keyring(e)),
+        }
+        legacy_entry.delete_credential()?;
+        Ok(())
+    }
+
     pub(super) fn read_keyring<T: DeserializeOwned>(key: &str) -> Result<Option<T>> {
         if is_isolated() {
             return Ok(None);
@@ -225,8 +262,11 @@ impl ConnectClient {
         .expect("Keyring task panicked")
     }
 
+    /// Entry of `key` for the current profile. Only reached outside isolation: resolving the
+    /// profile reads and writes the data dir of the user.
     fn keyring_entry(key: &str) -> Result<keyring::Entry> {
-        keyring::Entry::new(&constants::APP_NAME, key).map_err(|e| {
+        let profile_key = format!("{}:{key}", *constants::PROFILE_NAME);
+        keyring::Entry::new(&constants::APP_NAME, &profile_key).map_err(|e| {
             log_error(
                 &format!("Error opening keyring entry '{}'", key),
                 ConnectError::Keyring(e),
