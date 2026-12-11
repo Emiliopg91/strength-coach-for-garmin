@@ -15,7 +15,7 @@ use crate::{
     },
     fit::{
         parser::FitParser,
-        writer::{FitWriter, ToFitMessages},
+        writer::{FitWriter, ToFitMessages, errors::WriteFitFileError},
     },
     utils::translations::Languages,
 };
@@ -174,10 +174,6 @@ fn activity_survives_a_fit_round_trip() {
         "strength_4",
         "strength_5",
         "strength_6",
-        "walk_buenos_aires",
-        "walk_kyoto",
-        "walk_oslo",
-        "indoor_biking",
     ] {
         let activity = parse_fixture(name);
         let written = round_trip(&activity, name);
@@ -201,24 +197,32 @@ fn activity_survives_a_fit_round_trip() {
         assert_eq!(written.training_load, activity.training_load, "{name}");
         assert_eq!(step_summary(&written), step_summary(&activity), "{name}");
 
-        let laps = |s: &Activity| -> Vec<_> {
-            s.laps
-                .iter()
-                .map(|l| (l.idx, l.start_latitude, l.start_longitude))
-                .collect()
-        };
-        assert_eq!(laps(&written), laps(&activity), "{name}");
-
         let data = activity.data.as_ref().unwrap();
         let written_data = written.data.as_ref().unwrap();
         assert_eq!(written_data.heart_rates, data.heart_rates, "{name}");
-        assert_eq!(written_data.coordinates, data.coordinates, "{name}");
-        assert_eq!(written_data.speeds, data.speeds, "{name}");
         assert_eq!(written.distance, activity.distance, "{name}");
         assert_eq!(written_data.hr_zones, data.hr_zones, "{name}");
         assert_eq!(written.aerobic_effect, activity.aerobic_effect, "{name}");
         assert_eq!(
             written.anaerobic_effect, activity.anaerobic_effect,
+            "{name}"
+        );
+    }
+}
+
+#[test]
+fn only_strength_activities_are_written() {
+    for name in [
+        "walk_buenos_aires",
+        "walk_kyoto",
+        "walk_oslo",
+        "indoor_biking",
+    ] {
+        let activity = parse_fixture(name);
+        let res = FitWriter::from(&activity).into_bytes(Languages::English, WeightUnit::Kilograms);
+
+        assert!(
+            matches!(res, Err(WriteFitFileError::NotStrength(date)) if date == activity.date),
             "{name}"
         );
     }

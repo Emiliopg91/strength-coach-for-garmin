@@ -109,7 +109,7 @@ pub(crate) async fn apply_connect_edits(
         && activity
             .data
             .as_ref()
-            .is_some_and(|data| data.coordinates.is_some())
+            .is_some_and(|data| data.first_coordinates.is_some())
     {
         activity.name = location.clone();
     }

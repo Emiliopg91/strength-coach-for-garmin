@@ -53,12 +53,11 @@ fn activity_details_without_additional_data() {
     let activity = common::activity(1);
     let sets = [common::set(1, 0, (0, 0), 10, 50.0)];
 
-    let details = ActivityDetails::from((&activity, &[][..], &sets[..], &[][..]));
+    let details = ActivityDetails::from((&activity, &[][..], &sets[..]));
 
     assert_eq!(details.timestamp, 1);
     assert_eq!(details.steps.len(), 1);
     assert_eq!(details.heart_rates, []);
-    assert_eq!(details.coordinates, []);
     assert!(details.distance.is_none());
     assert_eq!(details.notes, "");
     assert!(details.device.is_none());
@@ -80,15 +79,13 @@ fn activity_details_with_additional_data() {
 
     let mut data = common::additional_data(1);
     data.heart_rates = Some(vec![100, ActivityData::INVALID_HEAR_RATE]);
-    data.coordinates = Some(ActivityData::build_coordinates_blob(&[(1, 2)]));
     activity.data = Some(data);
     activity.distance = Some(5_250.0);
     activity.notes = Some("Easy run".to_string());
 
-    let details = ActivityDetails::from((&activity, &[][..], &[][..], &[][..]));
+    let details = ActivityDetails::from((&activity, &[][..], &[][..]));
 
     assert_eq!(details.heart_rates, vec![Some(100), None]);
-    assert_eq!(details.coordinates, vec![Some((1, 2))]);
     assert_eq!(details.distance, Some(5.25));
     assert_eq!(details.notes, "Easy run");
     assert_eq!(details.device.as_deref(), Some("Forerunner 265"));
@@ -108,7 +105,7 @@ fn activity_details_show_the_device_by_its_name() {
         strength_workout: true,
     });
 
-    let details = ActivityDetails::from((&activity, &[][..], &[][..], &[][..]));
+    let details = ActivityDetails::from((&activity, &[][..], &[][..]));
 
     assert_eq!(details.device.as_deref(), Some("Gym watch"));
 }

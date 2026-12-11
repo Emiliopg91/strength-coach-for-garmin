@@ -2,12 +2,12 @@ use chrono::{Local, TimeZone};
 use rustyfit::{
     profile::{
         mesgdef::{
-            Activity as FitActivity, DeviceInfo, Event, FileId, Lap, Record, Session as FitSession,
-            Set, Sport as FitSport, TimeInZone, TrainingFile, Workout as FitWorkout,
+            Activity as FitActivity, DeviceInfo, Event, FileId, Record, Session as FitSession, Set,
+            Sport as FitSport, TimeInZone, TrainingFile, Workout as FitWorkout,
         },
         typedef::{
-            self, DateTime, DeviceIndex, EventType, ExerciseCategory, FitBaseUnit, LapTrigger,
-            LocalDateTime, MesgNum, MessageIndex, SessionTrigger, SetType, Sport, SubSport,
+            self, DateTime, DeviceIndex, EventType, ExerciseCategory, FitBaseUnit, LocalDateTime,
+            MesgNum, MessageIndex, SessionTrigger, SetType, Sport, SubSport,
         },
     },
     proto::Message,
@@ -48,9 +48,7 @@ fn timer_event(timestamp: u32, event_type: EventType) -> Message {
 /// Activities don't keep record times, so samples are spread evenly as the charts assume.
 fn record_messages(data: &ActivityData, start: u32, elapsed: u32) -> Vec<Message> {
     let hrs = data.get_heart_rates().unwrap_or_default();
-    let coords = data.get_coordinates_semicircle().unwrap_or_default();
-    let speeds = data.get_speeds().unwrap_or_default();
-    let count = hrs.len().max(coords.len()).max(speeds.len());
+    let count = hrs.len();
 
     (0..count)
         .map(|i| {
@@ -58,14 +56,6 @@ fn record_messages(data: &ActivityData, start: u32, elapsed: u32) -> Vec<Message
             record.timestamp = datetime(time_at(start, elapsed, i, count));
             if let Some(Some(hr)) = hrs.get(i) {
                 record.heart_rate = *hr;
-            }
-            if let Some(Some((lat, long))) = coords.get(i) {
-                record.position_lat = *lat;
-                record.position_long = *long;
-            }
-            if let Some(Some(speed)) = speeds.get(i) {
-                // The scaled setter truncates, which would shift the value on every round trip
-                record.enhanced_speed = (speed * 1000.0).round() as u32;
             }
             record.into()
         })
@@ -160,14 +150,10 @@ fn unit_id(activity: &Activity) -> Option<u32> {
     u32::try_from(unit_id).ok()
 }
 
+/// First position of the activity, back in semicircles.
 fn first_position(activity: &Activity) -> Option<(i32, i32)> {
-    activity
-        .data
-        .as_ref()?
-        .get_coordinates_semicircle()?
-        .into_iter()
-        .flatten()
-        .next()
+    let first = activity.data.as_ref()?.get_first_coordinates()?;
+    Some(ActivityData::degrees_to_semicircles(first))
 }
 
 fn sorted_steps(activity: &Activity) -> Vec<&ActivityStep> {
@@ -233,50 +219,6 @@ fn set_messages(activity: &Activity, weight_unit: WeightUnit) -> Vec<Message> {
         .collect()
 }
 
-/// The parser drops the first lap, so it is rebuilt here. Laps don't keep their times, so the
-/// activity is split evenly among them.
-fn lap_messages(activity: &Activity) -> Vec<Message> {
-    let mut laps: Vec<_> = activity.laps.iter().collect();
-    laps.sort_by_key(|l| l.idx);
-
-    let first_position = first_position(activity);
-    let starts = std::iter::once((first_position.map(|p| p.0), first_position.map(|p| p.1)))
-        .chain(laps.iter().map(|l| (l.start_latitude, l.start_longitude)));
-    let count = laps.len() + 1;
-
-    starts
-        .enumerate()
-        .map(|(idx, (lat, long))| {
-            let start = time_at(activity.date, activity.total_elapsed_time, idx, count);
-            let end = time_at(activity.date, activity.total_elapsed_time, idx + 1, count);
-
-            let mut lap = Lap::new();
-            lap.message_index = MessageIndex(idx as u16);
-            lap.event = typedef::Event::LAP;
-            lap.event_type = EventType::STOP;
-            lap.lap_trigger = if idx + 1 == count {
-                LapTrigger::SESSION_END
-            } else {
-                LapTrigger::MANUAL
-            };
-            lap.sport = Sport(activity.sport);
-            lap.start_time = datetime(start);
-            lap.timestamp = datetime(end);
-            // The pauses aren't kept, so the timer time is spread the same way as the elapsed one
-            let timer = time_at(0, activity.timer_time, idx + 1, count)
-                - time_at(0, activity.timer_time, idx, count);
-
-            lap.set_total_elapsed_time_scaled((end - start) as f64);
-            lap.set_total_timer_time_scaled(timer as f64);
-            if let (Some(lat), Some(long)) = (lat, long) {
-                lap.start_position_lat = lat;
-                lap.start_position_long = long;
-            }
-            lap.into()
-        })
-        .collect()
-}
-
 /// Heart rate zones of the whole session. The time below zone 1 goes in zone 1, as it was read.
 fn time_in_zone_message(activity: &Activity, hr_zones: &HrZones) -> Message {
     let mut zones = TimeInZone::new();
@@ -292,7 +234,7 @@ fn time_in_zone_message(activity: &Activity, hr_zones: &HrZones) -> Message {
     zones.into()
 }
 
-fn session_message(activity: &Activity, num_laps: u16, lang: Languages) -> Message {
+fn session_message(activity: &Activity, lang: Languages) -> Message {
     let mut msg = FitSession::new();
     msg.message_index = MessageIndex(0);
     // The activity date is its start, which is what devices record in this timestamp
@@ -305,7 +247,6 @@ fn session_message(activity: &Activity, num_laps: u16, lang: Languages) -> Messa
     msg.sub_sport = SubSport(activity.sub_sport);
     msg.sport_profile_name = sport_name(activity, lang).into();
     msg.first_lap_index = 0;
-    msg.num_laps = num_laps;
     msg.set_total_elapsed_time_scaled(activity.total_elapsed_time as f64);
     msg.set_total_timer_time_scaled(activity.timer_time as f64);
     msg.set_active_time_scaled(activity.active_time as f64);
@@ -383,6 +324,10 @@ impl ToFitMessages for Activity {
         lang: Languages,
         weight_unit: WeightUnit,
     ) -> errors::Result<Vec<Message>> {
+        // Only the summary of other activities is kept, without their records
+        if !self.is_strength() {
+            return Err(errors::WriteFitFileError::NotStrength(self.date));
+        }
         let mut messages = Vec::new();
 
         if let Some(unit_id) = unit_id(self) {
@@ -407,12 +352,8 @@ impl ToFitMessages for Activity {
 
         messages.extend(set_messages(self, weight_unit));
 
-        let laps = lap_messages(self);
-        let num_laps = laps.len() as u16;
-        messages.extend(laps);
-
         messages.push(timer_event(activity_end(self), EventType::STOP_ALL));
-        messages.push(session_message(self, num_laps, lang));
+        messages.push(session_message(self, lang));
         messages.push(activity_message(self));
 
         Ok(messages)

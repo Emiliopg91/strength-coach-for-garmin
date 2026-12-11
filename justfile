@@ -16,6 +16,11 @@ test:
     pnpm test
     cd src-tauri && RUSTC_WRAPPER=sccache mold --run cargo test --lib --bins --tests
 
+# Regenerates the TypeScript bindings in src/utils/backend from the backend sources, without
+# starting the app
+bindings:
+    cd src-tauri && UPDATE_BINDINGS=1 RUSTC_WRAPPER=sccache mold --run cargo test --lib tests::bindings
+
 # Gathers the PGO profile `just publish` merges and commits: the release binary, built as the
 # release but instrumented (Rust, and the bundled C code when clang matches the LLVM of rustc), runs
 # the workload of src-tauri/src/pgo.rs. Built as the release because the profile names each Rust

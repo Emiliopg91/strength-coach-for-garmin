@@ -11,7 +11,6 @@ use crate::{
     dao::{
         activity::{Activity, ActivityRepository},
         activity_data::{ActivityData, ActivityDataRepository},
-        activity_lap::{ActivityLap, ActivityLapRepository},
         activity_step::{ActivityStep, ActivityStepRepository},
         workout::Workout,
         workout_step::StepType,
@@ -72,7 +71,6 @@ pub fn activity(date: u32) -> Activity {
         sport: STRENGTH_SPORT,
         sub_sport: STRENGTH_SUB_SPORT,
         steps: Vec::new(),
-        laps: Vec::new(),
         device_obj: None,
         data: None,
         sub_sport_obj: None,
@@ -109,15 +107,13 @@ pub fn additional_data(activity: u32) -> ActivityData {
     ActivityData {
         activity,
         heart_rates: None,
-        coordinates: None,
-        speeds: None,
         hr_zones: None,
+        first_coordinates: None,
     }
 }
 
 pub async fn insert_activity(tx: &Transaction<'_>, mut activity: Activity) {
     let mut sets = std::mem::take(&mut activity.steps);
-    let mut laps = std::mem::take(&mut activity.laps);
     let additional_data = activity.data.take();
 
     ActivityRepository::insert()
@@ -134,29 +130,12 @@ pub async fn insert_activity(tx: &Transaction<'_>, mut activity: Activity) {
         insert.execute_in(tx).await.expect("sets insert");
     }
 
-    if !laps.is_empty() {
-        let mut insert = ActivityLapRepository::insert();
-        for lap in &mut laps {
-            insert = insert.item(lap);
-        }
-        insert.execute_in(tx).await.expect("laps insert");
-    }
-
     if let Some(mut additional_data) = additional_data {
         ActivityDataRepository::insert()
             .item(&mut additional_data)
             .execute_in(tx)
             .await
             .expect("additional data insert");
-    }
-}
-
-pub fn lap(activity: u32, idx: u16, position: Option<(i32, i32)>) -> ActivityLap {
-    ActivityLap {
-        activity,
-        idx,
-        start_latitude: position.map(|p| p.0),
-        start_longitude: position.map(|p| p.1),
     }
 }
 

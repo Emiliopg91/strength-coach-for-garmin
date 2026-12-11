@@ -5,8 +5,8 @@ use serde::{Deserialize, Serialize};
 use crate::utils::weight::to_kg;
 use crate::{
     dao::{
-        activity::Activity, activity_data::HrZones, activity_lap::ActivityLap,
-        activity_step::ActivityStep, exercise::Exercise, workout_step::StepType,
+        activity::Activity, activity_data::HrZones, activity_step::ActivityStep,
+        exercise::Exercise, workout_step::StepType,
     },
     dto::split_muscles,
 };
@@ -87,23 +87,6 @@ impl From<&ActivityStep> for ActivityStepDto {
 }
 
 #[derive(Serialize)]
-pub struct ActivityLapDto {
-    idx: u16,
-    start_latitude: Option<i32>,
-    start_longitude: Option<i32>,
-}
-
-impl From<&ActivityLap> for ActivityLapDto {
-    fn from(value: &ActivityLap) -> Self {
-        Self {
-            idx: value.idx,
-            start_latitude: value.start_latitude,
-            start_longitude: value.start_longitude,
-        }
-    }
-}
-
-#[derive(Serialize)]
 pub struct ActivityDetails {
     pub name: String,
 
@@ -124,9 +107,6 @@ pub struct ActivityDetails {
     pub heart_rates: Vec<Option<u8>>,
     /// Heart rate zones as the device computed them; `None` for activities without them
     pub hr_zones: Option<HrZones>,
-    pub coordinates: Vec<Option<(i32, i32)>>,
-    pub laps: Vec<ActivityLapDto>,
-    pub speeds: Vec<Option<f64>>,
     pub distance: Option<f64>,
     pub notes: String,
 
@@ -144,23 +124,8 @@ pub struct ActivityDetails {
     pub hide_report: bool,
 }
 
-/// Rounds samples to `1 / scale` precision so their JSON form stays short (e.g. `scale = 1000.0` keeps 3 decimals).
-fn round_samples(samples: Vec<Option<f64>>, scale: f64) -> Vec<Option<f64>> {
-    samples
-        .into_iter()
-        .map(|v| v.map(|v| (v * scale).round() / scale))
-        .collect()
-}
-
-impl From<(&Activity, &[Exercise], &[ActivityStep], &[ActivityLap])> for ActivityDetails {
-    fn from(
-        (activity, exercises, steps, laps): (
-            &Activity,
-            &[Exercise],
-            &[ActivityStep],
-            &[ActivityLap],
-        ),
-    ) -> Self {
+impl From<(&Activity, &[Exercise], &[ActivityStep])> for ActivityDetails {
+    fn from((activity, exercises, steps): (&Activity, &[Exercise], &[ActivityStep])) -> Self {
         let data = activity.data.as_ref();
         let (primary_muscles, secondary_muscles) = split_muscles(exercises);
 
@@ -179,14 +144,6 @@ impl From<(&Activity, &[Exercise], &[ActivityStep], &[ActivityLap])> for Activit
             heart_rates: data.and_then(|d| d.get_heart_rates()).unwrap_or_default(),
             hr_zones: data.and_then(|d| d.get_hr_zones()),
             device: activity.device_obj.as_ref().map(|dev| dev.name.clone()),
-            laps: laps.iter().map(ActivityLapDto::from).collect(),
-            coordinates: data
-                .and_then(|d| d.get_coordinates_semicircle())
-                .unwrap_or_default(),
-            speeds: data
-                .and_then(|d| d.get_speeds())
-                .map(|s| round_samples(s, 1000.0))
-                .unwrap_or_default(),
             distance: activity.distance.map(|d| d / 1000_f64),
             notes: activity.notes.clone().unwrap_or_default(),
             primary_muscles,

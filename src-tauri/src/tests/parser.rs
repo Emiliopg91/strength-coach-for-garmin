@@ -146,7 +146,7 @@ const STRENGTH: [Expected; 6] = [
     },
 ];
 
-const WALKS: [(Expected, (f64, f64), f64, usize); 3] = [
+const WALKS: [(Expected, (f64, f64), f64); 3] = [
     (
         Expected {
             fixture: "walk_oslo",
@@ -162,7 +162,6 @@ const WALKS: [(Expected, (f64, f64), f64, usize); 3] = [
         },
         (59.9139, 10.7522),
         2638.05,
-        0,
     ),
     (
         Expected {
@@ -179,7 +178,6 @@ const WALKS: [(Expected, (f64, f64), f64, usize); 3] = [
         },
         (-34.6037, -58.3816),
         1189.13,
-        1,
     ),
     (
         Expected {
@@ -196,7 +194,6 @@ const WALKS: [(Expected, (f64, f64), f64, usize); 3] = [
         },
         (35.0116, 135.7681),
         3147.47,
-        3,
     ),
 ];
 
@@ -239,7 +236,6 @@ fn parses_strength_activities() {
         // Only stored workouts have an id, set when the activity is stored
         assert_eq!(activity.workout, None);
         assert_eq!(activity.name, expected.name, "{}", expected.fixture);
-        assert!(activity.laps.is_empty(), "{}", expected.fixture);
 
         let workout = activity.workout_obj.as_ref().unwrap();
         assert_eq!(workout.name, expected.name, "{}", expected.fixture);
@@ -266,11 +262,10 @@ fn parses_strength_activities() {
 
         let additional_data = activity.data.unwrap();
         assert!(
-            additional_data.coordinates.is_none(),
+            additional_data.first_coordinates.is_none(),
             "{}",
             expected.fixture
         );
-        assert!(additional_data.speeds.is_none(), "{}", expected.fixture);
         assert_eq!(activity.distance, Some(0.0));
     }
 }
@@ -366,7 +361,7 @@ fn parses_strength_sets_with_fractional_weight() {
 
 #[test]
 fn parses_walk_activities() {
-    for (expected, city, distance, laps) in &WALKS {
+    for (expected, city, distance) in &WALKS {
         let ctx = expected.fixture;
         let activity = parse_fixture(ctx);
         assert_activity(&activity, expected, (WALKING_SPORT, WALKING_SUB_SPORT));
@@ -374,42 +369,15 @@ fn parses_walk_activities() {
         assert!(activity.workout.is_none(), "{ctx}");
         assert!(activity.workout_obj.is_none(), "{ctx}");
 
-        // The first lap is dropped by the parser
-        assert_eq!(activity.laps.len(), *laps, "{ctx}");
-        for (idx, lap) in activity.laps.iter().enumerate() {
-            assert_eq!(lap.activity, expected.date);
-            assert_eq!(lap.idx as usize, idx);
-            let lat = lap.start_latitude.unwrap() as f64 * ActivityData::SEMICIRCLE_TO_DEGREES;
-            let lon = lap.start_longitude.unwrap() as f64 * ActivityData::SEMICIRCLE_TO_DEGREES;
-            assert!(
-                (lat - city.0).abs() < 0.1 && (lon - city.1).abs() < 0.1,
-                "{ctx}: lap at {lat},{lon}"
-            );
-        }
-
         let additional_data = activity.data.unwrap();
         assert_eq!(activity.distance, Some(*distance), "{ctx}");
-        assert_eq!(
-            additional_data.get_speeds().map(|v| v.len()),
-            Some(expected.records),
-            "{ctx}"
-        );
 
-        let coords = additional_data.get_coordinates_degrees().unwrap();
-        assert_eq!(coords.len(), expected.records, "{ctx}");
-
-        // The track starts exactly on the city it was moved to and stays around it
-        let (first_lat, first_lon) = coords.iter().flatten().next().copied().unwrap();
+        // The track starts exactly on the city it was moved to
+        let (lat, lon) = additional_data.get_first_coordinates().unwrap();
         assert!(
-            (first_lat - city.0).abs() < 1e-6 && (first_lon - city.1).abs() < 1e-6,
-            "{ctx}"
+            (lat - city.0).abs() < 1e-6 && (lon - city.1).abs() < 1e-6,
+            "{ctx}: first position at {lat},{lon}"
         );
-        for (lat, lon) in coords.iter().flatten() {
-            assert!(
-                (lat - city.0).abs() < 0.1 && (lon - city.1).abs() < 0.1,
-                "{ctx}: point at {lat},{lon}"
-            );
-        }
     }
 }
 
@@ -437,13 +405,9 @@ fn parses_indoor_biking_activity() {
 
     assert!(activity.workout.is_none(), "{ctx}");
     assert!(activity.workout_obj.is_none(), "{ctx}");
-    assert!(activity.laps.is_empty(), "{ctx}");
 
-    // Distance and speed come from the speed sensor, but there is no GPS nor barometer data
+    // Distance comes from the speed sensor, but there is no GPS data
     let additional_data = activity.data.unwrap();
     assert_eq!(activity.distance, Some(19731.78), "{ctx}");
-    let speeds = additional_data.get_speeds().unwrap();
-    assert_eq!(speeds.len(), expected.records, "{ctx}");
-    assert_eq!(speeds.iter().flatten().count(), 3739, "{ctx}");
-    assert!(additional_data.coordinates.is_none(), "{ctx}");
+    assert!(additional_data.first_coordinates.is_none(), "{ctx}");
 }

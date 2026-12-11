@@ -95,8 +95,9 @@ pub(crate) async fn queue_activity_edit(
         devices.push(constants::CONNECT_DEVICE_SERIAL.to_string());
     }
     // Even one not used over USB yet, so a later plug gets the file. Only a registered device, as
-    // the entry references it
-    if let Some(serial) = activity.device
+    // the entry references it, and only strength activities, the only ones written as FIT files
+    if activity.is_strength()
+        && let Some(serial) = activity.device
         && serial != constants::CONNECT_DEVICE_SERIAL
         && Device::get(conn, &serial).await?.is_some()
     {

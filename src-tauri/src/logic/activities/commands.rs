@@ -28,7 +28,7 @@ pub async fn get_activities(
     activities::get_activities(&pool, &settings, limit).await
 }
 
-/// Full details of the activity at `timestamp`: sets, laps, heart rate, GPS, speeds and device. If
+/// Full details of the activity at `timestamp`: sets, heart rate, first position and device. If
 /// it has no Connect id, looks it up in Connect in the background. On failure, shows a persistent
 /// error notification and rejects with the message.
 #[traced_command]

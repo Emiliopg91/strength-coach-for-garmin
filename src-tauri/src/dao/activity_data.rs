@@ -1,8 +1,8 @@
 use rusqlite_orm::{
     Entity,
     dao::Repository,
-    rusqlite::Connection,
-    types::{order_by::OrderBy, value::Value, where_clause::Where},
+    rusqlite::{Connection, Transaction},
+    types::{column_name::ColumnName, order_by::OrderBy, value::Value, where_clause::Where},
 };
 use serde::{Deserialize, Serialize};
 
@@ -14,10 +14,8 @@ use crate::dao::activity::{ActivityRepository, entity::columns as activity_cols}
 pub struct ActivityData {
     pub activity: u32,
     pub heart_rates: Option<Vec<u8>>,
-    pub coordinates: Option<Vec<u8>>,
-    pub speeds: Option<Vec<u8>>,
-    /// Heart rate zones of the whole activity, packed by `build_hr_zones_blob`
     pub hr_zones: Option<Vec<u8>>,
+    pub first_coordinates: Option<Vec<u8>>,
 }
 
 /// Heart rate zones of an activity, as the device computed them. Vectors instead of arrays, which
@@ -33,18 +31,16 @@ pub struct HrZones {
 
 impl ActivityData {
     pub const INVALID_HEAR_RATE: u8 = u8::MAX;
+    /// Latitude or longitude of a FIT record without a GPS fix.
     pub const INVALID_POSITION: i32 = i32::MAX;
-    pub const INVALID_SPEED: f64 = -1_f64;
-
-    pub const SEMICIRCLE_TO_DEGREES: f64 = 180.0 / (2_i64.pow(31) as f64);
+    const SEMICIRCLE_TO_DEGREES: f64 = 180.0 / (1_i64 << 31) as f64;
 
     pub fn new(activity: u32) -> Self {
         Self {
             activity,
-            coordinates: None,
             heart_rates: None,
-            speeds: None,
             hr_zones: None,
+            first_coordinates: None,
         }
     }
 
@@ -70,70 +66,41 @@ impl ActivityData {
         })
     }
 
-    /// Unpacks the raw byte blob into (lat, lon) pairs in semicircles.
-    pub fn get_coordinates_semicircle(&self) -> Option<Vec<Option<(i32, i32)>>> {
-        self.coordinates.as_ref().map(|records| {
-            records
-                .as_chunks::<8>()
-                .0
-                .iter()
-                .map(|chunk| {
-                    let lat = i32::from_be_bytes(chunk[0..4].try_into().unwrap());
-                    let lon = i32::from_be_bytes(chunk[4..8].try_into().unwrap());
-                    if lat != Self::INVALID_POSITION && lon != Self::INVALID_POSITION {
-                        Some((lat, lon))
-                    } else {
-                        None
-                    }
-                })
-                .collect()
-        })
-    }
-    /// Unpacks the raw byte blob into (lat, lon) pairs converted to degrees.
-    pub fn get_coordinates_degrees(&self) -> Option<Vec<Option<(f64, f64)>>> {
-        self.get_coordinates_semicircle().map(|semicircles| {
-            semicircles
-                .into_iter()
-                .map(|p| {
-                    p.map(|p| {
-                        (
-                            p.0 as f64 * Self::SEMICIRCLE_TO_DEGREES,
-                            p.1 as f64 * Self::SEMICIRCLE_TO_DEGREES,
-                        )
-                    })
-                })
-                .collect()
-        })
-    }
-    /// Build blob from semicircles coordinates Vec
-    pub fn build_coordinates_blob(values: &[(i32, i32)]) -> Vec<u8> {
-        let mut coords = Vec::new();
-
-        for (latitude, longitude) in values {
-            coords.extend_from_slice(&latitude.to_be_bytes());
-            coords.extend_from_slice(&longitude.to_be_bytes());
-        }
-
-        coords
+    /// FIT `(lat, lon)` in semicircles to degrees; `None` if either is `INVALID_POSITION`.
+    pub fn semicircles_to_degrees((lat, lon): (i32, i32)) -> Option<(f64, f64)> {
+        (lat != Self::INVALID_POSITION && lon != Self::INVALID_POSITION).then_some((
+            lat as f64 * Self::SEMICIRCLE_TO_DEGREES,
+            lon as f64 * Self::SEMICIRCLE_TO_DEGREES,
+        ))
     }
 
-    /// Unpacks the speeds Blob into Vec
-    pub fn get_speeds(&self) -> Option<Vec<Option<f64>>> {
-        self.speeds.as_ref().map(|records| {
-            records
-                .as_chunks::<8>()
-                .0
-                .iter()
-                .map(|chunk| {
-                    let val = f64::from_be_bytes(*chunk);
-                    (val != Self::INVALID_SPEED).then_some(val)
-                })
-                .collect()
-        })
+    /// `(lat, lon)` in degrees to FIT semicircles. Clamped below `INVALID_POSITION`, which 180°
+    /// would otherwise round to.
+    pub fn degrees_to_semicircles((lat, lon): (f64, f64)) -> (i32, i32) {
+        let to_semicircles = |degrees: f64| {
+            (degrees / Self::SEMICIRCLE_TO_DEGREES).round().clamp(
+                -(Self::INVALID_POSITION as f64),
+                (Self::INVALID_POSITION - 1) as f64,
+            ) as i32
+        };
+        (to_semicircles(lat), to_semicircles(lon))
     }
-    /// Build blob from speeds Vec
-    pub fn build_speeds_blob(value: &[f64]) -> Vec<u8> {
-        value.iter().flat_map(|speed| speed.to_be_bytes()).collect()
+
+    /// Packs the first `(lat, lon)` of an activity, in degrees, as two big-endian `f64`.
+    pub fn build_first_coordinates_blob((lat, lon): (f64, f64)) -> Vec<u8> {
+        let mut blob = lat.to_be_bytes().to_vec();
+        blob.extend_from_slice(&lon.to_be_bytes());
+        blob
+    }
+
+    /// Unpacks the first `(lat, lon)` blob, in degrees; `None` without it or if it isn't valid.
+    pub fn get_first_coordinates(&self) -> Option<(f64, f64)> {
+        let (lat, lon) = self
+            .first_coordinates
+            .as_deref()?
+            .split_first_chunk::<8>()?;
+        let lon: &[u8; 8] = lon.try_into().ok()?;
+        Some((f64::from_be_bytes(*lat), f64::from_be_bytes(*lon)))
     }
 
     /// Unpacks the heart rate Blob into Vec
@@ -179,7 +146,7 @@ impl ActivityData {
             .columns(&[entity::columns::ACTIVITY])
             .where_(Where::And(vec![
                 Where::InSub(entity::columns::ACTIVITY, unnamed_activities),
-                Where::NotNull(entity::columns::COORDINATES),
+                Where::NotNull(entity::columns::FIRST_COORDINATES),
             ]))
             .order_by(OrderBy::Desc(entity::columns::ACTIVITY))
             .fetch_in(conn)
@@ -189,8 +156,8 @@ impl ActivityData {
             .collect())
     }
 
-    /// Coordinates of the activities started at any of `dates`, newest first.
-    pub async fn get_coordinates(
+    /// First coordinates of the activities started at any of `dates`, newest first.
+    pub async fn get_first_coordinates_by_activities(
         conn: &Connection,
         dates: &[u32],
     ) -> rusqlite_orm::errors::Result<Vec<ActivityData>> {
@@ -198,7 +165,10 @@ impl ActivityData {
             return Ok(Vec::new());
         }
         ActivityDataRepository::select()
-            .columns(&[entity::columns::ACTIVITY, entity::columns::COORDINATES])
+            .columns(&[
+                entity::columns::ACTIVITY,
+                entity::columns::FIRST_COORDINATES,
+            ])
             .where_(Where::In(
                 entity::columns::ACTIVITY,
                 dates.iter().map(|d| (*d).into()).collect(),
@@ -211,11 +181,64 @@ impl ActivityData {
                     .map(|row| {
                         let mut add_data =
                             ActivityData::new(row.get_u32(entity::columns::ACTIVITY.as_ref()));
-                        add_data.coordinates =
-                            row.get_blob_nullable(entity::columns::COORDINATES.as_ref());
+                        add_data.first_coordinates =
+                            row.get_blob_nullable(entity::columns::FIRST_COORDINATES.as_ref());
                         add_data
                     })
                     .collect()
             })
+    }
+
+    /// Data migration of DDL v3: stores the first valid position of the legacy `coordinates`
+    /// track, converted to degrees, in `first_coordinates`.
+    pub async fn migration_3(tx: &mut Transaction<'_>) -> rusqlite_orm::errors::Result<()> {
+        /// Column dropped by DDL v4: every record's `(lat, lon)` in semicircles, as big-endian `i32` pairs.
+        const LEGACY_COORDINATES: ColumnName<ActivityData> = ColumnName::new("coordinates");
+
+        let activities: Vec<u32> = ActivityDataRepository::select()
+            .columns(&[entity::columns::ACTIVITY])
+            .where_(Where::NotNull(LEGACY_COORDINATES))
+            .fetch_in(tx)
+            .await?
+            .iter()
+            .map(|row| row.get_u32(entity::columns::ACTIVITY.as_ref()))
+            .collect();
+
+        // One activity at a time: the whole tracks of every activity may not fit in memory
+        for activity in activities {
+            let Some(row) = ActivityDataRepository::select()
+                .columns(&[LEGACY_COORDINATES])
+                .where_(Where::Eq(entity::columns::ACTIVITY, activity.into()))
+                .fetch_one_in(tx)
+                .await?
+            else {
+                continue;
+            };
+            let Some(first) = row
+                .get_blob_nullable(LEGACY_COORDINATES.as_ref())
+                .and_then(|blob| {
+                    blob.as_chunks::<8>().0.iter().find_map(|chunk| {
+                        let (lat, lon) = chunk.split_at(4);
+                        Self::semicircles_to_degrees((
+                            i32::from_be_bytes(lat.try_into().unwrap()),
+                            i32::from_be_bytes(lon.try_into().unwrap()),
+                        ))
+                    })
+                })
+            else {
+                continue;
+            };
+
+            ActivityDataRepository::update()
+                .set(
+                    entity::columns::FIRST_COORDINATES,
+                    Value::Blob(Self::build_first_coordinates_blob(first)),
+                )
+                .where_(Where::Eq(entity::columns::ACTIVITY, activity.into()))
+                .execute_in(tx)
+                .await?;
+        }
+
+        Ok(())
     }
 }

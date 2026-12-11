@@ -288,42 +288,6 @@ fn edits_bring_the_place_name_unless_blank() {
     assert_eq!(location("  "), None);
 }
 
-#[tokio::test]
-async fn only_unnamed_activities_with_gps_are_named_after_their_place() {
-    let db = common::test_db().await;
-    let activity = |name: &str, gps: bool| {
-        let mut activity = common::activity(1);
-        activity.name = name.to_string();
-        let mut data = common::additional_data(1);
-        data.coordinates = gps.then(|| vec![0; 8]);
-        activity.data = Some(data);
-        activity
-    };
-    let activities = vec![
-        activity("", true),
-        activity("", false),
-        activity("Full Body A", true),
-    ];
-
-    let names = db
-        .run_in_connection(async move |conn| {
-            let edits = ConnectActivityEdits {
-                location: Some("Granada".to_string()),
-                ..Default::default()
-            };
-            let mut names = Vec::new();
-            for mut activity in activities {
-                apply_connect_edits(conn, &mut activity, &edits).await?;
-                names.push(activity.name);
-            }
-            Ok(names)
-        })
-        .await
-        .unwrap();
-
-    assert_eq!(names, ["Granada", "", "Full Body A"]);
-}
-
 fn step(
     idx: u8,
     kind: StepType,

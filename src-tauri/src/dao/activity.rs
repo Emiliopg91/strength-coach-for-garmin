@@ -11,7 +11,6 @@ use serde::{Deserialize, Serialize};
 use crate::{
     dao::{
         activity_data::{self, ActivityData, ActivityDataRepository},
-        activity_lap::{self, ActivityLap, ActivityLapRepository},
         activity_step::{self, ActivityStep, ActivityStepRepository},
         device::{self, Device},
         sub_sport::{self, SubSport},
@@ -58,9 +57,6 @@ pub struct Activity {
     #[relationship((date, activity_step::entity::columns::ACTIVITY))]
     pub steps: Vec<ActivityStep>,
 
-    #[relationship((date, activity_lap::entity::columns::ACTIVITY))]
-    pub laps: Vec<ActivityLap>,
-
     #[relationship((device, device::entity::columns::SERIAL))]
     pub device_obj: Option<Device>,
 
@@ -75,6 +71,14 @@ pub struct Activity {
 }
 
 impl Activity {
+    pub const STRENGTH_SPORT: u8 = 10;
+    pub const STRENGTH_SUB_SPORT: u8 = 20;
+
+    /// Whether it is a strength training, the only kind of activity written back as a FIT file.
+    pub fn is_strength(&self) -> bool {
+        self.sport == Self::STRENGTH_SPORT && self.sub_sport == Self::STRENGTH_SUB_SPORT
+    }
+
     pub async fn get_dates(conn: &Connection) -> rusqlite_orm::errors::Result<BTreeSet<u32>> {
         Ok(ActivityRepository::select()
             .columns(&[entity::columns::DATE])
@@ -252,7 +256,7 @@ impl Activity {
             .await
     }
 
-    /// The activity with its sets, laps, additional data and workout, `None` if it doesn't exist.
+    /// The activity with its sets, additional data and workout, `None` if it doesn't exist.
     pub async fn get_full(
         conn: &Connection,
         timestamp: u32,
@@ -261,7 +265,6 @@ impl Activity {
             return Ok(None);
         };
         activity.fetch_steps_relationship_in(conn).await?;
-        activity.fetch_laps_relationship_in(conn).await?;
         activity.fetch_data_relationship_in(conn).await?;
         if activity.workout.is_some() {
             activity.fetch_workout_obj_relationship_in(conn).await?;
@@ -279,7 +282,7 @@ impl Activity {
             .map(|activity| activity.name))
     }
 
-    /// Deletes the activity started at `date` with its sets, laps and additional data; the plan it
+    /// Deletes the activity started at `date` with its sets and additional data; the plan it
     /// fulfilled is left pending again. Returns the number of activities deleted.
     pub async fn delete(conn: &Connection, date: u32) -> rusqlite_orm::errors::Result<usize> {
         ActivityRepository::delete()
@@ -320,7 +323,7 @@ impl Activity {
             .await
     }
 
-    /// Inserts an activity with its sets, laps and additional data, creating its workout (and
+    /// Inserts an activity with its sets and additional data, creating its workout (and
     /// steps, if missing) when it carries one in `workout_obj`, whose id it then takes, and links
     /// it to the plan it fulfils. An activity without `workout_obj` keeps its `workout` as is. The
     /// workout is only stored if not in `handled_workouts` (ids by name) yet, so a batch must be
@@ -331,7 +334,6 @@ impl Activity {
         handled_workouts: &mut HashMap<String, u16>,
     ) -> rusqlite_orm::errors::Result<()> {
         let mut series = std::mem::take(&mut activity.steps);
-        let mut laps = std::mem::take(&mut activity.laps);
         let mut add_data = activity.data.take();
 
         // Once per batch: the caller hands the activities newest first, so the notes of the latest
@@ -368,14 +370,6 @@ impl Activity {
                 .await?;
         }
 
-        if !laps.is_empty() {
-            let mut insert = ActivityLapRepository::insert();
-            for lap in &mut laps {
-                insert = insert.item(lap)
-            }
-            insert.execute_in(tx).await?;
-        }
-
         if let Some(workout) = activity.workout
             && let Some(plan_date) = local_midnight(activity.date as i64)
         {
@@ -391,7 +385,6 @@ impl Activity {
         }
 
         activity.steps = series;
-        activity.laps = laps;
         activity.data = add_data;
 
         Ok(())

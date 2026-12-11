@@ -11,7 +11,6 @@ use crate::{
     dao::{
         activity::Activity,
         activity_data::{ActivityData, HrZones},
-        activity_lap::ActivityLap,
         activity_step::ActivityStep,
         device::Device,
         exercise::{Exercise, GENERIC_EXERCISE_ID},
@@ -34,7 +33,6 @@ impl TryFrom<FitParser> for Activity {
         let mut records = RecordAccumulator::new();
         let mut exercises = Vec::new();
         let mut sets_data = Vec::new();
-        let mut laps = Vec::new();
         let mut workout = WorkoutAccumulator::default();
         let mut hr_zones = None;
         let mut aerobic_effect = None;
@@ -95,10 +93,6 @@ impl TryFrom<FitParser> for Activity {
                         MesgNum::SET => {
                             let set_obj = mesgdef::Set::from(msg);
                             handle_set_message(set_obj, &mut sets_data);
-                        }
-                        MesgNum::LAP => {
-                            let lap_obj = mesgdef::Lap::from(msg);
-                            handle_lap_message(lap_obj, &mut laps);
                         }
                         MesgNum::TIME_IN_ZONE => {
                             let zones_obj = mesgdef::TimeInZone::from(msg);
@@ -206,18 +200,6 @@ impl TryFrom<FitParser> for Activity {
             steps.pop();
         }
 
-        let mut lap_idx = 0;
-        laps = laps
-            .into_iter()
-            .skip(1)
-            .map(|mut l| {
-                l.activity = activity_data.timestamp;
-                l.idx = lap_idx;
-                lap_idx += 1;
-                l
-            })
-            .collect();
-
         records.timestamp = activity_data.timestamp;
         let distance = records.distance;
         let mut additional_data: Option<ActivityData> = records.into();
@@ -261,7 +243,6 @@ impl TryFrom<FitParser> for Activity {
             sport: activity_data.sub_sport_obj.sport,
             sub_sport: activity_data.sub_sport_obj.id,
             sub_sport_obj: Some(activity_data.sub_sport_obj),
-            laps,
             device,
             device_obj: None,
             data: additional_data,
@@ -313,18 +294,6 @@ fn session_hr_zones(msg: &mesgdef::TimeInZone) -> Option<HrZones> {
         boundaries: boundaries.to_vec(),
         times: zones.to_vec(),
     })
-}
-
-fn handle_lap_message(msg: mesgdef::Lap, laps: &mut Vec<ActivityLap>) {
-    let start_latitude = (msg.start_position_lat != i32::MAX).then_some(msg.start_position_lat);
-    let start_longitude = (msg.start_position_long != i32::MAX).then_some(msg.start_position_long);
-
-    laps.push(ActivityLap {
-        activity: 0,
-        idx: 0,
-        start_latitude,
-        start_longitude,
-    });
 }
 
 /// A `set` message of the activity, as read from the FIT file.
@@ -479,72 +448,44 @@ impl ActivityAccumulator {
     }
 }
 
-/// Accumulates per-record time series (HR, cadence, GPS, power, speed, respiration) across a
-/// single streaming pass, resolving each field to its final scalar (with sentinel fallback, or
-/// forward-filled for GPS).
+/// Accumulates the per-record heart rates and the first GPS position, in degrees, across a
+/// single streaming pass.
 #[derive(Default)]
 struct RecordAccumulator {
     timestamp: u32,
     hrs: Vec<u8>,
     any_hr: bool,
-    coords: Vec<(i32, i32)>,
-    any_coord: bool,
-    last_coord: (i32, i32),
-    speeds: Vec<f64>,
-    any_speed: bool,
+    first_coord: Option<(f64, f64)>,
     distance: Option<f64>,
 }
 
 impl RecordAccumulator {
     fn new() -> Self {
-        Self {
-            last_coord: (
-                ActivityData::INVALID_POSITION,
-                ActivityData::INVALID_POSITION,
-            ),
-            ..Default::default()
-        }
+        Self::default()
     }
 
     fn push(&mut self, msg: mesgdef::Record) {
         self.any_hr |= msg.heart_rate != ActivityData::INVALID_HEAR_RATE;
         self.hrs.push(msg.heart_rate);
 
-        if msg.position_lat != ActivityData::INVALID_POSITION
-            && msg.position_long != ActivityData::INVALID_POSITION
-        {
-            self.last_coord = (msg.position_lat, msg.position_long);
-            self.any_coord = true;
+        if self.first_coord.is_none() {
+            self.first_coord =
+                ActivityData::semicircles_to_degrees((msg.position_lat, msg.position_long));
         }
-        self.coords.push(self.last_coord);
-
-        self.speeds
-            .push(match msg.enhanced_speed_scaled().or(msg.speed_scaled()) {
-                Some(v) => {
-                    self.any_speed = true;
-                    v
-                }
-                None => ActivityData::INVALID_SPEED,
-            });
     }
 }
 
 impl From<RecordAccumulator> for Option<ActivityData> {
     fn from(value: RecordAccumulator) -> Self {
-        let coords = value.any_coord.then_some(value.coords);
         let hrs = value.any_hr.then_some(value.hrs);
-        let speeds = value.any_speed.then_some(value.speeds);
 
-        if hrs.is_some() || coords.is_some() || speeds.is_some() {
-            Some(ActivityData {
-                activity: value.timestamp,
-                heart_rates: hrs,
-                coordinates: coords.map(|coords| ActivityData::build_coordinates_blob(&coords)),
-                speeds: speeds.map(|speeds| ActivityData::build_speeds_blob(&speeds)),
-                hr_zones: None,
-            })
-        } else {
-            None
-        }
+        (hrs.is_some() || value.first_coord.is_some()).then(|| ActivityData {
+            activity: value.timestamp,
+            heart_rates: hrs,
+            hr_zones: None,
+            first_coordinates: value
+                .first_coord
+                .map(ActivityData::build_first_coordinates_blob),
+        })
     }
 }

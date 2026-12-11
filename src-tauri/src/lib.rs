@@ -34,6 +34,7 @@ use tokio::signal::unix::{SignalKind, signal};
 
 use crate::{
     dao::{
+        activity_data::ActivityData,
         settings::{self, settings_keys},
         workout_step::WorkoutStep,
     },
@@ -174,6 +175,11 @@ fn initialize(events: &EventSink, prompts: &Prompts) -> (DatabasePool, Settings,
 /// Schema DDLs sorted by version.
 fn schema_ddls() -> Vec<DdlVersion> {
     let mut ddls = ddls!("../resources/ddl").to_vec();
+    for ddl in &mut ddls {
+        if ddl.version == 3 {
+            ddl.update_fn = Some(|tx| Box::pin(ActivityData::migration_3(tx)));
+        }
+    }
     ddls.sort_by_key(|ddl| ddl.version);
     ddls
 }

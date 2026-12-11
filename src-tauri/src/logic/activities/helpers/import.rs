@@ -291,7 +291,7 @@ pub(crate) fn parse_files(files: &[FitFile]) -> ParsedFiles {
     }
 }
 
-/// Inserts each new activity parsed (plus its exercises/series/heart rate/GPS/speeds) in the given
+/// Inserts each new activity parsed (plus its exercises/series/heart rate/first position) in the given
 /// transaction, then refreshes personal records.
 pub(crate) async fn import_file_list(
     tx: &Transaction<'_>,

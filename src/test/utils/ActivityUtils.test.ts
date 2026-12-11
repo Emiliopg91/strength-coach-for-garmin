@@ -13,22 +13,18 @@ const kgToKg = (kg: number) => kg;
 const kgToLb = (kg: number) => kg * KG_TO_LB;
 
 /** Degrees expressed in Garmin semicircles. */
-const semicircles = (degrees: number) => (degrees * 2 ** 31) / 180;
 
 const makeDetails = (
     overrides: Partial<ActivityDetails> = {},
 ): ActivityDetails => ({
     active_time: 0,
-    coordinates: [],
     device: null,
     distance: null,
     heart_rates: [],
     hr_zones: null,
-    laps: [],
     name: "Activity",
     notes: "",
     steps: [],
-    speeds: [],
     sport: 0,
     sub_sport: 0,
     timestamp: 0,
@@ -144,134 +140,6 @@ describe("ActivityUtils.detailsFromBackend - sets", () => {
         const details = ActivityUtils.detailsFromBackend(makeDetails(), kgToKg);
 
         expect(details.volume).toBe(0);
-    });
-});
-
-describe("ActivityUtils.detailsFromBackend - laps", () => {
-    it("converts lap start positions from semicircles to degrees", () => {
-        const details = ActivityUtils.detailsFromBackend(
-            makeDetails({
-                laps: [
-                    {
-                        idx: 0,
-                        start_latitude: semicircles(40),
-                        start_longitude: semicircles(-3),
-                    },
-                    { idx: 1, start_latitude: null, start_longitude: null },
-                ],
-            }),
-            kgToKg,
-        );
-
-        expect(details.laps[0].start_latitude).toBeCloseTo(40, 10);
-        expect(details.laps[0].start_longitude).toBeCloseTo(-3, 10);
-        expect(details.laps[1].start_latitude).toBeNull();
-        expect(details.laps[1].start_longitude).toBeNull();
-    });
-});
-
-describe("ActivityUtils.detailsFromBackend - GPS", () => {
-    it("finds start/finish points and skips missing coordinates", () => {
-        const details = ActivityUtils.detailsFromBackend(
-            makeDetails({
-                distance: 5,
-                coordinates: [
-                    null,
-                    [semicircles(40), semicircles(-3)],
-                    [semicircles(41), semicircles(-3)],
-                    [semicircles(42), semicircles(-4)],
-                    null,
-                ],
-            }),
-            kgToKg,
-        );
-
-        expect(details.start_point[0]).toBeCloseTo(40, 10);
-        expect(details.start_point[1]).toBeCloseTo(-3, 10);
-        expect(details.finish_point[0]).toBeCloseTo(42, 10);
-        expect(details.finish_point[1]).toBeCloseTo(-4, 10);
-        expect(details.valid_points).toHaveLength(3);
-    });
-
-    it("keeps the distance reported by the device", () => {
-        const details = ActivityUtils.detailsFromBackend(
-            makeDetails({
-                distance: 5,
-                coordinates: [
-                    [semicircles(0), semicircles(0)],
-                    [semicircles(1), semicircles(0)],
-                ],
-            }),
-            kgToKg,
-        );
-
-        expect(details.distance).toBe(5);
-    });
-
-    it("paints every segment blue when there is no speed data", () => {
-        const details = ActivityUtils.detailsFromBackend(
-            makeDetails({
-                distance: 1,
-                coordinates: [
-                    [semicircles(0), semicircles(0)],
-                    [semicircles(1), semicircles(0)],
-                    [semicircles(2), semicircles(0)],
-                ],
-            }),
-            kgToKg,
-        );
-
-        expect(details.gps_segments).toHaveLength(2);
-        expect(details.gps_segments.map((s) => s.color)).toEqual([
-            "hsl(240, 100%, 50%)",
-            "hsl(240, 100%, 50%)",
-        ]);
-        expect(details.gps_segments[1].coordinates[0][0]).toBeCloseTo(1, 10);
-        expect(details.gps_segments[1].coordinates[1][0]).toBeCloseTo(2, 10);
-    });
-
-    it("colors segments by speed percentile, from blue (slow) to red (fast)", () => {
-        const details = ActivityUtils.detailsFromBackend(
-            makeDetails({
-                distance: 1,
-                coordinates: [
-                    [semicircles(0), semicircles(0)],
-                    [semicircles(1), semicircles(0)],
-                    [semicircles(2), semicircles(0)],
-                    [semicircles(3), semicircles(0)],
-                ],
-                speeds: [1, 2, 3],
-            }),
-            kgToKg,
-        );
-
-        expect(details.gps_segments.map((s) => s.color)).toEqual([
-            "hsl(200, 100%, 50%)",
-            "hsl(120, 100%, 50%)",
-            "hsl(40, 100%, 50%)",
-        ]);
-    });
-
-    it("keeps each speed on its own segment when some samples are stopped or missing", () => {
-        const details = ActivityUtils.detailsFromBackend(
-            makeDetails({
-                distance: 1,
-                coordinates: [0, 1, 2, 3, 4, 5].map((lat) => [
-                    semicircles(lat),
-                    semicircles(0),
-                ]),
-                speeds: [0, 1, null, 2, 3, 0],
-            }),
-            kgToKg,
-        );
-
-        expect(details.gps_segments.map((s) => s.color)).toEqual([
-            "hsl(240, 100%, 50%)",
-            "hsl(200, 100%, 50%)",
-            "hsl(240, 100%, 50%)",
-            "hsl(120, 100%, 50%)",
-            "hsl(40, 100%, 50%)",
-        ]);
     });
 });
 
@@ -391,17 +259,6 @@ describe("ActivityUtils.detailsFromBackend - input", () => {
     const backDetails = () =>
         makeDetails({
             steps: [makeSet({ weight: 100 })],
-            coordinates: [
-                [semicircles(40), semicircles(-3)],
-                [semicircles(41), semicircles(-3)],
-            ],
-            laps: [
-                {
-                    idx: 0,
-                    start_latitude: semicircles(40),
-                    start_longitude: semicircles(-3),
-                },
-            ],
             timer_time: 2,
             heart_rates: [120, 150],
         });
