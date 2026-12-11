@@ -35,7 +35,7 @@ node:
 rust:
   base64: 0.23.1
   bytes: 1.12.2
-  chrono: 0.4.45
+  chrono: 0.4.46
   embedded-io-adapters: 0.7.0
   futures-util: 0.3.34
   gtk: 0.19.0
