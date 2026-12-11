@@ -2,12 +2,12 @@ use chrono::{Local, TimeZone};
 use rustyfit::{
     profile::{
         mesgdef::{
-            Activity as FitActivity, DeviceInfo, Event, FileId, Record, Session as FitSession, Set,
-            Sport as FitSport, TimeInZone, TrainingFile, Workout as FitWorkout,
+            Activity as FitActivity, DeviceInfo, Event, FileId, Lap, Record, Session as FitSession,
+            Set, Sport as FitSport, TimeInZone, TrainingFile, Workout as FitWorkout,
         },
         typedef::{
-            self, DateTime, DeviceIndex, EventType, ExerciseCategory, FitBaseUnit, LocalDateTime,
-            MesgNum, MessageIndex, SessionTrigger, SetType, Sport, SubSport,
+            self, DateTime, DeviceIndex, EventType, ExerciseCategory, FitBaseUnit, LapTrigger,
+            LocalDateTime, MesgNum, MessageIndex, SessionTrigger, SetType, Sport, SubSport,
         },
     },
     proto::Message,
@@ -234,6 +234,27 @@ fn time_in_zone_message(activity: &Activity, hr_zones: &HrZones) -> Message {
     zones.into()
 }
 
+/// The single lap of the whole activity, as devices write strength trainings: activity files need
+/// at least one.
+fn lap_message(activity: &Activity) -> Message {
+    let mut lap = Lap::new();
+    lap.message_index = MessageIndex(0);
+    lap.timestamp = datetime(activity_end(activity));
+    lap.start_time = datetime(activity.date);
+    lap.event = typedef::Event::LAP;
+    lap.event_type = EventType::STOP;
+    lap.lap_trigger = LapTrigger::SESSION_END;
+    lap.sport = Sport(activity.sport);
+    lap.sub_sport = SubSport(activity.sub_sport);
+    lap.set_total_elapsed_time_scaled(activity.total_elapsed_time as f64);
+    lap.set_total_timer_time_scaled(activity.timer_time as f64);
+    if let Some((lat, long)) = first_position(activity) {
+        lap.start_position_lat = lat;
+        lap.start_position_long = long;
+    }
+    lap.into()
+}
+
 fn session_message(activity: &Activity, lang: Languages) -> Message {
     let mut msg = FitSession::new();
     msg.message_index = MessageIndex(0);
@@ -247,6 +268,7 @@ fn session_message(activity: &Activity, lang: Languages) -> Message {
     msg.sub_sport = SubSport(activity.sub_sport);
     msg.sport_profile_name = sport_name(activity, lang).into();
     msg.first_lap_index = 0;
+    msg.num_laps = 1;
     msg.set_total_elapsed_time_scaled(activity.total_elapsed_time as f64);
     msg.set_total_timer_time_scaled(activity.timer_time as f64);
     msg.set_active_time_scaled(activity.active_time as f64);
@@ -353,6 +375,7 @@ impl ToFitMessages for Activity {
         messages.extend(set_messages(self, weight_unit));
 
         messages.push(timer_event(activity_end(self), EventType::STOP_ALL));
+        messages.push(lap_message(self));
         messages.push(session_message(self, lang));
         messages.push(activity_message(self));
 

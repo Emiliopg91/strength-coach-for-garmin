@@ -211,6 +211,54 @@ fn activity_survives_a_fit_round_trip() {
 }
 
 #[test]
+fn activity_is_written_with_a_single_lap_spanning_it() {
+    let activity = parse_fixture("strength_1");
+    let messages = activity
+        .to_fit_messages(Languages::English, WeightUnit::Kilograms)
+        .unwrap();
+
+    let laps: Vec<_> = messages
+        .iter()
+        .filter(|msg| msg.num == MesgNum::LAP)
+        .map(mesgdef::Lap::from)
+        .collect();
+    assert_eq!(laps.len(), 1);
+    let lap = &laps[0];
+    assert_eq!(lap.message_index.0, 0);
+    assert_eq!(lap.lap_trigger, typedef::LapTrigger::SESSION_END);
+    assert_eq!(lap.sport.0, activity.sport);
+    assert_eq!(lap.sub_sport.0, activity.sub_sport);
+    assert_eq!(
+        lap.start_time,
+        typedef::DateTime::from_unix_timestamp(activity.date as i64)
+    );
+    assert_eq!(
+        lap.timestamp,
+        typedef::DateTime::from_unix_timestamp(
+            (activity.date + activity.total_elapsed_time) as i64
+        )
+    );
+    assert_eq!(
+        lap.total_elapsed_time_scaled(),
+        Some(activity.total_elapsed_time as f64)
+    );
+    assert_eq!(
+        lap.total_timer_time_scaled(),
+        Some(activity.timer_time as f64)
+    );
+
+    // Before the session, which counts it
+    let lap_pos = messages.iter().position(|m| m.num == MesgNum::LAP).unwrap();
+    let session_pos = messages
+        .iter()
+        .position(|m| m.num == MesgNum::SESSION)
+        .unwrap();
+    assert!(lap_pos < session_pos);
+    let session = mesgdef::Session::from(&messages[session_pos]);
+    assert_eq!((session.first_lap_index, session.num_laps), (0, 1));
+}
+
+#[test]
 fn only_strength_activities_are_written() {
     for name in [
         "walk_buenos_aires",
