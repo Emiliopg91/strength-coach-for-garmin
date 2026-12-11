@@ -862,3 +862,33 @@ hide_report:
 hide_report_tooltip:
   en: Left out of the progression report, both from its activities and from the sets of its exercises
   es: No sale en el informe de progresión, ni entre sus actividades ni en las series de sus ejercicios
+profiles:
+  en: Profiles
+  es: Perfiles
+profile:
+  en: Profile
+  es: Perfil
+profile_name_invalid:
+  en: Use only letters, numbers, dots, dashes and underscores, without a leading dot
+  es: Usa solo letras, números, puntos, guiones y guiones bajos, sin un punto al principio
+profile_already_exists:
+  en: Profile '{}' already exists
+  es: El perfil '{}' ya existe
+profile_credentials_error:
+  en: "Could not move the Garmin Connect credentials: {}"
+  es: "No se pudieron mover las credenciales de Garmin Connect: {}"
+profile_rename_restart:
+  en: The application will restart on the renamed profile
+  es: La aplicación se reiniciará con el perfil renombrado
+profile_not_found:
+  en: Profile '{}' does not exist
+  es: El perfil '{}' no existe
+switch_profile:
+  en: Switch profile
+  es: Cambiar de perfil
+new_profile:
+  en: New profile
+  es: Nuevo perfil
+create:
+  en: Create
+  es: Crear

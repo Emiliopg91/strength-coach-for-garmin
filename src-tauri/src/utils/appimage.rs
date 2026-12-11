@@ -6,6 +6,8 @@ use std::{
     sync::LazyLock,
 };
 
+use crate::utils::constants;
+
 /// Variables the AppImage launcher sets to values that don't point into the image, so they can't be
 /// told apart from those of the user.
 const LAUNCHER_VARS: [&str; 5] = [
@@ -28,9 +30,11 @@ pub static APPDIR: LazyLock<Option<PathBuf>> = LazyLock::new(|| {
 
 /// Command for a program of the system. From an AppImage, it runs without the environment that
 /// makes programs load the libraries and modules of the image, which may not suit those of the
-/// system.
+/// system. It never gets the profile variable a restart sets: an instance of the app it might start
+/// must open the latest profile, as any other launch.
 pub fn system_command(program: impl AsRef<OsStr>) -> Command {
     let mut command = Command::new(program);
+    command.env_remove(constants::PROFILE_ENV_VAR);
     if let Some(appdir) = APPDIR.as_deref() {
         for (name, value) in env::vars_os() {
             let Some(value) = value.to_str() else {

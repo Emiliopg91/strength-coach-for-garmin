@@ -198,6 +198,89 @@ impl ConnectClient {
         Ok(())
     }
 
+    /// Moves the keyring entries of profile `from` to profile `to`, for when a profile is renamed.
+    /// The entries of `to` end up mirroring those of `from`, which are only deleted once all of
+    /// them were copied. On error the entries of `from` are kept, and those of `to` already written
+    /// are deleted again, so the move can be retried or undone with the profiles swapped.
+    ///
+    /// On success it returns the `auth` lock, to be held until the app restarts on `to`: until then
+    /// a token refresh or a login would write the entries of the profile this process started on,
+    /// `from`, again.
+    pub async fn move_keyring_profile(
+        &self,
+        from: &str,
+        to: &str,
+    ) -> Result<tokio::sync::MutexGuard<'_, ()>> {
+        let auth = self.auth.lock().await;
+        if is_isolated() {
+            return Ok(auth);
+        }
+
+        let (from, to) = (from.to_string(), to.to_string());
+        tokio::task::spawn_blocking(move || {
+            let keys = [KEYRING_EMAIL, KEYRING_OAUTH1, KEYRING_OAUTH2];
+
+            for (i, key) in keys.iter().enumerate() {
+                if let Err(e) = Self::copy_keyring_entry(&from, &to, key) {
+                    for written in &keys[..i] {
+                        if let Err(e) = Self::delete_keyring_entry(&to, written) {
+                            warn!(
+                                "Could not undo keyring entry '{written}' of profile '{to}': {e}"
+                            );
+                        }
+                    }
+                    return Err(e);
+                }
+            }
+
+            for key in keys {
+                if let Err(e) = Self::delete_keyring_entry(&from, key) {
+                    warn!("Could not delete keyring entry '{key}' of profile '{from}': {e}");
+                }
+            }
+
+            info!("Moved keyring entries of profile '{from}' to '{to}'");
+            Ok(())
+        })
+        .await
+        .expect("Keyring task panicked")?;
+
+        Ok(auth)
+    }
+
+    /// Sets entry `key` of profile `to` to that of `from`, deleting it if `from` has none.
+    fn copy_keyring_entry(from: &str, to: &str, key: &str) -> Result<()> {
+        let value = match Self::profile_keyring_entry(from, key)?.get_password() {
+            Ok(value) => value,
+            Err(keyring::Error::NoEntry) => return Self::delete_keyring_entry(to, key),
+            Err(e) => {
+                return Err(log_error(
+                    &format!("Error reading key '{key}' of profile '{from}'"),
+                    ConnectError::Keyring(e),
+                ));
+            }
+        };
+
+        Self::profile_keyring_entry(to, key)?
+            .set_password(&value)
+            .map_err(|e| {
+                log_error(
+                    &format!("Error writing key '{key}' of profile '{to}'"),
+                    ConnectError::Keyring(e),
+                )
+            })
+    }
+
+    fn delete_keyring_entry(profile: &str, key: &str) -> Result<()> {
+        match Self::profile_keyring_entry(profile, key)?.delete_credential() {
+            Ok(()) | Err(keyring::Error::NoEntry) => Ok(()),
+            Err(e) => Err(log_error(
+                &format!("Error deleting key '{key}' of profile '{profile}'"),
+                ConnectError::Keyring(e),
+            )),
+        }
+    }
+
     pub(super) fn read_keyring<T: DeserializeOwned>(key: &str) -> Result<Option<T>> {
         if is_isolated() {
             return Ok(None);
@@ -265,7 +348,12 @@ impl ConnectClient {
     /// Entry of `key` for the current profile. Only reached outside isolation: resolving the
     /// profile reads and writes the data dir of the user.
     fn keyring_entry(key: &str) -> Result<keyring::Entry> {
-        let profile_key = format!("{}:{key}", *constants::PROFILE_NAME);
+        Self::profile_keyring_entry(&constants::PROFILE_NAME, key)
+    }
+
+    /// Entry of `key` for `profile`.
+    fn profile_keyring_entry(profile: &str, key: &str) -> Result<keyring::Entry> {
+        let profile_key = format!("{profile}:{key}");
         keyring::Entry::new(&constants::APP_NAME, &profile_key).map_err(|e| {
             log_error(
                 &format!("Error opening keyring entry '{}'", key),

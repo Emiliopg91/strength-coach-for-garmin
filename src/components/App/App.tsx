@@ -18,6 +18,7 @@ import { Home } from "../Home/Home";
 import PriorityHighIcon from "@mui/icons-material/PriorityHigh";
 import { PromptDialog } from "../Dialogs/PromptDialog";
 import WatchIcon from "@mui/icons-material/Watch";
+import PersonIcon from "@mui/icons-material/Person";
 
 // Only Home is bundled eagerly; the rest is fetched in background once Home is shown
 const loadActivitiesList = () => import("../Activities/ActivityList");
@@ -26,6 +27,7 @@ const loadBodyMetricList = () => import("../BodyMetrics/BodyMetricList");
 const loadWorkoutsList = () => import("../Workouts/WorkoutList");
 const loadDevices = () => import("../Devices/Devices");
 const loadSettings = () => import("../Settings/Settings");
+const loadProfiles = () => import("../Profiles/Profiles");
 
 const ActivitiesList = lazy(() =>
     loadActivitiesList().then((m) => ({ default: m.ActivitiesList })),
@@ -43,6 +45,9 @@ const Devices = lazy(() => loadDevices().then((m) => ({ default: m.Devices })));
 const Settings = lazy(() =>
     loadSettings().then((m) => ({ default: m.Settings })),
 );
+const Profiles = lazy(() =>
+    loadProfiles().then((m) => ({ default: m.Profiles })),
+);
 
 export function App(): JSX.Element {
     const { appReady, progressionsAvailable } = useContext(AppContext);
@@ -50,6 +55,7 @@ export function App(): JSX.Element {
 
     const [settingsOpened, setSettingsOpened] = useState(false);
     const [devicesOpened, setDevicesOpened] = useState(false);
+    const [profilesOpened, setProfilesOpened] = useState(false);
     const [tab, setTabState] = useState(Tabs.HOME);
 
     useEffect(() => {
@@ -60,6 +66,7 @@ export function App(): JSX.Element {
         void loadWorkoutsList();
         void loadDevices();
         void loadSettings();
+        void loadProfiles();
     }, [appReady]);
 
     // Transition keeps the current tab on screen while a lazy one resolves, instead of flashing the fallback
@@ -83,6 +90,15 @@ export function App(): JSX.Element {
 
     const closeDevices = () => {
         setDevicesOpened(false);
+    };
+
+    // Like settings: a transition avoids the fallback while the lazy dialog resolves
+    const showProfiles = () => {
+        startTransition(() => setProfilesOpened(true));
+    };
+
+    const closeProfiles = () => {
+        setProfilesOpened(false);
     };
 
     const leftNavBarItems: NavBarItem[] = [
@@ -153,6 +169,17 @@ export function App(): JSX.Element {
             },
             selected: false,
         },
+        {
+            label: (
+                <span>
+                    <PersonIcon />
+                </span>
+            ),
+            onSelected: () => {
+                showProfiles();
+            },
+            selected: false,
+        },
     ];
 
     return (
@@ -180,6 +207,9 @@ export function App(): JSX.Element {
                                 )}
                                 {devicesOpened && (
                                     <Devices onClose={closeDevices} />
+                                )}
+                                {profilesOpened && (
+                                    <Profiles onClose={closeProfiles} />
                                 )}
                             </Suspense>
                         </div>

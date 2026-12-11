@@ -78,10 +78,13 @@ pub static DATA_LOCAL_DIR: LazyLock<PathBuf> = LazyLock::new(|| {
     ensure_dir(dir)
 });
 
+/// Profile to start on, set by the app itself when it restarts on another one.
+pub const PROFILE_ENV_VAR: &str = "ST4G_PROFILE";
+
 pub static LATEST_PROFILE_PATH: LazyLock<PathBuf> =
     LazyLock::new(|| DATA_LOCAL_DIR.join("latestProfile"));
 pub static PROFILE_NAME: LazyLock<String> = LazyLock::new(|| {
-    let val = match std::env::var("ST4G_PROFILE") {
+    let val = match std::env::var(PROFILE_ENV_VAR) {
         // An explicit profile that can't be used is a user error: better to stop than to open
         // a different one
         Ok(val) if is_valid_profile_name(&val) => val,
@@ -160,6 +163,7 @@ pub enum ExitCodes {
     SettingsError = 3,
     NoMainWindow = 4,
     TauriError = 5,
+    RestartError = 6,
 }
 
 impl From<ExitCodes> for i32 {
@@ -205,7 +209,7 @@ fn migrate_legacy_dir(legacy: &PathBuf, dir: &PathBuf) {
 }
 
 /// Profile names become a folder name: plain ASCII, no hidden or relative (`.`, `..`) entries.
-fn is_valid_profile_name(name: &str) -> bool {
+pub(crate) fn is_valid_profile_name(name: &str) -> bool {
     !name.is_empty()
         && !name.starts_with('.')
         && name

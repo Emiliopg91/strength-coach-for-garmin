@@ -10,7 +10,7 @@ use crate::{
     ConnectHandle, MtpLock, SettingsLock, constants,
     dto::app::{AppEnvironment, Settings},
     logic::{
-        app,
+        app::{self, helpers::profiles},
         prompts::helpers::requests::Prompts,
         ui::{event_sink, show_main_window},
     },
@@ -103,4 +103,52 @@ pub async fn get_translations(
     settings: State<'_, SettingsLock>,
 ) -> Result<HashMap<String, String>, String> {
     app::get_translations(&settings).await
+}
+
+/// Name of the profile the app runs on.
+#[traced_command]
+#[tauri::command]
+pub async fn get_profile_name() -> String {
+    constants::PROFILE_NAME.clone()
+}
+
+/// Names of the existing profiles, sorted.
+#[traced_command]
+#[tauri::command]
+pub async fn get_profiles() -> Result<Vec<String>, String> {
+    profiles::get_profiles().await
+}
+
+/// Creates the empty profile `name`, without switching to it.
+#[traced_command]
+#[tauri::command]
+pub async fn create_profile(settings: State<'_, SettingsLock>, name: &str) -> Result<(), String> {
+    profiles::create_profile(&settings, name).await
+}
+
+/// Restarts the app on the existing profile `name`. Only returns on an error found before leaving
+/// the current one.
+#[traced_command]
+#[tauri::command]
+pub async fn switch_profile(
+    pool: State<'_, DatabasePool>,
+    settings: State<'_, SettingsLock>,
+    mtp: State<'_, MtpLock>,
+    name: &str,
+) -> Result<(), String> {
+    profiles::switch_profile(&pool, &settings, &mtp, name).await
+}
+
+/// Renames the current profile to `name`, moving its data and Connect credentials, and restarts
+/// the app on it. Only returns on an error that left the current profile untouched.
+#[traced_command]
+#[tauri::command]
+pub async fn rename_profile(
+    pool: State<'_, DatabasePool>,
+    settings: State<'_, SettingsLock>,
+    connect: State<'_, ConnectHandle>,
+    mtp: State<'_, MtpLock>,
+    name: &str,
+) -> Result<(), String> {
+    profiles::rename_profile(&pool, &settings, &connect, &mtp, name).await
 }

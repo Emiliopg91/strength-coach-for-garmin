@@ -56,6 +56,12 @@ export class BackendClient {
 	}
 	
 
+	// From src-tauri/src/logic/app/commands.rs:125
+	public static createProfile(name: string): Promise<void> {
+	  return BackendClient.inner_invoke("create_profile", { name }); 
+	}
+	
+
 	// From src-tauri/src/logic/activities/commands.rs:71
 	public static deleteActivity(timestamp: number): Promise<void> {
 	  return BackendClient.inner_invoke("delete_activity", { timestamp }); 
@@ -158,6 +164,18 @@ export class BackendClient {
 	}
 	
 
+	// From src-tauri/src/logic/app/commands.rs:111
+	public static getProfileName(): Promise<string> {
+	  return BackendClient.inner_invoke("get_profile_name"); 
+	}
+	
+
+	// From src-tauri/src/logic/app/commands.rs:118
+	public static getProfiles(): Promise<string[]> {
+	  return BackendClient.inner_invoke("get_profiles"); 
+	}
+	
+
 	// From src-tauri/src/logic/exercises/commands.rs:112
 	public static getProgressionStatus(category: number, id: number): Promise<ProgressionSuggestion | null> {
 	  return BackendClient.inner_invoke("get_progression_status", { category, id }); 
@@ -245,6 +263,12 @@ export class BackendClient {
 	// From src-tauri/src/logic/app/commands.rs:31
 	public static notifyFrontendReady(): Promise<void> {
 	  return BackendClient.inner_invoke("notify_frontend_ready"); 
+	}
+	
+
+	// From src-tauri/src/logic/app/commands.rs:146
+	public static renameProfile(name: string): Promise<void> {
+	  return BackendClient.inner_invoke("rename_profile", { name }); 
 	}
 	
 
@@ -341,6 +365,12 @@ export class BackendClient {
 	// From src-tauri/src/logic/workouts/commands.rs:43
 	public static setWorkoutStatus(workout: number, status: boolean): Promise<void> {
 	  return BackendClient.inner_invoke("set_workout_status", { workout, status }); 
+	}
+	
+
+	// From src-tauri/src/logic/app/commands.rs:133
+	public static switchProfile(name: string): Promise<void> {
+	  return BackendClient.inner_invoke("switch_profile", { name }); 
 	}
 	
 

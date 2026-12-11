@@ -71,15 +71,18 @@ pub(crate) fn event_sink<R: Runtime>(app: &AppHandle<R>) -> EventSink {
     })
 }
 
-/// Shows, unminimizes and focuses the main window, creating it if it was closed.
+/// Shows, unminimizes and focuses the main window, creating it if it was closed. Its title carries
+/// the name of the profile.
 pub(crate) fn show_main_window<R: Runtime>(app: &AppHandle<R>) -> tauri::Result<()> {
-    let w = app.get_webview_window("main").unwrap();
+    let w = match app.get_webview_window("main") {
+        Some(w) => w,
+        None => open_window(app, "main", None)?,
+    };
 
-    let mut title = w.title().unwrap();
-    let sufix = format!(" - {}", &*constants::PROFILE_NAME);
-    if !title.ends_with(&sufix) {
-        title = format!("{}{}", title, sufix);
-        let _ = w.set_title(&title);
+    let title = w.title()?;
+    let suffix = format!(" - {}", *constants::PROFILE_NAME);
+    if !title.ends_with(&suffix) {
+        let _ = w.set_title(&format!("{title}{suffix}"));
     }
 
     w.show()?;
