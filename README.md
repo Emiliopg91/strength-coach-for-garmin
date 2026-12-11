@@ -13,9 +13,9 @@ Plug in your watch and your activities are imported, analyzed and turned into yo
 
 | ![Home: training status, last activity and next planned workout](resources/screenshots/screenshot1.png) | ![Activities list](resources/screenshots/screenshot2.png) |
 | :----------------------------------------------------: | :----------------------------------------------------: |
-| ![Strength activity: worked muscles, heart rate and sets](resources/screenshots/screenshot3.png) | ![Running activity with map and heart rate zones](resources/screenshots/screenshot4.png) |
-| ![Workouts and planning calendar](resources/screenshots/screenshot5.png) | ![Exercises with personal records and 1RM](resources/screenshots/screenshot6.png) |
-| ![Exercise detail with progression suggestion](resources/screenshots/screenshot7.png) | ![Body metrics](resources/screenshots/screenshot8.png) |
+| ![Strength activity: worked muscles, heart rate and sets](resources/screenshots/screenshot3.png) | ![Workouts and planning calendar](resources/screenshots/screenshot5.png) |
+| ![Exercises with personal records and 1RM](resources/screenshots/screenshot6.png) | ![Exercise detail with progression suggestion](resources/screenshots/screenshot7.png) |
+| ![Body metrics](resources/screenshots/screenshot8.png) | |
 
 ## Features
 
@@ -37,7 +37,7 @@ Plug in your watch and your activities are imported, analyzed and turned into yo
 
 ### Cardio and body
 
-- **Heart rate** zones, speed, laps and GPS map.
+- **Heart rate** and zones, distance and training effect, with outdoor activities named after where they started.
 - **Body measurements**, entered by hand or imported from Garmin Connect.
 
 ### Sync
@@ -126,8 +126,8 @@ Strength Coach for Garmin builds on the work of these projects and services:
 - **[mtp-rs](https://github.com/vdavid/mtp-rs)** by David Veszelovszki (MIT or Apache-2.0): USB access to the watch over MTP.
 - **[keyring-rs](https://github.com/hwchen/keyring-rs)** (MIT or Apache-2.0): Garmin Connect session storage in the system keyring.
 - **[react-body-highlighter](https://www.npmjs.com/package/@mjcdev/react-body-highlighter)** by MichaelMJC (MIT): the front and back muscle body map.
-- **[Tauri](https://tauri.app/)**, **[React](https://react.dev/)**, **[MUI](https://mui.com/)**, **[Recharts](https://recharts.org/)** and **[Leaflet](https://leafletjs.com/)**: the application framework, UI, charts and maps.
-- **Map data and services**: street tiles © [OpenStreetMap](https://www.openstreetmap.org/copyright) contributors (ODbL), satellite imagery from [Esri World Imagery](https://www.arcgis.com/home/item.html?id=10df2279f9684e4a9f6a7f08febac2a9) (Esri, Maxar, Earthstar Geographics and the GIS User Community), and reverse geocoding by [Nominatim](https://nominatim.org/), using OpenStreetMap data.
+- **[Tauri](https://tauri.app/)**, **[React](https://react.dev/)**, **[MUI](https://mui.com/)** and **[Recharts](https://recharts.org/)**: the application framework, UI and charts.
+- **Reverse geocoding** by [Nominatim](https://nominatim.org/), using data © [OpenStreetMap](https://www.openstreetmap.org/copyright) contributors (ODbL).
 
 ## License
 
@@ -139,4 +139,4 @@ Third-party code keeps its own license:
 
 - The Garmin Connect client vendored from garmin-cli (`src-tauri/src/connect/client/`) remains under the MIT license, with its copyright notice kept in the source.
 - Dependencies are used under their own permissive or weak-copyleft licenses (MIT, Apache-2.0, BSD, ISC, MPL-2.0, Zlib, Unicode-3.0 and similar), all compatible with the GPL-3.0.
-- Map tiles, satellite imagery and geocoding results are subject to the terms of their providers (see [Acknowledgements](#acknowledgements)).
+- Geocoding results are subject to the terms of their provider (see [Acknowledgements](#acknowledgements)).
