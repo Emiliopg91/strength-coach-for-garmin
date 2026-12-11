@@ -11,7 +11,7 @@ use crate::{
     },
     dto::exercises::ProgressionSuggestion,
     logic::exercises::helpers::progressions::{
-        dismiss_progression, fetch_progression_suggestion, progression_suggestions,
+        deload_drop, dismiss_progression, fetch_progression_suggestion, progression_suggestions,
     },
     tests::common,
 };
@@ -686,7 +686,7 @@ async fn missing_the_target_without_progress_suggests_a_deload() {
     program(&db, BENCH, 100.0, 12).await;
     log_sessions(&db, &[11, 10, 9, 10]).await;
 
-    assert_eq!(suggestion(&db, BENCH).await, deload(98.0, 8));
+    assert_eq!(suggestion(&db, BENCH).await, deload(90.0, 8));
 }
 
 #[tokio::test]
@@ -738,7 +738,7 @@ async fn frequent_misses_spanning_the_minimum_suggest_a_deload() {
     // Every other day for two weeks
     log_sessions_every(&db, 2 * DAY, &[10, 10, 10, 10, 10, 10, 10, 10]).await;
 
-    assert_eq!(suggestion(&db, BENCH).await, deload(98.0, 8));
+    assert_eq!(suggestion(&db, BENCH).await, deload(90.0, 8));
 }
 
 #[tokio::test]
@@ -749,5 +749,26 @@ async fn sessions_before_the_window_do_not_count() {
     // The target was reached before the last three weekly sessions
     log_sessions(&db, &[12, 10, 10, 10]).await;
 
-    assert_eq!(suggestion(&db, BENCH).await, deload(98.0, 8));
+    assert_eq!(suggestion(&db, BENCH).await, deload(90.0, 8));
+}
+
+#[test]
+fn deload_drop_takes_a_tenth_in_whole_increments() {
+    // 100 kg by 2 kg: 10 kg
+    assert_eq!(deload_drop(1000, 20), 100);
+    // 86 kg by 2 kg: 8.6 kg rounds to 8 kg
+    assert_eq!(deload_drop(860, 20), 80);
+    // 95 kg by 2.5 kg: 9.5 kg rounds to 10 kg
+    assert_eq!(deload_drop(950, 25), 100);
+}
+
+#[test]
+fn deload_drop_is_at_least_one_increment() {
+    // 10 kg by 2.5 kg: 1 kg is less than half an increment
+    assert_eq!(deload_drop(100, 25), 25);
+}
+
+#[test]
+fn deload_drop_without_increment_is_the_plain_tenth() {
+    assert_eq!(deload_drop(860, 0), 86);
 }

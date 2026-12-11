@@ -349,14 +349,31 @@ fn stall_window(activities: &HashMap<u32, Vec<DeloadSet>>) -> Option<(u32, Vec<&
     ))
 }
 
-/// Load to go back to when `exercise` stalls at the `programmed` one: one weight increment less,
-/// at the bottom of its rep range. `None` when that is no lighter than what is programmed.
+/// Share of the weight a deload takes off, as a percentage.
+const DELOAD_PERCENT: u16 = 10;
+
+/// Weight a deload takes off `weight`: `DELOAD_PERCENT` of it rounded to a whole number of
+/// `increment`s, so the result stays loadable, and never less than one increment.
+pub(crate) fn deload_drop(weight: u16, increment: u16) -> u16 {
+    let share = u32::from(weight) * u32::from(DELOAD_PERCENT) / 100;
+    if increment == 0 {
+        return share as u16;
+    }
+    let increment = u32::from(increment);
+    let increments = ((share + increment / 2) / increment).max(1);
+    u16::try_from(increments * increment).unwrap_or(u16::MAX)
+}
+
+/// Load to go back to when `exercise` stalls at the `programmed` one: `deload_drop` lighter, at
+/// the bottom of its rep range. `None` when that is no lighter than what is programmed.
 fn deload_suggestion_for_exercise(
     exercise: &Exercise,
     programmed: &(u16, u16),
 ) -> Option<ProgressionSuggestion> {
     let &bottom = rep_range(exercise).first()?;
-    let weight = programmed.0.saturating_sub(exercise.weight);
+    let weight = programmed
+        .0
+        .saturating_sub(deload_drop(programmed.0, exercise.weight));
     let reps = if exercise.unilateral {
         bottom * 2
     } else {
