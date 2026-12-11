@@ -39,9 +39,12 @@ export function ExercisesList() {
                 BackendClient.getExercises(),
                 BackendClient.getBodyMeasures(),
             ]).then(([data, bodyMetrics]) => {
-                // Exercises in enabled workouts first, then the dimmed ones, each by name
+                // Exercises in enabled workouts with a record first, then those in enabled
+                // workouts without one yet, then the dimmed ones, each group by name
+                const group = (e: ExerciseListItem) =>
+                    e.active ? (e.used ? 0 : 1) : 2;
                 const byName = (a: ExerciseListItem, b: ExerciseListItem) =>
-                    Number(b.active) - Number(a.active) ||
+                    group(a) - group(b) ||
                     exerciseName(a.category, a.id).localeCompare(
                         exerciseName(b.category, b.id),
                     );
