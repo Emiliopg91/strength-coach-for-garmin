@@ -53,8 +53,8 @@ pub static SYSTEM_LANGUAGE: LazyLock<Languages> = LazyLock::new(|| {
     if lang_var == "c" {
         lang_var = Languages::English.to_string();
     }
-    if lang_var.contains('.') {
-        lang_var = lang_var.split('.').next().unwrap().into();
+    if lang_var.contains('_') {
+        lang_var = lang_var.split('_').next().unwrap().into();
     }
     if lang_var.contains('.') {
         lang_var = lang_var.split('.').next().unwrap().into();
