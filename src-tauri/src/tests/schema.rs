@@ -1,11 +1,10 @@
-use rusqlite_orm::{
-    dao::Repository, database::builder::DatabaseConnectionBuilder, ddls, rusqlite::params,
-};
+use rusqlite_orm::{dao::Repository, ddls};
 
 use crate::{
     dao::{
         activity::ActivityRepository,
-        activity_data::{ActivityData, ActivityDataRepository},
+        activity_data::ActivityDataRepository,
+        activity_lap::ActivityLapRepository,
         activity_step::ActivityStepRepository,
         workout::{Workout, WorkoutRepository},
     },
@@ -33,89 +32,12 @@ async fn schema_version_matches_last_ddl() {
 }
 
 #[test]
-fn schema_ddls_are_consecutive_from_the_initial_one_with_the_data_migration_hooks() {
+fn schema_ddls_are_consecutive_from_the_initial_one_without_hooks() {
     let ddls = schema_ddls();
 
     let versions: Vec<_> = ddls.iter().map(|d| d.version).collect();
     assert_eq!(versions, (1..=versions.len() as u16).collect::<Vec<_>>());
-    let hooked: Vec<_> = ddls
-        .iter()
-        .filter(|d| d.update_fn.is_some())
-        .map(|d| d.version)
-        .collect();
-    assert_eq!(hooked, [3]);
-}
-
-#[tokio::test]
-async fn migration_3_keeps_the_first_valid_position_in_degrees() {
-    const QUARTER_TURN: i32 = 1 << 30;
-    const INVALID: i32 = i32::MAX;
-    let track = |points: &[(i32, i32)]| -> Vec<u8> {
-        points
-            .iter()
-            .flat_map(|(lat, lon)| [lat.to_be_bytes(), lon.to_be_bytes()].concat())
-            .collect()
-    };
-
-    let db = DatabaseConnectionBuilder::default()
-        .enable_foreign_keys()
-        .build("migration_3")
-        .expect("in-memory database");
-    let v2: Vec<_> = schema_ddls()
-        .into_iter()
-        .filter(|d| d.version <= 2)
-        .collect();
-    db.create_schema(&v2).await.unwrap();
-
-    // 1: fix after some records without it; 2: never a fix; 3: no track; 4: no additional data
-    let tracks = [
-        (
-            1,
-            Some(track(&[
-                (INVALID, INVALID),
-                (INVALID, 5),
-                (QUARTER_TURN, -QUARTER_TURN),
-                (0, 0),
-            ])),
-        ),
-        (2, Some(track(&[(INVALID, INVALID), (7, INVALID)]))),
-        (3, None),
-    ];
-    db.run_in_transaction(async move |tx| {
-        for date in 1..=4 {
-            common::insert_activity(tx, common::activity(date)).await;
-        }
-        for (activity, coordinates) in tracks {
-            tx.execute(
-                "INSERT INTO ACTIVITY_DATA (activity, coordinates) VALUES (?1, ?2)",
-                params![activity, coordinates],
-            )?;
-        }
-        Ok(())
-    })
-    .await
-    .unwrap();
-
-    db.create_schema(&schema_ddls()).await.unwrap();
-
-    let mut stored = db
-        .run_in_connection(async move |conn| {
-            Ok(ActivityDataRepository::select().fetch_in(conn).await?)
-        })
-        .await
-        .unwrap();
-    stored.sort_by_key(|d| d.activity);
-
-    let firsts: Vec<_> = stored
-        .iter()
-        .map(|d| (d.activity, d.get_first_coordinates()))
-        .collect();
-    assert_eq!(firsts, [(1, Some((90.0, -90.0))), (2, None), (3, None)]);
-    assert_eq!(
-        stored[0].first_coordinates,
-        Some(ActivityData::build_first_coordinates_blob((90.0, -90.0)))
-    );
-    assert!(stored[1..].iter().all(|d| d.first_coordinates.is_none()));
+    assert!(ddls.iter().all(|d| d.update_fn.is_none()));
 }
 
 #[tokio::test]
@@ -167,6 +89,7 @@ async fn activity_roundtrip_with_relationships() {
 
     let mut activity = common::activity(1_700_000_000);
     activity.steps = vec![common::set(1_700_000_000, 0, (28, 0), 5, 100.0)];
+    activity.laps = vec![common::lap(1_700_000_000, 0, Some((1, 2)))];
     activity.data = Some(common::additional_data(1_700_000_000));
     activity.notes = Some("Felt strong".to_string());
     activity.distance = Some(1_000.0);
@@ -200,6 +123,7 @@ async fn activity_roundtrip_with_relationships() {
                 .await?
                 .unwrap();
             s.fetch_steps_relationship_in(conn).await?;
+            s.fetch_laps_relationship_in(conn).await?;
             s.fetch_data_relationship_in(conn).await?;
             s.fetch_workout_obj_relationship_in(conn).await?;
             Ok(s)
@@ -210,6 +134,8 @@ async fn activity_roundtrip_with_relationships() {
     assert_eq!(stored.name, activity.name);
     assert_eq!(stored.steps.len(), 1);
     assert_eq!(stored.steps[0].weight, Some(1000));
+    assert_eq!(stored.laps.len(), 1);
+    assert_eq!(stored.laps[0].start_latitude, Some(1));
     assert!(stored.data.is_some());
     assert_eq!(stored.notes.as_deref(), Some("Felt strong"));
     assert_eq!(stored.distance, Some(1_000.0));
@@ -224,6 +150,7 @@ async fn deleting_an_activity_cascades() {
 
     let mut activity = common::activity(1);
     activity.steps = vec![common::set(1, 0, (28, 0), 5, 100.0)];
+    activity.laps = vec![common::lap(1, 0, None)];
     activity.data = Some(common::additional_data(1));
 
     db.run_in_transaction(async move |tx| {
@@ -234,17 +161,18 @@ async fn deleting_an_activity_cascades() {
     .await
     .unwrap();
 
-    let (sets, data) = db
+    let (sets, laps, data) = db
         .run_in_connection(async move |conn| {
             Ok((
                 ActivityStepRepository::select().fetch_in(conn).await?.len(),
+                ActivityLapRepository::select().fetch_in(conn).await?.len(),
                 ActivityDataRepository::select().fetch_in(conn).await?.len(),
             ))
         })
         .await
         .unwrap();
 
-    assert_eq!((sets, data), (0, 0));
+    assert_eq!((sets, laps, data), (0, 0, 0));
 }
 
 #[tokio::test]

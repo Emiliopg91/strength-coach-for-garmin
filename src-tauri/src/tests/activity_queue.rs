@@ -17,22 +17,9 @@ use crate::{
 const WATCH: &str = "watch";
 const BIKE: &str = "bike";
 
-/// Walking sport/sub-sport pair, present in the base schema seed data.
-const WALKING: (u8, u8) = (11, 0);
-
-/// Registers the USB watch, the Connect-only bike computer and the Connect pseudo-device, and a
-/// strength activity at `date` recorded by `device` and linked to Connect with `on_connect`.
+/// Registers the USB watch, the Connect-only bike computer and the Connect pseudo-device, and an
+/// activity at `date` recorded by `device` and linked to Connect with `on_connect`.
 async fn setup(date: u32, device: Option<&'static str>, on_connect: bool) -> DatabasePool {
-    setup_sport(date, device, on_connect, None).await
-}
-
-/// `setup` with the activity of `sport`, a sport/sub-sport pair, instead of a strength one.
-async fn setup_sport(
-    date: u32,
-    device: Option<&'static str>,
-    on_connect: bool,
-    sport: Option<(u8, u8)>,
-) -> DatabasePool {
     let db = common::test_db().await;
     db.run_in_transaction(async move |tx| {
         for (serial, usb) in [
@@ -58,10 +45,6 @@ async fn setup_sport(
         let mut activity = common::activity(date);
         activity.device = device.map(str::to_string);
         activity.connect_id = on_connect.then(|| "123".to_string());
-        if let Some((sport, sub_sport)) = sport {
-            activity.sport = sport;
-            activity.sub_sport = sub_sport;
-        }
         common::insert_activity(tx, activity).await;
         Ok(())
     })
@@ -90,17 +73,6 @@ async fn edits_are_queued_for_connect_and_the_device_that_recorded_them() {
     assert_eq!(
         queue_and_list(&db, 1_000).await,
         (vec![1_000], vec![1_000], vec![])
-    );
-}
-
-#[tokio::test]
-async fn edits_of_other_activities_than_strength_only_go_to_connect() {
-    // Only strength activities are written as FIT files for the device
-    let db = setup_sport(1_000, Some(WATCH), true, Some(WALKING)).await;
-
-    assert_eq!(
-        queue_and_list(&db, 1_000).await,
-        (vec![1_000], vec![], vec![])
     );
 }
 

@@ -64,8 +64,8 @@ pub async fn get_activities(
     })
 }
 
-/// Returns full details for one activity (series grouped by exercise, heart rate, first position
-/// and device). Without a Connect id, it is looked up in the background.
+/// Returns full details for one activity (series grouped by exercise, heart rate, GPS, speeds,
+/// device). Without a Connect id, it is looked up in the background.
 pub async fn get_activity_details(
     pool: &DatabasePool,
     settings: &SettingsLock,
@@ -82,7 +82,7 @@ pub async fn get_activity_details(
 
     let res = pool
         .run_in_connection(async move |conn| {
-            Ok(fetch_activity_details(conn, timestamp, true).await?)
+            Ok(fetch_activity_details(conn, timestamp, true, true).await?)
         })
         .await;
 

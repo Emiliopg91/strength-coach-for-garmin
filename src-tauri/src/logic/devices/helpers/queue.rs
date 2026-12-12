@@ -215,14 +215,8 @@ pub(super) async fn push_pending_activities(
             let mut activities = Vec::new();
             for timestamp in ActivityDevice::get_pending(conn, &serial_q).await? {
                 // A deleted activity takes its queue entries with it
-                let Some(activity) = Activity::get_full(conn, timestamp).await? else {
-                    continue;
-                };
-                if activity.is_strength() {
+                if let Some(activity) = Activity::get_full(conn, timestamp).await? {
                     activities.push(activity);
-                } else {
-                    // Queued before only strength activities were written: never sendable
-                    ActivityDevice::clear_pending(conn, timestamp, &serial_q).await?;
                 }
             }
             Ok(activities)

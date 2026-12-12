@@ -1,12 +1,13 @@
 //Auto generated file, do not edit manually
 
-// From src-tauri/src/dto/activities.rs:90
+// From src-tauri/src/dto/activities.rs:107
 export interface ActivityDetails {
   active_calories: number;
   active_time: number;
   aerobic_effect: number | null;
   anaerobic_effect: number | null;
   connect_id: string | null;
+  coordinates: ([number, number] | null)[];
   device: string | null;
   distance: number | null;
   feeling: number | null;
@@ -14,17 +15,26 @@ export interface ActivityDetails {
   hide_report: boolean;
   hide_stats: boolean;
   hr_zones: HrZones | null;
+  laps: ActivityLapDto[];
   name: string;
   notes: string;
   primary_muscles: string[];
   rpe: number | null;
   secondary_muscles: string[];
+  speeds: (number | null)[];
   sport: number;
   steps: ActivityStepDto[];
   sub_sport: number;
   timer_time: number;
   timestamp: number;
   training_load: number;
+}
+
+// From src-tauri/src/dto/activities.rs:90
+export interface ActivityLapDto {
+  idx: number;
+  start_latitude: number | null;
+  start_longitude: number | null;
 }
 
 // From src-tauri/src/dto/activities.rs:15
@@ -40,7 +50,7 @@ export interface ActivityListItem {
   training_load: number;
 }
 
-// From src-tauri/src/dto/activities.rs:186
+// From src-tauri/src/dto/activities.rs:229
 export interface ActivityLocation {
   activity: number;
   location: string;
@@ -61,7 +71,7 @@ export interface ActivityStepDto {
   weight_ref: number | null;
 }
 
-// From src-tauri/src/dto/activities.rs:161
+// From src-tauri/src/dto/activities.rs:204
 export interface ActivityUpdate {
   notes: string | null;
   sets: ActivityStepDto[];
@@ -168,7 +178,7 @@ export interface ExerciseListItem {
   weight: number;
 }
 
-// From src-tauri/src/dao/activity_data.rs:24
+// From src-tauri/src/dao/activity_data.rs:26
 export interface HrZones {
   boundaries: number[];
   times: number[];
@@ -194,7 +204,7 @@ export interface MuscleExercise {
   muscle_obj: Muscle | null;
 }
 
-// From src-tauri/src/dto/activities.rs:170
+// From src-tauri/src/dto/activities.rs:213
 export interface MuscleSets {
   exercises: MuscleWorkedBy[];
   primary: number;
@@ -202,7 +212,7 @@ export interface MuscleSets {
   weeks: number;
 }
 
-// From src-tauri/src/dto/activities.rs:179
+// From src-tauri/src/dto/activities.rs:222
 export interface MuscleWorkedBy {
   ex_cat: number;
   ex_id: number;

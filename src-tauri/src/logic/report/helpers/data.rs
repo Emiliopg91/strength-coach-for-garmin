@@ -12,6 +12,10 @@ use crate::{
     utils::weight::to_kg,
 };
 
+const STRENGTH_SPORT: u8 = 10;
+
+const STRENGTH_SUB_SPORT: u8 = 20;
+
 /// Strength activities with sets between `from` and `to` not hidden from the report (whether
 /// counted for the stats or not), the sets of every exercise trained in them and the body
 /// measurements of the period.
@@ -25,8 +29,8 @@ pub(in crate::logic::report) async fn report_data(
         conn,
         Some(from.into()),
         Some(to.into()),
-        Some(Activity::STRENGTH_SPORT),
-        Some(Activity::STRENGTH_SUB_SPORT),
+        Some(STRENGTH_SPORT),
+        Some(STRENGTH_SUB_SPORT),
     )
     .await?
     .iter()
@@ -34,7 +38,7 @@ pub(in crate::logic::report) async fn report_data(
     .filter(|s| !s.hide_report)
     .map(|s| s.date)
     .collect();
-    let mut activity_details = fetch_activities_details(conn, &timestamps, false).await?;
+    let mut activity_details = fetch_activities_details(conn, &timestamps, false, false).await?;
     // Activities without any exercise set have nothing to report
     activity_details.retain(|d| d.steps.iter().any(|set| set.ex_cat.is_some()));
 

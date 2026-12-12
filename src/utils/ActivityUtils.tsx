@@ -6,6 +6,8 @@ import {
     ActivityStepDto,
 } from "./backend/models";
 
+const SEMICIRCLE_TO_DEGREES = 180.0 / 2 ** 31;
+
 /** Max heart rate assumed for activities without the zones of the device. */
 const DEFAULT_MAX_HR = 189;
 
@@ -67,6 +69,13 @@ export interface LoadSegment {
 
 export interface ActivityFrontDetails extends ActivityDetails {
     zones_times: number[];
+    gps_segments: {
+        coordinates: [[number, number], [number, number]];
+        color: string;
+    }[];
+    valid_points: [number, number][];
+    start_point: [number, number];
+    finish_point: [number, number];
     hrRanges: [number, number, number];
     hrBreathData: {
         idx: number;
@@ -82,16 +91,22 @@ export class ActivityUtils {
         backDetails: ActivityDetails,
         fromKg: (weight: number) => number,
     ): ActivityFrontDetails {
-        // Deep copy: the handlers below convert the sets in place
+        // Deep copy: the handlers below convert sets, coordinates and laps in place
         const details: ActivityFrontDetails = {
             ...structuredClone(backDetails),
             zones_times: [0, 0, 0, 0, 0],
+            gps_segments: [],
+            valid_points: [],
+            start_point: [0, 0],
+            finish_point: [0, 0],
             hrBreathData: [],
             hrRanges: [0, 0, 0],
             volume: 0,
         };
 
         ActivityUtils.handleSeries(details, fromKg);
+        ActivityUtils.handleLaps(details);
+        ActivityUtils.handleGpsCoordiates(details);
         ActivityUtils.handleHeartRate(details);
 
         return details;
@@ -115,6 +130,121 @@ export class ActivityUtils {
                     );
                 }
             });
+        }
+    }
+
+    private static handleGpsCoordiates(details: ActivityFrontDetails) {
+        if (details.coordinates) {
+            for (let i = 0; i < details.coordinates.length; i++) {
+                if (details.coordinates[i]) {
+                    details.start_point = details.coordinates[i]!;
+                    break;
+                }
+            }
+
+            for (let i = details.coordinates.length - 1; i >= 0; i--) {
+                if (details.coordinates[i]) {
+                    details.finish_point = details.coordinates[i]!;
+                    break;
+                }
+            }
+
+            for (let i = 0; i < details.coordinates.length; i++) {
+                if (details.coordinates[i]) {
+                    details.coordinates[i]![0] =
+                        details.coordinates[i]![0] * SEMICIRCLE_TO_DEGREES;
+                    details.coordinates[i]![1] =
+                        details.coordinates[i]![1] * SEMICIRCLE_TO_DEGREES;
+                    details.valid_points.push(details.coordinates[i]!);
+                }
+            }
+
+            const colors = [];
+            for (let i = 0; i < details.coordinates.length - 1; i++) {
+                colors.push(240);
+            }
+            if (details.speeds && details.speeds.length > 0) {
+                // Stopped or missing samples don't count for the percentiles and keep the slowest color
+                const sortedSpeeds = details.speeds
+                    .filter((speed): speed is number => !!speed)
+                    .sort((a, b) => a - b);
+                const total = sortedSpeeds.length;
+
+                const lowerBound = (value: number) => {
+                    let lo = 0;
+                    let hi = sortedSpeeds.length;
+                    while (lo < hi) {
+                        const mid = (lo + hi) >>> 1;
+                        if (sortedSpeeds[mid] < value) {
+                            lo = mid + 1;
+                        } else {
+                            hi = mid;
+                        }
+                    }
+                    return lo;
+                };
+                const upperBound = (value: number) => {
+                    let lo = 0;
+                    let hi = sortedSpeeds.length;
+                    while (lo < hi) {
+                        const mid = (lo + hi) >>> 1;
+                        if (sortedSpeeds[mid] <= value) {
+                            lo = mid + 1;
+                        } else {
+                            hi = mid;
+                        }
+                    }
+                    return lo;
+                };
+
+                // Speeds and coordinates share their indexes, one per record
+                for (
+                    let i = 0;
+                    i < details.speeds.length && i < colors.length;
+                    i++
+                ) {
+                    const speed = details.speeds[i];
+                    if (!speed) {
+                        continue;
+                    }
+                    const countLess = lowerBound(speed);
+                    const countEqual = upperBound(speed) - countLess;
+                    const percentile = (countLess + countEqual / 2) / total;
+                    colors[i] = 240 - Math.round(240 * percentile);
+                }
+            }
+
+            for (let i = 0; i < details.coordinates.length - 1; i++) {
+                if (details.coordinates[i]) {
+                    details.gps_segments.push({
+                        coordinates: [
+                            details.coordinates[i]!,
+                            details.coordinates[i + 1]!,
+                        ],
+                        color: `hsl(${colors[i]}, 100%, 50%)`,
+                    });
+                }
+            }
+        }
+    }
+
+    private static handleLaps(details: ActivityFrontDetails) {
+        if (details.laps.length > 0) {
+            if (details.laps.length > 0) {
+                for (let i = 0; i < details.laps.length; i++) {
+                    if (
+                        details.laps[i].start_latitude &&
+                        details.laps[i].start_longitude
+                    ) {
+                        details.laps[i].start_latitude =
+                            details.laps[i].start_latitude! *
+                            SEMICIRCLE_TO_DEGREES;
+                        details.laps[i].start_longitude =
+                            details.laps[i].start_longitude! *
+                            SEMICIRCLE_TO_DEGREES;
+                    }
+                }
+            }
         }
     }
 

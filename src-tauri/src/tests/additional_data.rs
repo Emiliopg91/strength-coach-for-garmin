@@ -1,75 +1,67 @@
 use crate::{dao::activity_data::ActivityData, tests::common};
 
-#[test]
-fn first_coordinates_blob_roundtrip() {
-    for point in [
-        (0.0, 0.0),
-        (59.9139, 10.7522),
-        (-34.6037, -58.3816),
-        (90.0, -180.0),
-    ] {
-        let mut data = common::additional_data(1);
-        data.first_coordinates = Some(ActivityData::build_first_coordinates_blob(point));
+const QUARTER_TURN: i32 = 1 << 30;
 
-        assert_eq!(data.first_coordinates.as_ref().map(Vec::len), Some(16));
-        assert_eq!(data.get_first_coordinates(), Some(point));
-    }
+#[test]
+fn coordinates_blob_roundtrip() {
+    let points = [(0, 0), (123_456, -654_321), (i32::MIN + 1, i32::MAX - 1)];
+
+    let mut data = common::additional_data(1);
+    data.coordinates = Some(ActivityData::build_coordinates_blob(&points));
+
+    let decoded = data.get_coordinates_semicircle().unwrap();
+    assert_eq!(
+        decoded,
+        points.iter().copied().map(Some).collect::<Vec<_>>()
+    );
 }
 
 #[test]
-fn first_coordinates_malformed_blob_is_none() {
-    let blob = ActivityData::build_first_coordinates_blob((1.0, 2.0));
-
-    for malformed in [
-        Vec::new(),
-        blob[..8].to_vec(),
-        blob[..15].to_vec(),
-        [&blob[..], &[0]].concat(),
-    ] {
-        let mut data = common::additional_data(1);
-        data.first_coordinates = Some(malformed);
-
-        assert!(data.get_first_coordinates().is_none());
-    }
-}
-
-#[test]
-fn semicircles_to_degrees_and_back() {
-    const QUARTER_TURN: i32 = 1 << 30;
-
-    assert_eq!(
-        ActivityData::semicircles_to_degrees((0, 0)),
-        Some((0.0, 0.0))
-    );
-    assert_eq!(
-        ActivityData::semicircles_to_degrees((QUARTER_TURN, -QUARTER_TURN)),
-        Some((90.0, -90.0))
-    );
-    assert_eq!(
-        ActivityData::degrees_to_semicircles((90.0, -90.0)),
-        (QUARTER_TURN, -QUARTER_TURN)
-    );
-    for point in [(123_456, -654_321), (i32::MIN + 1, i32::MAX - 1)] {
-        let degrees = ActivityData::semicircles_to_degrees(point).unwrap();
-        assert_eq!(ActivityData::degrees_to_semicircles(degrees), point);
-    }
-}
-
-#[test]
-fn semicircles_with_an_invalid_position_are_none() {
+fn coordinates_invalid_position_is_none() {
     let invalid = ActivityData::INVALID_POSITION;
-    for point in [(invalid, 5), (5, invalid), (invalid, invalid)] {
-        assert!(ActivityData::semicircles_to_degrees(point).is_none());
-    }
+    let points = [
+        (1, 2),
+        (invalid, 5),
+        (5, invalid),
+        (invalid, invalid),
+        (3, 4),
+    ];
+
+    let mut data = common::additional_data(1);
+    data.coordinates = Some(ActivityData::build_coordinates_blob(&points));
+
+    assert_eq!(
+        data.get_coordinates_semicircle().unwrap(),
+        vec![Some((1, 2)), None, None, None, Some((3, 4))]
+    );
 }
 
 #[test]
-fn degrees_on_the_antimeridian_stay_a_valid_position() {
-    let (lat, lon) = ActivityData::degrees_to_semicircles((0.0, 180.0));
+fn coordinates_to_degrees() {
+    let points = [(0, 0), (QUARTER_TURN, -QUARTER_TURN)];
 
-    assert_eq!(lat, 0);
-    assert_eq!(lon, ActivityData::INVALID_POSITION - 1);
-    assert!(ActivityData::semicircles_to_degrees((lat, lon)).is_some());
+    let mut data = common::additional_data(1);
+    data.coordinates = Some(ActivityData::build_coordinates_blob(&points));
+
+    let degrees = data.get_coordinates_degrees().unwrap();
+    assert_eq!(degrees[0], Some((0.0, 0.0)));
+    let (lat, lon) = degrees[1].unwrap();
+    assert!((lat - 90.0).abs() < 1e-9);
+    assert!((lon + 90.0).abs() < 1e-9);
+}
+
+#[test]
+fn coordinates_trailing_bytes_are_ignored() {
+    let mut blob = ActivityData::build_coordinates_blob(&[(7, 8)]);
+    blob.extend_from_slice(&[1, 2, 3]);
+
+    let mut data = common::additional_data(1);
+    data.coordinates = Some(blob);
+
+    assert_eq!(
+        data.get_coordinates_semicircle().unwrap(),
+        vec![Some((7, 8))]
+    );
 }
 
 #[test]
@@ -86,6 +78,8 @@ fn heart_rates_invalid_is_none() {
 #[test]
 fn missing_blobs_are_none() {
     let data = common::additional_data(1);
-    assert!(data.get_first_coordinates().is_none());
+
+    assert!(data.get_coordinates_semicircle().is_none());
+    assert!(data.get_coordinates_degrees().is_none());
     assert!(data.get_heart_rates().is_none());
 }

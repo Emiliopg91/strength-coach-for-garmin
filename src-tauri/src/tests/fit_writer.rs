@@ -15,7 +15,7 @@ use crate::{
     },
     fit::{
         parser::FitParser,
-        writer::{FitWriter, ToFitMessages, errors::WriteFitFileError},
+        writer::{FitWriter, ToFitMessages},
     },
     utils::translations::Languages,
 };
@@ -174,6 +174,10 @@ fn activity_survives_a_fit_round_trip() {
         "strength_4",
         "strength_5",
         "strength_6",
+        "walk_buenos_aires",
+        "walk_kyoto",
+        "walk_oslo",
+        "indoor_biking",
     ] {
         let activity = parse_fixture(name);
         let written = round_trip(&activity, name);
@@ -197,80 +201,24 @@ fn activity_survives_a_fit_round_trip() {
         assert_eq!(written.training_load, activity.training_load, "{name}");
         assert_eq!(step_summary(&written), step_summary(&activity), "{name}");
 
+        let laps = |s: &Activity| -> Vec<_> {
+            s.laps
+                .iter()
+                .map(|l| (l.idx, l.start_latitude, l.start_longitude))
+                .collect()
+        };
+        assert_eq!(laps(&written), laps(&activity), "{name}");
+
         let data = activity.data.as_ref().unwrap();
         let written_data = written.data.as_ref().unwrap();
         assert_eq!(written_data.heart_rates, data.heart_rates, "{name}");
+        assert_eq!(written_data.coordinates, data.coordinates, "{name}");
+        assert_eq!(written_data.speeds, data.speeds, "{name}");
         assert_eq!(written.distance, activity.distance, "{name}");
         assert_eq!(written_data.hr_zones, data.hr_zones, "{name}");
         assert_eq!(written.aerobic_effect, activity.aerobic_effect, "{name}");
         assert_eq!(
             written.anaerobic_effect, activity.anaerobic_effect,
-            "{name}"
-        );
-    }
-}
-
-#[test]
-fn activity_is_written_with_a_single_lap_spanning_it() {
-    let activity = parse_fixture("strength_1");
-    let messages = activity
-        .to_fit_messages(Languages::English, WeightUnit::Kilograms)
-        .unwrap();
-
-    let laps: Vec<_> = messages
-        .iter()
-        .filter(|msg| msg.num == MesgNum::LAP)
-        .map(mesgdef::Lap::from)
-        .collect();
-    assert_eq!(laps.len(), 1);
-    let lap = &laps[0];
-    assert_eq!(lap.message_index.0, 0);
-    assert_eq!(lap.lap_trigger, typedef::LapTrigger::SESSION_END);
-    assert_eq!(lap.sport.0, activity.sport);
-    assert_eq!(lap.sub_sport.0, activity.sub_sport);
-    assert_eq!(
-        lap.start_time,
-        typedef::DateTime::from_unix_timestamp(activity.date as i64)
-    );
-    assert_eq!(
-        lap.timestamp,
-        typedef::DateTime::from_unix_timestamp(
-            (activity.date + activity.total_elapsed_time) as i64
-        )
-    );
-    assert_eq!(
-        lap.total_elapsed_time_scaled(),
-        Some(activity.total_elapsed_time as f64)
-    );
-    assert_eq!(
-        lap.total_timer_time_scaled(),
-        Some(activity.timer_time as f64)
-    );
-
-    // Before the session, which counts it
-    let lap_pos = messages.iter().position(|m| m.num == MesgNum::LAP).unwrap();
-    let session_pos = messages
-        .iter()
-        .position(|m| m.num == MesgNum::SESSION)
-        .unwrap();
-    assert!(lap_pos < session_pos);
-    let session = mesgdef::Session::from(&messages[session_pos]);
-    assert_eq!((session.first_lap_index, session.num_laps), (0, 1));
-}
-
-#[test]
-fn only_strength_activities_are_written() {
-    for name in [
-        "walk_buenos_aires",
-        "walk_kyoto",
-        "walk_oslo",
-        "indoor_biking",
-    ] {
-        let activity = parse_fixture(name);
-        let res = FitWriter::from(&activity).into_bytes(Languages::English, WeightUnit::Kilograms);
-
-        assert!(
-            matches!(res, Err(WriteFitFileError::NotStrength(date)) if date == activity.date),
             "{name}"
         );
     }

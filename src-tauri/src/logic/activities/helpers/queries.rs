@@ -5,8 +5,8 @@ use rusqlite_orm::{database::DatabasePool, rusqlite::Connection, types::value::V
 
 use crate::{
     dao::{
-        activity::Activity, activity_data::ActivityData, activity_step::ActivityStep,
-        device::Device, exercise::Exercise,
+        activity::Activity, activity_data::ActivityData, activity_lap::ActivityLap,
+        activity_step::ActivityStep, device::Device, exercise::Exercise,
     },
     dto::activities::{ActivityDetails, ActivityListItem, MuscleSets, MuscleWorkedBy},
 };
@@ -51,11 +51,14 @@ pub(crate) async fn fetch_activity_details(
     conn: &Connection,
     timestamp: u32,
     with_add_data: bool,
+    with_laps: bool,
 ) -> rusqlite_orm::errors::Result<ActivityDetails> {
-    Ok(fetch_activities_details(conn, &[timestamp], with_add_data)
-        .await?
-        .pop()
-        .unwrap())
+    Ok(
+        fetch_activities_details(conn, &[timestamp], with_add_data, with_laps)
+            .await?
+            .pop()
+            .unwrap(),
+    )
 }
 
 /// Details of every activity in `timestamps`, in that order, with a fixed number of queries
@@ -67,6 +70,7 @@ pub(crate) async fn fetch_activities_details(
     conn: &Connection,
     timestamps: &[u32],
     with_add_data: bool,
+    with_laps: bool,
 ) -> rusqlite_orm::errors::Result<Vec<ActivityDetails>> {
     if timestamps.is_empty() {
         return Ok(Vec::new());
@@ -111,6 +115,14 @@ pub(crate) async fn fetch_activities_details(
         }
     }
 
+    if with_laps {
+        for lap in ActivityLap::get_by_activities(conn, &dates).await? {
+            if let Some(activity) = activities.get_mut(&lap.activity) {
+                activity.laps.push(lap);
+            }
+        }
+    }
+
     let keys: HashSet<(u16, u16)> = activities
         .values()
         .flat_map(|s| &s.steps)
@@ -125,6 +137,7 @@ pub(crate) async fn fetch_activities_details(
 
     for activity in activities.values_mut() {
         activity.steps.sort_by_key(|s| s.idx);
+        activity.laps.sort_by_key(|l| l.idx);
     }
 
     Ok(timestamps
@@ -141,7 +154,12 @@ pub(crate) async fn fetch_activities_details(
                 .iter()
                 .filter_map(|key| exercises.get(key).cloned())
                 .collect();
-            ActivityDetails::from((activity, own.as_slice(), activity.steps.as_slice()))
+            ActivityDetails::from((
+                activity,
+                own.as_slice(),
+                activity.steps.as_slice(),
+                activity.laps.as_slice(),
+            ))
         })
         .collect())
 }

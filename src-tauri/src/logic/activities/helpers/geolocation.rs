@@ -70,7 +70,7 @@ pub(crate) async fn update_pending_geolocation(
 
     let pending = match pool
         .run_in_connection(async move |conn| {
-            Ok(ActivityData::get_first_coordinates_by_activities(conn, &pending).await?)
+            Ok(ActivityData::get_coordinates(conn, &pending).await?)
         })
         .await
     {
@@ -85,8 +85,11 @@ pub(crate) async fn update_pending_geolocation(
     let mut geocoded = Vec::new();
     for data in pending {
         let activity = data.activity;
-        // The blob may be malformed
-        let Some((lat, lon)) = data.get_first_coordinates() else {
+        // The blob may hold only invalid positions
+        let Some((lat, lon)) = data
+            .get_coordinates_degrees()
+            .and_then(|coords| coords.into_iter().flatten().next())
+        else {
             warn!("Activity @ {activity} has no valid position to geolocate");
             skipped.insert(activity);
             continue;

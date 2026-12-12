@@ -1,11 +1,11 @@
 import { useLoadingTask } from "@/hooks/useLoadingTask";
 import { I18nSettingsContext } from "@/context/I18nSettingsContext";
 import { BackendClient } from "@/utils/backend/client";
-import { useContext, useState } from "react";
+import { lazy, Suspense, useContext, useState } from "react";
 import { Button, IconButton, TextareaAutosize, Tooltip } from "@mui/material";
 import DeleteIcon from "@mui/icons-material/Delete";
 import DownloadIcon from "@mui/icons-material/Download";
-import { ActivityFrontDetails, ActivityUtils } from "@/utils/ActivityUtils";
+import { ActivityFrontDetails } from "@/utils/ActivityUtils";
 import { ActivityDetailsTable } from "../tables/ActivityDetailsTable";
 import { ActivityHeartRateChart } from "../charts/ActivityHeartRateChart";
 import { ActivitySetsTable } from "../tables/ActivitySetsTable";
@@ -15,6 +15,11 @@ import { ActivityStepDto, ActivityUpdate } from "@/utils/backend/models";
 import { Modal } from "@/components/Dialogs/Modal";
 import { AppContext } from "@/context/AppContext";
 import { ConfirmDialog } from "../../Dialogs/ConfirmDialog";
+
+// Keeps leaflet out of the startup bundle
+const ActivityMap = lazy(() =>
+    import("../charts/ActivityMap").then((m) => ({ default: m.ActivityMap })),
+);
 
 // Whether the editable fields of a set differ from the stored ones
 const stepChanged = (original: ActivityStepDto, step: ActivityStepDto) =>
@@ -149,25 +154,38 @@ export function ActivityModal({ activity, onClose, onUpdate }: Props) {
                             <DeleteIcon />
                         </IconButton>
                     </Tooltip>
-                    {/* Only strength activities are written as FIT files */}
-                    {ActivityUtils.isStrength(localActivity) && (
-                        <Tooltip title={translate("download_activity")}>
-                            {/* A disabled button fires no events, the tooltip needs this wrapper */}
-                            <span>
-                                <IconButton
-                                    aria-label={translate("download_activity")}
-                                    disabled={changed}
-                                    onClick={downloadActivity}
-                                >
-                                    <DownloadIcon />
-                                </IconButton>
-                            </span>
-                        </Tooltip>
-                    )}
+                    <Tooltip title={translate("download_activity")}>
+                        {/* A disabled button fires no events, the tooltip needs this wrapper */}
+                        <span>
+                            <IconButton
+                                aria-label={translate("download_activity")}
+                                disabled={changed}
+                                onClick={downloadActivity}
+                            >
+                                <DownloadIcon />
+                            </IconButton>
+                        </span>
+                    </Tooltip>
                 </>
             }
             body={
                 <>
+                    {localActivity.valid_points.length > 0 && (
+                        <>
+                            <Suspense
+                                fallback={<div className="activity-map" />}
+                            >
+                                <ActivityMap
+                                    validPoints={localActivity.valid_points}
+                                    gpsSegments={localActivity.gps_segments}
+                                    startPoint={localActivity.start_point}
+                                    finishPoint={localActivity.finish_point}
+                                    laps={localActivity.laps}
+                                />
+                            </Suspense>
+                            <hr />
+                        </>
+                    )}
                     <div className="activity-details-row">
                         <ActivityDetailsTable
                             activity={localActivity}

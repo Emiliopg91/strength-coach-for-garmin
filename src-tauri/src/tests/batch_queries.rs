@@ -90,6 +90,7 @@ async fn batched_activity_details_match_single_ones_in_the_given_order() {
                 common::set(date, 0, exercise, 10, 50.0),
                 common::set(date, 1, exercise, 8, 55.0),
             ];
+            activity.laps = vec![common::lap(date, 0, None)];
             activity.data = Some(common::additional_data(date));
             common::insert_activity(tx, activity).await;
         }
@@ -100,10 +101,10 @@ async fn batched_activity_details_match_single_ones_in_the_given_order() {
 
     let (batched, single) = db
         .run_in_connection(async move |conn| {
-            let batched = fetch_activities_details(conn, &[2, 1], true).await?;
+            let batched = fetch_activities_details(conn, &[2, 1], true, true).await?;
             let single = vec![
-                fetch_activity_details(conn, 2, true).await?,
-                fetch_activity_details(conn, 1, true).await?,
+                fetch_activity_details(conn, 2, true, true).await?,
+                fetch_activity_details(conn, 1, true, true).await?,
             ];
             Ok((batched, single))
         })
@@ -122,7 +123,9 @@ async fn no_activities_give_no_details() {
     let db = common::test_db().await;
 
     let details = db
-        .run_in_connection(async move |conn| Ok(fetch_activities_details(conn, &[], true).await?))
+        .run_in_connection(async move |conn| {
+            Ok(fetch_activities_details(conn, &[], true, true).await?)
+        })
         .await
         .unwrap();
 

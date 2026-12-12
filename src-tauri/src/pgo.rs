@@ -134,6 +134,9 @@ async fn import_weeks(pool: &DatabasePool, files: &[FitFile]) {
                 step.activity = activity.date;
                 step.weight = step.weight.map(|w| (f32::from(w) * scale) as u16);
             }
+            for lap in &mut activity.laps {
+                lap.activity = activity.date;
+            }
             if let Some(data) = &mut activity.data {
                 data.activity = activity.date;
             }
