@@ -6,8 +6,9 @@ description: Orientation guide for the Strength Coach for Garmin repo (taurfit) 
 # Strength Coach for Garmin — working guide
 
 A Linux-only desktop app that imports strength activities from Garmin watches, suggests
-progressions, and pushes workouts back to the watch. Single user, offline-first, data in a local
-SQLite file. Package/binary name: `strength-coach-for-garmin` (the repo folder is `taurfit`).
+progressions, and pushes workouts back to the watch. Offline-first, with one or more profiles
+(users), each with its own local SQLite file. Package/binary name: `strength-coach-for-garmin`
+(the repo folder is `taurfit`).
 
 Read the README for the feature list. This file covers what the README doesn't: how the pieces
 fit together and the conventions the code follows.
@@ -89,7 +90,12 @@ Extra entry points: `workout.html`/`src/workout.tsx` (printable workout) and
 - **Notifications** go through `notify-send` (`logic/notifications.rs`) on purpose;
   tauri-plugin-notification doesn't offer the needed control.
 - **Scope decisions** — don't propose these, they were rejected on purpose: a light theme (the app
-  is dark-only), multi-profile/multi-user support, reminder or nudge features.
+  is dark-only), reminder or nudge features.
+- **Profiles**: several users share one install through profiles, each with its own folder
+  (`profiles/<name>/`: database, pending files), its own keyring entries (keys prefixed with the
+  profile name) and Connect session. The profile is picked from `ST4G_PROFILE`, else
+  `latestProfile`, else `$USER`, else `default` (`utils/constants.rs`); switching or renaming one
+  restarts the app. Anything stored per user must live under `PROFILE_DIR` or be keyed by profile.
 - **Garmin quirk**: the watch ignores a re-pushed workout with the same serial/time, and it
   empties its schedule if the schedule references a mismatching `file_id`. Keep this in mind when
   touching the workout/schedule FIT writer or the upload queue.
@@ -110,12 +116,13 @@ For a quicker loop: `npx tsc --noEmit -p .`, `npx prettier --check <file>`,
 
 - `just run` — dev mode (`pnpm tauri dev`, verbose logs, sccache + mold). `just build` for a
   release bundle.
-- Data: `~/.local/share/strength-coach-for-garmin/database.db` (SQLite) and `logs/` next to it.
-  This is the maintainer's real training data — read it freely, but never write to it, delete it
-  or run migrations against it outside the app. It runs in WAL mode, so the latest commits may
+- Data: `~/.local/share/strength-coach-for-garmin/profiles/<profile>/database.db` (SQLite), with
+  `logs/` and `latestProfile` (the profile last used) in `~/.local/share/strength-coach-for-garmin/`.
+  The profiles hold real training data — read them freely, but never write to them, delete them
+  or run migrations against them outside the app. It runs in WAL mode, so the latest commits may
   only be in `database.db-wal`: to experiment, snapshot it into the scratchpad with
   `sqlite3 <db> "VACUUM INTO '<scratchpad>/db.db'"` instead of copying the file.
-- Garmin Connect tokens live in the system keyring, not in the DB.
+- Garmin Connect tokens live in the system keyring, one set per profile, not in the DB.
 - Debug-only CLI flags on the debug binary (`src-tauri/target/debug/strength-coach-for-garmin`):
   `--decode <file.fit>...` (dump a FIT file; also `just decode <file.fit>...`), `--encode`,
   `--dump` (copy a plugged device's files into `./dump`), `--dump-delete <path>`,
