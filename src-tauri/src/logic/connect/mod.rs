@@ -1,8 +1,10 @@
 pub mod commands;
 pub mod helpers;
 
+use std::collections::BTreeSet;
+
 use rusqlite_orm::{database::DatabasePool, errors::DatabaseError};
-use tauri_plugin_log::log::info;
+use tauri_plugin_log::log::{error, info};
 
 use crate::{
     ConnectHandle, MtpLock, SettingsLock,
@@ -75,26 +77,47 @@ pub async fn import_weight_from_connect(
     settings: &SettingsLock,
     connect: &ConnectHandle,
 ) -> Result<usize, String> {
+    let fetched = fetch_weight(pool, connect).await;
+    store_weight(pool, settings, fetched).await
+}
+
+/// Weight entries fetched from Connect, with the dates of the measurements already stored.
+type FetchedWeight = (Vec<BodyMetric>, BTreeSet<u32>);
+
+/// Downloads the Connect weight entries logged since the newest stored measurement.
+async fn fetch_weight(
+    pool: &DatabasePool,
+    connect: &ConnectHandle,
+) -> Result<FetchedWeight, String> {
+    let existing = pool
+        .run_in_connection(async |conn| Ok(BodyMetric::get_dates(conn).await?))
+        .await
+        .map_err(|e| e.to_string())?;
+
+    let entries = connect
+        .list_weight(existing.last().copied())
+        .await
+        .map_err(|e| e.to_string())?;
+
+    Ok((entries, existing))
+}
+
+/// Stores the new entries of `fetched` and notifies how it went. Returns how many were added.
+async fn store_weight(
+    pool: &DatabasePool,
+    settings: &SettingsLock,
+    fetched: Result<FetchedWeight, String>,
+) -> Result<usize, String> {
     let res: Result<usize, String> = async {
-        let existing = pool
-            .run_in_connection(async |conn| Ok(BodyMetric::get_dates(conn).await?))
-            .await
-            .map_err(|e| e.to_string())?;
-
-        let mut entries = connect
-            .list_weight(existing.last().copied())
-            .await
-            .map_err(|e| e.to_string())?;
-
+        let (mut entries, existing) = fetched?;
         if entries.is_empty() {
-            Ok(0_usize)
-        } else {
-            pool.run_in_transaction(async move |tx| {
-                Ok(BodyMetric::insert_new(tx, &mut entries, &existing).await?)
-            })
-            .await
-            .map_err(|e| e.to_string())
+            return Ok(0);
         }
+        pool.run_in_transaction(async move |tx| {
+            Ok(BodyMetric::insert_new(tx, &mut entries, &existing).await?)
+        })
+        .await
+        .map_err(|e| e.to_string())
     }
     .await;
 
@@ -132,8 +155,9 @@ pub fn imports_on_start(settings: &SettingsLock, connect: &ConnectHandle) -> boo
 }
 
 /// Imports the activities and body metrics of Connect, letting the frontend know what was added.
-/// Each import notifies its own errors; when the activities fail the body metrics are skipped, so
-/// being offline is only reported once.
+/// Both are downloaded at once, but the body metrics are stored after the activities: SQLite fails
+/// a transaction that writes after reading if another one committed in between. Each import notifies
+/// its own errors, except when both fail, like being offline, which is only reported once.
 pub async fn import_on_start(
     pool: &DatabasePool,
     settings: &SettingsLock,
@@ -142,14 +166,19 @@ pub async fn import_on_start(
     events: &EventSink,
 ) {
     info!("Importing from Connect on start...");
-    let Ok(activities) = import_from_connect(pool, settings, connect, mtp, events).await else {
-        return;
-    };
-    if activities > 0 {
+    let (activities, weight) = futures_util::join!(
+        import_from_connect(pool, settings, connect, mtp, events),
+        fetch_weight(pool, connect)
+    );
+    if let Ok(1..) = activities {
         events.emit(BackendEvent::ActivitiesAdded);
     }
 
-    if let Ok(1..) = import_weight_from_connect(pool, settings, connect).await {
+    if let (Err(_), Err(e)) = (&activities, &weight) {
+        error!("Error adding measures: {e}");
+        return;
+    }
+    if let Ok(1..) = store_weight(pool, settings, weight).await {
         events.emit(BackendEvent::BodyMetricsAdded);
     }
 }
