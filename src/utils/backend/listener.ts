@@ -17,6 +17,10 @@ export class BackendListener {
 	  return BackendListener.inner_listen<number[]>("added_workout_steps", callback);
 	}
 
+	public static onBodyMetricsAdded(callback: () => void): () => void {
+	  return BackendListener.inner_listen<undefined>("body_metrics_added", callback);
+	}
+
 	public static onConnectLogged(callback: (payload: string | null) => void): () => void {
 	  return BackendListener.inner_listen<string | null>("connect_logged", callback);
 	}

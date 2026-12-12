@@ -261,6 +261,7 @@ export interface Settings {
   distanceUnit: DistanceUnit;
   language: Languages;
   startBoot: boolean;
+  syncOnStart: boolean;
   weightUnit: WeightUnit;
 }
 

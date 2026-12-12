@@ -7,7 +7,9 @@ use rusqlite_orm::database::DatabasePool;
 
 use crate::{
     ConnectHandle, MtpLock, SettingsLock,
-    dao::settings::settings_keys::{DISTANCE_UNIT, LANGUAGE, START_ON_BOOT, WEIGHT_UNIT},
+    dao::settings::settings_keys::{
+        DISTANCE_UNIT, LANGUAGE, START_ON_BOOT, SYNC_ON_START, WEIGHT_UNIT,
+    },
     dto::{
         app::{AppEnvironment, Settings},
         notifications::{NotificationDefinition, NotificationKind},
@@ -15,11 +17,12 @@ use crate::{
     logic::{
         activities::helpers::geolocation::spawn_geolocation_update,
         app::helpers::{udev::install_udev_rules, updates::check_for_update},
-        connect::helpers::{
-            device_sync::get_devices_from_connect, workout_sync::up_to_date_connect,
+        connect::{
+            helpers::{device_sync::get_devices_from_connect, workout_sync::up_to_date_connect},
+            import_on_start, imports_on_start,
         },
         devices::helpers::watcher::start_device_watcher,
-        events::EventSink,
+        events::{BackendEvent, EventSink},
         notifications::show_notification,
         prompts::helpers::requests::Prompts,
         report_error, settings_language,
@@ -36,10 +39,9 @@ pub async fn get_settings(settings: &SettingsLock) -> Result<Settings, String> {
     Ok(settings.read().unwrap().clone())
 }
 
-/// Startup work that needs the frontend: installs the udev rules if missing or outdated (the password dialog
-/// lives in the frontend), starts the USB device watcher, syncs the Connect devices and retries the
-/// pending Connect uploads. Fails only if the udev rules could not be installed, before anything
-/// else is done.
+/// Startup work that needs the frontend: installs the udev rules if missing or outdated (the
+/// password dialog lives in the frontend) and starts the USB device watcher. Fails only if the udev
+/// rules could not be installed.
 pub async fn startup_sync(
     pool: &DatabasePool,
     settings: &SettingsLock,
@@ -52,21 +54,53 @@ pub async fn startup_sync(
         install_udev_rules(prompts, events).await?;
     }
 
-    // Before the Connect calls: a plugged in device must not wait for the network
     start_device_watcher(pool, settings, connect, mtp, events);
-    get_devices_from_connect(pool, connect, events).await;
-    up_to_date_connect(pool, settings, connect).await;
     Ok(())
 }
 
-/// Starts the background work that doesn't need the frontend: geocoding the pending activities and
-/// the hourly update check.
+/// Syncs the Connect devices, imports from Connect if enabled and retries the pending uploads, in
+/// the background. With an import, the loading overlay is requested before returning: the frontend
+/// is still showing its own for the startup, so it stays until the import ends.
+fn start_connect_sync(
+    pool: &DatabasePool,
+    settings: &SettingsLock,
+    connect: &ConnectHandle,
+    mtp: &MtpLock,
+    events: &EventSink,
+) {
+    let import = imports_on_start(settings, connect);
+    if import {
+        events.emit(BackendEvent::StartLoading);
+    }
+
+    let (pool, settings, connect, mtp, events) = (
+        pool.clone(),
+        settings.clone(),
+        connect.clone(),
+        mtp.clone(),
+        events.clone(),
+    );
+    tauri::async_runtime::spawn(async move {
+        // Before the import, which drops the devices it doesn't know from the activities
+        get_devices_from_connect(&pool, &connect, &events).await;
+        if import {
+            import_on_start(&pool, &settings, &connect, &mtp, &events).await;
+            events.emit(BackendEvent::FinishLoading);
+        }
+        up_to_date_connect(&pool, &settings, &connect).await;
+    });
+}
+
+/// Starts the rest of the startup work in the background: the Connect sync, geocoding the pending
+/// activities and the hourly update check.
 pub fn start_background_tasks(
     pool: &DatabasePool,
     settings: &SettingsLock,
     connect: &ConnectHandle,
+    mtp: &MtpLock,
     events: &EventSink,
 ) {
+    start_connect_sync(pool, settings, connect, mtp, events);
     spawn_geolocation_update(pool, connect, events);
 
     let settings = settings.clone();
@@ -104,6 +138,7 @@ pub async fn update_settings_value(
             WEIGHT_UNIT => updated.weight_unit = value.as_str().try_into()?,
             LANGUAGE => updated.language = Languages::from_name(&value),
             START_ON_BOOT => updated.start_boot = flag,
+            SYNC_ON_START => updated.sync_on_start = flag,
             _ => unreachable!(),
         }
         updated.save(pool).await.map_err(|e| e.to_string())?;

@@ -1,7 +1,9 @@
 import { BackendClient } from "@/utils/backend/client";
 import { useContext, useState } from "react";
+import { useBackendEvent } from "@/hooks/useBackendEvent";
 import { useBackendList } from "@/hooks/useBackendList";
 import { I18nSettingsContext } from "@/context/I18nSettingsContext";
+import { BackendListener } from "@/utils/backend/listener";
 import { BodyMetricListItem } from "@/utils/backend/models";
 import { BodyMetricsDetailsModal } from "./modals/BodyMetricsDetailsModal";
 import { Button } from "@mui/material";
@@ -19,6 +21,7 @@ export function BodyMetricList() {
         BackendClient.getBodyMeasures,
         [],
     );
+    useBackendEvent<void>(BackendListener.onBodyMetricsAdded, refreshList);
     const [addingNew, setAddingNew] = useState(false);
     const [measureDetails, setMeasureDetails] = useState<
         BodyMetricListItem | undefined

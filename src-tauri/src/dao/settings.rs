@@ -10,6 +10,7 @@ pub mod settings_keys {
     pub const DISTANCE_UNIT: &str = "distance_unit";
     pub const LANGUAGE: &str = "language";
     pub const START_ON_BOOT: &str = "start_boot";
+    pub const SYNC_ON_START: &str = "sync_on_start";
     pub const WEIGHT_UNIT: &str = "weight_unit";
     pub const VERSION: &str = "version";
 }
@@ -74,6 +75,11 @@ impl Settings {
     /// Reads whether launch-on-boot is enabled, defaulting to `false` if unset.
     pub async fn get_start_on_boot(db: &DatabasePool) -> bool {
         Self::flag(db, settings_keys::START_ON_BOOT).await
+    }
+
+    /// Reads whether Garmin Connect is imported when the app starts, defaulting to `false` if unset.
+    pub async fn get_sync_on_start(db: &DatabasePool) -> bool {
+        Self::flag(db, settings_keys::SYNC_ON_START).await
     }
 
     /// Boolean setting `name`, `false` if unset/invalid.

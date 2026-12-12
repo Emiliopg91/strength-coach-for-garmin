@@ -28,6 +28,7 @@ async fn seeded_defaults() {
     let db = common::test_db().await;
 
     assert!(!Settings::get_start_on_boot(&db).await);
+    assert!(!Settings::get_sync_on_start(&db).await);
     assert!(matches!(
         Settings::get_weight_unit(&db).await,
         WeightUnit::Kilograms
@@ -115,6 +116,7 @@ async fn save_persists_every_setting() {
 
     let mut settings = app::Settings::load(&db).await;
     settings.start_boot = true;
+    settings.sync_on_start = true;
     settings.weight_unit = WeightUnit::Pounds;
     settings.distance_unit = DistanceUnit::Miles;
     settings.language = Languages::Spanish;
@@ -122,6 +124,7 @@ async fn save_persists_every_setting() {
 
     let loaded = app::Settings::load(&db).await;
     assert!(loaded.start_boot);
+    assert!(loaded.sync_on_start);
     assert!(matches!(loaded.weight_unit, WeightUnit::Pounds));
     assert!(matches!(loaded.distance_unit, DistanceUnit::Miles));
     assert!(matches!(loaded.language, Languages::Spanish));

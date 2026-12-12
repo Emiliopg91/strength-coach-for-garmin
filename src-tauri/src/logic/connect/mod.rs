@@ -7,6 +7,7 @@ use tauri_plugin_log::log::info;
 use crate::{
     ConnectHandle, MtpLock, SettingsLock,
     dao::{body_metric::BodyMetric, device::Device},
+    dto::notifications::{NotificationDefinition, NotificationKind},
     garmin::connect::client::CalendarItemType,
     logic::{
         activities::helpers::import::{finish_activity_import, import_pending_activities},
@@ -18,9 +19,11 @@ use crate::{
             queue::{set_workout_on_device, workout_name},
             transfer::notify_workout_sent,
         },
-        events::EventSink,
+        events::{BackendEvent, EventSink},
+        notifications::show_notification,
         report_error, settings_language,
     },
+    utils::translations::{translate, translate_and_replace},
 };
 
 pub async fn import_from_connect(
@@ -102,6 +105,16 @@ pub async fn import_weight_from_connect(
         }
         Ok(added) => {
             info!("Measures {} added succesfully", added);
+            let lang = settings_language(settings);
+            show_notification(NotificationDefinition {
+                title: translate("ok_import_body_measures", lang),
+                body: translate_and_replace(
+                    "imported_n_body_measures",
+                    &[&added.to_string()],
+                    lang,
+                ),
+                kind: NotificationKind::Temporal,
+            });
             Ok(added)
         }
         Err(e) => Err(report_error(
@@ -110,6 +123,34 @@ pub async fn import_weight_from_connect(
             "error_adding_body_measures",
             "Error adding measures",
         )),
+    }
+}
+
+/// Whether Connect has to be imported when the app starts: the user enabled it and is logged in.
+pub fn imports_on_start(settings: &SettingsLock, connect: &ConnectHandle) -> bool {
+    settings.read().unwrap().sync_on_start && connect.logged_user().is_some()
+}
+
+/// Imports the activities and body metrics of Connect, letting the frontend know what was added.
+/// Each import notifies its own errors; when the activities fail the body metrics are skipped, so
+/// being offline is only reported once.
+pub async fn import_on_start(
+    pool: &DatabasePool,
+    settings: &SettingsLock,
+    connect: &ConnectHandle,
+    mtp: &MtpLock,
+    events: &EventSink,
+) {
+    info!("Importing from Connect on start...");
+    let Ok(activities) = import_from_connect(pool, settings, connect, mtp, events).await else {
+        return;
+    };
+    if activities > 0 {
+        events.emit(BackendEvent::ActivitiesAdded);
+    }
+
+    if let Ok(1..) = import_weight_from_connect(pool, settings, connect).await {
+        events.emit(BackendEvent::BodyMetricsAdded);
     }
 }
 

@@ -45,6 +45,7 @@ pub(crate) fn event_sink<R: Runtime>(app: &AppHandle<R>) -> EventSink {
             BackendEvent::StartLoading => app.emit("start_loading", ()),
             BackendEvent::FinishLoading => app.emit("finish_loading", ()),
             BackendEvent::ActivitiesAdded => app.emit("activities_added", ()),
+            BackendEvent::BodyMetricsAdded => app.emit("body_metrics_added", ()),
             BackendEvent::AddedWorkoutSteps(workouts) => {
                 let workout_ids: Vec<u16> = workouts;
                 app.emit("added_workout_steps", workout_ids)

@@ -22,6 +22,8 @@ pub enum BackendEvent {
     FinishLoading,
     /// A background sync imported new activities.
     ActivitiesAdded,
+    /// A background sync imported new body metrics.
+    BodyMetricsAdded,
     /// The steps of these workouts were downloaded from a device.
     AddedWorkoutSteps(Vec<u16>),
     /// Whether any exercise has a progression suggestion pending.

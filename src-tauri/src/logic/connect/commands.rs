@@ -25,8 +25,8 @@ pub async fn import_from_connect(
 }
 
 /// Imports the Connect weight entries logged since the newest stored measurement, skipping dates
-/// already stored. Resolves to the number of entries added. On failure, shows a persistent error
-/// notification and rejects with the message.
+/// already stored. Notifies how many were added, if any, and resolves to that number. On
+/// failure, shows a persistent error notification and rejects with the message.
 #[traced_command]
 #[tauri::command]
 pub async fn import_weight_from_connect(
@@ -37,7 +37,7 @@ pub async fn import_weight_from_connect(
     connect::import_weight_from_connect(&pool, &settings, &connect).await
 }
 
-/// Name of the user logged into Connect, `null` if none.
+/// Email of the user logged into Connect, `null` if none.
 #[traced_command]
 #[tauri::command]
 pub async fn connect_logged_user(

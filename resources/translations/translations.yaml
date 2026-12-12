@@ -319,6 +319,12 @@ start_on_boot_true:
 start_on_boot_false:
   en: Manually
   es: Manualmente
+sync_on_start:
+  en: Sync on startup
+  es: Sincronizar al inicio
+account:
+  en: Account
+  es: Cuenta
 export_file_path:
   en: File exported to {}
   es: Archivo exportado en {}
@@ -346,6 +352,12 @@ ok_import_activities:
 imported_n_activities:
   en: "{} new activities added"
   es: "{} nuevas actividades añadidas"
+ok_import_body_measures:
+  en: Measures imported successfully
+  es: Mediciones importadas con éxito
+imported_n_body_measures:
+  en: "{} new measures added"
+  es: "{} nuevas mediciones añadidas"
 new_record:
   en: New personal record!
   es: ¡Nuevo record personal!

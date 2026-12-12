@@ -43,7 +43,7 @@ Plug in your watch and your activities are imported, analyzed and turned into yo
 ### Sync
 
 - **USB**: imports new activities and uploads pending workouts when the watch is plugged in.
-- **Garmin Connect** (optional): imports activities and weigh-ins, syncs activity edits and workouts, and sends workouts to the watch wirelessly.
+- **Garmin Connect** (optional): imports activities and weigh-ins (on startup, if enabled), syncs activity edits and workouts, and sends workouts to the watch wirelessly.
 - **Manual import** of `.FIT` files.
 
 ### Desktop
