@@ -260,10 +260,7 @@ export function ActivitySetsTable({
                                                         }}
                                                     />
                                                     {serie.pr && (
-                                                        <EmojiEventsIcon
-                                                            fontSize="small"
-                                                            className="trophy-icon activity-list-trophy"
-                                                        />
+                                                        <EmojiEventsIcon className="trophy-icon activity-list-trophy" />
                                                     )}
                                                 </td>
                                             </>
@@ -397,10 +394,7 @@ export function ActivitySetsTable({
                                             }}
                                         />
                                         {serie.pr && (
-                                            <EmojiEventsIcon
-                                                className="trophy-icon activity-list-trophy"
-                                                style={{ marginTop: "15px" }}
-                                            />
+                                            <EmojiEventsIcon className="trophy-icon activity-list-trophy" />
                                         )}
                                     </td>
                                 </tr>

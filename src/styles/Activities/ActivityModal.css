@@ -130,5 +130,6 @@
 .trophy-icon.activity-list-trophy {
   position: relative !important;
   top: -3px !important;
+  margin-top: 15px;
   margin-left: 2px;
 }
