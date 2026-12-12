@@ -27,7 +27,7 @@ export function DeviceRow({ device, registered, onRename }: Props) {
             return;
         }
         // The backend trims it, and gives back the model for a blank one
-        onRename(device.serial_number, name)
+        onRename(device.serialNumber, name)
             .then(setName)
             .catch(() => setName(device.name));
     };
@@ -44,11 +44,11 @@ export function DeviceRow({ device, registered, onRename }: Props) {
 
     // Live connections count too, for a device that just showed up
     const channels = [
-        (registered?.usb_registered || device.usb) &&
+        (registered?.usbRegistered || device.usb) &&
             translate("connection_usb"),
-        (registered?.connect_registered || device.connect) && "Connect",
+        (registered?.connectRegistered || device.connect) && "Connect",
     ].filter((channel) => channel !== false);
-    const lastActivitySync = registered?.last_activity_sync ?? null;
+    const lastActivitySync = registered?.lastActivitySync ?? null;
 
     return (
         <tr>
@@ -65,7 +65,7 @@ export function DeviceRow({ device, registered, onRename }: Props) {
                 />
             </td>
             <td>{device.model}</td>
-            <td className="device-serial">{device.serial_number}</td>
+            <td className="device-serial">{device.serialNumber}</td>
             <td>
                 {channels.length > 0
                     ? channels.map((channel) => (

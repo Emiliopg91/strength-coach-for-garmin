@@ -29,10 +29,10 @@ export function ActivitiesCompareModal({ activities, onClose }: Props) {
     const groupedSets = activities.map((s) => {
         const groups: Record<string, ActivityStepDto[]> = {};
         s.steps
-            .filter((step) => step.ex_cat != null)
+            .filter((step) => step.exCat != null)
             .sort((a, b) => a.idx - b.idx)
             .forEach((step) => {
-                const key = step.ex_cat + "-" + step.ex_id;
+                const key = step.exCat + "-" + step.exId;
                 if (!groups[key]) {
                     groups[key] = [];
                 }
@@ -90,24 +90,24 @@ export function ActivitiesCompareModal({ activities, onClose }: Props) {
                         <tr>
                             <td>{translate("time")}</td>
                             <td>
-                                {formatDuration(activities[0].active_time) +
+                                {formatDuration(activities[0].activeTime) +
                                     " / " +
-                                    formatDuration(activities[0].timer_time)}
+                                    formatDuration(activities[0].timerTime)}
                             </td>
                             <td>
-                                {formatDuration(activities[1].active_time) +
+                                {formatDuration(activities[1].activeTime) +
                                     " / " +
-                                    formatDuration(activities[1].timer_time)}
+                                    formatDuration(activities[1].timerTime)}
                             </td>
                         </tr>
                         <tr>
                             <td>{translate("calories")}</td>
                             <td>
-                                {formatNumber(activities[0].active_calories, 0)}{" "}
+                                {formatNumber(activities[0].activeCalories, 0)}{" "}
                                 Kcal
                             </td>
                             <td>
-                                {formatNumber(activities[1].active_calories, 0)}{" "}
+                                {formatNumber(activities[1].activeCalories, 0)}{" "}
                                 Kcal
                             </td>
                         </tr>
@@ -125,10 +125,10 @@ export function ActivitiesCompareModal({ activities, onClose }: Props) {
                         <tr>
                             <td>{translate("workout_load")}</td>
                             <td>
-                                {formatNumber(activities[0].training_load, 0)}
+                                {formatNumber(activities[0].trainingLoad, 0)}
                             </td>
                             <td>
-                                {formatNumber(activities[1].training_load, 0)}
+                                {formatNumber(activities[1].trainingLoad, 0)}
                             </td>
                         </tr>
                         <tr>

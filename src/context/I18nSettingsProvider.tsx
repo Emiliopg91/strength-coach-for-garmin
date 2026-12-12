@@ -50,7 +50,7 @@ export function I18nSettingsProvider({
     };
 
     const toKm = (value: number) => {
-        switch (settings.distance_unit) {
+        switch (settings.distanceUnit) {
             case DistanceUnit.Miles:
                 return value / KM_TO_MI;
             default:
@@ -59,7 +59,7 @@ export function I18nSettingsProvider({
     };
 
     const fromKm = (km: number) => {
-        switch (settings.distance_unit) {
+        switch (settings.distanceUnit) {
             case DistanceUnit.Miles:
                 return km * KM_TO_MI;
             default:
@@ -68,7 +68,7 @@ export function I18nSettingsProvider({
     };
 
     const toKg = (value: number) => {
-        switch (settings.weight_unit) {
+        switch (settings.weightUnit) {
             case WeightUnit.Pounds:
                 return value / KG_TO_LB;
             default:
@@ -77,7 +77,7 @@ export function I18nSettingsProvider({
     };
 
     const fromKg = (kg: number) => {
-        switch (settings.weight_unit) {
+        switch (settings.weightUnit) {
             case WeightUnit.Pounds:
                 return kg * KG_TO_LB;
             default:
@@ -86,7 +86,7 @@ export function I18nSettingsProvider({
     };
 
     const getDistanceUnit = () => {
-        switch (settings.distance_unit) {
+        switch (settings.distanceUnit) {
             case DistanceUnit.Kilometers:
                 return "Km";
             case DistanceUnit.Miles:
@@ -95,7 +95,7 @@ export function I18nSettingsProvider({
     };
 
     const getWeightUnit = () => {
-        switch (settings.weight_unit) {
+        switch (settings.weightUnit) {
             case WeightUnit.Kilograms:
                 return "Kg";
             case WeightUnit.Pounds:

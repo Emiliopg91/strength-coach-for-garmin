@@ -41,9 +41,9 @@ export function ExerciseField({
             // ignores later values when the row gets reused for another step
             value={selected ?? (null as unknown as ExerciseOption)}
             disableClearable={!onClear}
-            getOptionKey={(opt) => `${opt.ex_cat}-${opt.ex_id}`}
+            getOptionKey={(opt) => `${opt.exCat}-${opt.exId}`}
             isOptionEqualToValue={(a, b) =>
-                a.ex_cat == b.ex_cat && a.ex_id == b.ex_id
+                a.exCat == b.exCat && a.exId == b.exId
             }
             onChange={(_, opt) => (opt ? onChange(opt) : onClear?.())}
             renderInput={(params) => (

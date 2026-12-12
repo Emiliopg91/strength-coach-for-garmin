@@ -12,6 +12,7 @@ use crate::{
 };
 
 #[derive(Serialize, Default)]
+#[serde(rename_all = "camelCase")]
 pub struct ActivityListItem {
     pub name: String,
     pub timestamp: u32,
@@ -52,6 +53,7 @@ impl Hash for ActivityListItem {
 }
 
 #[derive(Serialize, Deserialize, Clone)]
+#[serde(rename_all = "camelCase")]
 pub struct ActivityStepDto {
     pub ex_cat: Option<u16>,
     pub ex_id: Option<u16>,
@@ -87,6 +89,7 @@ impl From<&ActivityStep> for ActivityStepDto {
 }
 
 #[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
 pub struct ActivityLapDto {
     idx: u16,
     start_latitude: Option<i32>,
@@ -104,6 +107,7 @@ impl From<&ActivityLap> for ActivityLapDto {
 }
 
 #[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
 pub struct ActivityDetails {
     pub name: String,
 
@@ -201,6 +205,7 @@ impl From<(&Activity, &[Exercise], &[ActivityStep], &[ActivityLap])> for Activit
 }
 
 #[derive(Deserialize, Serialize)]
+#[serde(rename_all = "camelCase")]
 pub struct ActivityUpdate {
     pub timestamp: u32,
     pub sets: Vec<ActivityStepDto>,
@@ -210,6 +215,7 @@ pub struct ActivityUpdate {
 /// Exercise sets that worked a muscle over a period, by the role the muscle had in each exercise,
 /// the weeks of the period in which it was worked and the exercises that did it, unordered.
 #[derive(Serialize, Debug, PartialEq, Default)]
+#[serde(rename_all = "camelCase")]
 pub struct MuscleSets {
     pub primary: u32,
     pub secondary: u32,
@@ -219,6 +225,7 @@ pub struct MuscleSets {
 
 /// An exercise that worked a muscle, and whether as one of its primary ones.
 #[derive(Serialize, Clone, Debug, PartialEq)]
+#[serde(rename_all = "camelCase")]
 pub struct MuscleWorkedBy {
     pub ex_cat: u16,
     pub ex_id: u16,
@@ -226,6 +233,7 @@ pub struct MuscleWorkedBy {
 }
 
 #[derive(Serialize, Clone)]
+#[serde(rename_all = "camelCase")]
 pub struct ActivityLocation {
     pub activity: u32,
     pub location: String,

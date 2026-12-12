@@ -70,7 +70,7 @@ async fn batched_muscles_match_the_relationship_fetcher() {
 fn normalized(details: &[ActivityDetails]) -> serde_json::Value {
     let mut value = serde_json::to_value(details).unwrap();
     for detail in value.as_array_mut().unwrap() {
-        for key in ["primary_muscles", "secondary_muscles"] {
+        for key in ["primaryMuscles", "secondaryMuscles"] {
             detail[key]
                 .as_array_mut()
                 .unwrap()
@@ -115,7 +115,7 @@ async fn batched_activity_details_match_single_ones_in_the_given_order() {
     assert_eq!(batched, normalized(&single));
     assert_eq!(batched[0]["timestamp"], 2);
     // Each activity only gets the muscles of its own exercises
-    assert_ne!(batched[0]["primary_muscles"], batched[1]["primary_muscles"]);
+    assert_ne!(batched[0]["primaryMuscles"], batched[1]["primaryMuscles"]);
 }
 
 #[tokio::test]

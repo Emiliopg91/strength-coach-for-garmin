@@ -50,7 +50,7 @@ function SetLeaf({
     const { translate, formatNumber, getWeightUnit, fromKg } =
         useContext(I18nSettingsContext);
     const loadType =
-        leaf.one_rm_pct != null
+        leaf.oneRmPct != null
             ? LoadType.OneRmPercent
             : leaf.weight == null
               ? LoadType.Bodyweight
@@ -79,25 +79,25 @@ function SetLeaf({
         typeof leaf.rest === "number" ? formatTime(leaf.rest) : "";
     const selected =
         exercisesCatalog.find(
-            (e) => e.ex_cat == leaf.ex_cat && e.ex_id == leaf.ex_id,
+            (e) => e.exCat == leaf.exCat && e.exId == leaf.exId,
         ) ?? undefined;
-    // Live preview of the load a percentage resolves to; until the 1RMs load (one_rm undefined),
+    // Live preview of the load a percentage resolves to; until the 1RMs load (oneRm undefined),
     // the load it resolved to when last saved
     const percentPreview: string | null = (() => {
-        if (leaf.one_rm_pct == null || errors.oneRmPct) {
+        if (leaf.oneRmPct == null || errors.oneRmPct) {
             return null;
         }
-        if (selected?.one_rm === undefined) {
+        if (selected?.oneRm === undefined) {
             return leaf.weight != null
                 ? "≈ " + formatNumber(leaf.weight, 1) + " " + getWeightUnit()
                 : null;
         }
-        if (selected.one_rm === null) {
+        if (selected.oneRm === null) {
             return translate("no_recent_one_rm");
         }
         const kg = WorkoutUtils.percentLoad(
-            selected.one_rm,
-            leaf.one_rm_pct,
+            selected.oneRm,
+            leaf.oneRmPct,
             selected.increment ?? 0,
         );
         return "≈ " + formatNumber(fromKg(kg), 1) + " " + getWeightUnit();
@@ -129,8 +129,8 @@ function SetLeaf({
                 ? next
                 : {
                       ...next,
-                      ex_cat: leaf.ex_cat,
-                      ex_id: leaf.ex_id,
+                      exCat: leaf.exCat,
+                      exId: leaf.exId,
                       rest:
                           leaf.kind == StepType.Rest
                               ? next.rest
@@ -169,13 +169,13 @@ function SetLeaf({
     const onLoadTypeChange = (e: SelectChangeEvent<number>) => {
         switch (e.target.value as LoadType) {
             case LoadType.Bodyweight:
-                onChange({ ...leaf, weight: null, one_rm_pct: null });
+                onChange({ ...leaf, weight: null, oneRmPct: null });
                 break;
             case LoadType.Weight:
-                onChange({ ...leaf, weight: 0, one_rm_pct: null });
+                onChange({ ...leaf, weight: 0, oneRmPct: null });
                 break;
             case LoadType.OneRmPercent:
-                onChange({ ...leaf, weight: null, one_rm_pct: 70 });
+                onChange({ ...leaf, weight: null, oneRmPct: 70 });
                 break;
         }
     };
@@ -188,7 +188,7 @@ function SetLeaf({
         }
         onChange({
             ...leaf,
-            one_rm_pct: value == "" ? 0 : parseInt(value),
+            oneRmPct: value == "" ? 0 : parseInt(value),
         });
     };
 
@@ -237,10 +237,10 @@ function SetLeaf({
     const onExerciseChange = (opt: ExerciseOption) => {
         onChange({
             ...leaf,
-            ex_cat: opt?.ex_cat ?? null,
-            ex_id: opt?.ex_id ?? null,
+            exCat: opt?.exCat ?? null,
+            exId: opt?.exId ?? null,
             // A percentage resolved for the previous exercise no longer applies
-            weight: leaf.one_rm_pct != null ? null : leaf.weight,
+            weight: leaf.oneRmPct != null ? null : leaf.weight,
         });
     };
 
@@ -275,12 +275,12 @@ function SetLeaf({
                                 ? () =>
                                       onChange({
                                           ...leaf,
-                                          ex_cat: null,
-                                          ex_id: null,
+                                          exCat: null,
+                                          exId: null,
                                           // Without an exercise there is no 1RM
-                                          ...(leaf.one_rm_pct != null && {
+                                          ...(leaf.oneRmPct != null && {
                                               weight: 0,
-                                              one_rm_pct: null,
+                                              oneRmPct: null,
                                           }),
                                       })
                                 : undefined

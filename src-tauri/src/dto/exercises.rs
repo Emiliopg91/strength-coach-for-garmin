@@ -6,6 +6,7 @@ use crate::{dao::exercise::Exercise, dto::activities::ActivityStepDto, utils::we
 
 /// An exercise that can be picked, with the muscles it works.
 #[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
 pub struct CatalogExercise {
     pub id: u16,
     pub primary_muscles: Vec<String>,
@@ -13,6 +14,7 @@ pub struct CatalogExercise {
 }
 
 #[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
 pub struct ExerciseListItem {
     pub category: u16,
     pub id: u16,
@@ -50,12 +52,14 @@ impl From<&Exercise> for ExerciseListItem {
 }
 
 #[derive(Serialize, Default)]
+#[serde(rename_all = "camelCase")]
 pub struct ExerciseActivity {
     pub weight: Option<f32>,
     pub series: Vec<ActivityStepDto>,
 }
 
 #[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
 pub struct ExerciseDetails {
     pub category: u16,
     pub id: u16,
@@ -115,6 +119,7 @@ impl From<&Exercise> for ExerciseDetails {
 }
 
 #[derive(Debug, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub struct ProgressionSuggestion {
     /// In tenths of a kg; crosses the IPC in kg
     #[serde(with = "crate::utils::weight::kg")]

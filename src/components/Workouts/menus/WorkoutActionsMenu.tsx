@@ -118,11 +118,11 @@ export function WorkoutActionsMenu({
                                                 closeMenus();
                                                 if (viaConnect) {
                                                     sendToConnect(
-                                                        device.serial_number,
+                                                        device.serialNumber,
                                                     );
                                                 } else {
                                                     sendToDevice(
-                                                        device.serial_number,
+                                                        device.serialNumber,
                                                     );
                                                 }
                                             }}

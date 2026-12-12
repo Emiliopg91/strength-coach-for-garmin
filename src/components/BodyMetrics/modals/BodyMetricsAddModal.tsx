@@ -14,13 +14,13 @@ type Props = {
 
 type BodyMetricsListItemForm = Omit<
     BodyMetricListItem,
-    "date" | "weight" | "fat_ratio" | "muscle_mass" | "water_ratio"
+    "date" | "weight" | "fatRatio" | "muscleMass" | "waterRatio"
 > & {
     date: Date;
     weight: string;
-    fat_ratio: string;
-    muscle_mass: string;
-    water_ratio: string;
+    fatRatio: string;
+    muscleMass: string;
+    waterRatio: string;
 };
 
 type NumericField = Exclude<keyof BodyMetricsListItemForm, "date">;
@@ -34,24 +34,24 @@ export function BodyMetricsAddModal({ latest, onClose }: Props) {
             ? {
                   date: new Date(),
                   weight: String(Math.round(fromKg(latest.weight) * 10) / 10),
-                  fat_ratio: String(latest.fat_ratio),
-                  muscle_mass: String(
-                      Math.round(fromKg(latest.muscle_mass) * 10) / 10,
+                  fatRatio: String(latest.fatRatio),
+                  muscleMass: String(
+                      Math.round(fromKg(latest.muscleMass) * 10) / 10,
                   ),
-                  water_ratio: String(latest.water_ratio),
+                  waterRatio: String(latest.waterRatio),
               }
             : {
                   date: new Date(),
-                  fat_ratio: "0",
-                  muscle_mass: "0",
-                  water_ratio: "0",
+                  fatRatio: "0",
+                  muscleMass: "0",
+                  waterRatio: "0",
                   weight: "0",
               },
     );
 
     const isInvalid = (prop: NumericField) => data[prop] == "";
     const hasErrors = (
-        ["weight", "fat_ratio", "muscle_mass", "water_ratio"] as NumericField[]
+        ["weight", "fatRatio", "muscleMass", "waterRatio"] as NumericField[]
     ).some(isInvalid);
 
     // Invalid input is reverted on the spot. The DOM value is reset by hand because a
@@ -74,9 +74,9 @@ export function BodyMetricsAddModal({ latest, onClose }: Props) {
             BackendClient.addBodyMeasures({
                 date: Math.floor(data.date.getTime() / 1000),
                 weight: toKg(parseFloat(data.weight)),
-                fat_ratio: parseFloat(data.fat_ratio),
-                muscle_mass: toKg(parseFloat(data.muscle_mass)),
-                water_ratio: parseFloat(data.water_ratio),
+                fatRatio: parseFloat(data.fatRatio),
+                muscleMass: toKg(parseFloat(data.muscleMass)),
+                waterRatio: parseFloat(data.waterRatio),
             }),
         ).then(() => {
             onClose();
@@ -140,9 +140,9 @@ export function BodyMetricsAddModal({ latest, onClose }: Props) {
                             translate("weight") + " (" + getWeightUnit() + ")",
                             999,
                         )}
-                        {numberField("fat_ratio", translate("fat_ratio"), 100)}
+                        {numberField("fatRatio", translate("fat_ratio"), 100)}
                         {numberField(
-                            "muscle_mass",
+                            "muscleMass",
                             translate("muscle_mass") +
                                 " (" +
                                 getWeightUnit() +
@@ -150,7 +150,7 @@ export function BodyMetricsAddModal({ latest, onClose }: Props) {
                             999,
                         )}
                         {numberField(
-                            "water_ratio",
+                            "waterRatio",
                             translate("water_ratio"),
                             100,
                         )}

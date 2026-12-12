@@ -13,7 +13,7 @@ type Props = {
     series: ActivityStepDto[];
     onUpdateSerieRepsWeight: (
         idx: number,
-        field: "reps" | "weight" | "reps_ref" | "weight_ref",
+        field: "reps" | "weight" | "repsRef" | "weightRef",
         value: number | null,
     ) => void;
     onUpdateSerieExercise: (idx: number, category: number, id: number) => void;
@@ -21,7 +21,7 @@ type Props = {
 
 // Working sets, including those of free sessions whose exercise the watch didn't recognize
 const isExerciseSet = (serie: ActivityStepDto) =>
-    serie.ex_cat != null || serie.kind == StepType.Exercise;
+    serie.exCat != null || serie.kind == StepType.Exercise;
 
 export function ActivitySetsTable({
     series,
@@ -38,13 +38,13 @@ export function ActivitySetsTable({
 
     // Targets come from the workout followed: without any, sets get no target fields to fill
     const [hasTargets] = useState(
-        series.some((s) => s.reps_ref != null || s.weight_ref != null),
+        series.some((s) => s.repsRef != null || s.weightRef != null),
     );
 
     const [groupedSets, setGroupedSets] = useState(false);
     // Sets without exercise have no group, so they're only listed by set until one is picked
     const hasUnassigned = series.some(
-        (s) => s.kind == StepType.Exercise && s.ex_cat == null,
+        (s) => s.kind == StepType.Exercise && s.exCat == null,
     );
     const bySerie = groupedSets || hasUnassigned;
 
@@ -67,7 +67,7 @@ export function ActivitySetsTable({
     // Missing targets show as 0 where editable
     const updateSerieTarget = (
         idx: number,
-        field: "reps_ref" | "weight_ref",
+        field: "repsRef" | "weightRef",
         value: number | null,
     ) => {
         // A zero target is no target, as the watch records it
@@ -75,7 +75,7 @@ export function ActivitySetsTable({
     };
 
     const onExerciseChange = (idx: number, exerciseOption: ExerciseOption) => {
-        onUpdateSerieExercise(idx, exerciseOption.ex_cat, exerciseOption.ex_id);
+        onUpdateSerieExercise(idx, exerciseOption.exCat, exerciseOption.exId);
     };
 
     // The selector of a group changes the exercise of every set in it
@@ -86,8 +86,8 @@ export function ActivitySetsTable({
         idxs.forEach((idx) =>
             onUpdateSerieExercise(
                 idx,
-                exerciseOption.ex_cat,
-                exerciseOption.ex_id,
+                exerciseOption.exCat,
+                exerciseOption.exId,
             ),
         );
     };
@@ -102,8 +102,7 @@ export function ActivitySetsTable({
                     .map((serie, idx) => {
                         const selected = exercisesCatalog.find(
                             (e) =>
-                                e.ex_cat == serie.ex_cat &&
-                                e.ex_id == serie.ex_id,
+                                e.exCat == serie.exCat && e.exId == serie.exId,
                         );
                         const isFirst = firstOfSerie;
                         const thisSerie = serieIdx;
@@ -148,10 +147,10 @@ export function ActivitySetsTable({
                                                                 serie.duration ??
                                                                     0,
                                                             )}
-                                                            {serie.duration_ref
+                                                            {serie.durationRef
                                                                 ? "/" +
                                                                   formatDuration(
-                                                                      serie.duration_ref,
+                                                                      serie.durationRef,
                                                                   )
                                                                 : null}
                                                         </small>
@@ -165,17 +164,16 @@ export function ActivitySetsTable({
                                             <>
                                                 <td>
                                                     {!selected &&
-                                                        serie.ex_cat !=
-                                                            null && (
+                                                        serie.exCat != null && (
                                                             <>
                                                                 {exerciseName(
-                                                                    serie.ex_cat,
-                                                                    serie.ex_id,
+                                                                    serie.exCat,
+                                                                    serie.exId,
                                                                 )}
                                                             </>
                                                         )}
                                                     {(selected ||
-                                                        serie.ex_cat ==
+                                                        serie.exCat ==
                                                             null) && (
                                                         <ExerciseField
                                                             selected={selected}
@@ -198,7 +196,7 @@ export function ActivitySetsTable({
                                                         allowEmpty
                                                         value={serie.reps}
                                                         reference={
-                                                            serie.reps_ref ??
+                                                            serie.repsRef ??
                                                             (hasTargets
                                                                 ? 0
                                                                 : null)
@@ -208,7 +206,7 @@ export function ActivitySetsTable({
                                                                 ? (e) =>
                                                                       updateSerieTarget(
                                                                           idx,
-                                                                          "reps_ref",
+                                                                          "repsRef",
                                                                           e,
                                                                       )
                                                                 : undefined
@@ -239,7 +237,7 @@ export function ActivitySetsTable({
                                                         }}
                                                         value={serie.weight}
                                                         reference={
-                                                            serie.weight_ref ??
+                                                            serie.weightRef ??
                                                             (hasTargets
                                                                 ? 0
                                                                 : null)
@@ -249,7 +247,7 @@ export function ActivitySetsTable({
                                                                 ? (e) =>
                                                                       updateSerieTarget(
                                                                           idx,
-                                                                          "weight_ref",
+                                                                          "weightRef",
                                                                           e,
                                                                       )
                                                                 : undefined
@@ -297,8 +295,8 @@ export function ActivitySetsTable({
                                 idx === 0
                                     ? exercisesCatalog.find(
                                           (e) =>
-                                              e.ex_cat == serie.ex_cat &&
-                                              e.ex_id == serie.ex_id,
+                                              e.exCat == serie.exCat &&
+                                              e.exId == serie.exId,
                                       )
                                     : undefined;
                             return (
@@ -313,8 +311,8 @@ export function ActivitySetsTable({
                                             {!selected && (
                                                 <>
                                                     {exerciseName(
-                                                        serie.ex_cat,
-                                                        serie.ex_id,
+                                                        serie.exCat,
+                                                        serie.exId,
                                                     )}
                                                 </>
                                             )}
@@ -356,7 +354,7 @@ export function ActivitySetsTable({
                                             allowEmpty
                                             value={serie.reps}
                                             reference={
-                                                serie.reps_ref ??
+                                                serie.repsRef ??
                                                 (hasTargets ? 0 : null)
                                             }
                                             onReferenceChange={
@@ -364,7 +362,7 @@ export function ActivitySetsTable({
                                                     ? (e) =>
                                                           updateSerieTarget(
                                                               idxS,
-                                                              "reps_ref",
+                                                              "repsRef",
                                                               e,
                                                           )
                                                     : undefined
@@ -381,7 +379,7 @@ export function ActivitySetsTable({
                                             style={{ marginTop: "5px" }}
                                             value={serie.weight}
                                             reference={
-                                                serie.weight_ref ??
+                                                serie.weightRef ??
                                                 (hasTargets ? 0 : null)
                                             }
                                             onReferenceChange={
@@ -389,7 +387,7 @@ export function ActivitySetsTable({
                                                     ? (e) =>
                                                           updateSerieTarget(
                                                               idxS,
-                                                              "weight_ref",
+                                                              "weightRef",
                                                               e,
                                                           )
                                                     : undefined

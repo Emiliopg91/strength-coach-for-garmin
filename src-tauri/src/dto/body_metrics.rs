@@ -9,6 +9,7 @@ use crate::{
 };
 
 #[derive(Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub struct BodyMetricListItem {
     pub date: u32,
     pub weight: f32,

@@ -61,7 +61,7 @@ export function BodyMetricsDetailsModal({
                             <tr>
                                 <td>{translate("fat_ratio")}:</td>
                                 <td>
-                                    {formatPercent(measures.fat_ratio / 100, 1)}
+                                    {formatPercent(measures.fatRatio / 100, 1)}
                                 </td>
                             </tr>
                             <tr>
@@ -70,7 +70,7 @@ export function BodyMetricsDetailsModal({
                                     {formatNumber(
                                         fromKg(
                                             measures.weight *
-                                                (measures.fat_ratio / 100),
+                                                (measures.fatRatio / 100),
                                         ),
                                         1,
                                     )}{" "}
@@ -81,7 +81,7 @@ export function BodyMetricsDetailsModal({
                                 <td>{translate("muscle_mass")}:</td>
                                 <td>
                                     {formatNumber(
-                                        fromKg(measures.muscle_mass),
+                                        fromKg(measures.muscleMass),
                                         1,
                                     )}{" "}
                                     {getWeightUnit()}
@@ -91,7 +91,7 @@ export function BodyMetricsDetailsModal({
                                 <td>{translate("water_ratio")}:</td>
                                 <td>
                                     {formatPercent(
-                                        measures.water_ratio / 100,
+                                        measures.waterRatio / 100,
                                         1,
                                     )}
                                 </td>
@@ -102,7 +102,7 @@ export function BodyMetricsDetailsModal({
                                     {formatNumber(
                                         fromKg(
                                             measures.weight *
-                                                (measures.water_ratio / 100),
+                                                (measures.waterRatio / 100),
                                         ),
                                         1,
                                     )}{" "}

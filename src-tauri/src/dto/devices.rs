@@ -3,6 +3,7 @@ use serde::Serialize;
 use crate::dao::device::Device;
 
 #[derive(Serialize, Clone)]
+#[serde(rename_all = "camelCase")]
 pub struct DeviceListItem {
     pub model: String,
     /// Name the device is shown by; its model until the user renames it

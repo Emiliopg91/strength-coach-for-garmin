@@ -102,8 +102,8 @@ export function MuscleMap({ data }: MuscleMapProps) {
             .map((isPrimary) => ({
                 role: isPrimary ? "worked_as_primary" : "worked_as_secondary",
                 names: data[muscle].exercises
-                    .filter((e) => e.is_primary === isPrimary)
-                    .map((e) => exerciseName(e.ex_cat, e.ex_id))
+                    .filter((e) => e.isPrimary === isPrimary)
+                    .map((e) => exerciseName(e.exCat, e.exId))
                     .sort((a, b) => a.localeCompare(b)),
             }))
             .filter(({ names }) => names.length > 0);

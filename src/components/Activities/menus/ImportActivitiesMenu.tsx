@@ -108,7 +108,7 @@ export function ImportActivitiesMenu({ onImported }: Props) {
                                 key={"dev-" + idx}
                                 onClick={() => {
                                     setImportMenuAnchor(null);
-                                    importDevice(device.serial_number);
+                                    importDevice(device.serialNumber);
                                 }}
                             >
                                 {translate("import_from_device", [device.name])}

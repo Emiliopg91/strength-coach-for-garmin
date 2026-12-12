@@ -29,7 +29,7 @@ export function ActivityRow({
             className={`clickable-row ${selectedForCompare ? "row-compare-selected" : ""}`}
         >
             <td>
-                {activity.has_record && (
+                {activity.hasRecord && (
                     <EmojiEventsIcon fontSize="small" className="trophy-icon" />
                 )}
             </td>
@@ -38,12 +38,12 @@ export function ActivityRow({
                 {translate("sport_" + activity.sport) +
                     " - " +
                     translate(
-                        "subsport_" + activity.sport + "_" + activity.sub_sport,
+                        "subsport_" + activity.sport + "_" + activity.subSport,
                     )}
             </td>
             <td>{activity.name}</td>
-            <td>{formatNumber(activity.active_calories, 0)}</td>
-            <td>{formatNumber(activity.training_load, 0)}</td>
+            <td>{formatNumber(activity.activeCalories, 0)}</td>
+            <td>{formatNumber(activity.trainingLoad, 0)}</td>
         </tr>
     );
 }

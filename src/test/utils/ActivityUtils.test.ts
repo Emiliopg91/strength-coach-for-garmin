@@ -18,49 +18,49 @@ const semicircles = (degrees: number) => (degrees * 2 ** 31) / 180;
 const makeDetails = (
     overrides: Partial<ActivityDetails> = {},
 ): ActivityDetails => ({
-    active_time: 0,
+    activeTime: 0,
     coordinates: [],
     device: null,
     distance: null,
-    heart_rates: [],
-    hr_zones: null,
+    heartRates: [],
+    hrZones: null,
     laps: [],
     name: "Activity",
     notes: "",
     steps: [],
     speeds: [],
     sport: 0,
-    sub_sport: 0,
+    subSport: 0,
     timestamp: 0,
-    active_calories: 0,
-    timer_time: 0,
-    training_load: 0,
-    aerobic_effect: null,
-    anaerobic_effect: null,
-    primary_muscles: [],
-    secondary_muscles: [],
-    connect_id: null,
+    activeCalories: 0,
+    timerTime: 0,
+    trainingLoad: 0,
+    aerobicEffect: null,
+    anaerobicEffect: null,
+    primaryMuscles: [],
+    secondaryMuscles: [],
+    connectId: null,
     feeling: null,
     rpe: null,
-    hide_stats: false,
-    hide_report: false,
+    hideStats: false,
+    hideReport: false,
     ...overrides,
 });
 
 const makeSet = (
     overrides: Partial<ActivityStepDto> = {},
 ): ActivityStepDto => ({
-    ex_cat: 0,
-    ex_id: 0,
+    exCat: 0,
+    exId: 0,
     idx: 0,
     pr: false,
     reps: 10,
-    reps_ref: null,
+    repsRef: null,
     kind: StepType.Exercise,
     weight: 50,
-    weight_ref: null,
+    weightRef: null,
     duration: 0,
-    duration_ref: null,
+    durationRef: null,
     ...overrides,
 });
 
@@ -72,8 +72,8 @@ describe("ActivityUtils.detailsFromBackend - sets", () => {
                     makeSet({ idx: 0, reps: 10, weight: 50 }),
                     makeSet({
                         idx: 1,
-                        ex_cat: null,
-                        ex_id: null,
+                        exCat: null,
+                        exId: null,
                         kind: StepType.Rest,
                         reps: null,
                         weight: null,
@@ -94,22 +94,22 @@ describe("ActivityUtils.detailsFromBackend - sets", () => {
                 steps: [
                     makeSet({
                         idx: 0,
-                        ex_cat: 1,
-                        ex_id: 2,
+                        exCat: 1,
+                        exId: 2,
                         reps: 10,
                         weight: 60,
                     }),
                     makeSet({
                         idx: 1,
-                        ex_cat: 3,
-                        ex_id: 4,
+                        exCat: 3,
+                        exId: 4,
                         reps: 8,
                         weight: 40,
                     }),
                     makeSet({
                         idx: 2,
-                        ex_cat: 1,
-                        ex_id: 2,
+                        exCat: 1,
+                        exId: 2,
                         reps: 5,
                         weight: 70,
                     }),
@@ -154,19 +154,19 @@ describe("ActivityUtils.detailsFromBackend - laps", () => {
                 laps: [
                     {
                         idx: 0,
-                        start_latitude: semicircles(40),
-                        start_longitude: semicircles(-3),
+                        startLatitude: semicircles(40),
+                        startLongitude: semicircles(-3),
                     },
-                    { idx: 1, start_latitude: null, start_longitude: null },
+                    { idx: 1, startLatitude: null, startLongitude: null },
                 ],
             }),
             kgToKg,
         );
 
-        expect(details.laps[0].start_latitude).toBeCloseTo(40, 10);
-        expect(details.laps[0].start_longitude).toBeCloseTo(-3, 10);
-        expect(details.laps[1].start_latitude).toBeNull();
-        expect(details.laps[1].start_longitude).toBeNull();
+        expect(details.laps[0].startLatitude).toBeCloseTo(40, 10);
+        expect(details.laps[0].startLongitude).toBeCloseTo(-3, 10);
+        expect(details.laps[1].startLatitude).toBeNull();
+        expect(details.laps[1].startLongitude).toBeNull();
     });
 });
 
@@ -279,8 +279,8 @@ describe("ActivityUtils.detailsFromBackend - heart rate", () => {
     it("distributes elapsed time across zones using a 189 bpm floor for max HR", () => {
         const details = ActivityUtils.detailsFromBackend(
             makeDetails({
-                timer_time: 100,
-                heart_rates: [100, 150, 180, null],
+                timerTime: 100,
+                heartRates: [100, 150, 180, null],
             }),
             kgToKg,
         );
@@ -291,7 +291,7 @@ describe("ActivityUtils.detailsFromBackend - heart rate", () => {
 
     it("uses the observed max HR when it is above 189", () => {
         const details = ActivityUtils.detailsFromBackend(
-            makeDetails({ timer_time: 20, heart_rates: [200, 100] }),
+            makeDetails({ timerTime: 20, heartRates: [200, 100] }),
             kgToKg,
         );
 
@@ -305,8 +305,8 @@ describe("ActivityUtils.detailsFromBackend - heart rate", () => {
     it("adjusts the first zone so zones always add up to the elapsed time", () => {
         const details = ActivityUtils.detailsFromBackend(
             makeDetails({
-                timer_time: 10,
-                heart_rates: [100, 120, 150, 160],
+                timerTime: 10,
+                heartRates: [100, 120, 150, 160],
             }),
             kgToKg,
         );
@@ -319,9 +319,9 @@ describe("ActivityUtils.detailsFromBackend - heart rate", () => {
     it("uses the zones of the device for their times and the curve colors", () => {
         const details = ActivityUtils.detailsFromBackend(
             makeDetails({
-                timer_time: 100,
-                heart_rates: [100, 120, 140, 160, 180],
-                hr_zones: {
+                timerTime: 100,
+                heartRates: [100, 120, 140, 160, 180],
+                hrZones: {
                     boundaries: [95, 113, 132, 151, 170, 189],
                     times: [40, 30, 20, 10, 0],
                 },
@@ -342,8 +342,8 @@ describe("ActivityUtils.detailsFromBackend - heart rate", () => {
     it("computes min/avg/max ignoring missing samples", () => {
         const details = ActivityUtils.detailsFromBackend(
             makeDetails({
-                timer_time: 4,
-                heart_rates: [100, null, 150, 180],
+                timerTime: 4,
+                heartRates: [100, null, 150, 180],
             }),
             kgToKg,
         );
@@ -356,9 +356,9 @@ describe("ActivityUtils.detailsFromBackend - heart rate", () => {
         ["only missing samples", [null, null, null]],
     ])(
         "keeps HR defaults with %s",
-        (_: unknown, heart_rates: (number | null)[]) => {
+        (_: unknown, heartRates: (number | null)[]) => {
             const details = ActivityUtils.detailsFromBackend(
-                makeDetails({ timer_time: 30, heart_rates }),
+                makeDetails({ timerTime: 30, heartRates }),
                 kgToKg,
             );
 
@@ -371,8 +371,8 @@ describe("ActivityUtils.detailsFromBackend - heart rate", () => {
     it("builds per-sample chart data colored by zone", () => {
         const details = ActivityUtils.detailsFromBackend(
             makeDetails({
-                timer_time: 5,
-                heart_rates: [100, 125, 150, 165, 180],
+                timerTime: 5,
+                heartRates: [100, 125, 150, 165, 180],
             }),
             kgToKg,
         );
@@ -398,12 +398,12 @@ describe("ActivityUtils.detailsFromBackend - input", () => {
             laps: [
                 {
                     idx: 0,
-                    start_latitude: semicircles(40),
-                    start_longitude: semicircles(-3),
+                    startLatitude: semicircles(40),
+                    startLongitude: semicircles(-3),
                 },
             ],
-            timer_time: 2,
-            heart_rates: [120, 150],
+            timerTime: 2,
+            heartRates: [120, 150],
         });
 
     it("does not modify the backend details", () => {
@@ -526,20 +526,20 @@ describe("ActivityUtils.calculateWorkoutLoad", () => {
 
     const activity = (
         daysAgo: number,
-        training_load: number,
+        trainingLoad: number,
     ): ActivityListItem => {
         const date = new Date(NOW);
         date.setDate(date.getDate() - daysAgo);
         return {
-            active_calories: 0,
-            has_record: false,
+            activeCalories: 0,
+            hasRecord: false,
             name: "Activity",
             sport: 0,
-            sub_sport: 0,
+            subSport: 0,
             timestamp: date.getTime() / 1000,
-            timer_time: 0,
-            training_load,
-            has_sets: false,
+            timerTime: 0,
+            trainingLoad,
+            hasSets: false,
         };
     };
 
@@ -777,10 +777,10 @@ describe("ActivityUtils.repsWeightCurve", () => {
 describe("ActivityUtils.groupByExercises", () => {
     it("skips steps without exercise but keeps warm-ups with one", () => {
         const { exercises } = ActivityUtils.groupByExercises([
-            makeSet({ kind: StepType.Warmup, ex_cat: null, ex_id: null }),
-            makeSet({ kind: StepType.Warmup, ex_cat: 1, ex_id: 2 }),
-            makeSet({ kind: StepType.Rest, ex_cat: null, ex_id: null }),
-            makeSet({ ex_cat: 3, ex_id: 4 }),
+            makeSet({ kind: StepType.Warmup, exCat: null, exId: null }),
+            makeSet({ kind: StepType.Warmup, exCat: 1, exId: 2 }),
+            makeSet({ kind: StepType.Rest, exCat: null, exId: null }),
+            makeSet({ exCat: 3, exId: 4 }),
         ]);
 
         expect(exercises).toEqual(["1-2", "3-4"]);
@@ -868,9 +868,9 @@ describe("ActivityUtils.bodyweightAt", () => {
     const metric = (date: number, weight: number): BodyMetricListItem => ({
         date,
         weight,
-        fat_ratio: 0,
-        muscle_mass: 0,
-        water_ratio: 0,
+        fatRatio: 0,
+        muscleMass: 0,
+        waterRatio: 0,
     });
     const metrics = [metric(2000, 80), metric(1000, 82), metric(3000, 78)];
 
@@ -894,17 +894,15 @@ describe("ActivityUtils.bodyweightAt", () => {
 
 describe("ActivityUtils.isStrength", () => {
     it("is true only for the strength training sub-sport", () => {
-        expect(ActivityUtils.isStrength({ sport: 10, sub_sport: 20 })).toBe(
+        expect(ActivityUtils.isStrength({ sport: 10, subSport: 20 })).toBe(
             true,
         );
         // Other training sub-sports, such as cardio
-        expect(ActivityUtils.isStrength({ sport: 10, sub_sport: 26 })).toBe(
+        expect(ActivityUtils.isStrength({ sport: 10, subSport: 26 })).toBe(
             false,
         );
         // Running
-        expect(ActivityUtils.isStrength({ sport: 1, sub_sport: 0 })).toBe(
-            false,
-        );
+        expect(ActivityUtils.isStrength({ sport: 1, subSport: 0 })).toBe(false);
     });
 });
 

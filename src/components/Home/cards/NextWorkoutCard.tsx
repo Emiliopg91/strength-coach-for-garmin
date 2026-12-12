@@ -90,24 +90,24 @@ export function NextWorkoutCard({ workout, rest, onOpen, onOpenEdit }: Props) {
                                         )}
                                     </td>
                                     <td>
-                                        {workout.details.latest_activity &&
+                                        {workout.details.latestActivity &&
                                             formatTimeDate(
-                                                workout.details.latest_activity,
+                                                workout.details.latestActivity,
                                             )}
                                     </td>
                                     <td>
                                         {formatDuration(
-                                            workout.details.avg_time,
+                                            workout.details.avgTime,
                                         )}
                                     </td>
                                     <td>
                                         {formatNumber(
-                                            workout.details.avg_load,
+                                            workout.details.avgLoad,
                                             0,
                                         )}
                                     </td>
                                     <td onClick={(e) => e.stopPropagation()}>
-                                        {workout.details.has_steps && (
+                                        {workout.details.hasSteps && (
                                             <WorkoutActionsMenu
                                                 workoutId={workout.details.id}
                                                 onOpenEdit={() =>

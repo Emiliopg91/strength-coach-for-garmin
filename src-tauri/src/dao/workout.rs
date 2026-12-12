@@ -22,17 +22,16 @@ use crate::dao::{
 #[derive(Entity, Clone, Serialize, Deserialize)]
 #[primary_key(id)]
 #[unique("name", (name))]
+#[serde(rename_all = "camelCase")]
 pub struct Workout {
     /// Assigned by the database on insert; 0 until then
     #[autoincrement]
-    #[serde(default)]
     pub id: u16,
     pub name: String,
     pub enabled: bool,
     pub notes: Option<String>,
     pub connect_id: Option<String>,
     /// Creation time of the workout in Connect, UTC timestamp in seconds
-    #[serde(default)]
     pub connect_created_time: Option<u32>,
     pub progression: bool,
 

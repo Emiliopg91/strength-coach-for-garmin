@@ -51,15 +51,15 @@ export function LastActivityCard({ activity, onOpen }: Props) {
                                             "subsport_" +
                                                 activity.sport +
                                                 "_" +
-                                                activity.sub_sport,
+                                                activity.subSport,
                                         )}
                                 </td>
                                 <td>{activity.name}</td>
                                 <td>
-                                    {formatNumber(activity.active_calories, 0)}
+                                    {formatNumber(activity.activeCalories, 0)}
                                 </td>
                                 <td>
-                                    {formatNumber(activity.training_load, 0)}
+                                    {formatNumber(activity.trainingLoad, 0)}
                                 </td>
                             </tr>
                         </tbody>

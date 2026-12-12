@@ -15,6 +15,7 @@ pub enum AppEnvironment {
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub struct Settings {
     pub distance_unit: DistanceUnit,
     pub weight_unit: WeightUnit,

@@ -124,10 +124,8 @@ export class ActivityUtils {
                 }
                 details.steps[idx] = copy;
                 details.volume += (copy.reps ?? 0) * (copy.weight ?? 0);
-                if (copy.weight_ref !== null) {
-                    copy.weight_ref = Number(
-                        fromKg(copy.weight_ref).toFixed(1),
-                    );
+                if (copy.weightRef !== null) {
+                    copy.weightRef = Number(fromKg(copy.weightRef).toFixed(1));
                 }
             });
         }
@@ -233,14 +231,14 @@ export class ActivityUtils {
             if (details.laps.length > 0) {
                 for (let i = 0; i < details.laps.length; i++) {
                     if (
-                        details.laps[i].start_latitude &&
-                        details.laps[i].start_longitude
+                        details.laps[i].startLatitude &&
+                        details.laps[i].startLongitude
                     ) {
-                        details.laps[i].start_latitude =
-                            details.laps[i].start_latitude! *
+                        details.laps[i].startLatitude =
+                            details.laps[i].startLatitude! *
                             SEMICIRCLE_TO_DEGREES;
-                        details.laps[i].start_longitude =
-                            details.laps[i].start_longitude! *
+                        details.laps[i].startLongitude =
+                            details.laps[i].startLongitude! *
                             SEMICIRCLE_TO_DEGREES;
                     }
                 }
@@ -250,11 +248,11 @@ export class ActivityUtils {
 
     private static handleHeartRate(details: ActivityFrontDetails) {
         // Without any sample (no HR sensor) keep the defaults so the HR section stays hidden
-        if (details.heart_rates?.some((hr) => hr)) {
+        if (details.heartRates?.some((hr) => hr)) {
             const validHrs = [];
-            for (let i = 0; i < details.heart_rates.length; i++) {
-                if (details.heart_rates[i]) {
-                    validHrs.push(details.heart_rates[i]!);
+            for (let i = 0; i < details.heartRates.length; i++) {
+                if (details.heartRates[i]) {
+                    validHrs.push(details.heartRates[i]!);
                 } else {
                     validHrs.push(0);
                 }
@@ -262,7 +260,7 @@ export class ActivityUtils {
 
             // Lower boundary of zones 2 to 5: the device ones, or percentages of the max heart rate
             // for activities imported before they were kept
-            const zones = details.hr_zones;
+            const zones = details.hrZones;
             const maxHr = Math.max(DEFAULT_MAX_HR, ...validHrs);
             const lowerBounds = zones
                 ? zones.boundaries.slice(1, 5)
@@ -279,7 +277,7 @@ export class ActivityUtils {
                 });
 
                 const timeFraction =
-                    details.timer_time / details.heart_rates.length;
+                    details.timerTime / details.heartRates.length;
                 let accum = 0;
                 details.zones_times.forEach((count, idx) => {
                     const time_i = Math.round(count * timeFraction);
@@ -287,8 +285,7 @@ export class ActivityUtils {
                     accum += time_i;
                 });
 
-                details.zones_times[0] +=
-                    Math.round(details.timer_time) - accum;
+                details.zones_times[0] += Math.round(details.timerTime) - accum;
             }
 
             if (validHrs.length > 0) {
@@ -325,11 +322,11 @@ export class ActivityUtils {
     /** Whether the activity is a strength training session. */
     public static isStrength(activity: {
         sport: number;
-        sub_sport: number;
+        subSport: number;
     }): boolean {
         return (
             activity.sport == ActivityUtils.STRENGTH_SPORT &&
-            activity.sub_sport == ActivityUtils.STRENGTH_SUB_SPORT
+            activity.subSport == ActivityUtils.STRENGTH_SUB_SPORT
         );
     }
 
@@ -459,7 +456,7 @@ export class ActivityUtils {
         const dailyLoad = new Map<number, number>();
         for (const s of data) {
             const day = startOfDay(new Date(s.timestamp * 1000)).getTime();
-            dailyLoad.set(day, (dailyLoad.get(day) ?? 0) + s.training_load);
+            dailyLoad.set(day, (dailyLoad.get(day) ?? 0) + s.trainingLoad);
         }
 
         const today = startOfDay(new Date());
@@ -700,8 +697,8 @@ export class ActivityUtils {
 
         let idx = 0;
         for (let i = 0; i < series.length; i++) {
-            if (series[i].ex_cat != null) {
-                const ex_key = series[i].ex_cat + "-" + series[i].ex_id;
+            if (series[i].exCat != null) {
+                const ex_key = series[i].exCat + "-" + series[i].exId;
                 if (!exercises.includes(ex_key)) {
                     exercises.push(ex_key);
                 }

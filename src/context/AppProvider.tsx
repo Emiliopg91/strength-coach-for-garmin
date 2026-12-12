@@ -24,7 +24,7 @@ export function AppProvider({
     const [rawCatalog, setRawCatalog] = useState<
         Record<number, CatalogExercise[]>
     >({});
-    // Keyed by "<ex_cat>-<ex_id>"; only exercises with non-empty notes
+    // Keyed by "<exCat>-<exId>"; only exercises with non-empty notes
     const [exerciseNotes, setExerciseNotes] = useState<Map<string, string>>(
         () => new Map(),
     );
@@ -39,14 +39,14 @@ export function AppProvider({
     };
 
     const updateExerciseNotes = (
-        ex_cat: number,
-        ex_id: number,
+        exCat: number,
+        exId: number,
         notes: string,
     ) => {
         setExerciseNotes((previous) => {
             const next = new Map(previous);
-            if (notes) next.set(`${ex_cat}-${ex_id}`, notes);
-            else next.delete(`${ex_cat}-${ex_id}`);
+            if (notes) next.set(`${exCat}-${exId}`, notes);
+            else next.delete(`${exCat}-${exId}`);
             return next;
         });
     };
@@ -123,32 +123,32 @@ export function AppProvider({
 
     const appReady = i18nReady && (!notifyBackend || backendNotified);
 
-    const exerciseName = (ex_cat: number | null, ex_id: number | null) => {
-        if (ex_cat == null || ex_id == null) {
+    const exerciseName = (exCat: number | null, exId: number | null) => {
+        if (exCat == null || exId == null) {
             return "";
         }
-        return translate(`exercise_${ex_cat}_${ex_id}`);
+        return translate(`exercise_${exCat}_${exId}`);
     };
 
-    const categoryName = (ex_cat: number) => {
-        return translate(`category_${ex_cat}`);
+    const categoryName = (exCat: number) => {
+        return translate(`category_${exCat}`);
     };
 
     const exercisesCatalog: ExerciseOption[] = [];
     for (const [cat, exercises] of Object.entries(rawCatalog)) {
-        const ex_cat = Number(cat);
+        const exCat = Number(cat);
         for (const {
-            id: ex_id,
-            primary_muscles,
-            secondary_muscles,
+            id: exId,
+            primaryMuscles,
+            secondaryMuscles,
         } of exercises) {
             exercisesCatalog.push({
-                ex_cat,
-                ex_id,
-                label: exerciseName(ex_cat, ex_id),
-                notes: exerciseNotes.get(`${ex_cat}-${ex_id}`) ?? null,
-                primary_muscles,
-                secondary_muscles,
+                exCat,
+                exId,
+                label: exerciseName(exCat, exId),
+                notes: exerciseNotes.get(`${exCat}-${exId}`) ?? null,
+                primaryMuscles,
+                secondaryMuscles,
             });
         }
     }

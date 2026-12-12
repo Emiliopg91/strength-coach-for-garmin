@@ -22,9 +22,9 @@ export function Settings({ onClose }: Props) {
     const { settings, updateSettings, translate, refreshTranslations } =
         useContext(I18nSettingsContext);
 
-    const [weightUnit, setWeightUnit] = useState(settings.weight_unit);
-    const [distanceUnit, setDistanceUnit] = useState(settings.distance_unit);
-    const [startOnBoot, setStartOnBoot] = useState(settings.start_boot);
+    const [weightUnit, setWeightUnit] = useState(settings.weightUnit);
+    const [distanceUnit, setDistanceUnit] = useState(settings.distanceUnit);
+    const [startOnBoot, setStartOnBoot] = useState(settings.startBoot);
     const [language, setLanguage] = useState(settings.language);
 
     const updateWeightUnit = (value: WeightUnit) => {
@@ -32,7 +32,7 @@ export function Settings({ onClose }: Props) {
             BackendClient.updateSettingsValue("weight_unit", value),
         ).then(() => {
             setWeightUnit(value);
-            updateSettings({ weight_unit: value });
+            updateSettings({ weightUnit: value });
         });
     };
 
@@ -41,7 +41,7 @@ export function Settings({ onClose }: Props) {
             BackendClient.updateSettingsValue("distance_unit", value),
         ).then(() => {
             setDistanceUnit(value);
-            updateSettings({ distance_unit: value });
+            updateSettings({ distanceUnit: value });
         });
     };
 
@@ -53,7 +53,7 @@ export function Settings({ onClose }: Props) {
             ),
         ).then(() => {
             setStartOnBoot(value);
-            updateSettings({ start_boot: value });
+            updateSettings({ startBoot: value });
         });
     };
 

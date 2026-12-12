@@ -35,36 +35,26 @@ pub const ONE_RM_WINDOW_WEEKS: u32 = 8;
 #[primary_key(workout, idx)]
 #[index("workout",(workout))]
 #[index("exercise",(ex_cat, ex_id))]
+#[serde(rename_all = "camelCase")]
 pub struct WorkoutStep {
     #[serde(skip)]
     pub workout: u16,
     pub idx: u16,
     pub kind: StepType,
-    #[serde(skip_serializing_if = "Option::is_none")]
     #[column("exercise_category")]
     pub ex_cat: Option<u16>,
-    #[serde(skip_serializing_if = "Option::is_none")]
     #[column("exercise_id")]
     pub ex_id: Option<u16>,
-    #[serde(skip_serializing_if = "Option::is_none")]
     pub reps: Option<Option<u16>>,
-    #[serde(
-        default,
-        skip_serializing_if = "Option::is_none",
-        with = "crate::utils::weight::kg_opt"
-    )]
+    #[serde(default, with = "crate::utils::weight::kg_opt")]
     /// In tenths of a kg; crosses the IPC in kg. With `one_rm_pct`, the load that percentage
     /// resolves to, `None` without a 1RM
     pub weight: Option<u16>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
     /// Percentage of the current estimated 1RM of the exercise the step is loaded with
     pub one_rm_pct: Option<u8>,
-    #[serde(skip_serializing_if = "Option::is_none")]
     /// In seconds; FIT files carry it in milliseconds
     pub time: Option<Option<u32>>,
-    #[serde(skip_serializing_if = "Option::is_none")]
     pub begin_idx: Option<u16>,
-    #[serde(skip_serializing_if = "Option::is_none")]
     pub notes: Option<String>,
 
     #[relationship((ex_cat, exercise::entity::columns::CATEGORY),(ex_id, exercise::entity::columns::ID))]

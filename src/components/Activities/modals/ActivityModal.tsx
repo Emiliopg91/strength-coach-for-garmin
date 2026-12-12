@@ -24,11 +24,11 @@ const ActivityMap = lazy(() =>
 // Whether the editable fields of a set differ from the stored ones
 const stepChanged = (original: ActivityStepDto, step: ActivityStepDto) =>
     step.reps != original.reps ||
-    step.reps_ref != original.reps_ref ||
+    step.repsRef != original.repsRef ||
     step.weight != original.weight ||
-    step.weight_ref != original.weight_ref ||
-    step.ex_cat != original.ex_cat ||
-    step.ex_id != original.ex_id;
+    step.weightRef != original.weightRef ||
+    step.exCat != original.exCat ||
+    step.exId != original.exId;
 
 type Props = {
     activity: ActivityFrontDetails;
@@ -58,7 +58,7 @@ export function ActivityModal({ activity, onClose, onUpdate }: Props) {
     ) => {
         setLocalActivity((prev) => {
             const steps = prev.steps.map((s, i) =>
-                i == idx ? { ...s, ex_cat: newCat, ex_id: newId } : s,
+                i == idx ? { ...s, exCat: newCat, exId: newId } : s,
             );
 
             return { ...prev, steps };
@@ -67,7 +67,7 @@ export function ActivityModal({ activity, onClose, onUpdate }: Props) {
 
     const updateSerieRepsWeight = (
         idx: number,
-        field: "reps" | "weight" | "reps_ref" | "weight_ref",
+        field: "reps" | "weight" | "repsRef" | "weightRef",
         value: number | null,
     ) => {
         setLocalActivity((prev) => {
@@ -97,10 +97,8 @@ export function ActivityModal({ activity, onClose, onUpdate }: Props) {
                 update.sets.push({
                     ...steps,
                     weight: steps.weight === null ? null : toKg(steps.weight),
-                    weight_ref:
-                        steps.weight_ref === null
-                            ? null
-                            : toKg(steps.weight_ref),
+                    weightRef:
+                        steps.weightRef === null ? null : toKg(steps.weightRef),
                 });
             }
         });
@@ -139,7 +137,7 @@ export function ActivityModal({ activity, onClose, onUpdate }: Props) {
                                 "subsport_" +
                                     localActivity.sport +
                                     "_" +
-                                    localActivity.sub_sport,
+                                    localActivity.subSport,
                             )}
                     </span>
                 )
@@ -191,12 +189,12 @@ export function ActivityModal({ activity, onClose, onUpdate }: Props) {
                             activity={localActivity}
                             onStatsChange={onUpdate}
                         />
-                        {(localActivity.primary_muscles.length > 0 ||
-                            localActivity.secondary_muscles.length > 0) && (
+                        {(localActivity.primaryMuscles.length > 0 ||
+                            localActivity.secondaryMuscles.length > 0) && (
                             <div className="activity-muscle-model">
                                 <MuscleModel
-                                    primary={localActivity.primary_muscles}
-                                    secondary={localActivity.secondary_muscles}
+                                    primary={localActivity.primaryMuscles}
+                                    secondary={localActivity.secondaryMuscles}
                                 />
                             </div>
                         )}
@@ -208,7 +206,7 @@ export function ActivityModal({ activity, onClose, onUpdate }: Props) {
                                 hrBreathData={localActivity.hrBreathData}
                                 hrRanges={localActivity.hrRanges}
                                 zonesTimes={localActivity.zones_times}
-                                timerTime={localActivity.timer_time}
+                                timerTime={localActivity.timerTime}
                             />
                             <br />
                         </>

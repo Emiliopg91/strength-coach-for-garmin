@@ -15,7 +15,7 @@ export default function SummarySection({ data }: Props): JSX.Element {
             <h2>{translate("summary")}</h2>
             <div className="section-container">
                 <b>{translate("body_metric_entries") + ": "}</b>
-                {data.body_metrics.length}
+                {data.bodyMetrics.length}
                 <br />
                 <b>{translate("activities") + ": "}</b>
                 {data.activities.length}

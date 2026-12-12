@@ -5,6 +5,7 @@ use crate::dto::{
 };
 
 #[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
 pub struct ReportData {
     pub activities: Vec<ActivityDetails>,
     pub exercises: Vec<ExerciseDetails>,

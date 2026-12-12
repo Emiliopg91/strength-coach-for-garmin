@@ -103,8 +103,8 @@ export function ActivityMap({
         L.marker(startPoint, { icon: START_ICON }).addTo(group);
         L.marker(finishPoint, { icon: END_ICON }).addTo(group);
         for (const lap of laps) {
-            if (lap.start_latitude && lap.start_longitude) {
-                L.marker([lap.start_latitude, lap.start_longitude], {
+            if (lap.startLatitude && lap.startLongitude) {
+                L.marker([lap.startLatitude, lap.startLongitude], {
                     icon: makeLapIcon(lap.idx + 1),
                 }).addTo(group);
             }

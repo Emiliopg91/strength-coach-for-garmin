@@ -4,7 +4,7 @@ export interface AvailableDevice {
     model: string;
     /** Name the device is shown by; its model until the user renames it */
     name: string;
-    serial_number: string;
+    serialNumber: string;
     usb: boolean;
     connect: boolean;
     strength: boolean;

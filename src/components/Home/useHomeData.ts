@@ -48,9 +48,9 @@ const emptyStats = (): HomeStats => ({
 
 const addActivity = (stats: PeriodStats, activity: ActivityListItem) => {
     stats.activities += 1;
-    stats.time += activity.timer_time;
-    stats.kcal += activity.active_calories;
-    stats.load += activity.training_load;
+    stats.time += activity.timerTime;
+    stats.kcal += activity.activeCalories;
+    stats.load += activity.trainingLoad;
 };
 
 // Activities must be sorted by timestamp, most recent first
@@ -155,13 +155,13 @@ export function useHomeData() {
                     if (!overreaching && filtered.length > 0) {
                         // Never-done workouts take priority, otherwise the least recent one
                         let oldest = filtered.find(
-                            (w) => w.latest_activity == null,
+                            (w) => w.latestActivity == null,
                         );
                         if (oldest === undefined) {
                             oldest = filtered[0];
                             for (const w of filtered) {
                                 if (
-                                    oldest.latest_activity! > w.latest_activity!
+                                    oldest.latestActivity! > w.latestActivity!
                                 ) {
                                     oldest = w;
                                 }
@@ -193,7 +193,7 @@ export function useHomeData() {
     useBackendEvent(BackendListener.onAddedWorkoutSteps, (ids) => {
         setWorkout((prev) =>
             prev && ids.includes(prev.details.id)
-                ? { ...prev, details: { ...prev.details, has_steps: true } }
+                ? { ...prev, details: { ...prev.details, hasSteps: true } }
                 : prev,
         );
     });

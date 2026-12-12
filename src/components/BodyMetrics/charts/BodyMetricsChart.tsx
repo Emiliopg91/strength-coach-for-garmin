@@ -112,10 +112,10 @@ function buildChartModel(metrics: BodyMetricListItem[]): ChartModel {
     data_c.forEach((data) => {
         lMinKg = Math.min(lMinKg, data.weight);
         lMaxKg = Math.max(lMaxKg, data.weight);
-        lMinMuscle = Math.min(lMinMuscle, data.muscle_mass);
-        lMaxMuscle = Math.max(lMaxMuscle, data.muscle_mass);
-        lMinFat = Math.min(lMinFat, data.fat_ratio);
-        lMaxFat = Math.max(lMaxFat, data.fat_ratio);
+        lMinMuscle = Math.min(lMinMuscle, data.muscleMass);
+        lMaxMuscle = Math.max(lMaxMuscle, data.muscleMass);
+        lMinFat = Math.min(lMinFat, data.fatRatio);
+        lMaxFat = Math.max(lMaxFat, data.fatRatio);
 
         const day = toDayStart(data.date * 1000);
         const entry = dailyValues.get(day) ?? {
@@ -124,8 +124,8 @@ function buildChartModel(metrics: BodyMetricListItem[]): ChartModel {
             weight: 0,
             count: 0,
         };
-        entry.fat += data.fat_ratio;
-        entry.muscle += data.muscle_mass;
+        entry.fat += data.fatRatio;
+        entry.muscle += data.muscleMass;
         entry.weight += data.weight;
         entry.count += 1;
         dailyValues.set(day, entry);

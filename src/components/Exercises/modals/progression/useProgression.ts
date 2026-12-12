@@ -23,13 +23,11 @@ export function useProgression(
     );
     const [progressionStatus, setProgressionStatus] =
         useState<ProgressionSuggestion | null>(null);
-    const [range, setRange] = useState(exercise.reps_range);
+    const [range, setRange] = useState(exercise.repsRange);
     // Value being edited as "N-N-...-N"; the range above only changes once saved
-    const [rangeInput, setRangeInput] = useState(exercise.reps_range);
-    const [weightInput, setWeightInput] = useState(
-        fromKg(exercise.prog_weight),
-    );
-    const [weigh, setWeight] = useState(fromKg(exercise.prog_weight));
+    const [rangeInput, setRangeInput] = useState(exercise.repsRange);
+    const [weightInput, setWeightInput] = useState(fromKg(exercise.progWeight));
+    const [weigh, setWeight] = useState(fromKg(exercise.progWeight));
     const parsedRange = (() => {
         if (!/^\d+(-\d+)+$/.test(rangeInput)) {
             return null;

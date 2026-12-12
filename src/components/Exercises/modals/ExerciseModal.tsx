@@ -143,7 +143,7 @@ export function ExerciseModal({
                                                 </td>
                                                 <td>
                                                     {formatTimeDate(
-                                                        exercise.pr_date,
+                                                        exercise.prDate,
                                                     )}
                                                 </td>
                                             </tr>
@@ -213,12 +213,12 @@ export function ExerciseModal({
                             </table>
                         </div>
                         <div>
-                            {(exercise.primary_muscles.length > 0 ||
-                                exercise.secondary_muscles.length > 0) && (
+                            {(exercise.primaryMuscles.length > 0 ||
+                                exercise.secondaryMuscles.length > 0) && (
                                 <div className="activity-muscle-model">
                                     <MuscleModel
-                                        primary={exercise.primary_muscles}
-                                        secondary={exercise.secondary_muscles}
+                                        primary={exercise.primaryMuscles}
+                                        secondary={exercise.secondaryMuscles}
                                     />
                                 </div>
                             )}

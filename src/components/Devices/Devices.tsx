@@ -30,7 +30,7 @@ export function Devices({ onClose }: Props) {
     useBackendEvent(BackendListener.onDeviceDiscovered, refreshRegistered);
 
     const registeredBySerial = new Map(
-        registered.map((d) => [d.serial_number, d]),
+        registered.map((d) => [d.serialNumber, d]),
     );
 
     const rename = (serial: string, name: string) =>
@@ -85,10 +85,10 @@ export function Devices({ onClose }: Props) {
                             <tbody>
                                 {sorted.map((device) => (
                                     <DeviceRow
-                                        key={device.serial_number}
+                                        key={device.serialNumber}
                                         device={device}
                                         registered={registeredBySerial.get(
-                                            device.serial_number,
+                                            device.serialNumber,
                                         )}
                                         onRename={rename}
                                     />

@@ -132,7 +132,7 @@ export function LimitControls({
                         <MenuItem
                             value={LoadType.OneRmPercent}
                             // Percentages resolve against the 1RM of the exercise
-                            disabled={leaf.ex_cat == null || leaf.ex_id == null}
+                            disabled={leaf.exCat == null || leaf.exId == null}
                         >
                             {"% " + translate("rm")}
                         </MenuItem>
@@ -155,7 +155,7 @@ export function LimitControls({
                         error={errors.oneRmPct}
                         size="small"
                         sx={{ width: 170 }}
-                        value={leaf.one_rm_pct || ""}
+                        value={leaf.oneRmPct || ""}
                         slotProps={{
                             htmlInput: {
                                 inputMode: "numeric",

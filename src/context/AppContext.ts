@@ -3,14 +3,14 @@ import { createContext } from "react";
 
 export type ExerciseOption = {
     label: string;
-    ex_cat: number;
-    ex_id: number;
+    exCat: number;
+    exId: number;
     notes: string | null;
-    primary_muscles: string[];
-    secondary_muscles: string[];
+    primaryMuscles: string[];
+    secondaryMuscles: string[];
     // Only filled where steps loaded with a percentage of the 1RM are previewed
     /** Current estimated 1RM, in kg; null without recent loaded sets. */
-    one_rm?: number | null;
+    oneRm?: number | null;
     /** Weight increment percentage loads are rounded to, in kg. */
     increment?: number;
 };
@@ -21,10 +21,10 @@ interface AppContexType {
     activitiesVersion: number;
     // Empty until loaded, or if loading failed
     exercisesCatalog: ExerciseOption[];
-    updateExerciseNotes: (ex_cat: number, ex_id: number, notes: string) => void;
+    updateExerciseNotes: (exCat: number, exId: number, notes: string) => void;
     // Translated names, keyed by the Garmin names of the catalog; ids until it loads
-    exerciseName: (ex_cat: number | null, ex_id: number | null) => string;
-    categoryName: (ex_cat: number) => string;
+    exerciseName: (exCat: number | null, exId: number | null) => string;
+    categoryName: (exCat: number) => string;
     connectUser: string | null;
     progressionsAvailable: boolean;
     setProgressionsAvailable: () => void;
@@ -39,9 +39,9 @@ const defaultValue: AppContexType = {
     updateExerciseNotes: () => {
         /** */
     },
-    exerciseName: (ex_cat, ex_id) =>
-        ex_cat == null || ex_id == null ? "" : `${ex_cat}/${ex_id}`,
-    categoryName: (ex_cat) => `${ex_cat}`,
+    exerciseName: (exCat, exId) =>
+        exCat == null || exId == null ? "" : `${exCat}/${exId}`,
+    categoryName: (exCat) => `${exCat}`,
     connectUser: null,
     progressionsAvailable: false,
     setProgressionsAvailable: () => {

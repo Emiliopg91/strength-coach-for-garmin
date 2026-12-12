@@ -63,14 +63,14 @@ export default function BodySection({ bodyMetrics }: Props): JSX.Element {
                                             </td>
                                             <td>
                                                 {formatPercent(
-                                                    measure.fat_ratio / 100,
+                                                    measure.fatRatio / 100,
                                                     1,
                                                 )}
                                             </td>
                                             <td>
                                                 {formatNumber(
                                                     fromKg(
-                                                        (measure.fat_ratio /
+                                                        (measure.fatRatio /
                                                             100) *
                                                             measure.weight,
                                                     ),
@@ -80,21 +80,21 @@ export default function BodySection({ bodyMetrics }: Props): JSX.Element {
                                             </td>
                                             <td>
                                                 {formatNumber(
-                                                    fromKg(measure.muscle_mass),
+                                                    fromKg(measure.muscleMass),
                                                     1,
                                                 )}{" "}
                                                 {getWeightUnit()}
                                             </td>
                                             <td>
                                                 {formatPercent(
-                                                    measure.water_ratio / 100,
+                                                    measure.waterRatio / 100,
                                                     1,
                                                 )}
                                             </td>
                                             <td>
                                                 {formatNumber(
                                                     fromKg(
-                                                        (measure.water_ratio /
+                                                        (measure.waterRatio /
                                                             100) *
                                                             measure.weight,
                                                     ),

@@ -10,12 +10,12 @@ import { AppContext } from "./AppContext";
 function upsert(
     prev: AvailableDevice[],
     device: DeviceListItem,
-    defaults: Omit<AvailableDevice, "model" | "name" | "serial_number">,
+    defaults: Omit<AvailableDevice, "model" | "name" | "serialNumber">,
     patch: Partial<AvailableDevice>,
 ): AvailableDevice[] {
-    if (prev.some((d) => d.serial_number == device.serial_number)) {
+    if (prev.some((d) => d.serialNumber == device.serialNumber)) {
         return prev.map((p) =>
-            p.serial_number == device.serial_number ? { ...p, ...patch } : p,
+            p.serialNumber == device.serialNumber ? { ...p, ...patch } : p,
         );
     }
     return [
@@ -23,7 +23,7 @@ function upsert(
         {
             model: device.model,
             name: device.name,
-            serial_number: device.serial_number,
+            serialNumber: device.serialNumber,
             ...defaults,
             ...patch,
         },
@@ -44,7 +44,7 @@ export function DeviceProvider({
             setDevices((prev) =>
                 registered.reduce(
                     (acc, device) =>
-                        acc.some((d) => d.serial_number == device.serial_number)
+                        acc.some((d) => d.serialNumber == device.serialNumber)
                             ? acc
                             : upsert(
                                   acc,
@@ -53,7 +53,7 @@ export function DeviceProvider({
                                   {
                                       usb: false,
                                       connect: false,
-                                      strength: device.strength_workout,
+                                      strength: device.strengthWorkout,
                                   },
                                   {},
                               ),
@@ -71,7 +71,7 @@ export function DeviceProvider({
                         prev,
                         device,
                         { usb: false, connect: true, strength: false },
-                        { connect: true, strength: device.strength_workout },
+                        { connect: true, strength: device.strengthWorkout },
                     ),
                 );
             },
@@ -94,7 +94,7 @@ export function DeviceProvider({
             (device) => {
                 setDevices((prev) =>
                     prev.map((p) =>
-                        p.serial_number == device.serial_number
+                        p.serialNumber == device.serialNumber
                             ? { ...p, usb: false }
                             : p,
                     ),
@@ -113,7 +113,7 @@ export function DeviceProvider({
 
     const updateDeviceName = (serial: string, name: string) => {
         setDevices((prev) =>
-            prev.map((p) => (p.serial_number == serial ? { ...p, name } : p)),
+            prev.map((p) => (p.serialNumber == serial ? { ...p, name } : p)),
         );
     };
 

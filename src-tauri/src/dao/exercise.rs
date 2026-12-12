@@ -27,6 +27,7 @@ pub const GENERIC_EXERCISE_ID: u16 = u16::MAX;
 #[derive(Clone, Entity, Serialize, Deserialize)]
 #[entity(hashable = true, comparable = true)]
 #[primary_key(category, id)]
+#[serde(rename_all = "camelCase")]
 pub struct Exercise {
     pub category: u16,
     pub id: u16,

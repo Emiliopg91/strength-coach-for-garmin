@@ -65,8 +65,8 @@ export function ExercisesMuscleModel({ exercises, scale }: Props) {
                 names: worked.exercises
                     .filter((e) =>
                         (isPrimary
-                            ? e.primary_muscles
-                            : e.secondary_muscles
+                            ? e.primaryMuscles
+                            : e.secondaryMuscles
                         ).includes(muscle),
                     )
                     .map((e) => e.label)

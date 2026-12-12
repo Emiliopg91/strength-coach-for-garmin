@@ -41,7 +41,7 @@ export function WeightField({
 }: Props): JSX.Element {
     const { translate, getWeightUnit, settings } =
         useContext(I18nSettingsContext);
-    const unit = settings.weight_unit;
+    const unit = settings.weightUnit;
     // Raw text while editing, so a rounded parent value does not overwrite what is typed
     const [input, setInput] = useState<string | null>(null);
 

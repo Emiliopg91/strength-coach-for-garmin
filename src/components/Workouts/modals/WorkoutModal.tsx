@@ -98,7 +98,7 @@ export function WorkoutModal({
 
     const steps = WorkoutUtils.parseWorkoutSteps(workout.steps, fromKg);
 
-    const showVolume = workout.avg_volume > 0;
+    const showVolume = workout.avgVolume > 0;
     const showReps = workout.activities.some((a) => a.reps > 0);
 
     return (
@@ -136,7 +136,7 @@ export function WorkoutModal({
                                         <col />
                                     </colgroup>
                                     <tbody>
-                                        {workout.activity_count > 0 && (
+                                        {workout.activityCount > 0 && (
                                             <>
                                                 <tr>
                                                     <td>
@@ -147,7 +147,7 @@ export function WorkoutModal({
                                                     </td>
                                                     <td>
                                                         {formatNumber(
-                                                            workout.activity_count,
+                                                            workout.activityCount,
                                                             0,
                                                         )}
                                                     </td>
@@ -159,9 +159,9 @@ export function WorkoutModal({
                                                         )}
                                                     </td>
                                                     <td>
-                                                        {workout.latest_activity &&
+                                                        {workout.latestActivity &&
                                                             formatTimeDate(
-                                                                workout.latest_activity,
+                                                                workout.latestActivity,
                                                             )}
                                                     </td>
                                                 </tr>
@@ -179,14 +179,14 @@ export function WorkoutModal({
                                                 )}
                                             </td>
                                         </tr>
-                                        {workout.activity_count > 0 && (
+                                        {workout.activityCount > 0 && (
                                             <tr>
                                                 <td>
                                                     {translate("average_time")}
                                                 </td>
                                                 <td>
                                                     {formatDuration(
-                                                        workout.avg_time,
+                                                        workout.avgTime,
                                                     )}
                                                 </td>
                                             </tr>
@@ -206,7 +206,7 @@ export function WorkoutModal({
                                                     getWeightUnit()}
                                             </td>
                                         </tr>
-                                        {workout.activity_count > 0 && (
+                                        {workout.activityCount > 0 && (
                                             <>
                                                 {workout.name.length > 0 && (
                                                     <tr>
@@ -218,7 +218,7 @@ export function WorkoutModal({
                                                         <td>
                                                             {formatNumber(
                                                                 fromKg(
-                                                                    workout.avg_volume,
+                                                                    workout.avgVolume,
                                                                 ),
                                                                 1,
                                                             )}{" "}
@@ -274,8 +274,8 @@ export function WorkoutModal({
                                         )}
                                     </tbody>
                                 </table>
-                                {(workout.primary_muscles.length > 0 ||
-                                    workout.secondary_muscles.length > 0) && (
+                                {(workout.primaryMuscles.length > 0 ||
+                                    workout.secondaryMuscles.length > 0) && (
                                     <div className="activity-muscle-model">
                                         <ExercisesMuscleModel
                                             exercises={WorkoutUtils.stepExercises(
@@ -325,10 +325,10 @@ export function WorkoutModal({
                             </AccordionDetails>
                         </Accordion>
                     )}
-                    {workout.activity_count > 1 && (
+                    {workout.activityCount > 1 && (
                         <>
                             <hr />
-                            {workout.avg_volume > 0 && (
+                            {workout.avgVolume > 0 && (
                                 <WorkoutVolumeChart
                                     activities={workout.activities}
                                 />
@@ -375,11 +375,11 @@ export function WorkoutModal({
                                 <tbody>
                                     {workout.activities.map((activity, idx) => {
                                         // Hidden activities show their totals, but don't compare
-                                        const previous = activity.hide_stats
+                                        const previous = activity.hideStats
                                             ? undefined
                                             : workout.activities
                                                   .slice(idx + 1)
-                                                  .find((a) => !a.hide_stats);
+                                                  .find((a) => !a.hideStats);
                                         const change = (
                                             value: number,
                                             prev: number | undefined,
@@ -390,7 +390,7 @@ export function WorkoutModal({
                                         return (
                                             <tr
                                                 key={idx}
-                                                className={`divider-bottom ${activity.hide_stats ? "hidden-stats-activity" : ""}`}
+                                                className={`divider-bottom ${activity.hideStats ? "hidden-stats-activity" : ""}`}
                                             >
                                                 <td className="text-center">
                                                     {formatTimeDate(
@@ -414,7 +414,7 @@ export function WorkoutModal({
                                                         {" / "}
                                                         {formatNumber(
                                                             fromKg(
-                                                                activity.volume_ref,
+                                                                activity.volumeRef,
                                                             ),
                                                             1,
                                                         )}{" "}
@@ -429,7 +429,7 @@ export function WorkoutModal({
                                                     <td className="text-center">
                                                         {activity.reps}
                                                         {" / "}
-                                                        {activity.reps_ref}
+                                                        {activity.repsRef}
                                                         {change(
                                                             activity.reps,
                                                             previous?.reps,

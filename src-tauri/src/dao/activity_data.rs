@@ -23,6 +23,7 @@ pub struct ActivityData {
 /// Heart rate zones of an activity, as the device computed them. Vectors instead of arrays, which
 /// the TypeScript bindings generator doesn't support: `get_hr_zones` checks their lengths.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub struct HrZones {
     /// Lower boundary of each of the 5 zones and, last, the upper one of zone 5 (the max heart
     /// rate), in bpm

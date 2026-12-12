@@ -59,7 +59,7 @@ export function BodyMetricsCompareModal({ measures, onClose }: Props) {
                             label={translate("fat_ratio")}
                             measures={measures}
                             render={(entry) =>
-                                formatPercent(entry.fat_ratio / 100, 1)
+                                formatPercent(entry.fatRatio / 100, 1)
                             }
                         />
                         <MetricCompareRow
@@ -70,7 +70,7 @@ export function BodyMetricsCompareModal({ measures, onClose }: Props) {
                                     {formatNumber(
                                         fromKg(
                                             entry.weight *
-                                                (entry.fat_ratio / 100),
+                                                (entry.fatRatio / 100),
                                         ),
                                         1,
                                     )}{" "}
@@ -83,7 +83,7 @@ export function BodyMetricsCompareModal({ measures, onClose }: Props) {
                             measures={measures}
                             render={(entry) => (
                                 <>
-                                    {formatNumber(fromKg(entry.muscle_mass), 1)}{" "}
+                                    {formatNumber(fromKg(entry.muscleMass), 1)}{" "}
                                     {getWeightUnit()}
                                 </>
                             )}
@@ -92,7 +92,7 @@ export function BodyMetricsCompareModal({ measures, onClose }: Props) {
                             label={translate("water_ratio")}
                             measures={measures}
                             render={(entry) =>
-                                formatPercent(entry.water_ratio / 100, 1)
+                                formatPercent(entry.waterRatio / 100, 1)
                             }
                         />
                         <MetricCompareRow
@@ -103,7 +103,7 @@ export function BodyMetricsCompareModal({ measures, onClose }: Props) {
                                     {formatNumber(
                                         fromKg(
                                             entry.weight *
-                                                (entry.water_ratio / 100),
+                                                (entry.waterRatio / 100),
                                         ),
                                         1,
                                     )}{" "}

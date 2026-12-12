@@ -14,6 +14,7 @@ pub enum PromptKind {
 /// Payload of the `prompt_requested` event. The frontend answers it through `answer_prompt` with
 /// the same `id`.
 #[derive(Serialize, Clone, Debug)]
+#[serde(rename_all = "camelCase")]
 pub struct PromptRequest {
     pub id: u32,
     pub kind: PromptKind,

@@ -26,8 +26,8 @@ export function ActivityDetailsTable({ activity, onStatsChange }: Props) {
     } = useContext(I18nSettingsContext);
     const [rpe, setRpe] = useState(activity.rpe);
     const [feeling, setFeeling] = useState(activity.feeling);
-    const [hideStats, setHideStats] = useState(activity.hide_stats);
-    const [hideReport, setHideReport] = useState(activity.hide_report);
+    const [hideStats, setHideStats] = useState(activity.hideStats);
+    const [hideReport, setHideReport] = useState(activity.hideReport);
 
     const updateRpe = (value: number) => {
         withLoading(
@@ -71,14 +71,14 @@ export function ActivityDetailsTable({ activity, onStatsChange }: Props) {
                 <tr>
                     <td>{translate("time")}:</td>
                     <td>
-                        {(activity.active_time > 0
-                            ? formatDuration(activity.active_time) + " / "
-                            : "") + formatDuration(activity.timer_time)}
+                        {(activity.activeTime > 0
+                            ? formatDuration(activity.activeTime) + " / "
+                            : "") + formatDuration(activity.timerTime)}
                     </td>
                 </tr>
                 <tr>
                     <td>{translate("calories")}:</td>
-                    <td>{formatNumber(activity.active_calories, 0)} Kcal</td>
+                    <td>{formatNumber(activity.activeCalories, 0)} Kcal</td>
                 </tr>
                 {activity.distance != null && activity.distance > 0 && (
                     <>
@@ -95,14 +95,14 @@ export function ActivityDetailsTable({ activity, onStatsChange }: Props) {
                                 {formatNumber(
                                     fromKm(
                                         activity.distance /
-                                            (activity.timer_time / 3600),
+                                            (activity.timerTime / 3600),
                                     ),
                                     2,
                                 )}{" "}
                                 {getDistanceUnit()}/h (
                                 {formatDuration(
                                     toKm(
-                                        activity.timer_time / activity.distance,
+                                        activity.timerTime / activity.distance,
                                     ),
                                 )}{" "}
                                 min/{getDistanceUnit()}){" "}
@@ -122,16 +122,16 @@ export function ActivityDetailsTable({ activity, onStatsChange }: Props) {
                 )}
                 <tr>
                     <td>{translate("workout_load")}:</td>
-                    <td>{formatNumber(activity.training_load, 0)}</td>
+                    <td>{formatNumber(activity.trainingLoad, 0)}</td>
                 </tr>
-                {activity.aerobic_effect != null &&
-                    activity.anaerobic_effect != null && (
+                {activity.aerobicEffect != null &&
+                    activity.anaerobicEffect != null && (
                         <tr>
                             <td>{translate("aerobic_anaerobic_effect")}:</td>
                             <td>
-                                {formatNumber(activity.aerobic_effect, 1) +
+                                {formatNumber(activity.aerobicEffect, 1) +
                                     " / " +
-                                    formatNumber(activity.anaerobic_effect, 1)}
+                                    formatNumber(activity.anaerobicEffect, 1)}
                             </td>
                         </tr>
                     )}

@@ -48,19 +48,19 @@ export default function ActivitiesSection({
                                             "subsport_" +
                                                 activity.sport +
                                                 "_" +
-                                                activity.sub_sport,
+                                                activity.subSport,
                                         )}
                                     <br />
                                     <b>{translate("time") + ": "}</b>
-                                    {formatDuration(activity.active_time) +
+                                    {formatDuration(activity.activeTime) +
                                         " / " +
-                                        formatDuration(activity.timer_time)}
+                                        formatDuration(activity.timerTime)}
                                     <br />
                                     <b>{translate("active_calories") + ": "}</b>
-                                    {activity.active_calories}
+                                    {activity.activeCalories}
                                     <br />
                                     <b>{translate("workout_load") + ": "}</b>
-                                    {formatNumber(activity.training_load, 0)}
+                                    {formatNumber(activity.trainingLoad, 0)}
                                 </div>
                                 <br />
                                 <div className="report-table">

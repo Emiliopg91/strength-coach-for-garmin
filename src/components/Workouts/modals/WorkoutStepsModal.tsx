@@ -44,12 +44,12 @@ export function WorkoutStepsModal({ workout, isEdit, onClose }: Props) {
     // the placeholder of the step notes otherwise. The 1RM lets percentage loads be previewed
     const exercisesCatalog = fullCatalog.map((e) => {
         const base = loadBases?.find(
-            (b) => b.ex_cat == e.ex_cat && b.ex_id == e.ex_id,
+            (b) => b.exCat == e.exCat && b.exId == e.exId,
         );
         return {
             ...e,
             notes: workout.progression ? e.notes : null,
-            one_rm: loadBases ? (base?.one_rm ?? null) : undefined,
+            oneRm: loadBases ? (base?.oneRm ?? null) : undefined,
             increment: base?.increment,
         };
     });
@@ -107,14 +107,10 @@ export function WorkoutStepsModal({ workout, isEdit, onClose }: Props) {
                 enabled: workout.enabled,
                 progression: workout.progression,
                 name: name.trim(),
-                steps: WorkoutUtils.toWorkoutSteps(
-                    steps,
-                    isEdit ? workout.id : 0,
-                    toKg,
-                ),
+                steps: WorkoutUtils.toWorkoutSteps(steps, toKg),
                 notes,
-                connect_id: null,
-                connect_created_time: null,
+                connectId: null,
+                connectCreatedTime: null,
             };
             withLoading(BackendClient.saveWorkout(isEdit, newWorkout)).then(
                 () => {

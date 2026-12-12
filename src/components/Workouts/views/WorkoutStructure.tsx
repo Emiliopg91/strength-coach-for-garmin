@@ -23,7 +23,7 @@ type Formatters = {
     exercises: ExerciseListItem[];
     unilaterals: ExerciseListItem[];
     translate: (lit: string) => string;
-    exerciseName: (ex_cat: number | null, ex_id: number | null) => string;
+    exerciseName: (exCat: number | null, exId: number | null) => string;
     formatDuration: (time: number) => string;
     formatNumber: (time: number, dec: number) => string;
     getWeightUnit: () => string;
@@ -180,13 +180,13 @@ function leafToHtml(idx: number, leaf: LeafStep, fmt: Formatters): JSX.Element {
 
     const unilateral =
         unilaterals.find(
-            (e) => e.category == leaf.ex_cat && e.id == leaf.ex_id,
+            (e) => e.category == leaf.exCat && e.id == leaf.exId,
         ) !== undefined;
     const notes =
         leaf.notes ||
         (fmt.inheritNotes
             ? exercises.find(
-                  (e) => e.category == leaf.ex_cat && e.id == leaf.ex_id,
+                  (e) => e.category == leaf.exCat && e.id == leaf.exId,
               )?.notes
             : null);
 
@@ -205,15 +205,15 @@ function leafToHtml(idx: number, leaf: LeafStep, fmt: Formatters): JSX.Element {
                 )}
             </td>
             <td className="centered">
-                {leaf.one_rm_pct != null && (
+                {leaf.oneRmPct != null && (
                     <>
-                        {leaf.one_rm_pct + "% " + fmt.translate("rm")}
+                        {leaf.oneRmPct + "% " + fmt.translate("rm")}
                         {leaf.weight !== null && <br />}
                     </>
                 )}
                 {leaf.weight !== null && (
                     <>
-                        {(leaf.one_rm_pct != null ? "≈ " : "") +
+                        {(leaf.oneRmPct != null ? "≈ " : "") +
                             formatNumber(leaf.weight, 1) +
                             " " +
                             getWeightUnit()}
@@ -232,10 +232,10 @@ function leafToHtml(idx: number, leaf: LeafStep, fmt: Formatters): JSX.Element {
 /** Exercise name, prefixed with the step type for warm-up, cool-down and other non-exercise steps. */
 function stepName(leaf: LeafStep, fmt: Formatters): string {
     const type = fmt.translate("step_type_" + leaf.kind.toLowerCase());
-    if (leaf.ex_cat == null) {
+    if (leaf.exCat == null) {
         return type;
     }
-    const name = fmt.exerciseName(leaf.ex_cat, leaf.ex_id);
+    const name = fmt.exerciseName(leaf.exCat, leaf.exId);
     return leaf.kind == StepType.Exercise ? name : type + " - " + name;
 }
 

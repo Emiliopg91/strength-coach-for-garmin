@@ -64,10 +64,14 @@ Extra entry points: `workout.html`/`src/workout.tsx` (printable workout) and
    `app.emit`: there the payload is bound to a typed local
    (`let payload: T = ...; app.emit("x", payload)`), because the TS generator reads the type from
    that binding and panics otherwise. Tests build an `EventSink` that records the events.
-6. **Regenerate TS bindings** — they're written when the debug binary starts (`just run`, or
-   any debug run of `strength-coach-for-garmin` without `IN_DEBUG` set). Commit the regenerated
-   `src/utils/backend/*.ts` with the change. Diffs that only move `// From file:line` comments are
-   expected noise.
+6. **Regenerate TS bindings** — `just bindings` writes them without starting the app (a debug run
+   of `strength-coach-for-garmin` without `IN_DEBUG` set does too), and `tests::bindings` fails
+   while they're stale. Commit the regenerated `src/utils/backend/*.ts` with the change. Only
+   commands listed in `generate_handler!` and the types they reach are generated. Every struct
+   crossing the IPC carries `#[serde(rename_all = "camelCase")]`, so the TypeScript side is
+   camelCase; the generator follows the serde attributes (`rename`, `skip`,
+   `skip_serializing_if`, `default`, `flatten`, enum tagging), and command arguments are sent in
+   camelCase as Tauri expects.
 7. **Frontend** — call `BackendClient.xxx(...)` wrapped in `useLoadingTask()` (or `withLoading`)
    so the loading overlay shows; subscribe to events with `useBackendEvent(BackendListener.onX, cb)`.
    When one call depends on another, chain the promises (`return loadingTask(next)` inside
@@ -134,7 +138,7 @@ For a quicker loop: `npx tsc --noEmit -p .`, `npx prettier --check <file>`,
 - Grep the code before claiming something is missing or proposing it as new — many features exist
   under different names (see the README feature list too).
 - When reviewing behavior, follow the data from the React component → `BackendClient` method →
-  `commands.rs` → `logic/<domain>/mod.rs` → DAO. The `// From src-tauri/...:line` comments in the
-  generated client point to the command.
+  `commands.rs` → `logic/<domain>/mod.rs` → DAO. The `// From src-tauri/...` comments in the
+  generated client name the file of the command.
 - The maintainer is a senior Rust developer: skip basic Rust explanations and lead with the
   finding and the concrete file/line.

@@ -45,7 +45,7 @@ export default function Report({ beginDate, endDate }: Props): JSX.Element {
             <Cover beginDate={beginDate} endDate={endDate} />
             <ContentTable data={data} />
             <NotesSection />
-            <BodySection bodyMetrics={data.body_metrics} />
+            <BodySection bodyMetrics={data.bodyMetrics} />
             <ActivitiesSection
                 activities={data.activities}
                 exercises={data.exercises}

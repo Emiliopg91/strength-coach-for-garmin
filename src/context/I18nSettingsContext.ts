@@ -10,9 +10,9 @@ export const KG_TO_LB = 2.20462;
 export const KM_TO_MI = 0.621371;
 
 export const DEFAULT_SETTINGS: Settings = {
-    distance_unit: DistanceUnit.Kilometers,
-    weight_unit: WeightUnit.Kilograms,
-    start_boot: false,
+    distanceUnit: DistanceUnit.Kilometers,
+    weightUnit: WeightUnit.Kilograms,
+    startBoot: false,
     language: Languages.English,
 };
 

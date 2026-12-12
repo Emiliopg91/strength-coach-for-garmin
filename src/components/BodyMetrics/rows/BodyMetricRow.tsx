@@ -31,21 +31,21 @@ export function BodyMetricRow({
             <td>
                 {formatNumber(fromKg(measure.weight), 1)} {getWeightUnit()}
             </td>
-            <td>{formatPercent(measure.fat_ratio / 100, 1)}</td>
+            <td>{formatPercent(measure.fatRatio / 100, 1)}</td>
             <td>
                 {formatNumber(
-                    fromKg((measure.fat_ratio / 100) * measure.weight),
+                    fromKg((measure.fatRatio / 100) * measure.weight),
                     1,
                 )}{" "}
                 {getWeightUnit()}
             </td>
             <td>
-                {formatNumber(fromKg(measure.muscle_mass), 1)} {getWeightUnit()}
+                {formatNumber(fromKg(measure.muscleMass), 1)} {getWeightUnit()}
             </td>
-            <td>{formatPercent(measure.water_ratio / 100, 1)}</td>
+            <td>{formatPercent(measure.waterRatio / 100, 1)}</td>
             <td>
                 {formatNumber(
-                    fromKg((measure.water_ratio / 100) * measure.weight),
+                    fromKg((measure.waterRatio / 100) * measure.weight),
                     1,
                 )}{" "}
                 {getWeightUnit()}

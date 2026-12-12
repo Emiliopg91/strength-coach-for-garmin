@@ -1,128 +1,128 @@
 //Auto generated file, do not edit manually
 
-// From src-tauri/src/dto/activities.rs:107
+// From src-tauri/src/dto/activities.rs
 export interface ActivityDetails {
-  active_calories: number;
-  active_time: number;
-  aerobic_effect: number | null;
-  anaerobic_effect: number | null;
-  connect_id: string | null;
+  activeCalories: number;
+  activeTime: number;
+  aerobicEffect: number | null;
+  anaerobicEffect: number | null;
+  connectId: string | null;
   coordinates: ([number, number] | null)[];
   device: string | null;
   distance: number | null;
   feeling: number | null;
-  heart_rates: (number | null)[];
-  hide_report: boolean;
-  hide_stats: boolean;
-  hr_zones: HrZones | null;
+  heartRates: (number | null)[];
+  hideReport: boolean;
+  hideStats: boolean;
+  hrZones: HrZones | null;
   laps: ActivityLapDto[];
   name: string;
   notes: string;
-  primary_muscles: string[];
+  primaryMuscles: string[];
   rpe: number | null;
-  secondary_muscles: string[];
+  secondaryMuscles: string[];
   speeds: (number | null)[];
   sport: number;
   steps: ActivityStepDto[];
-  sub_sport: number;
-  timer_time: number;
+  subSport: number;
+  timerTime: number;
   timestamp: number;
-  training_load: number;
+  trainingLoad: number;
 }
 
-// From src-tauri/src/dto/activities.rs:90
+// From src-tauri/src/dto/activities.rs
 export interface ActivityLapDto {
   idx: number;
-  start_latitude: number | null;
-  start_longitude: number | null;
+  startLatitude: number | null;
+  startLongitude: number | null;
 }
 
-// From src-tauri/src/dto/activities.rs:15
+// From src-tauri/src/dto/activities.rs
 export interface ActivityListItem {
-  active_calories: number;
-  has_record: boolean;
-  has_sets: boolean;
+  activeCalories: number;
+  hasRecord: boolean;
+  hasSets: boolean;
   name: string;
   sport: number;
-  sub_sport: number;
-  timer_time: number;
+  subSport: number;
+  timerTime: number;
   timestamp: number;
-  training_load: number;
+  trainingLoad: number;
 }
 
-// From src-tauri/src/dto/activities.rs:229
+// From src-tauri/src/dto/activities.rs
 export interface ActivityLocation {
   activity: number;
   location: string;
 }
 
-// From src-tauri/src/dto/activities.rs:55
+// From src-tauri/src/dto/activities.rs
 export interface ActivityStepDto {
   duration: number | null;
-  duration_ref: number | null;
-  ex_cat: number | null;
-  ex_id: number | null;
+  durationRef: number | null;
+  exCat: number | null;
+  exId: number | null;
   idx: number;
   kind: StepType;
   pr: boolean;
   reps: number | null;
-  reps_ref: number | null;
+  repsRef: number | null;
   weight: number | null;
-  weight_ref: number | null;
+  weightRef: number | null;
 }
 
-// From src-tauri/src/dto/activities.rs:204
+// From src-tauri/src/dto/activities.rs
 export interface ActivityUpdate {
   notes: string | null;
   sets: ActivityStepDto[];
   timestamp: number;
 }
 
-// From src-tauri/src/dto/app.rs:10
+// From src-tauri/src/dto/app.rs
 export enum AppEnvironment {
 	Debug = "Debug",
 	Release = "Release",
 	AppImage = "AppImage",
 }
 
-// From src-tauri/src/dto/body_metrics.rs:12
+// From src-tauri/src/dto/body_metrics.rs
 export interface BodyMetricListItem {
   date: number;
-  fat_ratio: number;
-  muscle_mass: number;
-  water_ratio: number;
+  fatRatio: number;
+  muscleMass: number;
+  waterRatio: number;
   weight: number;
 }
 
-// From src-tauri/src/dto/exercises.rs:9
+// From src-tauri/src/dto/exercises.rs
 export interface CatalogExercise {
   id: number;
-  primary_muscles: string[];
-  secondary_muscles: string[];
+  primaryMuscles: string[];
+  secondaryMuscles: string[];
 }
 
-// From src-tauri/src/dto/devices.rs:6
+// From src-tauri/src/dto/devices.rs
 export interface DeviceListItem {
-  connect_registered: boolean;
-  last_activity_sync: number | null;
+  connectRegistered: boolean;
+  lastActivitySync: number | null;
   model: string;
   name: string;
-  serial_number: string;
-  strength_workout: boolean;
-  usb_registered: boolean;
+  serialNumber: string;
+  strengthWorkout: boolean;
+  usbRegistered: boolean;
 }
 
-// From src-tauri/src/dao/settings.rs:98
+// From src-tauri/src/dao/settings.rs
 export enum DistanceUnit {
 	Kilometers = "Kilometers",
 	Miles = "Miles",
 }
 
-// From src-tauri/src/dao/exercise.rs:30
+// From src-tauri/src/dao/exercise.rs
 export interface Exercise {
   category: number;
-  dismissed_progression: number | null;
-  exercise_category: ExerciseCategory | null;
+  dismissedProgression: number | null;
+  exerciseCategory: ExerciseCategory | null;
   id: number;
   muscles: MuscleExercise[];
   name: string;
@@ -133,37 +133,37 @@ export interface Exercise {
   weight: number;
 }
 
-// From src-tauri/src/dto/exercises.rs:53
+// From src-tauri/src/dto/exercises.rs
 export interface ExerciseActivity {
   series: ActivityStepDto[];
   weight: number | null;
 }
 
-// From src-tauri/src/dao/exercise_category.rs:9
+// From src-tauri/src/dao/exercise_category.rs
 export interface ExerciseCategory {
   id: number;
   name: string;
 }
 
-// From src-tauri/src/dto/exercises.rs:59
+// From src-tauri/src/dto/exercises.rs
 export interface ExerciseDetails {
   activities: Record<string, ExerciseActivity>;
   category: number;
   id: number;
   notes: string | null;
-  pr_date: number;
-  primary_muscles: string[];
-  prog_weight: number;
+  prDate: number;
+  primaryMuscles: string[];
+  progWeight: number;
   progression: boolean;
   reps: number;
-  reps_range: string;
-  secondary_muscles: string[];
+  repsRange: string;
+  secondaryMuscles: string[];
   unilateral: boolean;
   weight: number;
   workouts: string[];
 }
 
-// From src-tauri/src/dto/exercises.rs:16
+// From src-tauri/src/dto/exercises.rs
 export interface ExerciseListItem {
   active: boolean;
   category: number;
@@ -178,33 +178,33 @@ export interface ExerciseListItem {
   weight: number;
 }
 
-// From src-tauri/src/dao/activity_data.rs:26
+// From src-tauri/src/dao/activity_data.rs
 export interface HrZones {
   boundaries: number[];
   times: number[];
 }
 
-// From src-tauri/src/utils/translations.rs:10
+// From src-tauri/src/utils/translations.rs
 export enum Languages {
 	Spanish = "Spanish",
 	English = "English",
 }
 
-// From src-tauri/src/dao/muscle.rs:5
+// From src-tauri/src/dao/muscle.rs
 export interface Muscle {
   name: string;
 }
 
-// From src-tauri/src/dao/muscle_exercise.rs:9
+// From src-tauri/src/dao/muscle_exercise.rs
 export interface MuscleExercise {
-  ex_cat: number;
-  ex_id: number;
-  is_primary: boolean;
+  exCat: number;
+  exId: number;
+  isPrimary: boolean;
   muscle: string;
-  muscle_obj: Muscle | null;
+  muscleObj: Muscle | null;
 }
 
-// From src-tauri/src/dto/activities.rs:213
+// From src-tauri/src/dto/activities.rs
 export interface MuscleSets {
   exercises: MuscleWorkedBy[];
   primary: number;
@@ -212,36 +212,36 @@ export interface MuscleSets {
   weeks: number;
 }
 
-// From src-tauri/src/dto/activities.rs:222
+// From src-tauri/src/dto/activities.rs
 export interface MuscleWorkedBy {
-  ex_cat: number;
-  ex_id: number;
-  is_primary: boolean;
+  exCat: number;
+  exId: number;
+  isPrimary: boolean;
 }
 
-// From src-tauri/src/dto/workouts.rs:64
+// From src-tauri/src/dto/workouts.rs
 export interface PercentLoadBase {
-  ex_cat: number;
-  ex_id: number;
+  exCat: number;
+  exId: number;
   increment: number;
-  one_rm: number;
+  oneRm: number;
 }
 
-// From src-tauri/src/dto/exercises.rs:118
+// From src-tauri/src/dto/exercises.rs
 export interface ProgressionSuggestion {
   reps: number;
   stall: boolean;
   weight: number;
 }
 
-// From src-tauri/src/dto/prompts.rs:5
+// From src-tauri/src/dto/prompts.rs
 export enum PromptKind {
 	ConnectCredentials = "ConnectCredentials",
 	ConnectMfa = "ConnectMfa",
 	SudoPassword = "SudoPassword",
 }
 
-// From src-tauri/src/dto/prompts.rs:17
+// From src-tauri/src/dto/prompts.rs
 export interface PromptRequest {
   detail: string | null;
   id: number;
@@ -249,22 +249,22 @@ export interface PromptRequest {
   prefill: string | null;
 }
 
-// From src-tauri/src/dto/report.rs:8
+// From src-tauri/src/dto/report.rs
 export interface ReportData {
   activities: ActivityDetails[];
-  body_metrics: BodyMetricListItem[];
+  bodyMetrics: BodyMetricListItem[];
   exercises: ExerciseDetails[];
 }
 
-// From src-tauri/src/dto/app.rs:18
+// From src-tauri/src/dto/app.rs
 export interface Settings {
-  distance_unit: DistanceUnit;
+  distanceUnit: DistanceUnit;
   language: Languages;
-  start_boot: boolean;
-  weight_unit: WeightUnit;
+  startBoot: boolean;
+  weightUnit: WeightUnit;
 }
 
-// From src-tauri/src/dao/workout_step.rs:506
+// From src-tauri/src/dao/workout_step.rs
 export enum StepType {
 	Exercise = "Exercise",
 	Warmup = "Warmup",
@@ -275,16 +275,16 @@ export enum StepType {
 	Repeat = "Repeat",
 }
 
-// From src-tauri/src/dao/settings.rs:126
+// From src-tauri/src/dao/settings.rs
 export enum WeightUnit {
 	Kilograms = "Kilograms",
 	Pounds = "Pounds",
 }
 
-// From src-tauri/src/dao/workout.rs:25
+// From src-tauri/src/dao/workout.rs
 export interface Workout {
-  connect_created_time: number | null;
-  connect_id: string | null;
+  connectCreatedTime: number | null;
+  connectId: string | null;
   enabled: boolean;
   id: number;
   name: string;
@@ -293,66 +293,65 @@ export interface Workout {
   steps: WorkoutStep[];
 }
 
-// From src-tauri/src/dto/workouts.rs:20
+// From src-tauri/src/dto/workouts.rs
 export interface WorkoutActivity {
   date: number;
-  hide_stats: boolean;
+  hideStats: boolean;
   reps: number;
-  reps_ref: number;
+  repsRef: number;
   time: number;
   volume: number;
-  volume_ref: number;
+  volumeRef: number;
 }
 
-// From src-tauri/src/dto/workouts.rs:46
+// From src-tauri/src/dto/workouts.rs
 export interface WorkoutDetails {
   activities: WorkoutActivity[];
-  activity_count: number;
-  avg_time: number;
-  avg_volume: number;
+  activityCount: number;
+  avgTime: number;
+  avgVolume: number;
   enabled: boolean;
   id: number;
-  latest_activity: number | null;
+  latestActivity: number | null;
   name: string;
   notes: string | null;
-  primary_muscles: string[];
+  primaryMuscles: string[];
   progression: boolean;
-  secondary_muscles: string[];
+  secondaryMuscles: string[];
   steps: WorkoutStep[];
 }
 
-// From src-tauri/src/dto/workouts.rs:8
+// From src-tauri/src/dto/workouts.rs
 export interface WorkoutListItem {
   activities: number;
-  avg_load: number;
-  avg_time: number;
+  avgLoad: number;
+  avgTime: number;
   enabled: boolean;
-  has_steps: boolean;
+  hasSteps: boolean;
   id: number;
-  latest_activity: number | null;
+  latestActivity: number | null;
   name: string;
 }
 
-// From src-tauri/src/dto/workouts.rs:74
+// From src-tauri/src/dto/workouts.rs
 export interface WorkoutPlanListItem {
   activity: number | null;
   date: number;
   workout: number;
 }
 
-// From src-tauri/src/dao/workout_step.rs:38
+// From src-tauri/src/dao/workout_step.rs
 export interface WorkoutStep {
-  begin_idx: number | null;
-  ex_cat: number | null;
-  ex_id: number | null;
+  beginIdx: number | null;
+  exCat: number | null;
+  exId: number | null;
   exercise: Exercise | null;
   idx: number;
   kind: StepType;
   notes: string | null;
-  one_rm_pct: number | null;
-  reps: number | null | null;
-  time: number | null | null;
+  oneRmPct: number | null;
+  reps: number | null;
+  time: number | null;
   weight: number | null;
-  workout: number;
 }
 

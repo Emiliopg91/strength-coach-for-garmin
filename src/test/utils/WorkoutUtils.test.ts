@@ -3,16 +3,15 @@ import { StepType, WorkoutStep } from "@/utils/backend/models";
 import { WorkoutUtils } from "@/utils/WorkoutUtils";
 
 const exerciseStep = (overrides: Partial<WorkoutStep>): WorkoutStep => ({
-    workout: 1,
     idx: 0,
     kind: StepType.Exercise,
-    begin_idx: null,
-    ex_cat: 7,
-    ex_id: 16,
+    beginIdx: null,
+    exCat: 7,
+    exId: 16,
     reps: null,
     time: null,
     weight: 16,
-    one_rm_pct: null,
+    oneRmPct: null,
     notes: null,
     exercise: null,
     ...overrides,
@@ -25,28 +24,28 @@ describe("WorkoutUtils", () => {
     it("collects the muscles of the exercises, nested ones included, primary first", () => {
         const catalog = [
             {
-                ex_cat: 0,
-                ex_id: 1,
-                primary_muscles: ["chest"],
-                secondary_muscles: ["triceps"],
+                exCat: 0,
+                exId: 1,
+                primaryMuscles: ["chest"],
+                secondaryMuscles: ["triceps"],
             },
             {
-                ex_cat: 1,
-                ex_id: 2,
-                primary_muscles: ["triceps"],
-                secondary_muscles: ["deltoids"],
+                exCat: 1,
+                exId: 2,
+                primaryMuscles: ["triceps"],
+                secondaryMuscles: ["deltoids"],
             },
             {
-                ex_cat: 2,
-                ex_id: 3,
-                primary_muscles: ["quadriceps"],
-                secondary_muscles: [],
+                exCat: 2,
+                exId: 3,
+                primaryMuscles: ["quadriceps"],
+                secondaryMuscles: [],
             },
         ];
-        const leaf = (ex_cat: number | null, ex_id: number | null) => ({
+        const leaf = (exCat: number | null, exId: number | null) => ({
             ...WorkoutUtils.DEFAULT_EXERCISE,
-            ex_cat,
-            ex_id,
+            exCat,
+            exId,
         });
 
         const exercises = WorkoutUtils.stepExercises([
@@ -60,9 +59,9 @@ describe("WorkoutUtils", () => {
             leaf(9, 9),
         ]);
         expect(exercises).toEqual([
-            { ex_cat: 1, ex_id: 2 },
-            { ex_cat: 0, ex_id: 1 },
-            { ex_cat: 9, ex_id: 9 },
+            { exCat: 1, exId: 2 },
+            { exCat: 0, exId: 1 },
+            { exCat: 9, exId: 9 },
         ]);
 
         const worked = WorkoutUtils.workedMuscles(exercises, catalog);
@@ -73,7 +72,7 @@ describe("WorkoutUtils", () => {
     });
 
     it("only requires an exercise on plain exercise steps", () => {
-        const noExercise = { ex_cat: null, ex_id: null };
+        const noExercise = { exCat: null, exId: null };
 
         for (const kind of [
             StepType.Warmup,
@@ -114,32 +113,32 @@ describe("WorkoutUtils", () => {
         // warmup, then 3x [ex, 2x [ex, rest] ]
         const steps: WorkoutStep[] = [
             exerciseStep({ idx: 0, kind: StepType.Warmup }),
-            exerciseStep({ idx: 1, ex_id: 1 }),
-            exerciseStep({ idx: 2, ex_id: 2 }),
+            exerciseStep({ idx: 1, exId: 1 }),
+            exerciseStep({ idx: 2, exId: 2 }),
             exerciseStep({
                 idx: 3,
                 kind: StepType.Rest,
-                ex_cat: null,
-                ex_id: null,
+                exCat: null,
+                exId: null,
                 weight: null,
                 time: 60,
             }),
             exerciseStep({
                 idx: 4,
                 kind: StepType.Repeat,
-                begin_idx: 2,
+                beginIdx: 2,
                 reps: 2,
-                ex_cat: null,
-                ex_id: null,
+                exCat: null,
+                exId: null,
                 weight: null,
             }),
             exerciseStep({
                 idx: 5,
                 kind: StepType.Repeat,
-                begin_idx: 1,
+                beginIdx: 1,
                 reps: 3,
-                ex_cat: null,
-                ex_id: null,
+                exCat: null,
+                exId: null,
                 weight: null,
             }),
         ];
@@ -151,11 +150,11 @@ describe("WorkoutUtils", () => {
         expect(parsed[1]).toMatchObject({
             laps: 3,
             wrapped: [
-                { kind: StepType.Exercise, ex_id: 1 },
+                { kind: StepType.Exercise, exId: 1 },
                 {
                     laps: 2,
                     wrapped: [
-                        { kind: StepType.Exercise, ex_id: 2 },
+                        { kind: StepType.Exercise, exId: 2 },
                         { kind: StepType.Rest, time: 60 },
                     ],
                 },
@@ -163,19 +162,19 @@ describe("WorkoutUtils", () => {
         });
         expect(WorkoutUtils.validateSteps(parsed)).toBe(true);
 
-        const written = WorkoutUtils.toWorkoutSteps(parsed, 1, (kg) => kg);
+        const written = WorkoutUtils.toWorkoutSteps(parsed, (kg) => kg);
         expect(
-            written.map(({ idx, kind, begin_idx, reps }) => ({
+            written.map(({ idx, kind, beginIdx, reps }) => ({
                 idx,
                 kind,
-                begin_idx,
+                beginIdx,
                 reps,
             })),
         ).toEqual(
-            steps.map(({ idx, kind, begin_idx, reps }) => ({
+            steps.map(({ idx, kind, beginIdx, reps }) => ({
                 idx,
                 kind,
-                begin_idx,
+                beginIdx,
                 reps,
             })),
         );
@@ -183,14 +182,14 @@ describe("WorkoutUtils", () => {
 
     it("sends percentage loads without a weight, for the backend to resolve", () => {
         const steps = parse(
-            exerciseStep({ reps: 5, weight: 84, one_rm_pct: 70 }),
+            exerciseStep({ reps: 5, weight: 84, oneRmPct: 70 }),
         );
 
-        expect(steps[0]).toMatchObject({ one_rm_pct: 70, weight: 84 });
+        expect(steps[0]).toMatchObject({ oneRmPct: 70, weight: 84 });
         expect(WorkoutUtils.validateSteps(steps)).toBe(true);
 
-        const [written] = WorkoutUtils.toWorkoutSteps(steps, 1, (kg) => kg);
-        expect(written).toMatchObject({ one_rm_pct: 70, weight: null });
+        const [written] = WorkoutUtils.toWorkoutSteps(steps, (kg) => kg);
+        expect(written).toMatchObject({ oneRmPct: 70, weight: null });
     });
 
     it("rounds percentage loads to the exercise increment like the backend", () => {
@@ -200,8 +199,8 @@ describe("WorkoutUtils", () => {
     });
 
     it("rejects percentages outside 1-100 or with decimals", () => {
-        for (const one_rm_pct of [0, 101, 72.5]) {
-            const steps = parse(exerciseStep({ reps: 5, one_rm_pct }));
+        for (const oneRmPct of [0, 101, 72.5]) {
+            const steps = parse(exerciseStep({ reps: 5, oneRmPct }));
             expect(WorkoutUtils.validateSteps(steps)).toBe(false);
         }
     });
@@ -209,8 +208,8 @@ describe("WorkoutUtils", () => {
     const restStep = (overrides: Partial<WorkoutStep>): WorkoutStep =>
         exerciseStep({
             kind: StepType.Rest,
-            ex_cat: null,
-            ex_id: null,
+            exCat: null,
+            exId: null,
             weight: null,
             ...overrides,
         });
@@ -218,8 +217,8 @@ describe("WorkoutUtils", () => {
     const repeatStep = (overrides: Partial<WorkoutStep>): WorkoutStep =>
         exerciseStep({
             kind: StepType.Repeat,
-            ex_cat: null,
-            ex_id: null,
+            exCat: null,
+            exId: null,
             weight: null,
             ...overrides,
         });
@@ -250,7 +249,7 @@ describe("WorkoutUtils", () => {
             exerciseStep({ idx: 1, reps: 10 }),
             restStep({ idx: 2, time: 60 }),
             restStep({ idx: 3, time: 45 }),
-            repeatStep({ idx: 4, begin_idx: 0, reps: 2 }),
+            repeatStep({ idx: 4, beginIdx: 0, reps: 2 }),
             restStep({ idx: 5, time: 120 }),
             exerciseStep({ idx: 6, reps: 10 }),
             restStep({ idx: 7, time: 60, notes: "breathe" }),
@@ -277,21 +276,21 @@ describe("WorkoutUtils", () => {
         const steps: WorkoutStep[] = [
             exerciseStep({ idx: 0, kind: StepType.Warmup, reps: 15 }),
             restStep({ idx: 1, time: 60 }),
-            exerciseStep({ idx: 2, ex_id: 1, reps: 12 }),
+            exerciseStep({ idx: 2, exId: 1, reps: 12 }),
             restStep({ idx: 3, time: 120 }),
-            exerciseStep({ idx: 4, ex_id: 2, reps: 10 }),
-            exerciseStep({ idx: 5, ex_id: 3, reps: 10 }),
+            exerciseStep({ idx: 4, exId: 2, reps: 10 }),
+            exerciseStep({ idx: 5, exId: 3, reps: 10 }),
             restStep({ idx: 6, time: null }),
-            repeatStep({ idx: 7, begin_idx: 4, reps: 2 }),
-            repeatStep({ idx: 8, begin_idx: 2, reps: 3 }),
+            repeatStep({ idx: 7, beginIdx: 4, reps: 2 }),
+            repeatStep({ idx: 8, beginIdx: 2, reps: 3 }),
         ];
 
-        const written = WorkoutUtils.toWorkoutSteps(fold(steps), 1, (kg) => kg);
+        const written = WorkoutUtils.toWorkoutSteps(fold(steps), (kg) => kg);
 
-        const shape = ({ idx, kind, begin_idx, reps, time }: WorkoutStep) => ({
+        const shape = ({ idx, kind, beginIdx, reps, time }: WorkoutStep) => ({
             idx,
             kind,
-            begin_idx,
+            beginIdx,
             reps,
             time,
         });
@@ -303,8 +302,8 @@ describe("WorkoutUtils", () => {
             const steps = [
                 {
                     ...WorkoutUtils.DEFAULT_EXERCISE,
-                    ex_cat: 7,
-                    ex_id: 16,
+                    exCat: 7,
+                    exId: 16,
                     rest,
                 },
             ];
@@ -313,8 +312,8 @@ describe("WorkoutUtils", () => {
         const steps = [
             {
                 ...WorkoutUtils.DEFAULT_EXERCISE,
-                ex_cat: 7,
-                ex_id: 16,
+                exCat: 7,
+                exId: 16,
                 rest: 5999,
             },
         ];

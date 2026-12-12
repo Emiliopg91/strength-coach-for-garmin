@@ -6,6 +6,7 @@ use serde::{Deserialize, Serialize};
 #[derive(Clone, Entity, Serialize, Deserialize)]
 #[entity("exercise_category")]
 #[primary_key(id)]
+#[serde(rename_all = "camelCase")]
 pub struct ExerciseCategory {
     pub id: u16,
     pub name: String,

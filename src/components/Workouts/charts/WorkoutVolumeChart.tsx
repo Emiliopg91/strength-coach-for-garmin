@@ -42,7 +42,7 @@ export function WorkoutVolumeChart({ activities }: Props) {
     const { translate } = useContext(I18nSettingsContext);
     // Activities hidden from the stats aren't charted
     const chartData = activities
-        .filter((ws) => !ws.hide_stats)
+        .filter((ws) => !ws.hideStats)
         .toReversed()
         .map((ws) => {
             const day = new Date(ws.date * 1000);

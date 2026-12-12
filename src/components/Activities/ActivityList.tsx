@@ -59,7 +59,7 @@ export function ActivitiesList() {
 
     const toggleSelect = (activity: ActivityListItem) => {
         if (
-            (activity.has_sets && toCompareName === undefined) ||
+            (activity.hasSets && toCompareName === undefined) ||
             toCompareName == activity.name
         ) {
             const was0 = toCompare.length == 0;
@@ -106,7 +106,7 @@ export function ActivitiesList() {
                 translate("sport_" + activity.sport) +
                     " - " +
                     translate(
-                        "subsport_" + activity.sport + "_" + activity.sub_sport,
+                        "subsport_" + activity.sport + "_" + activity.subSport,
                     ),
             ];
         },

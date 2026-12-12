@@ -114,21 +114,20 @@ export function WorkoutsList() {
                 const workout: WorkoutDetails = {
                     id: 0,
                     name: "",
-                    avg_time: 0,
-                    avg_volume: 0,
+                    avgTime: 0,
+                    avgVolume: 0,
                     enabled: true,
                     progression: true,
-                    latest_activity: 0,
-                    activity_count: 0,
+                    latestActivity: 0,
+                    activityCount: 0,
                     activities: [],
                     notes: null,
                     steps: WorkoutUtils.toWorkoutSteps(
                         [structuredClone(WorkoutUtils.DEFAULT_GROUP)],
-                        0,
                         toKg,
                     ),
-                    primary_muscles: [],
-                    secondary_muscles: [],
+                    primaryMuscles: [],
+                    secondaryMuscles: [],
                 };
                 setWorkoutEdit(workout);
             } else {
@@ -146,7 +145,7 @@ export function WorkoutsList() {
     useBackendEvent(BackendListener.onAddedWorkoutSteps, (ids) => {
         setWorkouts((prev) =>
             prev.map((w) =>
-                ids.includes(w.id) ? { ...w, has_steps: true } : w,
+                ids.includes(w.id) ? { ...w, hasSteps: true } : w,
             ),
         );
     });
@@ -181,8 +180,8 @@ export function WorkoutsList() {
     };
 
     const [filter, filteredWorkouts] = useFilterList(workouts, (workout) => {
-        if (workout.latest_activity !== null) {
-            return [workout.name, formatTimeDate(workout.latest_activity)];
+        if (workout.latestActivity !== null) {
+            return [workout.name, formatTimeDate(workout.latestActivity)];
         } else {
             return [workout.name];
         }
