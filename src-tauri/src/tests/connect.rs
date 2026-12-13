@@ -6,6 +6,7 @@ use serde_json::{Value, json};
 use crate::utils::weight::from_kg;
 use crate::{
     dao::{
+        activity::{Activity, StoredActivities},
         exercise::{Exercise, GENERIC_EXERCISE_ID},
         exercise_category::ExerciseCategory,
         settings::WeightUnit,
@@ -25,6 +26,7 @@ use crate::{
         },
         workouts::next_schedule_window,
     },
+    logic::connect::helpers::activity_import::activities_to_download,
     tests::common,
 };
 
@@ -892,4 +894,48 @@ fn activity_locations_are_taken_by_start() {
     assert_eq!(locations, [(300, "Priego de Córdoba".to_string())]);
     // Found without a place are not looked for again; the missing one still is
     assert_eq!(pending, BTreeSet::from([500]));
+}
+
+#[test]
+fn only_activities_not_stored_are_downloaded_from_the_calendar() {
+    let item = |id, item_type, start| CalendarItem {
+        id: Some(id),
+        item_type,
+        date: day(2026, 12, 5),
+        start_timestamp_local: Some(start),
+    };
+    let calendar = [
+        item(1, CalendarItemType::Activity, 1_000),
+        // Imported from a watch and not linked to Connect
+        item(2, CalendarItemType::Activity, 2_000),
+        // Its start in the calendar doesn't match the stored one
+        item(3, CalendarItemType::Activity, 6_600),
+        item(4, CalendarItemType::Weight, 4_000),
+    ];
+    let stored = StoredActivities {
+        dates: [2_000, 3_000, 5_000].into(),
+        connect_ids: [3, 5].into(),
+    };
+    // The last one got stored meanwhile
+    let pending = ["9", "1", "5"].map(str::to_string);
+
+    assert_eq!(activities_to_download(&calendar, &pending, &stored), [1, 9]);
+}
+
+#[tokio::test]
+async fn stored_activities_are_known_by_start_and_connect_id() {
+    let db = common::test_db().await;
+    let stored = db
+        .run_in_transaction(async move |tx| {
+            common::insert_activity(tx, common::activity(1_000)).await;
+            let mut linked = common::activity(2_000);
+            linked.connect_id = Some("123".to_string());
+            common::insert_activity(tx, linked).await;
+            Ok(Activity::get_stored(tx).await?)
+        })
+        .await
+        .unwrap();
+
+    assert_eq!(stored.dates, [1_000, 2_000].into());
+    assert_eq!(stored.connect_ids, [123].into());
 }

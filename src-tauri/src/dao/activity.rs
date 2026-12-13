@@ -74,15 +74,32 @@ pub struct Activity {
     pub workout_obj: Option<Workout>,
 }
 
+/// What tells the stored activities apart from new ones.
+#[derive(Debug, Default)]
+pub struct StoredActivities {
+    pub dates: BTreeSet<u32>,
+    /// Ids of those linked to Connect.
+    pub connect_ids: BTreeSet<u64>,
+}
+
 impl Activity {
-    pub async fn get_dates(conn: &Connection) -> rusqlite_orm::errors::Result<BTreeSet<u32>> {
-        Ok(ActivityRepository::select()
-            .columns(&[entity::columns::DATE])
+    /// Dates and Connect ids of every stored activity.
+    pub async fn get_stored(conn: &Connection) -> rusqlite_orm::errors::Result<StoredActivities> {
+        let mut stored = StoredActivities::default();
+        for row in ActivityRepository::select()
+            .columns(&[entity::columns::DATE, entity::columns::CONNECT_ID])
             .fetch_in(conn)
             .await?
-            .iter()
-            .map(|row| row.get_u32(entity::columns::DATE.as_ref()))
-            .collect())
+        {
+            stored
+                .dates
+                .insert(row.get_u32(entity::columns::DATE.as_ref()));
+            stored.connect_ids.extend(
+                row.get_text_nullable(entity::columns::CONNECT_ID.as_ref())
+                    .and_then(|id| id.parse::<u64>().ok()),
+            );
+        }
+        Ok(stored)
     }
 
     /// Connect activity id of the activity started at `date`, `None` if it isn't linked to one (or

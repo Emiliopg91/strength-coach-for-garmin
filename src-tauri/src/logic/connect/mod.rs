@@ -10,10 +10,10 @@ use crate::{
     ConnectHandle, MtpLock, SettingsLock,
     dao::{activity_pending::ActivityPending, body_metric::BodyMetric, device::Device},
     dto::notifications::{NotificationDefinition, NotificationKind},
-    garmin::connect::client::CalendarItemType,
     logic::{
         activities::helpers::import::{finish_activity_import, import_pending_activities},
         connect::helpers::{
+            activity_import::activities_to_download,
             device_sync::get_devices_from_connect,
             workout_sync::{queue_workout_on_connect, up_to_date_connect},
         },
@@ -39,7 +39,7 @@ pub async fn import_from_connect(
     events: &EventSink,
 ) -> Result<usize, String> {
     let res: Result<_, String> = async {
-        let ((mut device, existing), not_downloaded) = pool
+        let ((mut device, stored), not_downloaded) = pool
             .run_in_connection(async |conn| {
                 Ok((
                     Device::get_connect_import_state(conn).await?,
@@ -54,20 +54,10 @@ pub async fn import_from_connect(
             .await
             .map_err(|e| e.to_string())?;
 
-        // The calendar only covers the last days: those that failed before may no longer be there
-        let pending: BTreeSet<u64> = calendar_items
-            .iter()
-            .filter(|e| {
-                e.item_type == CalendarItemType::Activity
-                    && e.start_timestamp_local
-                        .is_some_and(|d| !existing.contains(&d))
-            })
-            .filter_map(|e| e.id)
-            .chain(not_downloaded.iter().filter_map(|id| id.parse().ok()))
-            .collect();
+        let pending = activities_to_download(&calendar_items, &not_downloaded, &stored);
 
         let downloaded = connect
-            .download_activities(&Vec::from_iter(pending))
+            .download_activities(&pending)
             .await
             .map_err(|e| e.to_string())?;
 

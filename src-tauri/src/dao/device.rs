@@ -1,5 +1,5 @@
 use std::{
-    collections::{BTreeSet, HashMap, HashSet},
+    collections::{HashMap, HashSet},
     num::ParseIntError,
 };
 
@@ -12,7 +12,11 @@ use rusqlite_orm::{
 };
 use serde::{Deserialize, Serialize};
 
-use crate::{dao::activity::Activity, garmin::connect::client::DeviceSummary, utils::constants};
+use crate::{
+    dao::activity::{Activity, StoredActivities},
+    garmin::connect::client::DeviceSummary,
+    utils::constants,
+};
 
 #[derive(Clone, Entity, Serialize, Deserialize)]
 #[primary_key(serial)]
@@ -143,10 +147,10 @@ impl Device {
         Ok(discovered)
     }
 
-    /// The Connect pseudo-device and the dates of every stored activity, to import only new activities.
+    /// The Connect pseudo-device and what identifies every stored activity, to import only new ones.
     pub async fn get_connect_import_state(
         conn: &Connection,
-    ) -> rusqlite_orm::errors::Result<(Device, BTreeSet<u32>)> {
+    ) -> rusqlite_orm::errors::Result<(Device, StoredActivities)> {
         let device = DeviceRepository::select()
             .where_(Where::Eq(
                 entity::columns::SERIAL,
@@ -156,9 +160,7 @@ impl Device {
             .await?
             .unwrap();
 
-        let existing: BTreeSet<u32> = Activity::get_dates(conn).await?;
-
-        Ok((device, existing))
+        Ok((device, Activity::get_stored(conn).await?))
     }
 
     /// Registers a device plugged by USB, or flags a known one as reachable by USB and takes its
