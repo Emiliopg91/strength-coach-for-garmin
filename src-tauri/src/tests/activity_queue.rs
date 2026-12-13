@@ -2,13 +2,18 @@ use chrono::{Local, NaiveDateTime, TimeZone};
 use rusqlite_orm::{dao::Repository, database::DatabasePool};
 
 use crate::{
+    ConnectHandle,
     dao::{
         activity_device::ActivityDevice,
         device::{Device, DeviceRepository},
     },
+    garmin::connect::{ActivityEffort, ConnectClient},
     logic::{
         activities::helpers::edit::queue_activity_edit,
+        connect::helpers::activity_sync::sync_activity_effort,
         devices::helpers::queue::device_activity_file_name,
+        events::EventSink,
+        prompts::helpers::requests::{AppPrompter, Prompts},
     },
     tests::common,
     utils::constants,
@@ -112,6 +117,30 @@ async fn sent_edits_leave_the_queue_until_edited_again() {
     assert!(pending.is_empty());
 
     assert_eq!(queue_and_list(&db, 1_000).await.1, vec![1_000]);
+}
+
+#[tokio::test]
+async fn an_effort_that_cannot_be_sent_queues_the_activity_just_for_connect() {
+    let prompter = AppPrompter::new(Prompts::default(), EventSink::new(|_| Ok(())));
+    let connect = ConnectHandle::new(ConnectClient::new(|_| {}, prompter));
+
+    // Nobody is logged in, whether the activity is linked to Connect or not yet
+    for on_connect in [true, false] {
+        let db = setup(1_000, Some(WATCH), on_connect).await;
+
+        sync_activity_effort(&db, &connect, 1_000, ActivityEffort::Rpe(Some(7))).await;
+
+        let pending = db
+            .run_in_connection(async |conn| {
+                Ok((
+                    ActivityDevice::get_pending(conn, constants::CONNECT_DEVICE_SERIAL).await?,
+                    ActivityDevice::get_pending(conn, WATCH).await?,
+                ))
+            })
+            .await
+            .unwrap();
+        assert_eq!(pending, (vec![1_000], vec![]));
+    }
 }
 
 #[test]

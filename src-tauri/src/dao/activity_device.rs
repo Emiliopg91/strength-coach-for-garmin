@@ -5,8 +5,8 @@ use rusqlite_orm::{
     types::{order_by::OrderBy, where_clause::Where},
 };
 
-/// Edit of an activity to be sent to a device: Connect gets its sets and notes, the device that
-/// recorded it a regenerated `.fit` file.
+/// Edit of an activity to be sent to a device: Connect gets its sets, notes, perceived effort and
+/// feeling, the device that recorded it a regenerated `.fit` file.
 #[derive(Entity)]
 #[entity("activity_device")]
 #[primary_key(activity, device)]

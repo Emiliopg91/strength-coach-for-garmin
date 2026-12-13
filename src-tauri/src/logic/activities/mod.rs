@@ -17,6 +17,7 @@ use crate::{
         activities::{ActivityDetails, ActivityListItem, ActivityUpdate, MuscleSets},
         notifications::{NotificationDefinition, NotificationKind},
     },
+    garmin::connect::ActivityEffort,
     logic::{
         activities::helpers::{
             edit::{
@@ -26,9 +27,7 @@ use crate::{
             import::{import_file_paths, notify_new_prs, notify_progression_available},
             queries::{fetch_activities, fetch_activity_details, heatmap_data, muscle_sets},
         },
-        connect::helpers::activity_sync::{
-            sync_activity_edits_connect, sync_activity_feeling, sync_activity_rpe,
-        },
+        connect::helpers::activity_sync::{sync_activity_edits_connect, sync_activity_effort},
         devices::helpers::queue::push_pending_to_usb,
         events::{BackendEvent, EventSink},
         fit_settings,
@@ -256,7 +255,7 @@ pub async fn set_activity_rpe(
         let pool = pool.clone();
         let connect = connect.clone();
         tauri::async_runtime::spawn(async move {
-            sync_activity_rpe(&pool, &connect, timestamp, rpe).await;
+            sync_activity_effort(&pool, &connect, timestamp, ActivityEffort::Rpe(rpe)).await;
         });
     }
 
@@ -427,7 +426,8 @@ pub async fn set_activity_feeling(
         let pool = pool.clone();
         let connect = connect.clone();
         tauri::async_runtime::spawn(async move {
-            sync_activity_feeling(&pool, &connect, timestamp, feeling).await;
+            sync_activity_effort(&pool, &connect, timestamp, ActivityEffort::Feeling(feeling))
+                .await;
         });
     }
 

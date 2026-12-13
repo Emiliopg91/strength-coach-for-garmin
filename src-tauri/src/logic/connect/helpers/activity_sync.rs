@@ -69,9 +69,9 @@ pub(crate) async fn push_pending_activities_connect(pool: &DatabasePool, connect
     }
 }
 
-/// Replaces the sets and notes of the Connect activity linked to the activity at `timestamp` with
-/// the local ones, then takes it off the Connect queue. Connect-only data of the sets (start times,
-/// velocity metrics) is lost.
+/// Replaces the sets, notes, perceived effort and feeling of the Connect activity linked to the
+/// activity at `timestamp` with the local ones, then takes it off the Connect queue. Connect-only
+/// data of the sets (start times, velocity metrics) is lost.
 async fn push_activity_connect(
     pool: &DatabasePool,
     connect: &ConnectHandle,
@@ -103,13 +103,17 @@ async fn push_activity_connect(
             // Never wipe the sets on Connect
             let sets = (!sets.is_empty()).then(|| build_exercise_sets(connect_id, &sets, &names));
             let notes = Activity::get_notes(conn, timestamp).await?;
-            Ok(Some((connect_id, sets, notes)))
+            let efforts = [
+                ActivityEffort::Rpe(Activity::get_rpe(conn, timestamp).await?),
+                ActivityEffort::Feeling(Activity::get_feeling(conn, timestamp).await?),
+            ];
+            Ok(Some((connect_id, sets, notes, efforts)))
         })
         .await
         .map_err(|e| e.to_string())?;
 
     // Not on Connect yet: kept queued until it is linked
-    let Some((id, sets, notes)) = loaded else {
+    let Some((id, sets, notes, efforts)) = loaded else {
         return Ok(());
     };
 
@@ -125,6 +129,12 @@ async fn push_activity_connect(
             .update_activity_notes(id, notes.as_deref().unwrap_or_default())
             .await
             .map_err(|e| e.to_string())?;
+        for effort in efforts {
+            connect
+                .update_activity_effort(id, effort)
+                .await
+                .map_err(|e| e.to_string())?;
+        }
     }
 
     pool.run_in_connection(async move |conn| {
@@ -200,49 +210,47 @@ pub(crate) fn build_exercise_sets(
     }
 }
 
-pub(crate) async fn sync_activity_rpe(
-    pool: &DatabasePool,
-    connect: &ConnectHandle,
-    timestamp: u32,
-    rpe: Option<u8>,
-) {
-    let _ = sync_activity_effort(pool, connect, timestamp, ActivityEffort::Rpe(rpe)).await;
-}
-
-pub(crate) async fn sync_activity_feeling(
-    pool: &DatabasePool,
-    connect: &ConnectHandle,
-    timestamp: u32,
-    feeling: Option<u8>,
-) {
-    let _ = sync_activity_effort(pool, connect, timestamp, ActivityEffort::Feeling(feeling)).await;
-}
-
-async fn sync_activity_effort(
+/// Sends `effort`, just stored in the activity at `timestamp`, to Connect. If it can't be sent now
+/// (no logged user, not linked to Connect yet or a failure), the activity is queued for the next
+/// attempt.
+pub(crate) async fn sync_activity_effort(
     pool: &DatabasePool,
     connect: &ConnectHandle,
     timestamp: u32,
     effort: ActivityEffort,
 ) {
-    let id = match pool
+    if let Err(e) = send_activity_effort(pool, connect, timestamp, effort).await {
+        info!("Queueing the edits of activity {timestamp} for Connect: {e}");
+        let res = pool
+            .run_in_connection(async move |conn| {
+                let connect = [constants::CONNECT_DEVICE_SERIAL.to_string()];
+                Ok(ActivityDevice::set_pending(conn, timestamp, &connect).await?)
+            })
+            .await;
+        if let Err(e) = res {
+            error!("Error queueing activity {timestamp} for Connect: {e}");
+        }
+    }
+}
+
+async fn send_activity_effort(
+    pool: &DatabasePool,
+    connect: &ConnectHandle,
+    timestamp: u32,
+    effort: ActivityEffort,
+) -> Result<(), String> {
+    if connect.logged_user().is_none() {
+        return Err("no logged user".to_string());
+    }
+    let id = pool
         .run_in_connection(async move |conn| Ok(Activity::get_connect_id(conn, timestamp).await?))
         .await
-    {
-        Ok(Some(id)) => id,
-        Ok(None) => return,
-        Err(e) => {
-            error!(
-                "Error loading the Connect id of activity {}: {}",
-                timestamp, e
-            );
-            return;
-        }
-    };
+        .map_err(|e| e.to_string())?
+        .ok_or("not linked yet")?;
 
     let _guard = ACTIVITY_EDIT_LOCK.lock().await;
-    if connect.logged_user().is_none() {
-        return;
-    }
-    // Already logged by the client
-    let _ = connect.update_activity_effort(id, effort).await;
+    connect
+        .update_activity_effort(id, effort)
+        .await
+        .map_err(|e| e.to_string())
 }
