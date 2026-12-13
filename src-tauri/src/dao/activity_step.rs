@@ -426,11 +426,12 @@ impl ActivityStep {
             .collect())
     }
 
-    /// Average seconds per repetition of every exercise, over all the reps of its sets in the
-    /// activities counted for the stats. Exercises without timed sets are left out.
+    /// Average time per repetition of every exercise, in whole seconds (at least one), over all the
+    /// reps of its sets in the activities counted for the stats. Exercises without timed sets are
+    /// left out.
     pub async fn get_rep_times(
         conn: &Connection,
-    ) -> rusqlite_orm::errors::Result<HashMap<(u16, u16), f32>> {
+    ) -> rusqlite_orm::errors::Result<HashMap<(u16, u16), u32>> {
         let mut totals: HashMap<(u16, u16), (u32, u32)> = HashMap::new();
         for row in ActivityStepRepository::select()
             .columns(&[
@@ -461,7 +462,7 @@ impl ActivityStep {
         }
         Ok(totals
             .into_iter()
-            .map(|(key, (time, reps))| (key, time as f32 / reps as f32))
+            .map(|(key, (time, reps))| (key, ((time as f32 / reps as f32).round() as u32).max(1)))
             .collect())
     }
 

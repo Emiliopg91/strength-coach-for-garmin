@@ -11,8 +11,8 @@ pub struct CatalogExercise {
     pub id: u16,
     pub primary_muscles: Vec<String>,
     pub secondary_muscles: Vec<String>,
-    /// Average seconds per repetition, `None` if it was never performed
-    pub rep_time: Option<f32>,
+    /// Average time per repetition in whole seconds, `None` if it was never performed
+    pub rep_time: Option<u32>,
 }
 
 #[derive(Serialize)]

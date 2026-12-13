@@ -74,7 +74,7 @@ async fn catalog_comes_with_the_average_time_per_rep_of_the_performed_exercises(
         let mut activity = common::activity(1_000);
         activity.steps = vec![
             timed(1_000, 0, 10, Some(30)),
-            timed(1_000, 1, 5, Some(60)),
+            timed(1_000, 1, 5, Some(55)),
             // Without time or reps there is nothing to measure
             timed(1_000, 2, 10, None),
             timed(1_000, 3, 0, Some(500)),
@@ -101,7 +101,7 @@ async fn catalog_comes_with_the_average_time_per_rep_of_the_performed_exercises(
             .unwrap()
             .rep_time
     };
-    // 90 seconds in 15 reps
-    assert_eq!(rep_time(BENCH.1), Some(6.0));
+    // 85 seconds in 15 reps, rounded
+    assert_eq!(rep_time(BENCH.1), Some(6));
     assert_eq!(rep_time(6), None);
 }
