@@ -248,19 +248,14 @@ impl Workout {
         workout: u16,
         status: bool,
     ) -> rusqlite_orm::errors::Result<()> {
-        let res = WorkoutRepository::update()
+        WorkoutRepository::update()
             .where_(Where::Eq(entity::columns::ID, workout.into()))
             .set(entity::columns::ENABLED, status.into())
             .execute_in(tx)
-            .await
-            .map(|_| ());
+            .await?;
 
-        if res.is_ok() {
-            // The enabled flag only exists on devices, so Connect is left as it was
-            let _ = WorkoutDevice::requeue_on_devices(tx, &[workout]).await;
-        }
-
-        res
+        // The enabled flag only exists on devices, so Connect is left as it was
+        WorkoutDevice::requeue_on_devices(tx, &[workout]).await
     }
 
     /// Inserts the workout, or replaces the name, notes, progression flag and steps of the existing

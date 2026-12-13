@@ -101,21 +101,25 @@ pub async fn set_workout_status(
     workout: u16,
     status: bool,
 ) -> Result<(), String> {
-    let res = pool
-        .run_in_transaction(async move |tx| Ok(Workout::set_enabled(tx, workout, status).await?))
+    pool.run_in_transaction(async move |tx| Ok(Workout::set_enabled(tx, workout, status).await?))
         .await
-        .map_err(|e| e.to_string());
+        .map_err(|e| {
+            report_error(
+                e,
+                settings,
+                "error_workout_save",
+                "Error updating status of workout",
+            )
+        })?;
 
-    if res.is_ok() {
-        if status {
-            push_pending_to_usb(pool, settings, mtp).await;
-            send_enabled_workout_to_connect_devices(pool, settings, connect, workout).await;
-        } else {
-            delete_pending_from_connected(pool, settings, mtp).await;
-        }
+    if status {
+        push_pending_to_usb(pool, settings, mtp).await;
+        send_enabled_workout_to_connect_devices(pool, settings, connect, workout).await;
+    } else {
+        delete_pending_from_connected(pool, settings, mtp).await;
     }
 
-    res
+    Ok(())
 }
 
 pub async fn set_workout_progression(

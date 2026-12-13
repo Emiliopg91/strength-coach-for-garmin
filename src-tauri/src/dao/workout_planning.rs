@@ -27,12 +27,17 @@ pub struct WorkoutPlanning {
 }
 
 impl WorkoutPlanning {
-    /// Plan schedules that still have to be uploaded to Connect.
+    /// Plans from `from` on, not done yet, that still have to be uploaded to Connect.
     pub async fn get_pending_connect(
         conn: &rusqlite_orm::rusqlite::Connection,
+        from: u32,
     ) -> rusqlite_orm::errors::Result<Vec<(u32, u16)>> {
         Ok(WorkoutPlanningRepository::select()
-            .where_(Where::And(vec![Where::Null(entity::columns::CONNECT_ID)]))
+            .where_(Where::And(vec![
+                Where::Gte(entity::columns::DATE, from.into()),
+                Where::Null(entity::columns::ACTIVITY),
+                Where::Null(entity::columns::CONNECT_ID),
+            ]))
             .order_by(OrderBy::Asc(entity::columns::DATE))
             .order_by(OrderBy::Asc(entity::columns::WORKOUT))
             .fetch_in(conn)

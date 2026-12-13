@@ -141,11 +141,12 @@ pub async fn update_settings_value(
             SYNC_ON_START => updated.sync_on_start = flag,
             _ => unreachable!(),
         }
-        updated.save(pool).await.map_err(|e| e.to_string())?;
 
+        // Before saving, so a failure leaves the setting as it was
         if name == START_ON_BOOT {
             set_autostart(flag)?;
         }
+        updated.save(pool).await.map_err(|e| e.to_string())?;
 
         let lang = updated.language;
         *settings.write().unwrap() = updated;

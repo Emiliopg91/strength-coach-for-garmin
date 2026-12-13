@@ -11,7 +11,7 @@ use crate::{
     dao::{
         activity::Activity,
         device::{Device, DeviceRepository},
-        settings::settings_keys::DISTANCE_UNIT,
+        settings::settings_keys::{DISTANCE_UNIT, START_ON_BOOT},
         settings::{DistanceUnit, WeightUnit},
         workout::Workout,
         workout_device::WorkoutDeviceRepository,
@@ -164,6 +164,68 @@ async fn settings_are_read_and_updated_in_memory_and_database() {
         Settings::load(&app.pool).await.distance_unit,
         DistanceUnit::Miles
     ));
+}
+
+#[tokio::test]
+async fn start_on_boot_is_kept_when_the_system_rejects_it() {
+    let app = test_app().await;
+    let before = app::get_settings(&app.settings).await.unwrap().start_boot;
+
+    let res = app::update_settings_value(
+        &app.pool,
+        &app.settings,
+        START_ON_BOOT,
+        &(!before).to_string(),
+        |_| Err("rejected".to_string()),
+    )
+    .await;
+
+    assert!(res.is_err());
+    let settings = app::get_settings(&app.settings).await.unwrap();
+    assert_eq!(settings.start_boot, before);
+    assert_eq!(Settings::load(&app.pool).await.start_boot, before);
+}
+
+#[tokio::test]
+async fn only_plans_to_come_not_done_are_pending_for_connect() {
+    const DAY: u32 = 86_400;
+    let app = test_app().await;
+    save_workout(
+        &app,
+        false,
+        workout("Push", vec![step(0, Intensity::ACTIVE, 60.0, 10)]),
+    )
+    .await;
+    let workout = workout_id(&app, "Push").await;
+    let today = 100 * DAY;
+
+    let pending = app
+        .pool
+        .run_in_transaction(async move |tx| {
+            common::insert_activity(tx, common::activity(today + 3600)).await;
+            for (date, activity, connect_id) in [
+                (today - DAY, None, None),
+                (today, Some(today + 3600), None),
+                (today + DAY, None, None),
+                (today + 2 * DAY, None, Some("1".to_string())),
+            ] {
+                WorkoutPlanningRepository::insert()
+                    .item(&mut WorkoutPlanning {
+                        date,
+                        workout,
+                        activity,
+                        connect_id,
+                        workout_obj: None,
+                    })
+                    .execute_in(tx)
+                    .await?;
+            }
+            Ok(WorkoutPlanning::get_pending_connect(tx, today).await?)
+        })
+        .await
+        .unwrap();
+
+    assert_eq!(pending, [(today + DAY, workout)]);
 }
 
 #[tokio::test]

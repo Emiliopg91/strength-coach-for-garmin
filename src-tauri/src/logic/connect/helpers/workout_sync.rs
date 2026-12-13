@@ -9,7 +9,7 @@ use crate::{
     },
     dto::connect::ConnectWorkout,
     logic::report_error,
-    utils::constants,
+    utils::{constants, time::today_local_midnight},
 };
 
 use crate::logic::connect::helpers::{
@@ -71,11 +71,12 @@ pub(crate) async fn up_to_date_connect(
 
     align_workouts_connect(pool, connect).await;
 
+    let today = today_local_midnight().unwrap_or_default();
     let (pending_workouts, pending_plans) = match pool
         .run_in_connection(async move |conn| {
             let wkts =
                 WorkoutDevice::get_pending(conn, constants::CONNECT_DEVICE_SERIAL, None).await?;
-            let plans = WorkoutPlanning::get_pending_connect(conn).await?;
+            let plans = WorkoutPlanning::get_pending_connect(conn, today).await?;
             Ok((wkts, plans))
         })
         .await
