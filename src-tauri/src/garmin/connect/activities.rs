@@ -159,6 +159,20 @@ pub enum ActivityEffort {
     Feeling(Option<u8>),
 }
 
+/// Summary that sets `efforts` in Connect, in the same scale as the FIT activity message.
+pub fn effort_summary(efforts: &[ActivityEffort]) -> ActivityEffortSummary {
+    let mut summary = ActivityEffortSummary::default();
+    for effort in efforts {
+        match effort {
+            ActivityEffort::Rpe(rpe) => summary.direct_workout_rpe = Some(rpe.map(|r| r * 10)),
+            ActivityEffort::Feeling(feeling) => {
+                summary.direct_workout_feel = Some(feeling.map(|f| f * 25))
+            }
+        }
+    }
+    summary
+}
+
 impl ConnectClient {
     /// Downloads into memory the `.fit` files of the activities with the given ids. Those that fail
     /// don't stop the others; those no longer on Connect are skipped.
@@ -406,22 +420,12 @@ impl ConnectClient {
         Ok(())
     }
 
-    /// Replaces the perceived effort or the feeling of the activity `id` with `effort`, leaving the
-    /// other one untouched.
-    pub async fn update_activity_effort(&self, id: u64, effort: ActivityEffort) -> Result<()> {
-        info!("Updating {:?} of activity {}...", effort, id);
+    /// Replaces the perceived effort or the feeling of the activity `id`, or both at once, with
+    /// `efforts`. The one not given is left untouched.
+    pub async fn update_activity_efforts(&self, id: u64, efforts: &[ActivityEffort]) -> Result<()> {
+        info!("Updating {:?} of activity {}...", efforts, id);
 
-        // Same scale as the FIT activity message
-        let summary_dto = match effort {
-            ActivityEffort::Rpe(rpe) => ActivityEffortSummary {
-                direct_workout_rpe: Some(rpe.map(|r| r * 10)),
-                ..Default::default()
-            },
-            ActivityEffort::Feeling(feeling) => ActivityEffortSummary {
-                direct_workout_feel: Some(feeling.map(|f| f * 25)),
-                ..Default::default()
-            },
-        };
+        let summary_dto = effort_summary(efforts);
         let body = ActivityEffortUpdate {
             activity_id: id,
             summary_dto,
@@ -437,7 +441,7 @@ impl ConnectClient {
                     ConnectError::UpdateActivity(id, e),
                 )
             })?;
-        info!("Updated {:?} of activity {}.", effort, id);
+        info!("Updated {:?} of activity {}.", efforts, id);
 
         Ok(())
     }

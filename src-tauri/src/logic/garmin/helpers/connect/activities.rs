@@ -160,12 +160,10 @@ async fn push_activity_connect(
             .update_activity_notes(id, notes.as_deref().unwrap_or_default())
             .await
             .map_err(|e| e.to_string())?;
-        for effort in efforts {
-            connect
-                .update_activity_effort(id, effort)
-                .await
-                .map_err(|e| e.to_string())?;
-        }
+        connect
+            .update_activity_efforts(id, &efforts)
+            .await
+            .map_err(|e| e.to_string())?;
     }
 
     pool.run_in_connection(async move |conn| {
@@ -281,7 +279,7 @@ async fn send_activity_effort(
 
     let _guard = ACTIVITY_EDIT_LOCK.lock().await;
     connect
-        .update_activity_effort(id, effort)
+        .update_activity_efforts(id, &[effort])
         .await
         .map_err(|e| e.to_string())
 }

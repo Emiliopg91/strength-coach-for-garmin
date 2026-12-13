@@ -15,7 +15,9 @@ use crate::{
     },
     dto::connect::{self, ConnectWorkout},
     garmin::connect::{
-        activities::{activity_search_range, take_activity_locations},
+        activities::{
+            ActivityEffort, activity_search_range, effort_summary, take_activity_locations,
+        },
         calendar::{calendar_months, calendar_page_items},
         client::{
             ActivitySummary, CalendarItem, CalendarItemType, CalendarMonth, ExerciseSetType,
@@ -728,6 +730,15 @@ fn activity_effort_update_body_only_carries_the_edited_value() {
             ..Default::default()
         }),
         json!({"activityId": 25225092358_u64, "summaryDTO": {"directWorkoutFeel": null}})
+    );
+}
+
+#[test]
+fn rpe_and_feeling_go_in_a_single_summary() {
+    let summary = effort_summary(&[ActivityEffort::Rpe(Some(7)), ActivityEffort::Feeling(None)]);
+    assert_eq!(
+        serde_json::to_value(summary).unwrap(),
+        json!({"directWorkoutRpe": 70, "directWorkoutFeel": null})
     );
 }
 
