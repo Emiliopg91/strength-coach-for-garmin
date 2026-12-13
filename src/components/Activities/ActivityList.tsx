@@ -30,10 +30,15 @@ export function ActivitiesList() {
     const [activityDetails, setActivityDetails] = useState<
         ActivityFrontDetails | undefined
     >(undefined);
-    const [toCompare, setToCompare] = useState<number[]>([]);
-    const [toCompareName, setToCompareName] = useState<string | undefined>(
-        undefined,
+    const [selected, setSelected] = useState<number[]>([]);
+    // A selected activity may have been deleted since
+    const toCompare = selected.filter((date) =>
+        activities.some((activity) => activity.timestamp == date),
     );
+    // Only activities of the same name are compared
+    const toCompareName = activities.find(
+        (activity) => activity.timestamp == toCompare[0],
+    )?.name;
     const [comparingActivities, setComparingActivities] = useState<
         [ActivityFrontDetails, ActivityFrontDetails] | undefined
     >(undefined);
@@ -62,22 +67,12 @@ export function ActivitiesList() {
             (activity.hasSets && toCompareName === undefined) ||
             toCompareName == activity.name
         ) {
-            const was0 = toCompare.length == 0;
             if (toCompare.includes(activity.timestamp)) {
-                const toComp = [...toCompare].filter(
-                    (date) => date != activity.timestamp,
+                setSelected(
+                    toCompare.filter((date) => date != activity.timestamp),
                 );
-                if (toComp.length == 0) {
-                    setToCompareName(undefined);
-                }
-                setToCompare(toComp);
-            } else {
-                if (toCompare.length < 2) {
-                    setToCompare([...toCompare, activity.timestamp]);
-                    if (was0) {
-                        setToCompareName(activity.name);
-                    }
-                }
+            } else if (toCompare.length < 2) {
+                setSelected([...toCompare, activity.timestamp]);
             }
         }
     };

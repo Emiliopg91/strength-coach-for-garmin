@@ -27,7 +27,11 @@ export function BodyMetricList() {
         BodyMetricListItem | undefined
     >(undefined);
 
-    const [toCompare, setToCompare] = useState<number[]>([]);
+    const [selected, setSelected] = useState<number[]>([]);
+    // A selected entry may have been deleted since
+    const toCompare = selected.filter((date) =>
+        bodyMetrics.some((entry) => entry.date == date),
+    );
     const [comparingActivities, setComparingActivities] = useState<
         BodyMetricListItem[]
     >([]);
@@ -42,10 +46,10 @@ export function BodyMetricList() {
 
     const toggleSelect = (metric: BodyMetricListItem) => {
         if (toCompare.includes(metric.date)) {
-            setToCompare([...toCompare].filter((date) => date != metric.date));
+            setSelected(toCompare.filter((date) => date != metric.date));
         } else {
             if (toCompare.length < 3) {
-                setToCompare([...toCompare, metric.date]);
+                setSelected([...toCompare, metric.date]);
             }
         }
     };
