@@ -11,10 +11,12 @@ use tauri_plugin_log::log::{error, info, warn};
 use crate::{
     ConnectHandle, MtpLock, SettingsLock,
     dao::{
-        activity::Activity, activity_step::ActivityStep, device::Device, workout_step::WorkoutStep,
+        activity::Activity, activity_pending::ActivityPending, activity_step::ActivityStep,
+        device::Device, workout_step::WorkoutStep,
     },
     dto::notifications::{NotificationDefinition, NotificationKind},
     fit::{FitFile, parser::FitParser},
+    garmin::DownloadedFiles,
     logic::{
         events::{BackendEvent, EventSink},
         exercises::helpers::progressions::progression_suggestions,
@@ -80,17 +82,23 @@ pub(crate) async fn import_file_paths(
 pub(crate) async fn import_pending_activities(
     pool: &DatabasePool,
     connect: &ConnectHandle,
-    files: Vec<FitFile>,
+    downloaded: DownloadedFiles,
     device: &mut Device,
     sync_mark: Option<u32>,
 ) -> Result<ImportedFiles, DatabaseError> {
+    let DownloadedFiles {
+        files,
+        failed: not_downloaded,
+    } = downloaded;
     // Prepared before taking a pooled connection. The files are kept to store them as pending if
     // the transaction fails; their clones share the contents
     let parsed = prepare_files(connect, files.clone()).await;
     let mut tx_device = device.clone();
     let res = pool
         .run_in_transaction(async move |tx| {
-            let imported = import_device_files(tx, parsed, &mut tx_device, sync_mark).await?;
+            let mut imported = import_device_files(tx, parsed, &mut tx_device, sync_mark).await?;
+            ActivityPending::replace(tx, &tx_device.serial, &not_downloaded).await?;
+            imported.not_downloaded = not_downloaded.len();
             Ok((imported, tx_device))
         })
         .await;
@@ -159,12 +167,23 @@ pub(crate) fn finish_activity_import<E: std::fmt::Display>(
     }
 }
 
-/// Tells the user, once the import is committed, how it went: files that failed to parse,
+/// Tells the user, once the import is committed, how it went: files that failed to download or parse,
 /// activities imported, new records and progressions. Also lets the frontend know whether any
 /// progression is pending.
 fn notify_import(events: &EventSink, imported: &ImportedFiles, lang: Languages) {
     for (file, e) in &imported.failed {
         notify_parse_error(&file.name, e, lang);
+    }
+    if imported.not_downloaded > 0 {
+        show_notification(NotificationDefinition {
+            title: translate("error_import_activities", lang),
+            body: translate_and_replace(
+                "n_activities_not_downloaded",
+                &[&imported.not_downloaded.to_string()],
+                lang,
+            ),
+            kind: NotificationKind::Persistant,
+        });
     }
 
     if !imported.activities.is_empty() {
@@ -227,6 +246,8 @@ pub(crate) struct ImportedFiles {
     pub activities: Vec<u32>,
     /// Files that could not be parsed, with the parse error.
     pub failed: Vec<(FitFile, String)>,
+    /// Activities that could not be downloaded, left pending for the next import.
+    pub not_downloaded: usize,
     /// Whether any of the inserted activities holds a new personal record.
     pub new_prs: bool,
     /// Whether some exercise of the inserted activities has a progression suggestion pending.
@@ -377,6 +398,7 @@ pub(crate) async fn import_file_list(
     Ok(ImportedFiles {
         activities: success,
         failed,
+        not_downloaded: 0,
         new_prs,
         imported_progression,
         any_progression,

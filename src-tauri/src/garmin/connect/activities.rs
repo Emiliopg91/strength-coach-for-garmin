@@ -5,18 +5,21 @@ use std::{
 
 use bytes::Bytes;
 use chrono::{NaiveDate, TimeZone, Utc};
-use futures_util::stream::{self, StreamExt, TryStreamExt};
+use futures_util::stream::{self, StreamExt};
 use tauri_plugin_log::log::{info, warn};
 
 use super::{ConnectClient, DOWNLOAD_CONCURRENCY, log_error, with_retry};
 use crate::{
     fit::FitFile,
-    garmin::connect::{
-        client::{
-            ActivityDetails, ActivityEffortSummary, ActivityEffortUpdate, ActivitySummary,
-            ExerciseSetType, ExerciseSets, GarminClient, GarminError,
+    garmin::{
+        DownloadedFiles,
+        connect::{
+            client::{
+                ActivityDetails, ActivityEffortSummary, ActivityEffortUpdate, ActivitySummary,
+                ExerciseSetType, ExerciseSets, GarminClient, GarminError,
+            },
+            errors::{ConnectError, Result},
         },
-        errors::{ConnectError, Result},
     },
 };
 
@@ -157,24 +160,42 @@ pub enum ActivityEffort {
 }
 
 impl ConnectClient {
-    /// Downloads into memory the `.fit` files of the activities with the given ids.
-    pub async fn download_activities(&self, ids: &[u64]) -> Result<Vec<FitFile>> {
+    /// Downloads into memory the `.fit` files of the activities with the given ids. Those that fail
+    /// don't stop the others; those no longer on Connect are skipped.
+    pub async fn download_activities(&self, ids: &[u64]) -> Result<DownloadedFiles> {
         if ids.is_empty() {
             info!("Activities up to date");
-            return Ok(Vec::new());
+            return Ok(DownloadedFiles::default());
         }
 
         let client = self.api_client().await?;
 
         info!("Downloading {} activities...", ids.len());
-        let files: Vec<Vec<FitFile>> = stream::iter(ids.iter().copied())
-            .map(|id| Self::download_activity(&client, id))
+        let results: Vec<(u64, Result<Vec<FitFile>>)> = stream::iter(ids.iter().copied())
+            .map(|id| {
+                let client = &client;
+                async move { (id, Self::download_activity(client, id).await) }
+            })
             .buffer_unordered(DOWNLOAD_CONCURRENCY)
-            .try_collect()
-            .await?;
-        info!("Downloaded {} activities.", ids.len());
+            .collect()
+            .await;
 
-        Ok(files.into_iter().flatten().collect())
+        // Failures are already logged
+        let mut downloaded = DownloadedFiles::default();
+        for (id, result) in results {
+            match result {
+                Ok(files) => downloaded.files.extend(files),
+                Err(ConnectError::DownloadActivity(_, GarminError::NotFound(_))) => {}
+                Err(_) => downloaded.failed.push(id.to_string()),
+            }
+        }
+        info!(
+            "Downloaded {} of {} activities.",
+            ids.len() - downloaded.failed.len(),
+            ids.len()
+        );
+
+        Ok(downloaded)
     }
 
     /// Id of the Connect activity that started at `timestamp`, or `None` when

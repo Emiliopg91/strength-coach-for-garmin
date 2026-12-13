@@ -379,6 +379,9 @@ ok_import_activities:
 imported_n_activities:
   en: "{} new activities added"
   es: "{} nuevas actividades añadidas"
+n_activities_not_downloaded:
+  en: "{} activities could not be downloaded, they will be retried on the next import"
+  es: "No se han podido descargar {} actividades, se reintentará en la próxima importación"
 ok_import_body_measures:
   en: Measures imported successfully
   es: Mediciones importadas con éxito

@@ -8,7 +8,7 @@ use tauri_plugin_log::log::{error, info};
 
 use crate::{
     ConnectHandle, MtpLock, SettingsLock,
-    dao::{body_metric::BodyMetric, device::Device},
+    dao::{activity_pending::ActivityPending, body_metric::BodyMetric, device::Device},
     dto::notifications::{NotificationDefinition, NotificationKind},
     garmin::connect::client::CalendarItemType,
     logic::{
@@ -25,7 +25,10 @@ use crate::{
         notifications::show_notification,
         report_error, settings_language,
     },
-    utils::translations::{translate, translate_and_replace},
+    utils::{
+        constants,
+        translations::{translate, translate_and_replace},
+    },
 };
 
 pub async fn import_from_connect(
@@ -36,8 +39,13 @@ pub async fn import_from_connect(
     events: &EventSink,
 ) -> Result<usize, String> {
     let res: Result<_, String> = async {
-        let (mut device, existing) = pool
-            .run_in_connection(async |conn| Ok(Device::get_connect_import_state(conn).await?))
+        let ((mut device, existing), not_downloaded) = pool
+            .run_in_connection(async |conn| {
+                Ok((
+                    Device::get_connect_import_state(conn).await?,
+                    ActivityPending::get(conn, constants::CONNECT_DEVICE_SERIAL).await?,
+                ))
+            })
             .await
             .map_err(|e| e.to_string())?;
 
@@ -46,7 +54,8 @@ pub async fn import_from_connect(
             .await
             .map_err(|e| e.to_string())?;
 
-        let pending: Vec<u64> = calendar_items
+        // The calendar only covers the last days: those that failed before may no longer be there
+        let pending: BTreeSet<u64> = calendar_items
             .iter()
             .filter(|e| {
                 e.item_type == CalendarItemType::Activity
@@ -54,16 +63,17 @@ pub async fn import_from_connect(
                         .is_some_and(|d| !existing.contains(&d))
             })
             .filter_map(|e| e.id)
+            .chain(not_downloaded.iter().filter_map(|id| id.parse().ok()))
             .collect();
 
-        let files = connect
-            .download_activities(&pending)
+        let downloaded = connect
+            .download_activities(&Vec::from_iter(pending))
             .await
             .map_err(|e| e.to_string())?;
 
         // The mark only follows what Connect has listed, so activities uploaded late are not
         // missed. Their places are looked up once finished, with the rest of activities pending it.
-        import_pending_activities(pool, connect, files, &mut device, None)
+        import_pending_activities(pool, connect, downloaded, &mut device, None)
             .await
             .map_err(|e: DatabaseError| e.to_string())
     }

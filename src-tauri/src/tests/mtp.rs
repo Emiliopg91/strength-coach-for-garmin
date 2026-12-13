@@ -2,6 +2,7 @@
 //! laid out like a Garmin watch.
 
 use std::{
+    os::unix::fs::PermissionsExt,
     path::{Path, PathBuf},
     sync::{
         RwLock,
@@ -19,6 +20,7 @@ use rustyfit::profile::typedef::Intensity;
 use crate::{
     ConnectHandle, MtpLock, SettingsLock,
     dao::{
+        activity_pending::ActivityPending,
         device::{Device, DeviceRepository},
         settings::WeightUnit,
         workout::Workout,
@@ -28,8 +30,9 @@ use crate::{
     },
     dto::app::Settings,
     fit::{FitFile, parser::FitParser, writer::FitWriter},
-    garmin::{connect::ConnectClient, mtp::MtpClient},
+    garmin::{DownloadedFiles, connect::ConnectClient, mtp::MtpClient},
     logic::{
+        activities::helpers::import::import_pending_activities,
         devices,
         events::EventSink,
         prompts::helpers::requests::{AppPrompter, Prompts},
@@ -168,9 +171,10 @@ async fn activities_newer_than_the_date_are_downloaded_and_other_files_skipped()
     std::fs::create_dir(watch.folder(activity).join("2026-05-01-08-00-00.fit")).unwrap();
 
     let files = MtpClient {}
-        .download_activities_since(&watch.serial, "2026-01-15-00-00-00".to_string())
+        .download_activities_since(&watch.serial, "2026-01-15-00-00-00".to_string(), &[])
         .await
-        .unwrap();
+        .unwrap()
+        .files;
 
     assert_eq!(
         names(&files),
@@ -425,6 +429,92 @@ async fn activities_are_imported_from_the_device_once() {
     assert_eq!(import().await, 3);
     // The files are older than the last sync now
     assert_eq!(import().await, 0);
+}
+
+#[tokio::test]
+async fn activities_that_fail_to_download_are_asked_for_again() {
+    let watch = VirtualWatch::new("Garmin");
+    let app = app(&watch.serial).await;
+    let activity = constants::MTP_GARMIN_ACTIVITY_FOLDER;
+    let broken = "2026-01-01-08-00-00.fit";
+    watch.put(activity, broken, &fixture("strength_1"));
+    watch.put(activity, "2026-02-01-08-00-00.fit", &fixture("strength_2"));
+    let set_mode = |mode| {
+        std::fs::set_permissions(
+            watch.folder(activity).join(broken),
+            std::fs::Permissions::from_mode(mode),
+        )
+        .unwrap()
+    };
+
+    let import = async || {
+        devices::import_from_device(
+            &app.pool,
+            &app.settings,
+            &app.connect,
+            &app.mtp,
+            &app.events,
+            &watch.serial,
+        )
+        .await
+        .unwrap()
+    };
+
+    let pending = async || {
+        let serial = watch.serial.clone();
+        app.pool
+            .run_in_connection(async move |conn| Ok(ActivityPending::get(conn, &serial).await?))
+            .await
+            .unwrap()
+    };
+
+    set_mode(0o000);
+    assert_eq!(import().await, 1);
+    assert_eq!(pending().await, [broken]);
+    // Still unreadable: kept for the next import
+    assert_eq!(import().await, 0);
+    assert_eq!(pending().await, [broken]);
+
+    // Older than the last sync, but pending
+    set_mode(0o644);
+    assert_eq!(import().await, 1);
+    assert!(pending().await.is_empty());
+}
+
+#[tokio::test]
+async fn pending_downloads_are_kept_by_origin() {
+    let app = app("watch").await;
+    let mut connect = DeviceRepository::select_by_id(&app.pool, constants::CONNECT_DEVICE_SERIAL)
+        .await
+        .unwrap()
+        .unwrap();
+    let pending = async |serial: &'static str| {
+        app.pool
+            .run_in_connection(async move |conn| Ok(ActivityPending::get(conn, serial).await?))
+            .await
+            .unwrap()
+    };
+    app.pool
+        .run_in_transaction(async |tx| {
+            Ok(ActivityPending::replace(tx, "watch", &["a.fit".to_string()]).await?)
+        })
+        .await
+        .unwrap();
+
+    let failed = vec!["1".to_string(), "2".to_string()];
+    for failed in [failed, Vec::new()] {
+        let downloaded = DownloadedFiles {
+            files: Vec::new(),
+            failed: failed.clone(),
+        };
+        let imported =
+            import_pending_activities(&app.pool, &app.connect, downloaded, &mut connect, None)
+                .await
+                .unwrap();
+        assert_eq!(imported.not_downloaded, failed.len());
+        assert_eq!(pending(constants::CONNECT_DEVICE_SERIAL).await, failed);
+        assert_eq!(pending("watch").await, ["a.fit"]);
+    }
 }
 
 #[tokio::test]

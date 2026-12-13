@@ -7,7 +7,7 @@ use tauri_plugin_log::log::{error, info};
 
 use crate::{
     ConnectHandle, MtpLock, SettingsLock,
-    dao::device::Device,
+    dao::{activity_pending::ActivityPending, device::Device},
     dto::devices::DeviceListItem,
     logic::{
         activities::helpers::import::{
@@ -80,7 +80,8 @@ pub async fn send_to_device(
     }
 }
 
-/// Downloads new activity files from the given device since its last sync and imports them.
+/// Downloads the activity files of the given device newer than its last sync, or left pending by a
+/// failed download, and imports them.
 pub async fn import_from_device(
     pool: &DatabasePool,
     settings: &SettingsLock,
@@ -92,11 +93,16 @@ pub async fn import_from_device(
     info!("Starting import from device with S/N {}", serial);
     let mut latest_date = "1970-01-01-00-00-00".to_string();
     let serial_str = serial.to_string();
-    let mut device = pool
-        .run_in_connection(async move |conn| Ok(Device::get(conn, &serial_str).await?))
+    let (device, pending) = pool
+        .run_in_connection(async move |conn| {
+            Ok((
+                Device::get(conn, &serial_str).await?,
+                ActivityPending::get(conn, &serial_str).await?,
+            ))
+        })
         .await
-        .map_err(|e| e.to_string())?
-        .ok_or_else(|| format!("Device {serial} is not registered"))?;
+        .map_err(|e| e.to_string())?;
+    let mut device = device.ok_or_else(|| format!("Device {serial} is not registered"))?;
 
     if let Some(latest) = device.last_activity_sync {
         let latest = Local.timestamp_opt(latest as i64, 0).unwrap();
@@ -118,13 +124,13 @@ pub async fn import_from_device(
     let mut res = Ok(ImportedFiles::default());
     let mtp_client = mtp.lock().await;
 
-    if let Ok(files) = mtp_client
-        .download_activities_since(serial, latest_date)
+    if let Ok(downloaded) = mtp_client
+        .download_activities_since(serial, latest_date, &pending)
         .await
     {
         drop(mtp_client);
         let now = Local::now().timestamp() as u32;
-        res = import_pending_activities(pool, connect, files, &mut device, Some(now)).await;
+        res = import_pending_activities(pool, connect, downloaded, &mut device, Some(now)).await;
     }
 
     finish_activity_import(pool, settings, connect, mtp, events, res)

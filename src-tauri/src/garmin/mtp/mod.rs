@@ -7,7 +7,10 @@ use tauri_plugin_log::log::{debug, error, info};
 use crate::{
     dao::device::Device,
     fit::FitFile,
-    garmin::mtp::errors::{MtpError, Result},
+    garmin::{
+        DownloadedFiles,
+        mtp::errors::{MtpError, Result},
+    },
     utils::{constants, isolation::is_isolated},
 };
 
@@ -94,7 +97,7 @@ async fn download_fit_files(
     serial: &str,
     folder: &str,
     keep: impl Fn(&ObjectInfo) -> bool,
-) -> Result<Vec<FitFile>> {
+) -> Result<DownloadedFiles> {
     info!("Listing files...");
     let mut objs = list_garmin_folder(storage, serial, folder).await?;
 
@@ -104,7 +107,7 @@ async fn download_fit_files(
 
     if objs.is_empty() {
         info!("No pending files to download");
-        return Ok(Vec::new());
+        return Ok(DownloadedFiles::default());
     }
 
     info!("Pending {} files", objs.len());
@@ -151,12 +154,13 @@ async fn find_child(
         .ok_or_else(|| MtpError::NoStorageDevice(serial.to_string()))
 }
 
-/// Downloads `objs` into memory. A file that fails to download is logged and skipped.
-async fn download_files(storage: &Storage, objs: Vec<ObjectInfo>) -> Vec<FitFile> {
+/// Downloads `objs` into memory. A file that fails to download is logged and left out.
+async fn download_files(storage: &Storage, objs: Vec<ObjectInfo>) -> DownloadedFiles {
     info!("Downloading files...");
     let t0 = Instant::now();
     let mut size = 0_f64;
     let mut files = Vec::new();
+    let mut failed = Vec::new();
     for obj in objs {
         match storage.download_to_vec(obj.handle).await {
             Ok(bytes) => {
@@ -164,7 +168,8 @@ async fn download_files(storage: &Storage, objs: Vec<ObjectInfo>) -> Vec<FitFile
                 files.push(FitFile::new(obj.filename, bytes));
             }
             Err(e) => {
-                error!("Error downloading file {}: {}", obj.filename, e)
+                error!("Error downloading file {}: {}", obj.filename, e);
+                failed.push(obj.filename);
             }
         }
     }
@@ -177,7 +182,7 @@ async fn download_files(storage: &Storage, objs: Vec<ObjectInfo>) -> Vec<FitFile
         (size / (1024 * 1024) as f64) / elapsed_secs
     );
 
-    files
+    DownloadedFiles { files, failed }
 }
 
 /// Deletes a file from MTP storage.
@@ -285,26 +290,30 @@ impl MtpClient {
             .any(|d| is_reachable(d) && d.serial_number.as_deref() == Some(serial)))
     }
 
-    /// Downloads into memory the `.FIT` activity files newer than `date` from the device's
-    /// `GARMIN/Activity` folder.
+    /// Downloads into memory the `.FIT` activity files newer than `date` or named in `pending` from
+    /// the device's `GARMIN/Activity` folder.
     pub async fn download_activities_since(
         &self,
         serial: &str,
         date: String,
-    ) -> Result<Vec<FitFile>> {
+        pending: &[String],
+    ) -> Result<DownloadedFiles> {
         with_storage(serial, async |storage| {
             download_fit_files(
                 storage,
                 serial,
                 constants::MTP_GARMIN_ACTIVITY_FOLDER,
-                |f| f.filename.split('.').next().unwrap() > date.as_str(),
+                |f| {
+                    f.filename.split('.').next().unwrap() > date.as_str()
+                        || pending.contains(&f.filename)
+                },
             )
             .await
         })
         .await
     }
 
-    /// Downloads into memory the `.FIT` workout files.
+    /// Downloads into memory the `.FIT` workout files, without those that could not be read.
     pub async fn download_workouts(&self, serial: &str) -> Result<Vec<FitFile>> {
         with_storage(serial, async |storage| {
             download_fit_files(
@@ -314,6 +323,7 @@ impl MtpClient {
                 |_| true,
             )
             .await
+            .map(|downloaded| downloaded.files)
         })
         .await
     }
