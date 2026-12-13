@@ -162,18 +162,6 @@ export function ActivitiesList() {
                 )}
             </div>
 
-            {toCompare.length == 2 && (
-                <div className="list-action-bar list-action-bar-row">
-                    <Button
-                        id="add-measure-button"
-                        variant="contained"
-                        className="full-width-button"
-                        onClick={goToCompare}
-                    >
-                        {translate("compare")}
-                    </Button>
-                </div>
-            )}
             {comparingActivities && (
                 <ActivitiesCompareModal
                     activities={comparingActivities}
@@ -185,6 +173,15 @@ export function ActivitiesList() {
                 style={{ display: "flex", gap: 5 }}
                 className="list-action-bar equal-width-children"
             >
+                {toCompare.length == 2 && (
+                    <Button
+                        variant="contained"
+                        className="full-width-button"
+                        onClick={goToCompare}
+                    >
+                        {translate("compare")}
+                    </Button>
+                )}
                 <ImportActivitiesMenu onImported={refreshList} />
             </div>
         </>
