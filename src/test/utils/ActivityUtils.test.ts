@@ -912,3 +912,27 @@ describe("ActivityUtils.formatReps", () => {
         expect(ActivityUtils.formatReps(10, false)).toBe("10");
     });
 });
+
+describe("ActivityUtils.colorRuns", () => {
+    const runsOf = (...colors: string[]) =>
+        ActivityUtils.colorRuns(colors.map((color) => ({ color })));
+
+    it("returns no runs without samples", () => {
+        expect(runsOf()).toEqual([]);
+    });
+
+    it("joins all the samples of a single color", () => {
+        expect(runsOf("red", "red", "red")).toEqual([
+            { start: 0, end: 3, color: "red" },
+        ]);
+    });
+
+    it("starts a run on each color change, leaving no gaps between them", () => {
+        expect(runsOf("red", "red", "gray", "red", "blue", "blue")).toEqual([
+            { start: 0, end: 2, color: "red" },
+            { start: 2, end: 3, color: "gray" },
+            { start: 3, end: 4, color: "red" },
+            { start: 4, end: 6, color: "blue" },
+        ]);
+    });
+});

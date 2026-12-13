@@ -67,6 +67,13 @@ export interface LoadSegment {
     zone: LoadZone;
 }
 
+/** Consecutive samples sharing a color, from `start` (included) to `end` (excluded). */
+export interface ColorRun {
+    start: number;
+    end: number;
+    color: string;
+}
+
 export interface ActivityFrontDetails extends ActivityDetails {
     zones_times: number[];
     gps_segments: {
@@ -312,6 +319,20 @@ export class ActivityUtils {
                 });
             }
         }
+    }
+
+    /** Groups the consecutive samples of the same color. */
+    public static colorRuns(samples: { color: string }[]): ColorRun[] {
+        const runs: ColorRun[] = [];
+        samples.forEach(({ color }, idx) => {
+            const last = runs.at(-1);
+            if (last?.color === color) {
+                last.end = idx + 1;
+            } else {
+                runs.push({ start: idx, end: idx + 1, color });
+            }
+        });
+        return runs;
     }
 
     /** Days shown in the load chart. */

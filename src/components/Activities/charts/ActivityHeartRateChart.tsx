@@ -1,4 +1,5 @@
 import { I18nSettingsContext } from "@/context/I18nSettingsContext";
+import { ActivityUtils } from "@/utils/ActivityUtils";
 import { useContext } from "react";
 import {
     Area,
@@ -58,22 +59,22 @@ export function ActivityHeartRateChart({
     const { translate, formatDuration, formatPercent } =
         useContext(I18nSettingsContext);
 
-    const hrGradientStops = hrBreathData.flatMap((point, i) => {
-        const start = (i / hrBreathData.length) * 100;
-        const end = ((i + 1) / hrBreathData.length) * 100;
-        return [
+    // Two stops per run of the same zone, not per sample: there can be thousands of samples
+    const toOffset = (idx: number) => `${(idx / hrBreathData.length) * 100}%`;
+    const hrGradientStops = ActivityUtils.colorRuns(hrBreathData).flatMap(
+        ({ start, end, color }) => [
             <stop
-                key={`${i}-start`}
-                offset={`${start}%`}
-                stopColor={point.color}
+                key={`${start}-start`}
+                offset={toOffset(start)}
+                stopColor={color}
             />,
             <stop
-                key={`${i}-end`}
-                offset={`${end}%`}
-                stopColor={point.color}
+                key={`${start}-end`}
+                offset={toOffset(end)}
+                stopColor={color}
             />,
-        ];
-    });
+        ],
+    );
 
     return (
         <div className="activity-hr-chart">
