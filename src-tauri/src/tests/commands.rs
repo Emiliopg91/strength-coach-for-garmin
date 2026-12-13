@@ -16,6 +16,7 @@ use crate::{
         workout::Workout,
         workout_device::WorkoutDeviceRepository,
         workout_planning::{WorkoutPlanning, WorkoutPlanningRepository},
+        workout_planning_deleted::WorkoutPlanningDeleted,
         workout_step::{StepType, WorkoutStep},
     },
     dto::prompts::PromptKind,
@@ -652,6 +653,54 @@ async fn deleting_a_plan_twice_is_harmless() {
                 .is_empty()
         );
     }
+}
+
+#[tokio::test]
+async fn deleted_plans_scheduled_on_connect_are_queued_until_removed() {
+    let app = test_app().await;
+    save_workout(
+        &app,
+        false,
+        workout("Push", vec![step(0, Intensity::ACTIVE, 60.0, 10)]),
+    )
+    .await;
+    let id = workout_id(&app, "Push").await;
+    let today = today_local_midnight().unwrap();
+    let tomorrow = today + 86_400;
+
+    // Only the one of today was sent to Connect
+    app.pool
+        .run_in_transaction(async move |tx| {
+            WorkoutPlanning::insert_or_ignore(tx, today, id).await?;
+            WorkoutPlanning::insert_or_ignore(tx, tomorrow, id).await?;
+            Ok(WorkoutPlanning::set_schedule_id(tx, today, id, "123").await?)
+        })
+        .await
+        .unwrap();
+    for date in [today, tomorrow] {
+        workouts::remove_planned_workout(
+            &app.pool,
+            &app.settings,
+            &app.connect,
+            &app.mtp,
+            date,
+            id,
+        )
+        .await
+        .unwrap();
+    }
+
+    let (queued, left) = app
+        .pool
+        .run_in_transaction(async |tx| {
+            let queued = WorkoutPlanningDeleted::get_ids(tx).await?;
+            WorkoutPlanningDeleted::remove(tx, "123").await?;
+            Ok((queued, WorkoutPlanningDeleted::get_ids(tx).await?))
+        })
+        .await
+        .unwrap();
+    assert_eq!(queued, ["123"]);
+    assert!(left.is_empty());
 }
 
 #[tokio::test]

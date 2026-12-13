@@ -26,6 +26,8 @@ pub struct Connectivity {
     reachable: AtomicBool,
     /// Wakes `watch` up before its next check is due.
     check_now: Notify,
+    /// Signalled when a check finds Connect reachable again.
+    recovered: Notify,
 }
 
 impl Default for Connectivity {
@@ -34,6 +36,7 @@ impl Default for Connectivity {
         Self {
             reachable: AtomicBool::new(true),
             check_now: Notify::new(),
+            recovered: Notify::new(),
         }
     }
 }
@@ -41,6 +44,12 @@ impl Default for Connectivity {
 impl Connectivity {
     pub fn is_reachable(&self) -> bool {
         self.reachable.load(Ordering::Relaxed)
+    }
+
+    /// Waits until Connect is reachable again after an outage. A recovery nobody was waiting for is
+    /// kept for the next call, so it's meant for a single waiter.
+    pub async fn recovered(&self) {
+        self.recovered.notified().await;
     }
 
     /// Runs `request`, or fails with `Unreachable` without starting it if Connect can't be reached.
@@ -79,7 +88,10 @@ impl Connectivity {
 
         self.reachable.store(res.is_ok(), Ordering::Relaxed);
         match res {
-            Ok(()) if !was_reachable => info!("Garmin Connect is reachable again"),
+            Ok(()) if !was_reachable => {
+                info!("Garmin Connect is reachable again");
+                self.recovered.notify_one();
+            }
             Err(e) if was_reachable => warn!("Garmin Connect is unreachable: {e}"),
             _ => {}
         }

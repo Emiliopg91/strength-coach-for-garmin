@@ -70,6 +70,25 @@ async fn requests_are_not_started_while_unreachable() {
     assert!(matches!(res, Err(GarminError::Unreachable)));
 }
 
+#[tokio::test]
+async fn only_coming_back_from_an_outage_is_a_recovery() {
+    let connectivity = Connectivity::default();
+    let recovered = async || {
+        tokio::time::timeout(Duration::from_millis(50), connectivity.recovered())
+            .await
+            .is_ok()
+    };
+
+    connectivity.check(&serve(&["404 Not Found"])).await;
+    assert!(!recovered().await);
+    connectivity.check(&closed_url()).await;
+    assert!(!recovered().await);
+
+    connectivity.check(&serve(&["404 Not Found"])).await;
+    assert!(recovered().await);
+    assert!(!recovered().await);
+}
+
 /// The next check isn't due for a minute: it only happens in time if the failure brings it forward.
 #[tokio::test]
 async fn a_request_failing_for_an_outage_triggers_a_check() {

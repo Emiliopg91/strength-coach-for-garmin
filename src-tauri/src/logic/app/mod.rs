@@ -59,8 +59,9 @@ pub async fn startup_sync(
 }
 
 /// Syncs the Connect devices, imports from Connect if enabled and retries the pending uploads, in
-/// the background. With an import, the loading overlay is requested before returning: the frontend
-/// is still showing its own for the startup, so it stays until the import ends.
+/// the background. The uploads are retried again every time Connect is back after an outage.
+/// With an import, the loading overlay is requested before returning: the frontend is still showing
+/// its own for the startup, so it stays until the import ends.
 fn start_connect_sync(
     pool: &DatabasePool,
     settings: &SettingsLock,
@@ -87,7 +88,11 @@ fn start_connect_sync(
             import_on_start(&pool, &settings, &connect, &mtp, &events).await;
             events.emit(BackendEvent::FinishLoading);
         }
-        up_to_date_connect(&pool, &settings, &connect).await;
+        // In the same task, so two rounds never upload the same at once
+        loop {
+            up_to_date_connect(&pool, &settings, &connect).await;
+            connect.recovered().await;
+        }
     });
 }
 

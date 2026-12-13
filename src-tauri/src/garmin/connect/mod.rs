@@ -96,6 +96,11 @@ impl ConnectClient {
         }
     }
 
+    /// Waits until Connect is reachable again after an outage, see `Connectivity::recovered`.
+    pub async fn recovered(&self) {
+        self.connectivity.recovered().await;
+    }
+
     /// Refreshes the token if needed and builds an API client for the domain of the account.
     async fn api_client(&self) -> Result<GarminClient> {
         if let Some(client) = self.fresh_client() {

@@ -19,6 +19,7 @@ use crate::{
         workout::Workout,
         workout_device::WorkoutDevice,
         workout_planning::WorkoutPlanning,
+        workout_planning_deleted::WorkoutPlanningDeleted,
         workout_step::{WorkoutStep, current_one_rms},
     },
     dto::{
@@ -462,8 +463,8 @@ pub async fn remove_planned_workout(
     workout: u16,
 ) -> Result<(), String> {
     let deleted = pool
-        .run_in_connection(async move |conn| {
-            let Some(entry) = WorkoutPlanning::get(conn, date, workout).await? else {
+        .run_in_transaction(async move |tx| {
+            let Some(entry) = WorkoutPlanning::get(tx, date, workout).await? else {
                 return Ok(None);
             };
             // Kept as the record of what was planned: the UI offers no delete for these either
@@ -472,7 +473,11 @@ pub async fn remove_planned_workout(
             {
                 return Err("Past or done planned workouts can't be deleted".into());
             }
-            entry.delete_by_id_in(conn).await?;
+            entry.delete_by_id_in(tx).await?;
+            // Queued first, so it's retried later if Connect can't be reached now
+            if let Some(id) = &entry.connect_id {
+                WorkoutPlanningDeleted::add(tx, id).await?;
+            }
             Ok(Some(entry.connect_id))
         })
         .await
@@ -494,7 +499,7 @@ pub async fn remove_planned_workout(
     tauri::async_runtime::spawn(async move {
         send_schedule_to_connected(&pool, &settings, &mtp).await;
         if let Some(id) = connect_id {
-            delete_plan_from_connect(&settings, &connect, &id).await;
+            delete_plan_from_connect(&pool, &settings, &connect, &id).await;
         }
     });
 
