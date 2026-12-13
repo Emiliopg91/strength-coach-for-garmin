@@ -1,8 +1,12 @@
 pub mod commands;
 pub mod helpers;
 
-use std::collections::{HashMap, HashSet};
+use std::{
+    collections::{HashMap, HashSet},
+    path::PathBuf,
+};
 
+use chrono::Local;
 use rusqlite_orm::database::DatabasePool;
 use tauri_plugin_log::log::info;
 
@@ -11,6 +15,7 @@ use crate::{
     ConnectHandle, MtpLock, SettingsLock,
     dao::{
         exercise::Exercise,
+        settings::WeightUnit,
         workout::Workout,
         workout_device::WorkoutDevice,
         workout_planning::WorkoutPlanning,
@@ -20,6 +25,7 @@ use crate::{
         notifications::{NotificationDefinition, NotificationKind},
         workouts::{PercentLoadBase, WorkoutDetails, WorkoutListItem, WorkoutPlanListItem},
     },
+    fit::writer::{FitWriter, ToFitMessages},
     logic::{
         connect::helpers::plans::{delete_plan_from_connect, push_plan_to_connect},
         devices::helpers::{
@@ -31,16 +37,19 @@ use crate::{
         },
         events::{BackendEvent, EventSink},
         exercises::helpers::progressions::progression_suggestions,
+        fit_settings,
         notifications::show_notification,
         report_error, settings_language,
         workouts::helpers::{
+            import::{notify_workout_import, parse_workout_files, store_imported_workouts},
             queries::{workout_details, workout_list},
             sync::spawn_workout_sync,
         },
     },
     utils::{
+        constants,
         time::{now, today_local_midnight},
-        translations::{translate, translate_and_replace},
+        translations::{Languages, translate, translate_and_replace},
     },
 };
 
@@ -142,6 +151,180 @@ pub async fn set_workout_progression(
             "Error updating progression flag for workout",
         )),
     }
+}
+
+/// Reads the workouts in the `.fit` files at `files` and stores them as new ones, then uploads them
+/// to Connect in the background. Returns how many were imported; the rest are notified one by one.
+pub async fn import_workouts(
+    pool: &DatabasePool,
+    settings: &SettingsLock,
+    connect: &ConnectHandle,
+    mtp: &MtpLock,
+    files: Vec<PathBuf>,
+) -> Result<usize, String> {
+    if files.is_empty() {
+        return Ok(0);
+    }
+    let lang = settings_language(settings);
+    let parsed = tokio::task::spawn_blocking(move || parse_workout_files(files))
+        .await
+        .expect("FIT parsing task panicked");
+
+    let imported = pool
+        .run_in_transaction(async move |tx| Ok(store_imported_workouts(tx, parsed, lang).await?))
+        .await
+        .map_err(|e| {
+            report_error(
+                e,
+                settings,
+                "error_import_workouts",
+                "Error importing workouts",
+            )
+        })?;
+
+    notify_workout_import(&imported, lang);
+    let count = imported.workouts.len();
+    if count > 0 {
+        spawn_workout_sync(pool, settings, connect, mtp, imported.workouts, false);
+    }
+    Ok(count)
+}
+
+/// Encodes `obj` as a FIT file at `path`, off the async runtime.
+async fn write_fit<T: ToFitMessages + Send + 'static>(
+    obj: T,
+    path: PathBuf,
+    lang: Languages,
+    weight_unit: WeightUnit,
+) -> Result<(), String> {
+    tokio::task::spawn_blocking(move || {
+        FitWriter::from(&obj)
+            .write(path, lang, weight_unit)
+            .map_err(|e| e.to_string())
+    })
+    .await
+    .expect("FIT writing task panicked")
+}
+
+/// Where the planning is offered to be saved as a FIT file, named after today in the home dir.
+pub fn default_planning_file(settings: &SettingsLock) -> PathBuf {
+    constants::HOME_DIR.join(format!(
+        "{} {}.fit",
+        Local::now().format("%Y-%m-%d"),
+        translate("planning", settings_language(settings))
+    ))
+}
+
+/// Writes the plans from today on not done yet as a FIT schedule file at `file` and notifies the
+/// path. Plans of workouts without a Connect creation time can't be in a schedule: they are left
+/// out, telling how many, and without any other the export fails.
+pub async fn export_planning(
+    pool: &DatabasePool,
+    settings: &SettingsLock,
+    file: PathBuf,
+) -> Result<(), String> {
+    let error = |e: String| {
+        report_error(
+            e,
+            settings,
+            "error_planning_export",
+            "Error exporting planning",
+        )
+    };
+
+    let (lang, weight_unit) = fit_settings(settings);
+    let from = today_local_midnight()
+        .ok_or_else(|| error("Could not compute the start of today".to_string()))?;
+    let plans = pool
+        .run_in_connection(async move |conn| {
+            Ok(WorkoutPlanning::get_between(conn, from, u32::MAX).await?)
+        })
+        .await
+        .map_err(|e| error(e.to_string()))?;
+
+    let (plans, left_out): (Vec<_>, Vec<_>) = plans
+        .into_iter()
+        .filter(|p| p.activity.is_none())
+        .partition(|p| {
+            p.workout_obj
+                .as_ref()
+                .is_some_and(|w| w.file_created().is_some())
+        });
+    if plans.is_empty() {
+        let reason = if left_out.is_empty() {
+            "no_planned_workouts"
+        } else {
+            "planning_needs_connect"
+        };
+        return Err(error(translate(reason, lang)));
+    }
+
+    write_fit(plans, file.clone(), lang, weight_unit)
+        .await
+        .map_err(error)?;
+
+    let mut body = translate_and_replace("export_file_path", &[&file.display().to_string()], lang);
+    if !left_out.is_empty() {
+        body.push('\n');
+        body.push_str(&translate_and_replace(
+            "n_plans_left_out",
+            &[&left_out.len().to_string()],
+            lang,
+        ));
+    }
+    show_notification(NotificationDefinition {
+        title: translate("ok_planning_export", lang),
+        body,
+        kind: NotificationKind::Temporal,
+    });
+    Ok(())
+}
+
+/// Where `workout` is offered to be saved as a FIT file: `<name>.fit` in the home dir.
+pub async fn default_workout_file(pool: &DatabasePool, workout: u16) -> PathBuf {
+    // A failure surfaces when writing the file
+    let name = pool
+        .run_in_connection(async move |conn| Ok(Workout::get(conn, workout).await?))
+        .await
+        .ok()
+        .flatten()
+        .map(|w| w.name.trim().replace('/', "-"))
+        .filter(|name| !name.is_empty())
+        .unwrap_or_else(|| "workout".to_string());
+    constants::HOME_DIR.join(format!("{name}.fit"))
+}
+
+/// Writes `workout` as a FIT file at `file` and notifies the path. Its steps keep just their own
+/// notes, without the exercise ones sent to devices, so importing the file gives the same workout.
+pub async fn export_workout(
+    pool: &DatabasePool,
+    settings: &SettingsLock,
+    workout: u16,
+    file: PathBuf,
+) -> Result<(), String> {
+    const ERROR_KEY: &str = "error_workout_export";
+    const LOG_MSG: &str = "Error exporting workout";
+
+    let (lang, weight_unit) = fit_settings(settings);
+    let stored = pool
+        .run_in_connection(async move |conn| Ok(Workout::get_with_steps(conn, workout).await?))
+        .await
+        .map_err(|e| report_error(e, settings, ERROR_KEY, LOG_MSG))?
+        .ok_or_else(|| {
+            let e = format!("Workout {workout} not found");
+            report_error(e, settings, ERROR_KEY, LOG_MSG)
+        })?;
+
+    write_fit(stored, file.clone(), lang, weight_unit)
+        .await
+        .map_err(|e| report_error(e, settings, ERROR_KEY, LOG_MSG))?;
+
+    show_notification(NotificationDefinition {
+        title: translate("ok_workout_export", lang),
+        body: translate_and_replace("export_file_path", &[&file.display().to_string()], lang),
+        kind: NotificationKind::Temporal,
+    });
+    Ok(())
 }
 
 pub async fn save_workout(

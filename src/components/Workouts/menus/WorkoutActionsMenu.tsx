@@ -56,6 +56,10 @@ export function WorkoutActionsMenu({
         withLoading(BackendClient.loadWorkoutPage(workoutId));
     };
 
+    const exportAsFit = () => {
+        withLoading(BackendClient.exportWorkout(workoutId));
+    };
+
     const workoutDevices = devices
         .filter((d) => {
             return d.strength;
@@ -145,6 +149,14 @@ export function WorkoutActionsMenu({
                     }}
                 >
                     <ListItemText>{translate("save_as_pdf")}</ListItemText>
+                </MenuItem>
+                <MenuItem
+                    onClick={() => {
+                        closeMenus();
+                        exportAsFit();
+                    }}
+                >
+                    <ListItemText>{translate("export_as_fit")}</ListItemText>
                 </MenuItem>
                 {onOpenDuplicate && (
                     <MenuItem

@@ -1,7 +1,8 @@
 import { useContext, useMemo, useRef, useState } from "react";
-import { Button, IconButton } from "@mui/material";
+import { Button, IconButton, Tooltip } from "@mui/material";
 import { DateCalendar } from "@mui/x-date-pickers/DateCalendar";
 import DeleteIcon from "@mui/icons-material/Delete";
+import DownloadIcon from "@mui/icons-material/Download";
 import EventIcon from "@mui/icons-material/Event";
 import { addMonths, format } from "date-fns";
 import { I18nSettingsContext } from "@/context/I18nSettingsContext";
@@ -33,6 +34,8 @@ type Props = {
     /** Opens the workout picker for the selected days. */
     onPlan: () => void;
     canPlan: boolean;
+    /** Saves the plans from today on not done yet to a file. */
+    onExport: () => void;
 };
 
 /** Planning calendar with the workouts planned for the selected days beside it. Ctrl+click adds
@@ -45,6 +48,7 @@ export function PlanningPanel({
     onRemove,
     onPlan,
     canPlan,
+    onExport,
 }: Props) {
     const { translate, formatDate, formatWeekday, formatMonth } =
         useContext(I18nSettingsContext);
@@ -139,6 +143,8 @@ export function PlanningPanel({
     const isPast = (plan: WorkoutPlanListItem) =>
         dayKey(new Date(plan.date * 1000)) < today;
 
+    const canExport = plans.some((p) => !isPast(p) && !isDone(p));
+
     const dotClass = (plan: WorkoutPlanListItem) => {
         if (isDone(plan)) return "green";
         return isPast(plan) ? "red" : "";
@@ -158,9 +164,20 @@ export function PlanningPanel({
             >
                 <div className="planning-calendar-month">
                     <span>{formatMonth(calendarDay.getTime() / 1000)}</span>
-                    <span className="planning-calendar-hint">
-                        {translate("planning_multi_select_hint")}
-                    </span>
+                    <Tooltip title={translate("export_planning")}>
+                        {/* A disabled button fires no events, so the span triggers the tooltip */}
+                        <span>
+                            <IconButton
+                                size="small"
+                                sx={{ padding: 0 }}
+                                aria-label={translate("export_planning")}
+                                disabled={!canExport}
+                                onClick={onExport}
+                            >
+                                <DownloadIcon fontSize="small" />
+                            </IconButton>
+                        </span>
+                    </Tooltip>
                 </div>
                 <DateCalendar
                     value={calendarDay}

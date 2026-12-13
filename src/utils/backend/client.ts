@@ -92,6 +92,18 @@ export class BackendClient {
 	}
 	
 
+	// From src-tauri/src/logic/workouts/commands.rs
+	public static exportPlanning(): Promise<void> {
+	  return BackendClient.inner_invoke("export_planning"); 
+	}
+	
+
+	// From src-tauri/src/logic/workouts/commands.rs
+	public static exportWorkout(workout: number): Promise<void> {
+	  return BackendClient.inner_invoke("export_workout", { workout }); 
+	}
+	
+
 	// From src-tauri/src/logic/activities/commands.rs
 	public static getActivities(limit: number | null): Promise<ActivityListItem[]> {
 	  return BackendClient.inner_invoke("get_activities", { limit }); 
@@ -245,6 +257,12 @@ export class BackendClient {
 	// From src-tauri/src/logic/connect/commands.rs
 	public static importWeightFromConnect(): Promise<number> {
 	  return BackendClient.inner_invoke("import_weight_from_connect"); 
+	}
+	
+
+	// From src-tauri/src/logic/workouts/commands.rs
+	public static importWorkouts(): Promise<number> {
+	  return BackendClient.inner_invoke("import_workouts"); 
 	}
 	
 

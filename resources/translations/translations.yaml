@@ -94,6 +94,33 @@ error_workout_unschedule_connect:
 error_report_data:
   en: Error gathering report data
   es: Error obteniendo los datos del informe
+error_workout_export:
+  en: Error exporting workout
+  es: Error exportando el entrenamiento
+ok_workout_export:
+  en: Workout exported successfully
+  es: Entrenamiento exportado correctamente
+error_import_workouts:
+  en: Error importing workouts
+  es: Error importando entrenamientos
+error_import_workout_file:
+  en: "Workout not imported: {}"
+  es: "Entrenamiento no importado: {}"
+workout_without_name:
+  en: The workout has no name
+  es: El entrenamiento no tiene nombre
+workout_without_steps:
+  en: The workout has no steps
+  es: El entrenamiento no tiene pasos
+workout_unknown_exercises:
+  en: Some exercises are not in the catalog
+  es: Algunos ejercicios no están en el catálogo
+ok_import_workouts:
+  en: Workouts imported successfully
+  es: Entrenamientos importados con éxito
+imported_n_workouts:
+  en: "{} new workouts added"
+  es: "{} nuevos entrenamientos añadidos"
 ok_workout_save:
   en: Workout saved succesfully
   es: Entrenamiento guardado correctamente
@@ -688,6 +715,9 @@ unilateral_note_body:
 notes_section:
   en: Notes
   es: Notas
+export_as_fit:
+  en: Export as .fit
+  es: Exportar como .fit
 save_as_pdf:
   en: Save as PDF
   es: Guardar como PDF
@@ -763,9 +793,24 @@ plan_workout:
 no_planned_workouts:
   en: No planned workouts
   es: No hay entrenamientos planificados
-planning_multi_select_hint:
-  en: Ctrl+click to select several days
-  es: Ctrl+clic para seleccionar varios días
+planning:
+  en: Planning
+  es: Planificación
+export_planning:
+  en: Export pending planning as .fit
+  es: Exportar planificación pendiente como .fit
+ok_planning_export:
+  en: Planning exported successfully
+  es: Planificación exportada correctamente
+error_planning_export:
+  en: Error exporting planning
+  es: Error exportando la planificación
+planning_needs_connect:
+  en: The planned workouts must be uploaded to Garmin Connect first
+  es: Los entrenamientos planificados deben subirse antes a Garmin Connect
+n_plans_left_out:
+  en: "Plans left out because their workout is not in Garmin Connect: {}"
+  es: "Planes omitidos porque su entrenamiento no está en Garmin Connect: {}"
 n_days_selected:
   en: "{} days selected"
   es: "{} días seleccionados"

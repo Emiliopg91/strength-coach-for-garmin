@@ -142,6 +142,14 @@ export function WorkoutsList() {
         setWorkoutDetails(undefined);
     };
 
+    const importFromFit = () => {
+        withLoading(BackendClient.importWorkouts()).then((count) => {
+            if (count > 0) {
+                refreshList();
+            }
+        });
+    };
+
     useBackendEvent(BackendListener.onAddedWorkoutSteps, (ids) => {
         setWorkouts((prev) =>
             prev.map((w) =>
@@ -287,6 +295,13 @@ export function WorkoutsList() {
                 >
                     {translate("create_workout")}
                 </Button>
+                <Button
+                    className="full-width-button"
+                    onClick={importFromFit}
+                    variant="contained"
+                >
+                    {translate("import_from_disk")}
+                </Button>
             </div>
 
             <PlanningPanel
@@ -296,6 +311,7 @@ export function WorkoutsList() {
                 onSelectDays={setSelectedDays}
                 onRemove={removePlan}
                 onPlan={() => setPlanning(true)}
+                onExport={() => withLoading(BackendClient.exportPlanning())}
                 canPlan={!hasPastDay && availableWorkouts.length > 0}
             />
         </>

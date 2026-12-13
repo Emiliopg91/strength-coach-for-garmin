@@ -140,7 +140,9 @@ impl WorkoutAccumulator {
         for (new_idx, step) in self.steps.iter_mut().enumerate() {
             step.idx = new_idx as u16;
             if let Some(begin) = step.begin_idx {
-                step.begin_idx = Some(old_idxs.partition_point(|&old| old < begin) as u16);
+                // Never past the repeat itself, which a malformed file could ask for
+                let begin = old_idxs.partition_point(|&old| old < begin).min(new_idx);
+                step.begin_idx = Some(begin as u16);
             }
         }
 

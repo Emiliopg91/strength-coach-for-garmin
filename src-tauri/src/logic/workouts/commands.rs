@@ -8,9 +8,11 @@ use crate::{
     dao::workout::Workout,
     dto::workouts::{PercentLoadBase, WorkoutDetails, WorkoutListItem, WorkoutPlanListItem},
     logic::{
-        ui::{event_sink, open_window, print_to_pdf},
+        settings_language,
+        ui::{ask_open_paths, ask_save_path, event_sink, open_window, print_to_pdf},
         workouts,
     },
+    utils::translations::translate,
 };
 
 /// Every workout with its activity stats (count, average time and load, latest date), by name. On
@@ -87,6 +89,63 @@ pub async fn save_workout(
     workout: Workout,
 ) -> Result<(), String> {
     workouts::save_workout(&pool, &settings, &connect, &mtp, edit, workout).await
+}
+
+/// Asks for `.fit` files and stores the workouts in them as new ones, uploading them to Connect in
+/// the background. Files without a strength workout, with a name already taken or with exercises
+/// missing from the catalog are left out. Notifies the result and each file left out. Resolves to
+/// the number of workouts imported, `0` if the dialog is cancelled. On failure, shows a persistent
+/// error notification and rejects with the message.
+#[traced_command]
+#[tauri::command]
+pub async fn import_workouts(
+    app: AppHandle,
+    pool: State<'_, DatabasePool>,
+    settings: State<'_, SettingsLock>,
+    connect: State<'_, ConnectHandle>,
+    mtp: State<'_, MtpLock>,
+) -> Result<usize, String> {
+    let title = translate("select_files_import", settings_language(&settings));
+    let files = ask_open_paths(&app, "FIT", "fit", &title).await?;
+    workouts::import_workouts(&pool, &settings, &connect, &mtp, files).await
+}
+
+/// Asks where to save `workout` as a FIT file (defaulting to `<name>.fit` in the home dir) and
+/// writes it there, notifying the path. Resolves without doing anything if the dialog is cancelled.
+/// On failure, shows a persistent error notification and rejects with the message.
+#[traced_command]
+#[tauri::command]
+pub async fn export_workout(
+    app: AppHandle,
+    pool: State<'_, DatabasePool>,
+    settings: State<'_, SettingsLock>,
+    workout: u16,
+) -> Result<(), String> {
+    let default_file = workouts::default_workout_file(&pool, workout).await;
+    let title = translate("select_file_save_fit", settings_language(&settings));
+    let Some(file) = ask_save_path(&app, &default_file, "FIT", "fit", &title).await? else {
+        return Ok(());
+    };
+    workouts::export_workout(&pool, &settings, workout, file).await
+}
+
+/// Asks where to save the plans from today on not done yet as a FIT schedule file (defaulting to the
+/// home dir) and writes it there, notifying the path and how many plans were left out for not being
+/// in Connect. Resolves without doing anything if the dialog is cancelled. On failure, or without
+/// plans to write, shows a persistent error notification and rejects with the message.
+#[traced_command]
+#[tauri::command]
+pub async fn export_planning(
+    app: AppHandle,
+    pool: State<'_, DatabasePool>,
+    settings: State<'_, SettingsLock>,
+) -> Result<(), String> {
+    let default_file = workouts::default_planning_file(&settings);
+    let title = translate("select_file_save_fit", settings_language(&settings));
+    let Some(file) = ask_save_path(&app, &default_file, "FIT", "fit", &title).await? else {
+        return Ok(());
+    };
+    workouts::export_planning(&pool, &settings, file).await
 }
 
 /// Opens the hidden workout window for `workout`. It prints itself to PDF once it calls

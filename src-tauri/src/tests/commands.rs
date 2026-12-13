@@ -1,7 +1,10 @@
-use std::sync::{Arc, Mutex, RwLock};
+use std::{
+    path::PathBuf,
+    sync::{Arc, Mutex, RwLock},
+};
 
 use rusqlite_orm::{dao::Repository, database::DatabasePool};
-use rustyfit::profile::typedef::Intensity;
+use rustyfit::profile::typedef::{Intensity, MesgNum};
 
 use crate::{
     ConnectHandle, MtpLock, SettingsLock,
@@ -12,6 +15,7 @@ use crate::{
         settings::{DistanceUnit, WeightUnit},
         workout::Workout,
         workout_device::WorkoutDeviceRepository,
+        workout_planning::{WorkoutPlanning, WorkoutPlanningRepository},
         workout_step::{StepType, WorkoutStep},
     },
     dto::prompts::PromptKind,
@@ -21,7 +25,7 @@ use crate::{
         body_metrics::BodyMetricListItem,
         exercises::ProgressionSuggestion,
     },
-    fit::parser::FitParser,
+    fit::{parser::FitParser, writer::FitWriter},
     garmin::{connect::ConnectClient, mtp::MtpClient},
     logic::{
         activities, app, body_metrics, connect, devices,
@@ -34,7 +38,7 @@ use crate::{
         report, workouts,
     },
     tests::common,
-    utils::{constants, translations::Languages, weight::from_kg},
+    utils::{constants, time::today_local_midnight, translations::Languages, weight::from_kg},
 };
 
 const BENCH: (u16, u16) = (0, 1);
@@ -373,6 +377,170 @@ async fn workout_name_of_another_workout_is_rejected() {
     assert!(edit.is_err());
     assert!(create.is_err());
     assert_eq!(workout_id(&app, "Pull").await, pull);
+}
+
+fn workout_file(test: &str, workout: &Workout) -> PathBuf {
+    let path = std::env::temp_dir().join(format!("gtrs-test-{test}-{}.fit", std::process::id()));
+    FitWriter::from(workout)
+        .write(&path, Languages::English, WeightUnit::Kilograms)
+        .unwrap();
+    path
+}
+
+async fn import_workouts(app: &TestApp, files: &[PathBuf]) -> usize {
+    let count = workouts::import_workouts(
+        &app.pool,
+        &app.settings,
+        &app.connect,
+        &app.mtp,
+        files.to_vec(),
+    )
+    .await
+    .unwrap();
+    for file in files {
+        std::fs::remove_file(file).unwrap();
+    }
+    count
+}
+
+#[tokio::test]
+async fn several_workouts_are_imported_leaving_out_the_invalid_ones() {
+    let app = test_app().await;
+    let bench = || step(0, Intensity::ACTIVE, 60.0, 10);
+    save_workout(&app, false, workout("Push", vec![bench()])).await;
+    let push = workout_id(&app, "Push").await;
+    let mut unknown = bench();
+    unknown.ex_cat = Some(60_000);
+
+    let garbage =
+        std::env::temp_dir().join(format!("gtrs-test-wk-garbage-{}.fit", std::process::id()));
+    std::fs::write(&garbage, b"not a fit file").unwrap();
+    let files = [
+        workout_file("wk-taken", &workout("Push", vec![bench(), bench()])),
+        garbage,
+        workout_file("wk-pull", &workout("Pull", vec![bench()])),
+        workout_file("wk-pull-again", &workout("Pull", vec![bench()])),
+        workout_file("wk-unknown", &workout("Unknown", vec![unknown])),
+        workout_file("wk-empty", &workout("Empty", vec![])),
+        workout_file("wk-legs", &workout("Legs", vec![bench()])),
+    ];
+    assert_eq!(import_workouts(&app, &files).await, 2);
+
+    let mut names: Vec<String> = workouts::get_workout_list(&app.pool, &app.settings)
+        .await
+        .unwrap()
+        .into_iter()
+        .map(|w| w.name)
+        .filter(|n| !n.is_empty())
+        .collect();
+    names.sort();
+    assert_eq!(names, ["Legs", "Pull", "Push"]);
+    // The stored one is left as it was
+    assert_eq!(workout_id(&app, "Push").await, push);
+    assert_eq!(workout_steps(&app, "Push").await.len(), 1);
+}
+
+#[tokio::test]
+async fn exported_workout_is_imported_back_the_same() {
+    let app = test_app().await;
+    let mut noted = step(0, Intensity::ACTIVE, 62.5, 10);
+    noted.notes = Some("Slow".to_string());
+    let steps = vec![
+        noted,
+        WorkoutStep::rest(0, 1, Some(90), None),
+        WorkoutStep::repeat(0, 2, 0, 4),
+    ];
+    save_workout(&app, false, workout("Legs", steps)).await;
+    let id = workout_id(&app, "Legs").await;
+    let path = std::env::temp_dir().join(format!(
+        "gtrs-test-workout-export-{}.fit",
+        std::process::id()
+    ));
+    workouts::export_workout(&app.pool, &app.settings, id, path.clone())
+        .await
+        .unwrap();
+
+    // Imported where its name is free
+    let other = test_app().await;
+    assert_eq!(import_workouts(&other, &[path]).await, 1);
+
+    let summary = |steps: &[WorkoutStep]| -> Vec<_> {
+        steps
+            .iter()
+            .map(|s| {
+                (
+                    s.kind.clone(),
+                    s.ex_cat.zip(s.ex_id),
+                    s.weight,
+                    s.reps.flatten(),
+                    s.time.flatten(),
+                    s.begin_idx,
+                    s.notes.clone(),
+                )
+            })
+            .collect()
+    };
+    assert_eq!(
+        summary(&workout_steps(&other, "Legs").await),
+        summary(&workout_steps(&app, "Legs").await)
+    );
+}
+
+#[tokio::test]
+async fn planning_export_holds_the_plans_from_today_on_not_done() {
+    let app = test_app().await;
+    let today = today_local_midnight().unwrap();
+    let path = std::env::temp_dir().join(format!("gtrs-test-planning-{}.fit", std::process::id()));
+    let export = || workouts::export_planning(&app.pool, &app.settings, path.clone());
+    assert!(export().await.is_err());
+
+    const DAY: u32 = 86_400;
+    app.pool
+        .run_in_transaction(async move |tx| {
+            let mut ids = Vec::new();
+            for (name, created) in [("Synced", Some(1_793_401_668)), ("Local", None)] {
+                let mut wk = workout(name, vec![step(0, Intensity::ACTIVE, 60.0, 10)]);
+                wk.connect_created_time = created;
+                ids.push(Workout::store(tx, &wk, false).await?);
+            }
+            common::insert_activity(tx, common::activity(today + 3600)).await;
+            for (date, workout, activity) in [
+                (today - DAY, ids[0], None),
+                (today, ids[0], None),
+                (today + DAY, ids[1], None),
+                (today + 2 * DAY, ids[0], Some(today + 3600)),
+                (today + 60 * DAY, ids[0], None),
+            ] {
+                WorkoutPlanningRepository::insert()
+                    .item(&mut WorkoutPlanning {
+                        date,
+                        workout,
+                        activity,
+                        connect_id: None,
+                        workout_obj: None,
+                    })
+                    .execute_in(tx)
+                    .await?;
+            }
+            Ok(())
+        })
+        .await
+        .unwrap();
+    export().await.unwrap();
+
+    let data = std::fs::read(&path).unwrap();
+    std::fs::remove_file(&path).unwrap();
+    let fit = rustyfit::Decoder::new()
+        .decode(embedded_io_adapters::std::FromStd::new(data.as_slice()))
+        .unwrap()
+        .unwrap();
+    let schedules = fit
+        .messages
+        .iter()
+        .filter(|m| m.num == MesgNum::SCHEDULE)
+        .count();
+    // Neither the past one, nor the done one, nor the one of the workout out of Connect
+    assert_eq!(schedules, 2);
 }
 
 #[tokio::test]
