@@ -127,7 +127,7 @@ pub(crate) async fn exercises_catalog(
                     id: e.id,
                     primary_muscles,
                     secondary_muscles,
-                    rep_time: rep_times.get(&(e.category, e.id)).copied(),
+                    rep_time: rep_times.average((e.category, e.id)),
                 });
         }
     }

@@ -1026,6 +1026,68 @@ async fn hidden_activity_is_listed_in_its_workout_but_left_out_of_the_averages()
 }
 
 #[tokio::test]
+async fn workout_activities_carry_their_estimated_time() {
+    let app = test_app().await;
+    save_workout(
+        &app,
+        false,
+        workout("Push", vec![step(0, Intensity::ACTIVE, 60.0, 10)]),
+    )
+    .await;
+    let id = workout_id(&app, "Push").await;
+    let (planned, free, empty) = (1_700_000_000, 1_700_100_000, 1_700_200_000);
+
+    app.pool
+        .run_in_transaction(async move |tx| {
+            let rest = |date, duration, duration_ref| {
+                let mut rest = common::set(date, 1, BENCH, 0, 0.0);
+                (rest.ex_cat, rest.ex_id) = (None, None);
+                (rest.reps, rest.weight) = (None, None);
+                (rest.duration, rest.duration_ref) = (Some(duration), duration_ref);
+                rest.kind = StepType::Rest;
+                rest
+            };
+            // 4 s per rep, the pace for the next activities
+            let mut set = common::set(planned, 0, BENCH, 5, 60.0);
+            (set.reps_ref, set.duration) = (Some(10), Some(20));
+            let mut free_set = common::set(free, 0, BENCH, 10, 60.0);
+            // Its own pace doesn't count
+            free_set.duration = Some(100);
+            // Without exercise, at the default pace
+            let mut other_set = common::set(free, 2, BENCH, 3, 0.0);
+            (other_set.ex_cat, other_set.ex_id) = (None, None);
+            other_set.kind = StepType::Warmup;
+
+            for (date, steps) in [
+                (planned, vec![set, rest(planned, 12, Some(90))]),
+                (free, vec![free_set, rest(free, 70, None), other_set]),
+                (empty, vec![]),
+            ] {
+                let mut activity = common::activity(date);
+                activity.workout = Some(id);
+                activity.steps = steps;
+                common::insert_activity(tx, activity).await;
+            }
+            Ok(())
+        })
+        .await
+        .unwrap();
+
+    let details = workouts::get_workout_details(&app.pool, &app.settings, id)
+        .await
+        .unwrap();
+    let time_ref = |date| {
+        let activity = details.activities.iter().find(|a| a.date == date);
+        activity.unwrap().time_ref
+    };
+    // The plan: 10 reps at 4.5 s, the exercise wasn't performed before, and 90 s of rest
+    assert_eq!(time_ref(planned), 135);
+    // Nothing planned, as done: 10 reps at 4 s, 70 s of rest and 3 reps at 4.5 s
+    assert_eq!(time_ref(free), 124);
+    assert_eq!(time_ref(empty), 0);
+}
+
+#[tokio::test]
 async fn heatmap_is_available_without_activities() {
     let app = test_app().await;
 

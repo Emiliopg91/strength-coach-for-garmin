@@ -51,6 +51,59 @@ pub struct ActivityStep {
     pub exercise: Option<Exercise>,
 }
 
+/// Seconds per repetition of the exercises never performed and the sets without exercise. The same as
+/// in the estimate of the workouts (`WorkoutUtils.tsx`).
+const DEFAULT_TIME_PER_REP: f32 = 4.5;
+
+/// Time and reps of an exercise up to an activity, included.
+struct RepTimeTotal {
+    activity: u32,
+    time: u32,
+    reps: u32,
+}
+
+/// Running totals of the timed sets of every exercise, oldest activity first.
+#[derive(Default)]
+pub struct RepTimes(HashMap<(u16, u16), Vec<RepTimeTotal>>);
+
+impl RepTimes {
+    /// Adds a set. They have to come by activity, oldest first.
+    fn push(&mut self, exercise: (u16, u16), activity: u32, time: u32, reps: u32) {
+        let totals = self.0.entry(exercise).or_default();
+        match totals.last_mut() {
+            Some(last) if last.activity == activity => {
+                last.time += time;
+                last.reps += reps;
+            }
+            last => {
+                let (prev_time, prev_reps) = last.map_or((0, 0), |l| (l.time, l.reps));
+                totals.push(RepTimeTotal {
+                    activity,
+                    time: prev_time + time,
+                    reps: prev_reps + reps,
+                });
+            }
+        }
+    }
+
+    /// Average time per repetition in whole seconds (at least one) over every activity, `None` if
+    /// the exercise was never performed.
+    pub fn average(&self, exercise: (u16, u16)) -> Option<u32> {
+        Self::rep_time(self.0.get(&exercise)?.last())
+    }
+
+    /// Like `average`, only over the activities before `activity`.
+    fn average_before(&self, exercise: (u16, u16), activity: u32) -> Option<u32> {
+        let totals = self.0.get(&exercise)?;
+        let previous = totals.partition_point(|t| t.activity < activity);
+        Self::rep_time(totals[..previous].last())
+    }
+
+    fn rep_time(total: Option<&RepTimeTotal>) -> Option<u32> {
+        total.map(|t| ((t.time as f32 / t.reps as f32).round() as u32).max(1))
+    }
+}
+
 /// Sums of the sets of one activity, done and planned.
 #[derive(Default, Clone, Copy)]
 pub struct ActivityTotals {
@@ -60,6 +113,8 @@ pub struct ActivityTotals {
     pub volume_ref: f32,
     pub reps: u32,
     pub reps_ref: u32,
+    /// Estimated time, in seconds
+    pub time_ref: f32,
 }
 
 /// Values of `(category, id)` keys, for a `Where::InMultiple` over the exercise columns.
@@ -426,15 +481,12 @@ impl ActivityStep {
             .collect())
     }
 
-    /// Average time per repetition of every exercise, in whole seconds (at least one), over all the
-    /// reps of its sets in the activities counted for the stats. Exercises without timed sets are
-    /// left out.
-    pub async fn get_rep_times(
-        conn: &Connection,
-    ) -> rusqlite_orm::errors::Result<HashMap<(u16, u16), u32>> {
-        let mut totals: HashMap<(u16, u16), (u32, u32)> = HashMap::new();
+    /// Pace of every exercise over time, from its timed sets in the activities counted for the stats.
+    pub async fn get_rep_times(conn: &Connection) -> rusqlite_orm::errors::Result<RepTimes> {
+        let mut rep_times = RepTimes::default();
         for row in ActivityStepRepository::select()
             .columns(&[
+                entity::columns::ACTIVITY,
                 entity::columns::EX_CAT,
                 entity::columns::EX_ID,
                 entity::columns::REPS,
@@ -448,29 +500,31 @@ impl ActivityStep {
                 Where::Gt(entity::columns::DURATION, 0_u32.into()),
                 in_counted_activities(),
             ]))
+            .order_by(OrderBy::Asc(entity::columns::ACTIVITY))
             .fetch_in(conn)
             .await?
         {
-            let (time, reps) = totals
-                .entry((
+            rep_times.push(
+                (
                     row.get_u16(entity::columns::EX_CAT.as_ref()),
                     row.get_u16(entity::columns::EX_ID.as_ref()),
-                ))
-                .or_default();
-            *time += row.get_u32(entity::columns::DURATION.as_ref());
-            *reps += u32::from(row.get_u16(entity::columns::REPS.as_ref()));
+                ),
+                row.get_u32(entity::columns::ACTIVITY.as_ref()),
+                row.get_u32(entity::columns::DURATION.as_ref()),
+                u32::from(row.get_u16(entity::columns::REPS.as_ref())),
+            );
         }
-        Ok(totals
-            .into_iter()
-            .map(|(key, (time, reps))| (key, ((time as f32 / reps as f32).round() as u32).max(1)))
-            .collect())
+        Ok(rep_times)
     }
 
     /// Volume (reps by weight) and reps, done and planned, in every activity of the workout
-    /// `workout` that has sets.
+    /// `workout` that has sets, with its estimated time: the planned times, and the planned reps at
+    /// the pace their exercise had in `rep_times` before the activity. What wasn't planned counts
+    /// as it was done.
     pub async fn get_totals_by_activity(
         conn: &Connection,
         workout: u16,
+        rep_times: &RepTimes,
     ) -> rusqlite_orm::errors::Result<HashMap<u32, ActivityTotals>> {
         let series = ActivityStepRepository::select()
             .columns(&[
@@ -479,23 +533,25 @@ impl ActivityStep {
                 entity::columns::WEIGHT,
                 entity::columns::REPS_REF,
                 entity::columns::WEIGHT_REF,
+                entity::columns::EX_CAT,
+                entity::columns::EX_ID,
+                entity::columns::DURATION,
+                entity::columns::DURATION_REF,
+                entity::columns::KIND,
             ])
-            .where_(Where::And(vec![
-                // Rest steps have neither reps nor weight
-                Where::NotEq(entity::columns::KIND, StepType::Rest.into()),
-                Where::InSub(
-                    entity::columns::ACTIVITY,
-                    ActivityRepository::select()
-                        .columns(&[activity_cols::DATE])
-                        .where_(Where::Eq(activity_cols::WORKOUT, workout.into()))
-                        .to_subquery(),
-                ),
-            ]))
+            .where_(Where::InSub(
+                entity::columns::ACTIVITY,
+                ActivityRepository::select()
+                    .columns(&[activity_cols::DATE])
+                    .where_(Where::Eq(activity_cols::WORKOUT, workout.into()))
+                    .to_subquery(),
+            ))
             .fetch_in(conn)
             .await?;
 
         let mut totals_by_activity: HashMap<u32, ActivityTotals> = HashMap::new();
         for serie in &series {
+            let activity = serie.get_u32(entity::columns::ACTIVITY.as_ref());
             let reps = serie
                 .get_u16_nullable(entity::columns::REPS.as_ref())
                 .unwrap_or_default();
@@ -513,13 +569,30 @@ impl ActivityStep {
                     .unwrap_or_default(),
             );
 
-            let totals = totals_by_activity
-                .entry(serie.get_u32(entity::columns::ACTIVITY.as_ref()))
-                .or_default();
+            let duration_ref = serie
+                .get_int_nullable(entity::columns::DURATION_REF.as_ref())
+                .filter(|d| *d > 0);
+            let time_ref = if let Some(duration_ref) = duration_ref {
+                duration_ref as f32
+            } else if serie.get_text(entity::columns::KIND.as_ref()) == StepType::Rest.as_str() {
+                serie
+                    .get_int_nullable(entity::columns::DURATION.as_ref())
+                    .unwrap_or_default() as f32
+            } else {
+                let rep_time = serie
+                    .get_u16_nullable(entity::columns::EX_CAT.as_ref())
+                    .zip(serie.get_u16_nullable(entity::columns::EX_ID.as_ref()))
+                    .and_then(|exercise| rep_times.average_before(exercise, activity))
+                    .map_or(DEFAULT_TIME_PER_REP, |t| t as f32);
+                f32::from(if reps_ref > 0 { reps_ref } else { reps }) * rep_time
+            };
+
+            let totals = totals_by_activity.entry(activity).or_default();
             totals.volume += reps as f32 * weight;
             totals.volume_ref += reps_ref as f32 * weight_ref;
             totals.reps += reps as u32;
             totals.reps_ref += reps_ref as u32;
+            totals.time_ref += time_ref;
         }
         Ok(totals_by_activity)
     }

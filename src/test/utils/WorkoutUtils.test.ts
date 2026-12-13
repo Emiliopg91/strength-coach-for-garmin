@@ -49,6 +49,30 @@ describe("WorkoutUtils", () => {
         ).toBe(420);
     });
 
+    it("averages the deviation of the sessions from their estimated time", () => {
+        const session = (time: number, timeRef: number, hideStats = false) => ({
+            time,
+            timeRef,
+            hideStats,
+        });
+
+        expect(WorkoutUtils.timeDeviation([])).toBe(0);
+        expect(
+            WorkoutUtils.timeDeviation([
+                session(1200, 1000),
+                session(1800, 2000),
+            ]),
+        ).toBeCloseTo(0.05);
+        // Hidden and without estimate
+        expect(
+            WorkoutUtils.timeDeviation([
+                session(900, 1000),
+                session(5000, 1000, true),
+                session(3000, 0),
+            ]),
+        ).toBeCloseTo(-0.1);
+    });
+
     it("collects the muscles of the exercises, nested ones included, primary first", () => {
         const catalog = [
             {

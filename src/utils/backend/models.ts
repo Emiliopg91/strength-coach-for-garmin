@@ -302,6 +302,7 @@ export interface WorkoutActivity {
   reps: number;
   repsRef: number;
   time: number;
+  timeRef: number;
   volume: number;
   volumeRef: number;
 }

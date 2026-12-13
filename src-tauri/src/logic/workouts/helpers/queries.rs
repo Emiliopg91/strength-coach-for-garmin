@@ -94,7 +94,8 @@ pub(in crate::logic::workouts) async fn workout_details(
     let mut time = 0_u32;
     let mut volume = 0_f32;
 
-    let totals_by_activity = ActivityStep::get_totals_by_activity(conn, id).await?;
+    let rep_times = ActivityStep::get_rep_times(conn).await?;
+    let totals_by_activity = ActivityStep::get_totals_by_activity(conn, id, &rep_times).await?;
 
     let mut activity_list = Vec::new();
     for activity in &activities {
@@ -114,6 +115,7 @@ pub(in crate::logic::workouts) async fn workout_details(
         wk_sess.volume_ref = totals.volume_ref;
         wk_sess.reps = totals.reps;
         wk_sess.reps_ref = totals.reps_ref;
+        wk_sess.time_ref = totals.time_ref.round() as u32;
         activity_list.push(wk_sess);
     }
 

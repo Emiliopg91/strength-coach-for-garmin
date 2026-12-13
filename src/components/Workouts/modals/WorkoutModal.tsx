@@ -100,6 +100,11 @@ export function WorkoutModal({
 
     const steps = WorkoutUtils.parseWorkoutSteps(workout.steps, fromKg);
 
+    // Corrected with how much the sessions already done deviated from their estimate
+    const estimatedTime =
+        WorkoutUtils.calculateTime(steps, exercisesCatalog) *
+        (1 + WorkoutUtils.timeDeviation(workout.activities));
+
     const showVolume = workout.avgVolume > 0;
     const showReps = workout.activities.some((a) => a.reps > 0);
 
@@ -174,12 +179,7 @@ export function WorkoutModal({
                                                 {translate("estimated_time")}
                                             </td>
                                             <td>
-                                                {formatDuration(
-                                                    WorkoutUtils.calculateTime(
-                                                        steps,
-                                                        exercisesCatalog,
-                                                    ),
-                                                )}
+                                                {formatDuration(estimatedTime)}
                                             </td>
                                         </tr>
                                         {workout.activityCount > 0 && (
@@ -345,15 +345,15 @@ export function WorkoutModal({
                                 <colgroup>
                                     {showVolume ? (
                                         <>
-                                            <col className="col-150" />
-                                            <col className="col-100" />
+                                            <col className="col-130" />
+                                            <col className="col-140" />
                                             <col className="col-250" />
-                                            <col className="col-150" />
+                                            <col className="col-130" />
                                         </>
                                     ) : showReps ? (
                                         <>
-                                            <col className="col-230" />
-                                            <col className="col-120" />
+                                            <col className="col-200" />
+                                            <col className="col-150" />
                                             <col className="col-280" />
                                         </>
                                     ) : (
@@ -404,6 +404,9 @@ export function WorkoutModal({
                                                     {formatDuration(
                                                         activity.time,
                                                     )}
+                                                    {/* Estimated, for the activities with sets */}
+                                                    {activity.timeRef > 0 &&
+                                                        ` / ${formatDuration(activity.timeRef)}`}
                                                 </td>
                                                 {/* Done / planned, with the change from the previous activity */}
                                                 {showVolume && (

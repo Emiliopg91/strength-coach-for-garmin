@@ -26,6 +26,9 @@ pub struct WorkoutActivity {
     pub reps: u32,
     pub reps_ref: u32,
     pub time: u32,
+    /// Estimated time of the sets and rests of the activity, in seconds, at the pace of the
+    /// activities before it. 0 without sets
+    pub time_ref: u32,
     /// Listed, but left out of the workout averages and volume
     pub hide_stats: bool,
 }
@@ -39,6 +42,7 @@ impl From<&Activity> for WorkoutActivity {
             reps: 0,
             reps_ref: 0,
             time: value.timer_time,
+            time_ref: 0,
             hide_stats: value.hide_stats,
         }
     }
