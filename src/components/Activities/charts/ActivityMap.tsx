@@ -74,6 +74,8 @@ export function ActivityMap({
     useEffect(() => {
         const map = L.map(containerRef.current!, {
             attributionControl: false,
+            // The route has a line per pair of points: up to thousands of SVG elements otherwise
+            preferCanvas: true,
         });
         mapRef.current = map;
         return () => {
@@ -98,6 +100,7 @@ export function ActivityMap({
             L.polyline(segment.coordinates, {
                 color: segment.color,
                 weight: 4,
+                interactive: false,
             }).addTo(group);
         }
         L.marker(startPoint, { icon: START_ICON }).addTo(group);
