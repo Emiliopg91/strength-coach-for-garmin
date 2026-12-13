@@ -1,9 +1,9 @@
-use std::collections::HashMap;
+use std::{collections::HashMap, time::Duration};
 
 use futures_util::StreamExt;
 use mtp_rs::{MtpDevice, mtp::HotplugEvent};
 use rusqlite_orm::database::DatabasePool;
-use tauri_plugin_log::log::{error, info};
+use tauri_plugin_log::log::{error, info, warn};
 
 use crate::{
     ConnectHandle, MtpLock, SettingsLock,
@@ -12,6 +12,7 @@ use crate::{
         devices::DeviceListItem,
         notifications::{NotificationDefinition, NotificationKind},
     },
+    garmin::mtp::errors::MtpError,
     logic::{
         devices::import_from_device,
         events::{BackendEvent, EventSink},
@@ -35,6 +36,34 @@ use crate::logic::devices::helpers::{
 /// Serializes the registration of devices plugged by USB and listed by Connect, which read whether a
 /// device is known before writing it: both can find a new one at the same time.
 pub(crate) static ENROL_LOCK: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
+
+/// Times a device just plugged in is tried to be opened, as it may be busy at first: the previous
+/// instance of the app or the file manager can still be holding it.
+const OPEN_ATTEMPTS: u32 = 5;
+const OPEN_RETRY_DELAY: Duration = Duration::from_secs(1);
+
+/// Opens the device just plugged in at `location_id` to learn which one it is. `None` if it isn't a
+/// Garmin one or can't be opened, which is logged.
+async fn identify_device(location_id: u64) -> Option<Device> {
+    for attempt in 1..=OPEN_ATTEMPTS {
+        match MtpDevice::open_by_location(location_id).await {
+            Ok(device) => {
+                let parsed = Device::try_from(device.device_info());
+                let _ = device.close().await;
+                return parsed.ok();
+            }
+            Err(e) if attempt < OPEN_ATTEMPTS => {
+                warn!(
+                    "Cannot open device {location_id}, retrying in {OPEN_RETRY_DELAY:?} \
+                     ({attempt}/{OPEN_ATTEMPTS}): {e}"
+                );
+                tokio::time::sleep(OPEN_RETRY_DELAY).await;
+            }
+            Err(e) => error!("{}", MtpError::OpenDevice(location_id, e)),
+        }
+    }
+    None
+}
 
 /// Spawns a background task that watches USB hotplug events and keeps the device list/DB/frontend in sync.
 pub(crate) fn start_device_watcher(
@@ -77,24 +106,18 @@ pub(crate) fn start_device_watcher(
                                 continue;
                             }
 
-                            if let Ok(device) = MtpDevice::open_by_location(info.location_id).await
-                            {
-                                let parsed_device = Device::try_from(device.device_info());
-                                let _ = device.close().await;
-
-                                if let Ok(mut device) = parsed_device {
-                                    locations.insert(info.location_id, device.serial.clone());
-                                    on_device_connected(
-                                        &pool,
-                                        &settings,
-                                        &connect,
-                                        &mtp,
-                                        &events,
-                                        &mut device,
-                                        &mut devices,
-                                    )
-                                    .await
-                                }
+                            if let Some(mut device) = identify_device(info.location_id).await {
+                                locations.insert(info.location_id, device.serial.clone());
+                                on_device_connected(
+                                    &pool,
+                                    &settings,
+                                    &connect,
+                                    &mtp,
+                                    &events,
+                                    &mut device,
+                                    &mut devices,
+                                )
+                                .await
                             }
                         }
                         HotplugEvent::Left(info) => {
