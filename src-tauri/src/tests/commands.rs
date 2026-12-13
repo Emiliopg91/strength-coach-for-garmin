@@ -80,7 +80,7 @@ async fn test_app() -> TestApp {
         pool,
         settings,
         connect: ConnectHandle::new(ConnectClient::new(|_| {}, prompter)),
-        mtp: MtpLock::new(tokio::sync::Mutex::new(MtpClient {})),
+        mtp: MtpLock::new(tokio::sync::Mutex::new(MtpClient::default())),
         prompts,
         events,
         emitted,

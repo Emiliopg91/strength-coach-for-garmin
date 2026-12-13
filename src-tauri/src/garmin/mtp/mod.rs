@@ -1,4 +1,4 @@
-use std::time::Instant;
+use std::{collections::HashMap, time::Instant};
 
 use bytes::Bytes;
 use mtp_rs::{MtpDevice, MtpDeviceInfo, NewObjectInfo, ObjectHandle, ObjectInfo, Storage};
@@ -18,7 +18,15 @@ use crate::{
 pub mod dump;
 pub mod errors;
 
-pub struct MtpClient {}
+/// Access to the files of the watches plugged in by USB. Each operation opens the device and closes
+/// it at the end, except between `hold` and `release`.
+#[derive(Default)]
+pub struct MtpClient {
+    /// Serial of the device whose session is kept open from one operation to the next
+    held: Option<String>,
+    /// Session of the held device, once an operation opened it
+    session: Option<Session>,
+}
 
 /// Vendor id mtp-rs reports for its virtual devices (feature `virtual-device`).
 const VIRTUAL_VENDOR_ID: u16 = 0xFFFF;
@@ -71,86 +79,117 @@ async fn open_device(serial: &str) -> Result<MtpDevice> {
     Ok(device)
 }
 
-/// Opens the device with serial number `serial`, runs `f` on its first storage and closes the
-/// device, however `f` ends.
-async fn with_storage<T>(serial: &str, f: impl AsyncFnOnce(&Storage) -> Result<T>) -> Result<T> {
-    let device = open_device(serial).await?;
+/// An open device with what is known of its `GARMIN` folder, so that each folder is only listed once:
+/// that takes a request per file. Only the app changes the files meanwhile, as the device processes
+/// those uploaded once unplugged.
+struct Session {
+    serial: String,
+    device: MtpDevice,
+    storage: Storage,
+    /// Children of the `GARMIN` folder, once listed
+    root: Option<Vec<ObjectInfo>>,
+    /// Objects of each `GARMIN/<folder>` listed
+    folders: HashMap<String, Vec<ObjectInfo>>,
+    /// Whether some file failed: the session isn't reused, in case it was left in a bad state
+    failed: bool,
+}
 
-    // Every fallible step runs inside this block so that, regardless of how it exits,
-    // `device.close()` below always runs exactly once.
-    let result: Result<T> = async {
-        let storages = device.storages().await.map_err(MtpError::Storage)?;
-        let storage = storages
-            .first()
-            .ok_or_else(|| MtpError::NoStorageDevice(serial.to_string()))?;
-        f(storage).await
+impl Session {
+    /// Opens the device with serial number `serial` on its first storage.
+    async fn open(serial: &str) -> Result<Self> {
+        let device = open_device(serial).await?;
+        let storage = match device.storages().await {
+            Ok(storages) => storages
+                .into_iter()
+                .next()
+                .ok_or_else(|| MtpError::NoStorageDevice(serial.to_string())),
+            Err(e) => Err(MtpError::Storage(e)),
+        };
+        match storage {
+            Ok(storage) => Ok(Self {
+                serial: serial.to_string(),
+                device,
+                storage,
+                root: None,
+                folders: HashMap::new(),
+                failed: false,
+            }),
+            Err(e) => {
+                let _ = device.close().await;
+                Err(e)
+            }
+        }
     }
-    .await;
 
-    let _ = device.close().await;
-    result
-}
-
-/// Downloads into memory the `.FIT` files of `GARMIN/<folder>` on `storage` for which `keep` holds.
-async fn download_fit_files(
-    storage: &Storage,
-    serial: &str,
-    folder: &str,
-    keep: impl Fn(&ObjectInfo) -> bool,
-) -> Result<DownloadedFiles> {
-    info!("Listing files...");
-    let mut objs = list_garmin_folder(storage, serial, folder).await?;
-
-    objs.retain(is_fit_file);
-    info!("Found {} files", objs.len());
-    objs.retain(keep);
-
-    if objs.is_empty() {
-        info!("No pending files to download");
-        return Ok(DownloadedFiles::default());
+    async fn close(self) {
+        let _ = self.device.close().await;
     }
 
-    info!("Pending {} files", objs.len());
-    Ok(download_files(storage, objs).await)
+    /// Looks up the `GARMIN/<folder>` folder.
+    async fn find_folder(&mut self, folder: &str) -> Result<ObjectHandle> {
+        if self.root.is_none() {
+            debug!("Entering into GARMIN folder...");
+            let objs = list_objects(&self.storage, None).await?;
+            let root = find_named(&objs, constants::MTP_GARMIN_ROOT_FOLDER, &self.serial)?;
+            self.root = Some(list_objects(&self.storage, Some(root)).await?);
+        }
+
+        debug!("Entering into GARMIN/{} folder...", folder);
+        find_named(
+            self.root.as_deref().unwrap_or_default(),
+            folder,
+            &self.serial,
+        )
+    }
+
+    /// Objects inside `GARMIN/<folder>`.
+    async fn list_folder(&mut self, folder: &str) -> Result<&mut Vec<ObjectInfo>> {
+        if !self.folders.contains_key(folder) {
+            let handle = self.find_folder(folder).await?;
+            let objs = list_objects(&self.storage, Some(handle)).await?;
+            self.folders.insert(folder.to_string(), objs);
+        }
+        Ok(self.folders.get_mut(folder).expect("just listed"))
+    }
+
+    /// Downloads into memory the `.FIT` files of `GARMIN/<folder>` for which `keep` holds.
+    async fn download_fit_files(
+        &mut self,
+        folder: &str,
+        keep: impl Fn(&ObjectInfo) -> bool,
+    ) -> Result<DownloadedFiles> {
+        info!("Listing files...");
+        let mut objs = self.list_folder(folder).await?.clone();
+
+        objs.retain(is_fit_file);
+        info!("Found {} files", objs.len());
+        objs.retain(keep);
+
+        if objs.is_empty() {
+            info!("No pending files to download");
+            return Ok(DownloadedFiles::default());
+        }
+
+        info!("Pending {} files", objs.len());
+        let downloaded = download_files(&self.storage, objs).await;
+        self.failed |= !downloaded.failed.is_empty();
+        Ok(downloaded)
+    }
 }
 
-/// Looks up the `GARMIN/<folder>` folder on `storage`.
-async fn find_garmin_folder(storage: &Storage, serial: &str, folder: &str) -> Result<ObjectInfo> {
-    debug!("Entering into GARMIN folder...");
-    let garmin_folder =
-        find_child(storage, None, constants::MTP_GARMIN_ROOT_FOLDER, serial).await?;
-
-    debug!("Entering into GARMIN/{} folder...", folder);
-    find_child(storage, Some(garmin_folder.handle), folder, serial).await
-}
-
-/// Lists the objects inside `GARMIN/<folder>` on `storage`.
-async fn list_garmin_folder(
-    storage: &Storage,
-    serial: &str,
-    folder: &str,
-) -> Result<Vec<ObjectInfo>> {
-    let target = find_garmin_folder(storage, serial, folder).await?;
-
+/// Lists the objects directly under `parent` (`None` is the storage root).
+async fn list_objects(storage: &Storage, parent: Option<ObjectHandle>) -> Result<Vec<ObjectInfo>> {
     storage
-        .list_objects(Some(target.handle))
+        .list_objects(parent)
         .await
         .map_err(MtpError::ListFiles)
 }
 
-/// Looks up the object named `name` directly under `parent` (`None` is the storage root).
-async fn find_child(
-    storage: &Storage,
-    parent: Option<ObjectHandle>,
-    name: &str,
-    serial: &str,
-) -> Result<ObjectInfo> {
-    storage
-        .list_objects(parent)
-        .await
-        .map_err(MtpError::ListFiles)?
-        .into_iter()
+/// Handle of the object named `name` among `objs`, of the device `serial`.
+fn find_named(objs: &[ObjectInfo], name: &str, serial: &str) -> Result<ObjectHandle> {
+    objs.iter()
         .find(|oi| oi.filename == name)
+        .map(|oi| oi.handle)
         .ok_or_else(|| MtpError::NoStorageDevice(serial.to_string()))
 }
 
@@ -247,6 +286,45 @@ async fn upload_file(
 }
 
 impl MtpClient {
+    /// Keeps the device `serial` open from its next operation until `release`, to run several in a
+    /// row without opening it and listing its folders for each one.
+    pub async fn hold(&mut self, serial: &str) {
+        self.release().await;
+        self.held = Some(serial.to_string());
+    }
+
+    /// Closes the device kept open by `hold`, if any.
+    pub async fn release(&mut self) {
+        self.held = None;
+        if let Some(session) = self.session.take() {
+            session.close().await;
+        }
+    }
+
+    /// Runs `f` on the device with serial number `serial`, then closes it, however `f` ends, unless
+    /// it is held. A held device is also closed on failure, for the next operation to start afresh.
+    async fn with_session<T>(
+        &mut self,
+        serial: &str,
+        f: impl AsyncFnOnce(&mut Session) -> Result<T>,
+    ) -> Result<T> {
+        let held = self.held.as_deref() == Some(serial);
+        let open = if held { self.session.take() } else { None };
+        let mut session = match open {
+            Some(session) => session,
+            None => Session::open(serial).await?,
+        };
+
+        let result = f(&mut session).await;
+
+        if held && result.is_ok() && !session.failed {
+            self.session = Some(session);
+        } else {
+            session.close().await;
+        }
+        result
+    }
+
     /// Lists MTP devices currently connected over USB, filtered to Garmin ones. A device that can't
     /// be opened is logged and left out.
     pub async fn get_connected_devices(&self) -> Result<Vec<Device>> {
@@ -293,37 +371,29 @@ impl MtpClient {
     /// Downloads into memory the `.FIT` activity files newer than `date` or named in `pending` from
     /// the device's `GARMIN/Activity` folder.
     pub async fn download_activities_since(
-        &self,
+        &mut self,
         serial: &str,
         date: String,
         pending: &[String],
     ) -> Result<DownloadedFiles> {
-        with_storage(serial, async |storage| {
-            download_fit_files(
-                storage,
-                serial,
-                constants::MTP_GARMIN_ACTIVITY_FOLDER,
-                |f| {
+        self.with_session(serial, async |session| {
+            session
+                .download_fit_files(constants::MTP_GARMIN_ACTIVITY_FOLDER, |f| {
                     f.filename.split('.').next().unwrap() > date.as_str()
                         || pending.contains(&f.filename)
-                },
-            )
-            .await
+                })
+                .await
         })
         .await
     }
 
     /// Downloads into memory the `.FIT` workout files, without those that could not be read.
-    pub async fn download_workouts(&self, serial: &str) -> Result<Vec<FitFile>> {
-        with_storage(serial, async |storage| {
-            download_fit_files(
-                storage,
-                serial,
-                constants::MTP_GARMIN_WORKOUTS_FOLDER,
-                |_| true,
-            )
-            .await
-            .map(|downloaded| downloaded.files)
+    pub async fn download_workouts(&mut self, serial: &str) -> Result<Vec<FitFile>> {
+        self.with_session(serial, async |session| {
+            session
+                .download_fit_files(constants::MTP_GARMIN_WORKOUTS_FOLDER, |_| true)
+                .await
+                .map(|downloaded| downloaded.files)
         })
         .await
     }
@@ -333,37 +403,43 @@ impl MtpClient {
     /// whole, with nothing deleted, if a folder can't be listed; otherwise returns, in order,
     /// whether each file was there.
     pub async fn delete_workouts(
-        &self,
+        &mut self,
         serial: &str,
         file_names: &[String],
     ) -> Result<Vec<Result<bool>>> {
-        with_storage(serial, async |storage| {
+        const FOLDERS: [&str; 2] = [
+            constants::MTP_GARMIN_WORKOUTS_FOLDER,
+            constants::MTP_GARMIN_NEW_FILES_FOLDER,
+        ];
+        self.with_session(serial, async |session| {
             let is_named =
                 |o: &ObjectInfo, name: &str| o.is_file() && o.filename.eq_ignore_ascii_case(name);
 
-            let mut objs =
-                list_garmin_folder(storage, serial, constants::MTP_GARMIN_WORKOUTS_FOLDER).await?;
+            let workouts = session.list_folder(FOLDERS[0]).await?;
             if file_names
                 .iter()
-                .any(|name| !objs.iter().any(|o| is_named(o, name)))
+                .any(|name| !workouts.iter().any(|o| is_named(o, name)))
             {
-                objs.extend(
-                    list_garmin_folder(storage, serial, constants::MTP_GARMIN_NEW_FILES_FOLDER)
-                        .await?,
-                );
+                session.list_folder(FOLDERS[1]).await?;
             }
 
             let mut outcomes = Vec::with_capacity(file_names.len());
             for name in file_names {
-                // Taken out of the list, in case another workout shares the file name
-                outcomes.push(match objs.iter().position(|o| is_named(o, name)) {
-                    Some(i) => delete_file(storage, objs.remove(i)).await.map(|()| true),
+                // Taken out of the listing, in case another workout shares the file name
+                let found = FOLDERS.iter().find_map(|folder| {
+                    let objs = session.folders.get_mut(*folder)?;
+                    let i = objs.iter().position(|o| is_named(o, name))?;
+                    Some(objs.remove(i))
+                });
+                outcomes.push(match found {
+                    Some(obj) => delete_file(&session.storage, obj).await.map(|()| true),
                     None => {
                         info!("Not found .fit file '{}'", name);
                         Ok(false)
                     }
                 });
             }
+            session.failed |= outcomes.iter().any(Result::is_err);
             Ok(outcomes)
         })
         .await
@@ -372,7 +448,7 @@ impl MtpClient {
     /// Uploads `data` as the file `filename` into the device's `GARMIN/<folder>` folder, replacing
     /// any file with the same name.
     pub async fn upload_file(
-        &self,
+        &mut self,
         serial: &str,
         folder: &str,
         filename: &str,
@@ -389,23 +465,24 @@ impl MtpClient {
     /// all of them. Fails as a whole if the folder can't be reached; otherwise returns the outcome
     /// of each upload, in order.
     pub async fn upload_files(
-        &self,
+        &mut self,
         serial: &str,
         folder: &str,
         files: Vec<(String, Vec<u8>)>,
     ) -> Result<Vec<Result<()>>> {
-        with_storage(serial, async |storage| {
-            let target = find_garmin_folder(storage, serial, folder).await?;
-            let existing = storage
-                .list_objects(Some(target.handle))
-                .await
-                .map_err(MtpError::ListFiles)?;
+        self.with_session(serial, async |session| {
+            let target = session.find_folder(folder).await?;
+            session.list_folder(folder).await?;
+            // Taken out: the listing is outdated once something is uploaded
+            let existing = session.folders.remove(folder).unwrap_or_default();
 
             let mut outcomes = Vec::with_capacity(files.len());
             for (filename, data) in files {
-                let outcome = upload_file(storage, target.handle, &existing, &filename, data).await;
+                let outcome =
+                    upload_file(&session.storage, target, &existing, &filename, data).await;
                 outcomes.push(outcome.map(|_| ()));
             }
+            session.failed |= outcomes.iter().any(Result::is_err);
             Ok(outcomes)
         })
         .await

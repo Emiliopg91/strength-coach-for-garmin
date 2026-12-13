@@ -155,7 +155,7 @@ fn names(files: &[FitFile]) -> Vec<String> {
 }
 
 fn mtp() -> MtpLock {
-    MtpLock::new(tokio::sync::Mutex::new(MtpClient {}))
+    MtpLock::new(tokio::sync::Mutex::new(MtpClient::default()))
 }
 
 // Transfers
@@ -170,7 +170,7 @@ async fn activities_newer_than_the_date_are_downloaded_and_other_files_skipped()
     watch.put(activity, "2026-04-01-08-00-00.txt", b"not a FIT file");
     std::fs::create_dir(watch.folder(activity).join("2026-05-01-08-00-00.fit")).unwrap();
 
-    let files = MtpClient {}
+    let files = MtpClient::default()
         .download_activities_since(&watch.serial, "2026-01-15-00-00-00".to_string(), &[])
         .await
         .unwrap()
@@ -202,7 +202,10 @@ async fn workouts_are_downloaded_from_their_folder() {
         b"pull",
     );
 
-    let files = MtpClient {}.download_workouts(&watch.serial).await.unwrap();
+    let files = MtpClient::default()
+        .download_workouts(&watch.serial)
+        .await
+        .unwrap();
 
     assert_eq!(names(&files), ["Push_workout.fit"]);
     assert_eq!(files[0].data[..], b"push"[..]);
@@ -215,7 +218,7 @@ async fn uploads_replace_files_of_the_same_name() {
     watch.put(new_files, "Push_workout.fit", b"old");
     watch.put(new_files, "Other.fit", b"other");
 
-    let outcomes = MtpClient {}
+    let outcomes = MtpClient::default()
         .upload_files(
             &watch.serial,
             new_files,
@@ -244,7 +247,7 @@ async fn schedule_is_uploaded_and_reads_back() {
         .into_bytes(Languages::English, WeightUnit::Kilograms)
         .unwrap();
 
-    MtpClient {}
+    MtpClient::default()
         .upload_file(
             &watch.serial,
             constants::MTP_GARMIN_NEW_FILES_FOLDER,
@@ -282,7 +285,7 @@ async fn workouts_are_deleted_from_either_folder_whatever_the_case() {
         b"pull",
     );
 
-    let outcomes = MtpClient {}
+    let outcomes = MtpClient::default()
         .delete_workouts(
             &watch.serial,
             &[
@@ -311,9 +314,14 @@ async fn workouts_are_deleted_from_either_folder_whatever_the_case() {
 async fn a_storage_without_the_garmin_folder_fails() {
     let watch = VirtualWatch::empty();
 
-    assert!(MtpClient {}.download_workouts(&watch.serial).await.is_err());
     assert!(
-        MtpClient {}
+        MtpClient::default()
+            .download_workouts(&watch.serial)
+            .await
+            .is_err()
+    );
+    assert!(
+        MtpClient::default()
             .upload_file(
                 &watch.serial,
                 constants::MTP_GARMIN_NEW_FILES_FOLDER,
@@ -332,7 +340,78 @@ async fn an_unplugged_device_fails() {
         watch.serial.clone()
     };
 
-    assert!(MtpClient {}.download_workouts(&serial).await.is_err());
+    assert!(
+        MtpClient::default()
+            .download_workouts(&serial)
+            .await
+            .is_err()
+    );
+}
+
+/// Every operation of a held device shares a session, which has to keep up with what the previous
+/// ones changed.
+#[tokio::test]
+async fn a_held_device_runs_every_operation_until_released() {
+    let watch = VirtualWatch::new("Garmin");
+    let new_files = constants::MTP_GARMIN_NEW_FILES_FOLDER;
+    let name = "Push_workout.fit".to_string();
+    watch.put(constants::MTP_GARMIN_WORKOUTS_FOLDER, &name, b"old");
+
+    let mut client = MtpClient::default();
+    client.hold(&watch.serial).await;
+    for data in [b"first".to_vec(), b"second".to_vec()] {
+        client
+            .upload_file(&watch.serial, new_files, &name, data.clone())
+            .await
+            .unwrap();
+        assert_eq!(watch.files(new_files), [name.as_str()]);
+        assert_eq!(watch.read(new_files, &name), data);
+    }
+
+    // From `Workouts`, then from `NewFiles`, then nowhere
+    for deleted in [true, true, false] {
+        let outcomes = client
+            .delete_workouts(&watch.serial, std::slice::from_ref(&name))
+            .await
+            .unwrap();
+        assert_eq!(*outcomes[0].as_ref().unwrap(), deleted);
+    }
+    assert!(watch.files(new_files).is_empty());
+    assert!(
+        client
+            .download_workouts(&watch.serial)
+            .await
+            .unwrap()
+            .is_empty()
+    );
+
+    // Listed again once released
+    client.release().await;
+    watch.put(constants::MTP_GARMIN_WORKOUTS_FOLDER, &name, b"new");
+    let files = client.download_workouts(&watch.serial).await.unwrap();
+    assert_eq!(names(&files), [name]);
+}
+
+#[tokio::test]
+async fn a_held_device_is_opened_again_after_a_failure() {
+    let watch = VirtualWatch::new("Garmin");
+    let mut client = MtpClient::default();
+    client.hold(&watch.serial).await;
+
+    assert!(
+        client
+            .upload_file(&watch.serial, "Missing", "a.fit", b"a".to_vec())
+            .await
+            .is_err()
+    );
+    watch.put(
+        constants::MTP_GARMIN_WORKOUTS_FOLDER,
+        "Push_workout.fit",
+        b"push",
+    );
+    let files = client.download_workouts(&watch.serial).await.unwrap();
+    assert_eq!(names(&files), ["Push_workout.fit"]);
+    client.release().await;
 }
 
 // Devices
@@ -341,7 +420,7 @@ async fn an_unplugged_device_fails() {
 async fn plugged_garmin_devices_are_listed_and_others_skipped() {
     let garmin = VirtualWatch::new("Garmin");
     let other = VirtualWatch::new("Other");
-    let client = MtpClient {};
+    let client = MtpClient::default();
 
     let listed: Vec<Device> = client.get_connected_devices().await.unwrap();
     let garmin_listed = listed.iter().find(|d| d.serial == garmin.serial).unwrap();

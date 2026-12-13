@@ -290,7 +290,7 @@ pub fn run(log_level: LevelFilter) {
             app.manage(database);
             app.manage(SettingsLock::new(RwLock::new(settings)));
             app.manage(ConnectHandle::new(connect));
-            app.manage(MtpLock::new(tokio::sync::Mutex::new(MtpClient {})));
+            app.manage(MtpLock::new(tokio::sync::Mutex::new(MtpClient::default())));
 
             debug!("Setup finished");
             Ok(())

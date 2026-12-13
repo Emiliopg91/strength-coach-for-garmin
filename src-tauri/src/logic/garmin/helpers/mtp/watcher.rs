@@ -199,6 +199,9 @@ async fn on_device_connected(
 
     let serial = &device.serial;
     with_loading(events, async {
+        // Every step uses the device: opened and its folders listed once for all of them
+        mtp.lock().await.hold(serial).await;
+
         let imported = import_from_device(pool, settings, connect, mtp, events, serial)
             .await
             .unwrap_or(0);
@@ -210,6 +213,7 @@ async fn on_device_connected(
         // After the workouts, so the device already has the ones the schedule points to
         send_schedule_to_device(pool, settings, mtp, serial, false).await;
 
+        mtp.lock().await.release().await;
         imported
     })
     .await;

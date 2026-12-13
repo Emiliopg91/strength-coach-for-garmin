@@ -186,7 +186,7 @@ pub(crate) async fn run(pool: &DatabasePool, fixtures: &Path) {
         pool,
         settings: SettingsLock::new(RwLock::new(Settings::load(pool).await)),
         connect: ConnectHandle::new(ConnectClient::new(|_| {}, prompter)),
-        mtp: MtpLock::new(tokio::sync::Mutex::new(MtpClient {})),
+        mtp: MtpLock::new(tokio::sync::Mutex::new(MtpClient::default())),
         events,
     };
 
