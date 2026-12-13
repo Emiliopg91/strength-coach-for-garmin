@@ -9,6 +9,7 @@ use crate::{
     ConnectHandle, MtpLock, SettingsLock,
     dao::{activity_pending::ActivityPending, device::Device},
     dto::devices::DeviceListItem,
+    garmin::DownloadedFiles,
     logic::{
         activities::helpers::import::{finish_activity_import, import_pending_activities},
         events::{BackendEvent, EventSink},
@@ -107,36 +108,62 @@ pub async fn import_from_connect(
     mtp: &MtpLock,
     events: &EventSink,
 ) -> Result<usize, String> {
-    let res: Result<_, String> = async {
-        let ((mut device, stored), not_downloaded) = pool
-            .run_in_connection(async |conn| {
-                Ok((
-                    Device::get_connect_import_state(conn).await?,
-                    ActivityPending::get(conn, constants::CONNECT_DEVICE_SERIAL).await?,
-                ))
-            })
-            .await
-            .map_err(|e| e.to_string())?;
+    let fetched = fetch_activities(pool, connect).await;
+    store_activities(pool, settings, connect, mtp, events, fetched).await
+}
 
-        let calendar_items = connect
-            .list_recent_calendar_items()
-            .await
-            .map_err(|e| e.to_string())?;
+/// Activities downloaded from Connect, with the Connect pseudo-device they are imported as.
+type FetchedActivities = (Device, DownloadedFiles);
 
-        let pending = activities_to_download(&calendar_items, &not_downloaded, &stored);
+/// Downloads the recent Connect activities not stored yet, and those whose download failed before.
+async fn fetch_activities(
+    pool: &DatabasePool,
+    connect: &ConnectHandle,
+) -> Result<FetchedActivities, String> {
+    let ((device, stored), not_downloaded) = pool
+        .run_in_connection(async |conn| {
+            Ok((
+                Device::get_connect_import_state(conn).await?,
+                ActivityPending::get(conn, constants::CONNECT_DEVICE_SERIAL).await?,
+            ))
+        })
+        .await
+        .map_err(|e| e.to_string())?;
 
-        let downloaded = connect
-            .download_activities(&pending)
-            .await
-            .map_err(|e| e.to_string())?;
+    let calendar_items = connect
+        .list_recent_calendar_items()
+        .await
+        .map_err(|e| e.to_string())?;
 
+    let pending = activities_to_download(&calendar_items, &not_downloaded, &stored);
+
+    let downloaded = connect
+        .download_activities(&pending)
+        .await
+        .map_err(|e| e.to_string())?;
+
+    Ok((device, downloaded))
+}
+
+/// Imports the `fetched` activities and notifies how it went. Returns how many were imported.
+async fn store_activities(
+    pool: &DatabasePool,
+    settings: &SettingsLock,
+    connect: &ConnectHandle,
+    mtp: &MtpLock,
+    events: &EventSink,
+    fetched: Result<FetchedActivities, String>,
+) -> Result<usize, String> {
+    let res = match fetched {
         // The mark only follows what Connect has listed, so activities uploaded late are not
         // missed. Their places are looked up once finished, with the rest of activities pending it.
-        import_pending_activities(pool, connect, downloaded, &mut device, None)
-            .await
-            .map_err(|e: DatabaseError| e.to_string())
-    }
-    .await;
+        Ok((mut device, downloaded)) => {
+            import_pending_activities(pool, connect, downloaded, &mut device, None)
+                .await
+                .map_err(|e: DatabaseError| e.to_string())
+        }
+        Err(e) => Err(e),
+    };
 
     finish_activity_import(pool, settings, connect, mtp, events, res)
 }
@@ -155,10 +182,11 @@ pub fn imports_on_start(settings: &SettingsLock, connect: &ConnectHandle) -> boo
     settings.read().unwrap().sync_on_start && connect.logged_user().is_some()
 }
 
-/// Imports the activities and body metrics of Connect, letting the frontend know what was added.
-/// Both are downloaded at once, but the body metrics are stored after the activities: SQLite fails
-/// a transaction that writes after reading if another one committed in between. Each import notifies
-/// its own errors, except when both fail, like being offline, which is only reported once.
+/// Syncs the Connect devices and imports the activities and body metrics, letting the frontend know
+/// what was added. Everything is downloaded at once, but stored in order: the devices first, as the
+/// import drops those it doesn't know from the activities, and the body metrics last, as SQLite
+/// fails a transaction that writes after reading if another one committed in between. Each import
+/// notifies its own errors, except when both fail, like being offline, which is only reported once.
 pub async fn import_on_start(
     pool: &DatabasePool,
     settings: &SettingsLock,
@@ -167,10 +195,12 @@ pub async fn import_on_start(
     events: &EventSink,
 ) {
     info!("Importing from Connect on start...");
-    let (activities, weight) = futures_util::join!(
-        import_from_connect(pool, settings, connect, mtp, events),
+    let ((), activities, weight) = futures_util::join!(
+        get_devices_from_connect(pool, connect, events),
+        fetch_activities(pool, connect),
         fetch_weight(pool, connect)
     );
+    let activities = store_activities(pool, settings, connect, mtp, events, activities).await;
     if let Ok(1..) = activities {
         events.emit(BackendEvent::ActivitiesAdded);
     }

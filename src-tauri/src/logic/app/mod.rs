@@ -84,11 +84,11 @@ fn start_connect_sync(
         events.clone(),
     );
     tauri::async_runtime::spawn(async move {
-        // Before the import, which drops the devices it doesn't know from the activities
-        get_devices_from_connect(&pool, &connect, &events).await;
         if import {
             import_on_start(&pool, &settings, &connect, &mtp, &events).await;
             events.emit(BackendEvent::FinishLoading);
+        } else {
+            get_devices_from_connect(&pool, &connect, &events).await;
         }
         // In the same task, so two rounds never upload the same at once
         loop {
