@@ -57,15 +57,16 @@ impl ConnectClient {
             .map_err(|e| log_error("Error creating SSO client", ConnectError::Login(e)))?;
 
         let prompter = self.prompter.clone();
-        let (oauth1, oauth2) = sso
-            .login(
+        let (oauth1, oauth2) = self
+            .connectivity
+            .run(sso.login(
                 email,
                 password,
                 Some(move |method: String| {
                     info!("Garmin Connect requested MFA via {}", method);
                     prompter.mfa_code(method)
                 }),
-            )
+            ))
             .await
             .map_err(|e| match e {
                 GarminError::MfaCancelled => {
@@ -134,7 +135,7 @@ impl ConnectClient {
             let sso = SsoClient::with_domain(oauth1.domain.clone()).map_err(|e| {
                 log_error("Error creating SSO client", ConnectError::OAuthRefresh(e))
             })?;
-            match with_retry(|| sso.refresh_oauth2(oauth1)).await {
+            match with_retry(|| self.connectivity.run(sso.refresh_oauth2(oauth1))).await {
                 Ok(oauth2) => {
                     Self::write_keyring(KEYRING_OAUTH2, &oauth2).await?;
                     self.session.write().unwrap().oauth2 = Some(oauth2);

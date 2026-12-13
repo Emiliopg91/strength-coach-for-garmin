@@ -5,6 +5,7 @@
 //! Copyright (c) Vicente Reig Rincon de Arellano. Licensed under the MIT license.
 
 pub mod api;
+pub mod connectivity;
 pub mod error;
 mod http;
 pub mod models;
@@ -12,7 +13,8 @@ pub mod oauth1;
 pub mod sso;
 pub mod tokens;
 
-pub use api::GarminClient;
+pub use api::{GarminClient, api_base_url};
+pub use connectivity::Connectivity;
 pub use error::{GarminError, Result};
 pub use models::{
     ActivityDetails, ActivityEffortSummary, ActivityEffortUpdate, ActivitySummary, ActivityType,

@@ -19,9 +19,13 @@ pub use activities::{ActivityEffort, ConnectActivityEdits};
 pub use session::ConnectPrompter;
 
 use crate::garmin::connect::{
-    client::{GarminClient, GarminError, OAuth1Token, OAuth2Token},
+    client::{
+        Connectivity, GLOBAL_DOMAIN, GarminClient, GarminError, OAuth1Token, OAuth2Token,
+        api_base_url,
+    },
     errors::{ConnectError, Result},
 };
+use crate::utils::isolation::is_isolated;
 use session::{KEYRING_EMAIL, KEYRING_OAUTH1, KEYRING_OAUTH2};
 
 const DOWNLOAD_CONCURRENCY: usize = 6;
@@ -41,10 +45,11 @@ struct Session {
 
 impl Session {
     /// API client for the domain and token of the session, `None` without them.
-    fn client(&self) -> Option<GarminClient> {
+    fn client(&self, connectivity: &Arc<Connectivity>) -> Option<GarminClient> {
         Some(GarminClient::new(
             &self.oauth1.as_ref()?.domain,
             self.oauth2.as_ref()?,
+            connectivity.clone(),
         ))
     }
 }
@@ -58,23 +63,36 @@ pub struct ConnectClient {
     /// Held while logging in or out or refreshing the token, so concurrent calls needing it share a
     /// single refresh, or a single login prompt, instead of starting one each
     auth: tokio::sync::Mutex<()>,
+    /// Whether Connect is reachable, kept up to date in the background
+    connectivity: Arc<Connectivity>,
 }
 
 impl ConnectClient {
+    /// Loads the stored session and starts checking in the background that Connect is reachable.
     pub fn new(
         on_user_change: impl Fn(Option<String>) + Send + Sync + 'static,
         prompter: impl ConnectPrompter + 'static,
     ) -> Self {
         Self::migrate_legacy_keyring();
+        let session = Session {
+            email: Self::read_keyring(KEYRING_EMAIL).unwrap_or(None),
+            oauth1: Self::read_keyring(KEYRING_OAUTH1).unwrap_or(None),
+            oauth2: Self::read_keyring(KEYRING_OAUTH2).unwrap_or(None),
+        };
+        let connectivity = Arc::new(Connectivity::default());
+        if !is_isolated() {
+            let domain = session.oauth1.as_ref().map(|t| t.domain.as_str());
+            let url = api_base_url(domain.unwrap_or(GLOBAL_DOMAIN));
+            let connectivity = connectivity.clone();
+            tauri::async_runtime::spawn(async move { connectivity.watch(&url).await });
+        }
+
         Self {
             on_user_change: Box::new(on_user_change),
             prompter: Arc::new(prompter),
-            session: RwLock::new(Session {
-                email: Self::read_keyring(KEYRING_EMAIL).unwrap_or(None),
-                oauth1: Self::read_keyring(KEYRING_OAUTH1).unwrap_or(None),
-                oauth2: Self::read_keyring(KEYRING_OAUTH2).unwrap_or(None),
-            }),
+            session: RwLock::new(session),
             auth: tokio::sync::Mutex::new(()),
+            connectivity,
         }
     }
 
@@ -93,7 +111,7 @@ impl ConnectClient {
         self.session
             .read()
             .unwrap()
-            .client()
+            .client(&self.connectivity)
             .ok_or_else(ConnectError::LoginRequired)
     }
 
@@ -105,7 +123,7 @@ impl ConnectClient {
             .oauth2
             .as_ref()
             .filter(|t| t.expires_at - TOKEN_EXPIRY_MARGIN_SECS > chrono::Utc::now().timestamp())?;
-        session.client()
+        session.client(&self.connectivity)
     }
 }
 

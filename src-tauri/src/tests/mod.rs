@@ -8,6 +8,7 @@ mod commands;
 mod common;
 mod connect;
 mod connect_edits;
+mod connectivity;
 mod device_sync;
 mod dto;
 // The dump tool only exists in debug builds

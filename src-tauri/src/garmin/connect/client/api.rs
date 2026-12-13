@@ -1,11 +1,14 @@
 //! Authenticated Garmin Connect API client (OAuth2 bearer tokens).
 
+use std::sync::Arc;
+
 use bytes::Bytes;
 use chrono::NaiveDate;
 use reqwest::header::{AUTHORIZATION, USER_AGENT};
 use reqwest::{Method, RequestBuilder, StatusCode};
 use serde::{Serialize, de::DeserializeOwned};
 
+use super::connectivity::Connectivity;
 use super::error::{GarminError, Result};
 use super::http::{self, Response};
 use super::models::{
@@ -23,6 +26,12 @@ pub struct GarminClient {
     base_url: String,
     /// `Authorization` header of the token the client was created with
     authorization: String,
+    connectivity: Arc<Connectivity>,
+}
+
+/// Base URL of the API of the given Garmin domain (`garmin.com` or `garmin.cn`).
+pub fn api_base_url(domain: &str) -> String {
+    format!("https://connectapi.{domain}")
 }
 
 /// Path of the calendar page of `month` (1-12). The calendar service numbers months from 0.
@@ -49,11 +58,13 @@ fn exercise_sets_path(id: u64) -> String {
 
 impl GarminClient {
     /// Create an API client for the given Garmin domain (`garmin.com` or `garmin.cn`) that
-    /// authenticates its requests with `token`.
-    pub fn new(domain: &str, token: &OAuth2Token) -> Self {
+    /// authenticates its requests with `token` and fails them at once while `connectivity` says
+    /// Connect is unreachable.
+    pub fn new(domain: &str, token: &OAuth2Token, connectivity: Arc<Connectivity>) -> Self {
         Self {
-            base_url: format!("https://connectapi.{domain}"),
+            base_url: api_base_url(domain),
             authorization: token.authorization_header(),
+            connectivity,
         }
     }
 
@@ -210,6 +221,17 @@ impl GarminClient {
 
     /// Send an authenticated request to `path`, after `build` adds the body (if any)
     async fn send(
+        &self,
+        method: Method,
+        path: &str,
+        build: impl FnOnce(RequestBuilder) -> RequestBuilder,
+    ) -> Result<Response> {
+        self.connectivity
+            .run(self.send_request(method, path, build))
+            .await
+    }
+
+    async fn send_request(
         &self,
         method: Method,
         path: &str,

@@ -26,6 +26,9 @@ pub enum GarminError {
     #[error("HTTP error: {0}")]
     Http(#[from] reqwest::Error),
 
+    #[error("Garmin Connect is unreachable")]
+    Unreachable,
+
     #[error("Invalid response: {0}")]
     InvalidResponse(String),
 
