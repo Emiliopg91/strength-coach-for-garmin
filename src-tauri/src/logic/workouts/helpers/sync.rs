@@ -3,9 +3,8 @@ use tauri_plugin_log::log::info;
 
 use crate::{
     ConnectHandle, MtpLock, SettingsLock,
-    logic::{
-        connect::helpers::workout_sync::sync_workouts_connect,
-        devices::helpers::queue::push_pending_to_usb,
+    logic::garmin::helpers::{
+        connect::workouts::sync_workouts_connect, mtp::pending::push_pending_to_usb,
     },
 };
 

@@ -38,19 +38,19 @@ export class BackendClient {
 	}
 	
 
-	// From src-tauri/src/logic/connect/commands.rs
+	// From src-tauri/src/logic/garmin/commands.rs
 	public static connectLoggedUser(): Promise<string | null> {
 	  return BackendClient.inner_invoke("connect_logged_user"); 
 	}
 	
 
-	// From src-tauri/src/logic/connect/commands.rs
+	// From src-tauri/src/logic/garmin/commands.rs
 	public static connectLogin(): Promise<string | null> {
 	  return BackendClient.inner_invoke("connect_login"); 
 	}
 	
 
-	// From src-tauri/src/logic/connect/commands.rs
+	// From src-tauri/src/logic/garmin/commands.rs
 	public static connectLogout(): Promise<void> {
 	  return BackendClient.inner_invoke("connect_logout"); 
 	}
@@ -200,7 +200,7 @@ export class BackendClient {
 	}
 	
 
-	// From src-tauri/src/logic/devices/commands.rs
+	// From src-tauri/src/logic/garmin/commands.rs
 	public static getRegisteredDevices(): Promise<DeviceListItem[]> {
 	  return BackendClient.inner_invoke("get_registered_devices"); 
 	}
@@ -236,13 +236,13 @@ export class BackendClient {
 	}
 	
 
-	// From src-tauri/src/logic/connect/commands.rs
+	// From src-tauri/src/logic/garmin/commands.rs
 	public static importFromConnect(): Promise<number> {
 	  return BackendClient.inner_invoke("import_from_connect"); 
 	}
 	
 
-	// From src-tauri/src/logic/devices/commands.rs
+	// From src-tauri/src/logic/garmin/commands.rs
 	public static importFromDevice(serial: string): Promise<number> {
 	  return BackendClient.inner_invoke("import_from_device", { serial }); 
 	}
@@ -254,7 +254,7 @@ export class BackendClient {
 	}
 	
 
-	// From src-tauri/src/logic/connect/commands.rs
+	// From src-tauri/src/logic/garmin/commands.rs
 	public static importWeightFromConnect(): Promise<number> {
 	  return BackendClient.inner_invoke("import_weight_from_connect"); 
 	}
@@ -314,13 +314,13 @@ export class BackendClient {
 	}
 	
 
-	// From src-tauri/src/logic/connect/commands.rs
+	// From src-tauri/src/logic/garmin/commands.rs
 	public static sendToConnect(workout: number, serial: string): Promise<void> {
 	  return BackendClient.inner_invoke("send_to_connect", { workout, serial }); 
 	}
 	
 
-	// From src-tauri/src/logic/devices/commands.rs
+	// From src-tauri/src/logic/garmin/commands.rs
 	public static sendToDevice(workout: number, serial: string): Promise<void> {
 	  return BackendClient.inner_invoke("send_to_device", { workout, serial }); 
 	}
@@ -350,7 +350,7 @@ export class BackendClient {
 	}
 	
 
-	// From src-tauri/src/logic/devices/commands.rs
+	// From src-tauri/src/logic/garmin/commands.rs
 	public static setDeviceName(serial: string, name: string): Promise<string> {
 	  return BackendClient.inner_invoke("set_device_name", { serial, name }); 
 	}

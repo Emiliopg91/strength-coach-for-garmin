@@ -28,17 +28,19 @@ use crate::{
     },
     fit::writer::{FitWriter, ToFitMessages},
     logic::{
-        connect::helpers::plans::{delete_plan_from_connect, push_plan_to_connect},
-        devices::helpers::{
-            queue::{
-                delete_pending_from_connected, push_pending_to_usb,
-                send_enabled_workout_to_connect_devices,
-            },
-            schedule::send_schedule_to_connected,
-        },
         events::{BackendEvent, EventSink},
         exercises::helpers::progressions::progression_suggestions,
         fit_settings,
+        garmin::helpers::{
+            connect::{
+                plans::{delete_plan_from_connect, push_plan_to_connect},
+                workouts::send_enabled_workout_to_connect_devices,
+            },
+            mtp::{
+                pending::{delete_pending_from_connected, push_pending_to_usb},
+                schedule::send_schedule_to_connected,
+            },
+        },
         notifications::show_notification,
         report_error, settings_language,
         workouts::helpers::{

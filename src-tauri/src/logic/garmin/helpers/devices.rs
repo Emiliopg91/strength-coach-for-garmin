@@ -1,15 +1,30 @@
-use rusqlite_orm::database::DatabasePool;
+use rusqlite_orm::{database::DatabasePool, errors::DatabaseError};
 use tauri_plugin_log::log::error;
 
 use crate::{
     ConnectHandle,
     dao::device::Device,
     dto::devices::DeviceListItem,
-    logic::{
-        devices::helpers::watcher::ENROL_LOCK,
-        events::{BackendEvent, EventSink},
-    },
+    logic::events::{BackendEvent, EventSink},
 };
+
+/// Serializes the registration of devices plugged by USB and listed by Connect, which read whether a
+/// device is known before writing it: both can find a new one at the same time.
+static ENROL_LOCK: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
+
+/// Registers the `device` just plugged in by USB. Returns it as stored.
+pub(super) async fn enrol_usb_device(
+    pool: &DatabasePool,
+    device: &Device,
+) -> Result<Device, DatabaseError> {
+    let mut enrolled = device.clone();
+    let _guard = ENROL_LOCK.lock().await;
+    pool.run_in_transaction(async move |tx| {
+        Device::enrol_usb(tx, &mut enrolled).await?;
+        Ok(enrolled)
+    })
+    .await
+}
 
 /// Mirrors the workout-capable devices of the Connect account into the database: enrolls new
 /// ones, refreshes the Connect-owned fields of known ones and clears the `connect` flag of those

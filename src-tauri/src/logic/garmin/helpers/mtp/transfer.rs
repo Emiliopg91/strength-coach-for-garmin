@@ -4,13 +4,8 @@ use tauri_plugin_log::log::{error, info};
 use crate::{
     MtpLock,
     dao::{settings::WeightUnit, workout::Workout, workout_device::WorkoutDevice},
-    dto::notifications::{NotificationDefinition, NotificationKind},
     fit::writer::FitWriter,
-    logic::notifications::show_notification,
-    utils::{
-        constants,
-        translations::{Languages, translate},
-    },
+    utils::{constants, translations::Languages},
 };
 
 /// Serial numbers of the devices plugged in by USB; none if they can't be listed, which is logged.
@@ -26,31 +21,7 @@ pub(super) async fn connected_serials(mtp: &MtpLock) -> Vec<String> {
     }
 }
 
-/// Tells the user the workout was sent to a device.
-pub(crate) fn notify_workout_sent(workout: &str, serial: &str, lang: Languages) {
-    info!("Workout '{workout}' sent to device {serial}");
-    show_notification(NotificationDefinition {
-        title: workout.to_string(),
-        body: translate("ok_workout_send", lang),
-        kind: NotificationKind::Temporal,
-    });
-}
-
-/// Tells the user the workout will be sent to a device the next time it is plugged in.
-pub(in crate::logic::devices) fn notify_workout_pending(
-    workout: &str,
-    serial: &str,
-    lang: Languages,
-) {
-    info!("Workout '{workout}' pending to be sent to device {serial}");
-    show_notification(NotificationDefinition {
-        title: workout.to_string(),
-        body: translate("pending_workout_send", lang),
-        kind: NotificationKind::Temporal,
-    });
-}
-
-pub(in crate::logic::devices) async fn send_workout_to_device(
+pub(in crate::logic::garmin) async fn send_workout_to_device(
     pool: &DatabasePool,
     mtp: &MtpLock,
     lang: Languages,

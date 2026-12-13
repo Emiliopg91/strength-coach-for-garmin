@@ -3,23 +3,21 @@ use tauri_plugin_log::log::{error, info};
 
 use crate::{
     ConnectHandle, SettingsLock,
-    dao::{
-        device::Device, settings::WeightUnit, workout::Workout, workout_device::WorkoutDevice,
-        workout_planning::WorkoutPlanning,
-    },
+    dao::{device::Device, settings::WeightUnit, workout::Workout, workout_device::WorkoutDevice},
     dto::connect::ConnectWorkout,
-    logic::report_error,
-    utils::{constants, time::today_local_midnight},
+    logic::{
+        garmin::helpers::deliveries::{PUSH_LOCK, finish_push, workout_name},
+        report_error, settings_language,
+    },
 };
 
-use crate::logic::connect::helpers::{
-    activity_sync::push_pending_activities_connect,
-    plans::{delete_pending_plans_from_connect, push_plan_to_connect},
-};
+/// Serializes the workout uploads: two at once of a workout Connect lacks would create it twice, and
+/// an older version could land after a newer one.
+static UPLOAD_LOCK: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
 
 /// Uploads the workout `id` to Connect, notifying the user if it fails.
 /// The workout is left pending of upload on failure and cleared on success.
-pub async fn send_workout_connect(
+pub(super) async fn send_workout_connect(
     pool: &DatabasePool,
     settings: &SettingsLock,
     connect: &ConnectHandle,
@@ -58,66 +56,9 @@ pub(crate) async fn sync_workouts_connect(
     }
 }
 
-/// Retries the upload of the workouts, plans (new and deleted) and activity edits left pending for
-/// Connect, if a user is logged in.
-/// Failures are only logged, as they stay pending for the next attempt.
-pub(crate) async fn up_to_date_connect(
-    pool: &DatabasePool,
-    settings: &SettingsLock,
-    connect: &ConnectHandle,
-) {
-    if connect.logged_user().is_none() {
-        return;
-    }
-
-    align_workouts_connect(pool, connect).await;
-
-    let today = today_local_midnight().unwrap_or_default();
-    let (pending_workouts, pending_plans) = match pool
-        .run_in_connection(async move |conn| {
-            let wkts =
-                WorkoutDevice::get_pending(conn, constants::CONNECT_DEVICE_SERIAL, None).await?;
-            let plans = WorkoutPlanning::get_pending_connect(conn, today).await?;
-            Ok((wkts, plans))
-        })
-        .await
-    {
-        Ok((pending_workouts, pending_plans)) => (pending_workouts, pending_plans),
-        Err(e) => {
-            error!("Error fetching workouts pending of upload to Connect: {e}");
-            return;
-        }
-    };
-
-    if !pending_workouts.is_empty() {
-        info!(
-            "Uploading {} pending workouts to Connect",
-            pending_workouts.len()
-        );
-        for (id, workout) in pending_workouts {
-            let res = upload_workout_connect(pool, settings, connect, id).await;
-            if let Err(e) = &res {
-                error!("Error uploading pending workout '{workout}' to Connect: {e}");
-            }
-            mark_connect_pending(pool, &[id], res.is_err()).await;
-        }
-    }
-
-    delete_pending_plans_from_connect(pool, connect).await;
-
-    if !pending_plans.is_empty() {
-        info!("Uploading {} pending plans to Connect", pending_plans.len());
-        for (date, workout) in pending_plans {
-            push_plan_to_connect(pool, settings, connect, date, workout).await;
-        }
-    }
-
-    push_pending_activities_connect(pool, connect).await;
-}
-
 /// Copies into the database the Connect creation time of the workouts already uploaded.
 /// Failures are only logged, as the next alignment or upload retries them.
-async fn align_workouts_connect(pool: &DatabasePool, connect: &ConnectHandle) {
+pub(super) async fn align_workouts_connect(pool: &DatabasePool, connect: &ConnectHandle) {
     let listed = connect.list_workouts().await;
     let listed = match listed {
         Ok(listed) => listed,
@@ -157,13 +98,9 @@ pub(super) async fn mark_connect_pending(pool: &DatabasePool, workouts: &[u16], 
     }
 }
 
-/// Serializes the workout uploads: two at once of a workout Connect lacks would create it twice, and
-/// an older version could land after a newer one.
-static UPLOAD_LOCK: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
-
 /// Uploads the workout `id` to Connect and stores the keys Connect gives it. Errors start with the
 /// name of the workout once loaded.
-pub async fn upload_workout_connect(
+pub(super) async fn upload_workout_connect(
     pool: &DatabasePool,
     settings: &SettingsLock,
     connect: &ConnectHandle,
@@ -241,7 +178,7 @@ async fn upload_loaded_workout_connect(
 
 /// Queues the workout `id` in Connect for delivery to the device `serial`, first uploading the
 /// workout to Connect if it has no Connect id yet.
-pub(crate) async fn queue_workout_on_connect(
+pub(in crate::logic::garmin) async fn queue_workout_on_connect(
     pool: &DatabasePool,
     settings: &SettingsLock,
     connect: &ConnectHandle,
@@ -272,4 +209,45 @@ pub(crate) async fn queue_workout_on_connect(
         .send_workout_to_device(workout_id, &workout.name, unit_id)
         .await
         .map_err(|e| e.to_string())
+}
+
+/// Delivers a just enabled `workout` through Connect to the linked devices still waiting for it,
+/// so call it after `push_pending_to_usb` for USB to take precedence.
+pub(crate) async fn send_enabled_workout_to_connect_devices(
+    pool: &DatabasePool,
+    settings: &SettingsLock,
+    connect: &ConnectHandle,
+    id: u16,
+) {
+    if connect.logged_user().is_none() {
+        return;
+    }
+
+    // Held for the whole run: a waiting caller re-reads the queue after this one has cleared it
+    let _guard = PUSH_LOCK.lock().await;
+    let serials = match pool
+        .run_in_connection(async move |conn| {
+            Ok(WorkoutDevice::get_pending_connect_devices(conn, id).await?)
+        })
+        .await
+    {
+        Ok(serials) => serials,
+        Err(e) => {
+            error!("Error fetching Connect devices waiting for workout {id}: {e}");
+            return;
+        }
+    };
+    if serials.is_empty() {
+        return;
+    }
+
+    let workout = workout_name(pool, id).await;
+    let lang = settings_language(settings);
+    for serial in serials {
+        if let Err(e) = queue_workout_on_connect(pool, settings, connect, id, &serial).await {
+            error!("Error pushing pending workout '{workout}' to {serial}: {e}");
+            continue;
+        }
+        finish_push(pool, &workout, id, &serial, lang).await;
+    }
 }

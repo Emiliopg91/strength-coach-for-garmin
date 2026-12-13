@@ -14,8 +14,20 @@ use crate::{
     },
     garmin::mtp::errors::MtpError,
     logic::{
-        devices::import_from_device,
         events::{BackendEvent, EventSink},
+        garmin::{
+            helpers::{
+                devices::enrol_usb_device,
+                mtp::{
+                    activities::push_pending_activities,
+                    schedule::send_schedule_to_device,
+                    workouts::{
+                        delete_pending_workouts, download_pending_workouts, push_pending_workouts,
+                    },
+                },
+            },
+            import_from_device,
+        },
         notifications::show_notification,
         settings_language,
     },
@@ -24,18 +36,6 @@ use crate::{
         translations::{translate, translate_and_replace},
     },
 };
-
-use crate::logic::devices::helpers::{
-    queue::{
-        delete_pending_workouts, download_pending_workouts, push_pending_activities,
-        push_pending_workouts,
-    },
-    schedule::send_schedule_to_device,
-};
-
-/// Serializes the registration of devices plugged by USB and listed by Connect, which read whether a
-/// device is known before writing it: both can find a new one at the same time.
-pub(crate) static ENROL_LOCK: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
 
 /// Times a device just plugged in is tried to be opened, as it may be busy at first: the previous
 /// instance of the app or the file manager can still be holding it.
@@ -136,7 +136,7 @@ pub(crate) fn start_device_watcher(
     });
 }
 
-pub(super) async fn on_device_disconnected(
+async fn on_device_disconnected(
     settings: &SettingsLock,
     events: &EventSink,
     serial: &str,
@@ -158,7 +158,7 @@ pub(super) async fn on_device_disconnected(
     }
 }
 
-pub(super) async fn on_device_connected(
+async fn on_device_connected(
     pool: &DatabasePool,
     settings: &SettingsLock,
     connect: &ConnectHandle,
@@ -173,16 +173,7 @@ pub(super) async fn on_device_connected(
     }
 
     let lang = settings_language(settings);
-    let mut enrolled = device.clone();
-    let enrol_guard = ENROL_LOCK.lock().await;
-    let enrol_res = pool
-        .run_in_transaction(async move |tx| {
-            Device::enrol_usb(tx, &mut enrolled).await?;
-            Ok(enrolled)
-        })
-        .await;
-    drop(enrol_guard);
-    match enrol_res {
+    match enrol_usb_device(pool, device).await {
         Ok(enrolled) => *device = enrolled,
         Err(e) => {
             error!(
@@ -226,7 +217,7 @@ pub(super) async fn on_device_connected(
 
 /// Runs a sync between `StartLoading` and `FinishLoading`, then emits `ActivitiesAdded` if it
 /// imported any activity.
-pub(super) async fn with_loading(events: &EventSink, sync: impl Future<Output = usize>) {
+async fn with_loading(events: &EventSink, sync: impl Future<Output = usize>) {
     events.emit(BackendEvent::StartLoading);
     let imported = sync.await;
     events.emit(BackendEvent::FinishLoading);

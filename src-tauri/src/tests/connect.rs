@@ -26,7 +26,7 @@ use crate::{
         },
         workouts::next_schedule_window,
     },
-    logic::connect::helpers::activity_import::activities_to_download,
+    logic::garmin::helpers::connect::activities::activities_to_download,
     tests::common,
 };
 

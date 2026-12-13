@@ -10,9 +10,10 @@ use crate::{
     garmin::connect::{ActivityEffort, ConnectClient},
     logic::{
         activities::helpers::edit::queue_activity_edit,
-        connect::helpers::activity_sync::sync_activity_effort,
-        devices::helpers::queue::device_activity_file_name,
         events::EventSink,
+        garmin::helpers::{
+            connect::activities::sync_activity_effort, mtp::activities::device_activity_file_name,
+        },
         prompts::helpers::requests::{AppPrompter, Prompts},
     },
     tests::common,

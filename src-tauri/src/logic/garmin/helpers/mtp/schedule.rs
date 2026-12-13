@@ -5,16 +5,17 @@ use crate::{
     MtpLock, SettingsLock,
     dao::{workout_device::WorkoutDevice, workout_planning::WorkoutPlanning},
     fit::writer::{FitWriter, ToFitMessages},
-    logic::fit_settings,
+    logic::{
+        fit_settings,
+        garmin::helpers::{
+            deliveries::set_workout_on_device,
+            mtp::transfer::{connected_serials, send_workouts_to_device, upload_fit},
+        },
+    },
     utils::{
         constants,
         time::{local_midnight, today_local_midnight},
     },
-};
-
-use crate::logic::devices::helpers::{
-    queue::set_workout_on_device,
-    transfer::{connected_serials, send_workouts_to_device, upload_fit},
 };
 
 /// Serializes schedule uploads so an older schedule can't land on a device after a newer one.

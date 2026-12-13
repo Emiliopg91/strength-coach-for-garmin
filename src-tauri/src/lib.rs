@@ -53,13 +53,6 @@ use crate::{
             update_settings_value,
         },
         body_metrics::commands::{add_body_measures, delete_body_metric, get_body_measures},
-        connect::commands::{
-            connect_logged_user, connect_login, connect_logout, import_from_connect,
-            import_weight_from_connect, send_to_connect,
-        },
-        devices::commands::{
-            get_registered_devices, import_from_device, send_to_device, set_device_name,
-        },
         events::{BackendEvent, EventSink},
         exercises::commands::{
             apply_progression_suggestion, available_any_progression_suggestions,
@@ -67,6 +60,11 @@ use crate::{
             get_exercises_catalog, get_progression_status, get_progression_suggestion,
             save_exercise_notes, set_exercise_progression, set_exercise_progression_parameters,
             set_exercise_unilateral,
+        },
+        garmin::commands::{
+            connect_logged_user, connect_login, connect_logout, get_registered_devices,
+            import_from_connect, import_from_device, import_weight_from_connect, send_to_connect,
+            send_to_device, set_device_name,
         },
         prompts::{
             commands::answer_prompt,

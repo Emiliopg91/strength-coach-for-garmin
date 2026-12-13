@@ -17,12 +17,14 @@ use crate::{
     logic::{
         activities::helpers::geolocation::spawn_geolocation_update,
         app::helpers::{udev::install_udev_rules, updates::check_for_update},
-        connect::{
-            helpers::{device_sync::get_devices_from_connect, workout_sync::up_to_date_connect},
+        events::{BackendEvent, EventSink},
+        garmin::{
+            helpers::{
+                connect::pending::up_to_date_connect, devices::get_devices_from_connect,
+                mtp::watcher::start_device_watcher,
+            },
             import_on_start, imports_on_start,
         },
-        devices::helpers::watcher::start_device_watcher,
-        events::{BackendEvent, EventSink},
         notifications::show_notification,
         prompts::helpers::requests::Prompts,
         report_error, settings_language,

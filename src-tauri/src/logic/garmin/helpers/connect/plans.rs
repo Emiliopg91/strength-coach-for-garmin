@@ -8,10 +8,8 @@ use crate::{
         workout::Workout, workout_planning::WorkoutPlanning,
         workout_planning_deleted::WorkoutPlanningDeleted,
     },
-    logic::report_error,
+    logic::{garmin::helpers::connect::workouts::send_workout_connect, report_error},
 };
-
-use crate::logic::connect::helpers::workout_sync::send_workout_connect;
 
 /// Held while scheduling a plan: Connect would schedule it twice if a new plan was sent at once by
 /// the command adding it and by the retry of the pending ones.

@@ -1,10 +1,9 @@
 pub mod activities;
 pub mod app;
 pub mod body_metrics;
-pub mod connect;
-pub mod devices;
 pub mod events;
 pub mod exercises;
+pub mod garmin;
 pub mod notifications;
 pub mod prompts;
 pub mod report;

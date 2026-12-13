@@ -29,9 +29,9 @@ use crate::{
     fit::{parser::FitParser, writer::FitWriter},
     garmin::{connect::ConnectClient, mtp::MtpClient},
     logic::{
-        activities, app, body_metrics, connect, devices,
+        activities, app, body_metrics,
         events::{BackendEvent, EventSink},
-        exercises,
+        exercises, garmin,
         prompts::{
             self,
             helpers::requests::{AppPrompter, Prompts},
@@ -286,8 +286,8 @@ async fn connect_starts_logged_out_and_logout_never_fails() {
     let app = test_app().await;
     let client = &app.connect;
 
-    assert_eq!(connect::connect_logged_user(client).await, Ok(None));
-    assert_eq!(connect::connect_logout(client).await, Ok(()));
+    assert_eq!(garmin::connect_logged_user(client).await, Ok(None));
+    assert_eq!(garmin::connect_logout(client).await, Ok(()));
 }
 
 // Devices
@@ -313,7 +313,7 @@ async fn queue_on_watch(app: &TestApp, id: u16) {
         })
         .await
         .unwrap();
-    devices::send_to_device(&app.pool, &app.settings, &app.mtp, id, "watch")
+    garmin::send_to_device(&app.pool, &app.settings, &app.mtp, id, "watch")
         .await
         .unwrap();
 }
@@ -367,7 +367,7 @@ async fn renamed_workout_keeps_its_id_and_records_the_old_name_on_usb_devices() 
     );
 
     // Queuing it again keeps the name of the file on the device
-    devices::send_to_device(&app.pool, &app.settings, &app.mtp, id, "watch")
+    garmin::send_to_device(&app.pool, &app.settings, &app.mtp, id, "watch")
         .await
         .unwrap();
     assert_eq!(
@@ -733,7 +733,7 @@ async fn workout_for_an_unplugged_device_is_left_pending() {
         .unwrap();
 
     let id = workout_id(&app, "Push").await;
-    devices::send_to_device(&app.pool, &app.settings, &app.mtp, id, "watch")
+    garmin::send_to_device(&app.pool, &app.settings, &app.mtp, id, "watch")
         .await
         .unwrap();
 
@@ -751,7 +751,7 @@ async fn workout_for_an_unplugged_device_is_left_pending() {
             .any(|e| e.device == constants::CONNECT_DEVICE_SERIAL)
     );
 
-    let registered = devices::get_registered_devices(&app.pool).await.unwrap();
+    let registered = garmin::get_registered_devices(&app.pool).await.unwrap();
     assert_eq!(registered.len(), 1);
 }
 

@@ -1,0 +1,339 @@
+pub mod commands;
+pub mod helpers;
+
+use chrono::{Datelike, Local, TimeZone, Timelike};
+use rusqlite_orm::{database::DatabasePool, errors::DatabaseError};
+use tauri_plugin_log::log::{error, info};
+
+use crate::{
+    ConnectHandle, MtpLock, SettingsLock,
+    dao::{activity_pending::ActivityPending, device::Device},
+    dto::devices::DeviceListItem,
+    logic::{
+        activities::helpers::import::{finish_activity_import, import_pending_activities},
+        events::{BackendEvent, EventSink},
+        fit_settings,
+        garmin::helpers::{
+            connect::{
+                activities::activities_to_download,
+                pending::up_to_date_connect,
+                weight::{fetch_weight, store_weight},
+                workouts::queue_workout_on_connect,
+            },
+            deliveries::{
+                notify_workout_pending, notify_workout_sent, register_workout_on_device,
+                set_workout_on_device, workout_name,
+            },
+            devices::get_devices_from_connect,
+            mtp::transfer::send_workout_to_device,
+        },
+        report_error, settings_language,
+    },
+    utils::constants,
+};
+
+pub async fn connect_logged_user(connect: &ConnectHandle) -> Result<Option<String>, String> {
+    Ok(connect.logged_user())
+}
+
+/// Logs into Connect through the frontend prompts; once logged in, syncs the Connect devices and
+/// retries the pending uploads. Returns the logged user, `None` if cancelled.
+pub async fn connect_login(
+    pool: &DatabasePool,
+    settings: &SettingsLock,
+    connect: &ConnectHandle,
+    events: &EventSink,
+) -> Result<Option<String>, String> {
+    connect.prompt_login().await.map_err(|e| e.to_string())?;
+    let user = connect.logged_user();
+
+    if user.is_some() {
+        get_devices_from_connect(pool, connect, events).await;
+        up_to_date_connect(pool, settings, connect).await;
+    }
+
+    Ok(user)
+}
+
+pub async fn connect_logout(connect: &ConnectHandle) -> Result<(), String> {
+    connect.disconnect().await.map_err(|e| e.to_string())
+}
+
+pub async fn get_registered_devices(pool: &DatabasePool) -> Result<Vec<DeviceListItem>, String> {
+    Ok(pool
+        .run_in_connection(async move |conn| Ok(Device::get_all(conn).await?))
+        .await
+        .map_err(|e| e.to_string())?
+        .iter()
+        .filter_map(|d| {
+            if d.serial != constants::CONNECT_DEVICE_SERIAL {
+                Some(DeviceListItem::from(d))
+            } else {
+                None
+            }
+        })
+        .collect())
+}
+
+/// Renames the device `serial`; a blank name gives it back its model. Resolves to the stored name.
+pub async fn set_device_name(
+    pool: &DatabasePool,
+    settings: &SettingsLock,
+    serial: &str,
+    name: &str,
+) -> Result<String, String> {
+    let report = |e: &dyn std::fmt::Display| {
+        report_error(
+            e,
+            settings,
+            "error_updating_device",
+            "Error renaming device",
+        )
+    };
+    let (owned_serial, name) = (serial.to_string(), name.to_string());
+    let stored = pool
+        .run_in_transaction(async move |tx| Ok(Device::set_name(tx, &owned_serial, &name).await?))
+        .await
+        .map_err(|e| report(&e))?;
+    stored
+        .inspect(|_| info!("Renamed device"))
+        .ok_or_else(|| report(&format!("Unknown device {serial}")))
+}
+
+pub async fn import_from_connect(
+    pool: &DatabasePool,
+    settings: &SettingsLock,
+    connect: &ConnectHandle,
+    mtp: &MtpLock,
+    events: &EventSink,
+) -> Result<usize, String> {
+    let res: Result<_, String> = async {
+        let ((mut device, stored), not_downloaded) = pool
+            .run_in_connection(async |conn| {
+                Ok((
+                    Device::get_connect_import_state(conn).await?,
+                    ActivityPending::get(conn, constants::CONNECT_DEVICE_SERIAL).await?,
+                ))
+            })
+            .await
+            .map_err(|e| e.to_string())?;
+
+        let calendar_items = connect
+            .list_recent_calendar_items()
+            .await
+            .map_err(|e| e.to_string())?;
+
+        let pending = activities_to_download(&calendar_items, &not_downloaded, &stored);
+
+        let downloaded = connect
+            .download_activities(&pending)
+            .await
+            .map_err(|e| e.to_string())?;
+
+        // The mark only follows what Connect has listed, so activities uploaded late are not
+        // missed. Their places are looked up once finished, with the rest of activities pending it.
+        import_pending_activities(pool, connect, downloaded, &mut device, None)
+            .await
+            .map_err(|e: DatabaseError| e.to_string())
+    }
+    .await;
+
+    finish_activity_import(pool, settings, connect, mtp, events, res)
+}
+
+pub async fn import_weight_from_connect(
+    pool: &DatabasePool,
+    settings: &SettingsLock,
+    connect: &ConnectHandle,
+) -> Result<usize, String> {
+    let fetched = fetch_weight(pool, connect).await;
+    store_weight(pool, settings, fetched).await
+}
+
+/// Whether Connect has to be imported when the app starts: the user enabled it and is logged in.
+pub fn imports_on_start(settings: &SettingsLock, connect: &ConnectHandle) -> bool {
+    settings.read().unwrap().sync_on_start && connect.logged_user().is_some()
+}
+
+/// Imports the activities and body metrics of Connect, letting the frontend know what was added.
+/// Both are downloaded at once, but the body metrics are stored after the activities: SQLite fails
+/// a transaction that writes after reading if another one committed in between. Each import notifies
+/// its own errors, except when both fail, like being offline, which is only reported once.
+pub async fn import_on_start(
+    pool: &DatabasePool,
+    settings: &SettingsLock,
+    connect: &ConnectHandle,
+    mtp: &MtpLock,
+    events: &EventSink,
+) {
+    info!("Importing from Connect on start...");
+    let (activities, weight) = futures_util::join!(
+        import_from_connect(pool, settings, connect, mtp, events),
+        fetch_weight(pool, connect)
+    );
+    if let Ok(1..) = activities {
+        events.emit(BackendEvent::ActivitiesAdded);
+    }
+
+    if let (Err(_), Err(e)) = (&activities, &weight) {
+        error!("Error adding measures: {e}");
+        return;
+    }
+    if let Ok(1..) = store_weight(pool, settings, weight).await {
+        events.emit(BackendEvent::BodyMetricsAdded);
+    }
+}
+
+/// Downloads the activity files of the given device newer than its last sync, or left pending by a
+/// failed download, and imports them.
+pub async fn import_from_device(
+    pool: &DatabasePool,
+    settings: &SettingsLock,
+    connect: &ConnectHandle,
+    mtp: &MtpLock,
+    events: &EventSink,
+    serial: &str,
+) -> Result<usize, String> {
+    info!("Starting import from device with S/N {}", serial);
+    let mut latest_date = "1970-01-01-00-00-00".to_string();
+    let serial_str = serial.to_string();
+    let (device, pending) = pool
+        .run_in_connection(async move |conn| {
+            Ok((
+                Device::get(conn, &serial_str).await?,
+                ActivityPending::get(conn, &serial_str).await?,
+            ))
+        })
+        .await
+        .map_err(|e| e.to_string())?;
+    let mut device = device.ok_or_else(|| format!("Device {serial} is not registered"))?;
+
+    if let Some(latest) = device.last_activity_sync {
+        let latest = Local.timestamp_opt(latest as i64, 0).unwrap();
+        latest_date = format!(
+            "{:04}-{:02}-{:02}-{:02}-{:02}-{:02}",
+            latest.year(),
+            latest.month(),
+            latest.day(),
+            latest.hour(),
+            latest.minute(),
+            latest.second(),
+        );
+    }
+
+    info!(
+        "Fetching from device activity files after {}...",
+        latest_date
+    );
+    let downloaded = mtp
+        .lock()
+        .await
+        .download_activities_since(serial, latest_date, &pending)
+        .await;
+
+    let res = match downloaded {
+        Ok(downloaded) => {
+            let now = Local::now().timestamp() as u32;
+            import_pending_activities(pool, connect, downloaded, &mut device, Some(now))
+                .await
+                .map_err(|e| e.to_string())
+        }
+        Err(e) => Err(e.to_string()),
+    };
+
+    finish_activity_import(pool, settings, connect, mtp, events, res)
+}
+
+pub async fn send_to_connect(
+    pool: &DatabasePool,
+    settings: &SettingsLock,
+    connect: &ConnectHandle,
+    id: u16,
+    serial: &str,
+) -> Result<(), String> {
+    let res: Result<_, Box<dyn std::error::Error>> = async {
+        queue_workout_on_connect(pool, settings, connect, id, serial).await?;
+
+        // Register the pair so later changes (e.g. progressions) get re-sent once plugged by USB
+        set_workout_on_device(pool, id, serial, false)
+            .await
+            .map_err(|e| e.to_string())?;
+
+        Ok(())
+    }
+    .await;
+
+    let lang = settings_language(settings);
+
+    // The error isn't Send: turned into a string so the name can be awaited while matching
+    let res = res.map_err(|e| e.to_string());
+    match res {
+        Ok(()) => {
+            notify_workout_sent(&workout_name(pool, id).await, serial, lang);
+            Ok(())
+        }
+        Err(e) => Err(report_error(
+            e,
+            settings,
+            "error_workout_send",
+            "Error sending workout to device",
+        )),
+    }
+}
+
+/// Sends the workout `id` over USB to the device `serial` if it's plugged in, otherwise queues it
+/// for its next plug, and notifies which.
+pub async fn send_to_device(
+    pool: &DatabasePool,
+    settings: &SettingsLock,
+    mtp: &MtpLock,
+    id: u16,
+    serial: &str,
+) -> Result<(), String> {
+    let (lang, weight_unit) = fit_settings(settings);
+    let workout = &workout_name(pool, id).await;
+
+    let connected = mtp
+        .lock()
+        .await
+        .is_device_connected(serial)
+        .await
+        .map_err(|e| e.to_string())?;
+
+    let res: Result<bool, String> = if connected {
+        match send_workout_to_device(pool, mtp, lang, weight_unit, id, serial).await {
+            Ok(_) => {
+                // Register the pair so later changes (e.g. progressions) get re-sent to this device
+                if let Err(e) = register_workout_on_device(pool, id, serial).await {
+                    error!("Error registering workout '{workout}' for device {serial}: {e}");
+                }
+
+                Ok(true)
+            }
+            Err(e) => Err(e),
+        }
+    } else {
+        set_workout_on_device(pool, id, serial, true)
+            .await
+            .map_err(|e| e.to_string())?;
+
+        Ok(false)
+    };
+
+    match res {
+        Ok(true) => {
+            notify_workout_sent(workout, serial, lang);
+            Ok(())
+        }
+        Ok(false) => {
+            notify_workout_pending(workout, serial, lang);
+            Ok(())
+        }
+        Err(e) => Err(report_error(
+            e,
+            settings,
+            "error_workout_send",
+            "Error sending workout to device",
+        )),
+    }
+}

@@ -33,8 +33,8 @@ use crate::{
     garmin::{DownloadedFiles, connect::ConnectClient, mtp::MtpClient},
     logic::{
         activities::helpers::import::import_pending_activities,
-        devices,
         events::EventSink,
+        garmin,
         prompts::helpers::requests::{AppPrompter, Prompts},
         workouts,
     },
@@ -414,7 +414,7 @@ async fn activities_are_imported_from_the_device_once() {
     }
 
     let import = async || {
-        devices::import_from_device(
+        garmin::import_from_device(
             &app.pool,
             &app.settings,
             &app.connect,
@@ -436,7 +436,7 @@ async fn an_unreadable_device_fails_the_import_and_keeps_its_last_sync() {
     let watch = VirtualWatch::empty();
     let app = app(&watch.serial).await;
 
-    let res = devices::import_from_device(
+    let res = garmin::import_from_device(
         &app.pool,
         &app.settings,
         &app.connect,
@@ -471,7 +471,7 @@ async fn activities_that_fail_to_download_are_asked_for_again() {
     };
 
     let import = async || {
-        devices::import_from_device(
+        garmin::import_from_device(
             &app.pool,
             &app.settings,
             &app.connect,
@@ -574,7 +574,7 @@ async fn workout_sent_to_a_plugged_device_lands_in_new_files() {
     .unwrap();
     let id = common::workout_id_in(&app.pool, "Push Day").await;
 
-    devices::send_to_device(&app.pool, &app.settings, &app.mtp, id, &watch.serial)
+    garmin::send_to_device(&app.pool, &app.settings, &app.mtp, id, &watch.serial)
         .await
         .unwrap();
 

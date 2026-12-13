@@ -21,7 +21,7 @@ use crate::{
             connect_edits::apply_connect_edits,
             import::{ParsedFiles, import_file_list},
         },
-        connect::helpers::activity_sync::build_exercise_sets,
+        garmin::helpers::connect::activities::build_exercise_sets,
     },
     tests::common,
 };

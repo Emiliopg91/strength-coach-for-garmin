@@ -6,16 +6,47 @@ use tauri_plugin_log::log::{error, info};
 use crate::{
     ConnectHandle,
     dao::{
-        activity::Activity, activity_device::ActivityDevice, activity_step::ActivityStep,
-        exercise::Exercise, workout_step::StepType,
+        activity::{Activity, StoredActivities},
+        activity_device::ActivityDevice,
+        activity_step::ActivityStep,
+        exercise::Exercise,
+        workout_step::StepType,
     },
     dto::activities::ActivityStepDto,
     garmin::connect::{
         ActivityEffort,
-        client::{ExerciseCandidate, ExerciseSet, ExerciseSetType, ExerciseSets},
+        client::{
+            CalendarItem, CalendarItemType, ExerciseCandidate, ExerciseSet, ExerciseSetType,
+            ExerciseSets,
+        },
     },
     utils::constants,
 };
+
+/// Ids of the Connect activities to download: those of the calendar not `stored` yet and those in
+/// `pending`, whose download failed before, as the calendar only covers the last days.
+///
+/// An activity is stored if either its id or its start is: those imported from a watch may not be
+/// linked to Connect yet, and the start the calendar gives doesn't always match the stored one.
+pub(crate) fn activities_to_download(
+    calendar: &[CalendarItem],
+    pending: &[String],
+    stored: &StoredActivities,
+) -> Vec<u64> {
+    let ids: BTreeSet<u64> = calendar
+        .iter()
+        .filter(|item| {
+            item.item_type == CalendarItemType::Activity
+                && item
+                    .start_timestamp_local
+                    .is_some_and(|start| !stored.dates.contains(&start))
+        })
+        .filter_map(|item| item.id)
+        .chain(pending.iter().filter_map(|id| id.parse().ok()))
+        .collect();
+
+    ids.difference(&stored.connect_ids).copied().collect()
+}
 
 /// Serializes the edits sent to Connect, so they land in order and none of them is lost.
 static ACTIVITY_EDIT_LOCK: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
@@ -38,7 +69,7 @@ pub(crate) async fn sync_activity_edits_connect(
 
 /// Sends the activities queued for Connect, if a user is logged in. Failures are only logged, as
 /// they stay queued for the next attempt.
-pub(crate) async fn push_pending_activities_connect(pool: &DatabasePool, connect: &ConnectHandle) {
+pub(super) async fn push_pending_activities_connect(pool: &DatabasePool, connect: &ConnectHandle) {
     if connect.logged_user().is_none() {
         return;
     }
