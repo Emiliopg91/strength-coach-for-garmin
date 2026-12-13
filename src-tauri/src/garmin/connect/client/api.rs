@@ -13,8 +13,7 @@ use super::error::{GarminError, Result};
 use super::http::{self, Response};
 use super::models::{
     ActivityDescriptionUpdate, ActivityDetails, ActivityEffortUpdate, ActivitySummary,
-    CalendarItem, CalendarMonth, DeviceSummary, ExerciseSets, WorkoutSchedule,
-    WorkoutScheduleExport, WorkoutScheduleRequest,
+    DeviceSummary, ExerciseSets, WorkoutSchedule, WorkoutScheduleExport, WorkoutScheduleRequest,
 };
 use super::tokens::OAuth2Token;
 
@@ -32,18 +31,6 @@ pub struct GarminClient {
 /// Base URL of the API of the given Garmin domain (`garmin.com` or `garmin.cn`).
 pub fn api_base_url(domain: &str) -> String {
     format!("https://connectapi.{domain}")
-}
-
-/// Path of the calendar page of `month` (1-12). The calendar service numbers months from 0.
-pub fn calendar_month_path(year: u16, month: u8) -> Result<String> {
-    if !(1..=12).contains(&month) {
-        return Err(GarminError::config(format!("Invalid month: {month}")));
-    }
-    Ok(format!(
-        "/calendar-service/year/{}/month/{}",
-        year,
-        month - 1
-    ))
 }
 
 /// Path of the schedule of the workout `workout_id` (to create) or the schedule `schedule_id` (to
@@ -138,14 +125,6 @@ impl GarminClient {
     pub async fn list_devices(&self) -> Result<Vec<DeviceSummary>> {
         self.get_json("/device-service/deviceregistration/devices")
             .await
-    }
-
-    /// List the items of the calendar page of `month` (1-12), which includes days of the adjacent
-    /// months.
-    pub async fn list_calendar_month(&self, year: u16, month: u8) -> Result<Vec<CalendarItem>> {
-        let path = calendar_month_path(year, month)?;
-        let calendar: CalendarMonth = self.get_json(&path).await?;
-        Ok(calendar.calendar_items)
     }
 
     /// Schedule the workout `workout_id` on `date`.

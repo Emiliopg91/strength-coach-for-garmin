@@ -4,7 +4,7 @@ use std::{
 };
 
 use bytes::Bytes;
-use chrono::{NaiveDate, TimeZone, Utc};
+use chrono::{Days, Local, NaiveDate, TimeZone, Utc};
 use futures_util::stream::{self, StreamExt};
 use tauri_plugin_log::log::{info, warn};
 
@@ -24,6 +24,7 @@ use crate::{
 };
 
 const ACTIVITY_SEARCH_STEP: u32 = 1000;
+const RECENT_DAYS: u64 = 15;
 
 /// Days to search for the activities started at `timestamps`: their UTC days widened by one on
 /// each side, so the timezone Connect reads them in cannot leave any out. `None` if there are none.
@@ -61,7 +62,7 @@ fn take_started_activities<'a>(
 ) -> Vec<(u32, &'a ActivitySummary)> {
     page.iter()
         .filter_map(|activity| {
-            let start = u32::try_from(activity.begin_timestamp? / 1000).ok()?;
+            let start = activity.start()?;
             pending.remove(&start).then_some((start, activity))
         })
         .collect()
@@ -174,6 +175,27 @@ pub fn effort_summary(efforts: &[ActivityEffort]) -> ActivityEffortSummary {
 }
 
 impl ConnectClient {
+    /// Lists the activities of the last `RECENT_DAYS` days, which fit in a single page.
+    pub async fn list_recent_activities(&self) -> Result<Vec<ActivitySummary>> {
+        info!("Listing recent activities...");
+
+        let client = self.api_client().await?;
+
+        let to = Local::now().date_naive();
+        let from = to - Days::new(RECENT_DAYS);
+        let activities = with_retry(|| client.search_activities(from, to, ACTIVITY_SEARCH_STEP, 0))
+            .await
+            .map_err(|e| {
+                log_error(
+                    "Error fetching activities",
+                    ConnectError::FetchActivities(e),
+                )
+            })?;
+        info!("Listed {} recent activities.", activities.len());
+
+        Ok(activities)
+    }
+
     /// Downloads into memory the `.fit` files of the activities with the given ids. Those that fail
     /// don't stop the others; those no longer on Connect are skipped.
     pub async fn download_activities(&self, ids: &[u64]) -> Result<DownloadedFiles> {

@@ -32,8 +32,6 @@ pub enum ConnectError {
     ExtractTask(u64, #[source] tokio::task::JoinError),
     #[error("Error fetching devices: {0}")]
     FetchDevices(#[source] GarminError),
-    #[error("Error fetching calendar: {0}")]
-    FetchCalendar(#[source] GarminError),
     #[error("Error fetching workouts: {0}")]
     FetchWorkouts(#[source] GarminError),
     #[error("Error creating workout: {0}")]

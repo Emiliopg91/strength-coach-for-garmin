@@ -3,7 +3,6 @@ pub mod client;
 pub mod errors;
 
 pub mod activities;
-pub mod calendar;
 mod session;
 mod weight;
 pub mod workouts;

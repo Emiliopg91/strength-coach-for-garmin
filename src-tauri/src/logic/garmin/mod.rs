@@ -130,12 +130,12 @@ async fn fetch_activities(
         .await
         .map_err(|e| e.to_string())?;
 
-    let calendar_items = connect
-        .list_recent_calendar_items()
+    let recent = connect
+        .list_recent_activities()
         .await
         .map_err(|e| e.to_string())?;
 
-    let pending = activities_to_download(&calendar_items, &not_downloaded, &stored);
+    let pending = activities_to_download(&recent, &not_downloaded, &stored);
 
     let downloaded = connect
         .download_activities(&pending)

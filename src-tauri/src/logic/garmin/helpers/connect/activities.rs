@@ -15,33 +15,29 @@ use crate::{
     dto::activities::ActivityStepDto,
     garmin::connect::{
         ActivityEffort,
-        client::{
-            CalendarItem, CalendarItemType, ExerciseCandidate, ExerciseSet, ExerciseSetType,
-            ExerciseSets,
-        },
+        client::{ActivitySummary, ExerciseCandidate, ExerciseSet, ExerciseSetType, ExerciseSets},
     },
     utils::constants,
 };
 
-/// Ids of the Connect activities to download: those of the calendar not `stored` yet and those in
-/// `pending`, whose download failed before, as the calendar only covers the last days.
+/// Ids of the Connect activities to download: the `recent` ones not `stored` yet and those in
+/// `pending`, whose download failed before and may not be recent anymore.
 ///
 /// An activity is stored if either its id or its start is: those imported from a watch may not be
-/// linked to Connect yet, and the start the calendar gives doesn't always match the stored one.
+/// linked to Connect yet, and the start Connect gives may not match the stored one.
 pub(crate) fn activities_to_download(
-    calendar: &[CalendarItem],
+    recent: &[ActivitySummary],
     pending: &[String],
     stored: &StoredActivities,
 ) -> Vec<u64> {
-    let ids: BTreeSet<u64> = calendar
+    let ids: BTreeSet<u64> = recent
         .iter()
-        .filter(|item| {
-            item.item_type == CalendarItemType::Activity
-                && item
-                    .start_timestamp_local
-                    .is_some_and(|start| !stored.dates.contains(&start))
+        .filter(|activity| {
+            activity
+                .start()
+                .is_some_and(|start| !stored.dates.contains(&start))
         })
-        .filter_map(|item| item.id)
+        .map(|activity| activity.activity_id)
         .chain(pending.iter().filter_map(|id| id.parse().ok()))
         .collect();
 
