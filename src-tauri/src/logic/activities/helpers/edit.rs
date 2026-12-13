@@ -3,6 +3,7 @@ use std::{collections::HashSet, path::PathBuf};
 use chrono::{Local, TimeZone};
 use rusqlite_orm::{
     database::DatabasePool,
+    errors::DatabaseError,
     rusqlite::{Connection, Transaction},
 };
 
@@ -19,6 +20,7 @@ use crate::{
     },
     dto::activities::ActivityUpdate,
     fit::writer::FitWriter,
+    garmin::connect::ActivityEffort,
     logic::exercises::helpers::progressions::{
         progression_suggestions, progression_suggestions_among,
     },
@@ -103,6 +105,46 @@ pub(crate) async fn queue_activity_edit(
         devices.push(serial);
     }
     ActivityDevice::set_pending(conn, timestamp, &devices).await
+}
+
+/// Stores `effort` in the activity at `timestamp` and returns whether it has to be sent to Connect
+/// now: not if it is unchanged, nor if it can't be sent, because Connect isn't `available` or the
+/// activity isn't linked to it yet. Then it is queued for Connect along with the change, instead of
+/// by a background task whose write could break into the transaction of the next edit.
+pub(crate) async fn apply_activity_effort(
+    conn: &mut Connection,
+    timestamp: u32,
+    effort: ActivityEffort,
+    available: bool,
+) -> rusqlite_orm::errors::Result<bool> {
+    let stored = match effort {
+        ActivityEffort::Rpe(_) => ActivityEffort::Rpe(Activity::get_rpe(conn, timestamp).await?),
+        ActivityEffort::Feeling(_) => {
+            ActivityEffort::Feeling(Activity::get_feeling(conn, timestamp).await?)
+        }
+    };
+    if stored == effort {
+        return Ok(false);
+    }
+    let send = available && Activity::get_connect_id(conn, timestamp).await?.is_some();
+
+    // Opened after the reads: a transaction that starts by writing waits for its turn, but one that
+    // has read before fails if another one commits in between
+    let tx = conn
+        .transaction()
+        .map_err(|e| DatabaseError::Transaction(Box::new(e)))?;
+    let updated = match effort {
+        ActivityEffort::Rpe(rpe) => Activity::set_rpe(&tx, timestamp, rpe).await?,
+        ActivityEffort::Feeling(feeling) => Activity::set_feeling(&tx, timestamp, feeling).await?,
+    };
+    // No rows updated when there is no such activity
+    if updated > 0 && !send {
+        let connect = [constants::CONNECT_DEVICE_SERIAL.to_string()];
+        ActivityDevice::set_pending(&tx, timestamp, &connect).await?;
+    }
+    tx.commit()
+        .map_err(|e| DatabaseError::Transaction(Box::new(e)))?;
+    Ok(updated > 0 && send)
 }
 
 /// Outcome of `apply_activity_changes`.

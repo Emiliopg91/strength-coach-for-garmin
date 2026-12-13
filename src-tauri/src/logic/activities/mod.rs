@@ -21,8 +21,9 @@ use crate::{
     logic::{
         activities::helpers::{
             edit::{
-                activity_file_name, apply_activity_changes, apply_delete_activity,
-                apply_hide_stats, retrieve_activity_connect_id, write_activity_fit,
+                activity_file_name, apply_activity_changes, apply_activity_effort,
+                apply_delete_activity, apply_hide_stats, retrieve_activity_connect_id,
+                write_activity_fit,
             },
             import::{import_file_paths, notify_new_prs, notify_progression_available},
             queries::{fetch_activities, fetch_activity_details, heatmap_data, muscle_sets},
@@ -234,14 +235,11 @@ pub async fn set_activity_rpe(
     rpe: Option<u8>,
 ) -> Result<(), String> {
     info!("Setting RPE {rpe:?} on activity {timestamp}");
+    let effort = ActivityEffort::Rpe(rpe);
+    let available = connect.is_available();
     let res = pool
         .run_in_connection(async move |conn| {
-            // Unchanged values aren't stored again nor sent to Connect
-            let changed = Activity::get_rpe(conn, timestamp).await? != rpe;
-            if changed {
-                Activity::set_rpe(conn, timestamp, rpe).await?;
-            }
-            Ok(changed)
+            Ok(apply_activity_effort(conn, timestamp, effort, available).await?)
         })
         .await
         .map_err(|e| {
@@ -257,7 +255,7 @@ pub async fn set_activity_rpe(
         let pool = pool.clone();
         let connect = connect.clone();
         tauri::async_runtime::spawn(async move {
-            sync_activity_effort(&pool, &connect, timestamp, ActivityEffort::Rpe(rpe)).await;
+            sync_activity_effort(&pool, &connect, timestamp, effort).await;
         });
     }
 
@@ -405,14 +403,11 @@ pub async fn set_activity_feeling(
     feeling: Option<u8>,
 ) -> Result<(), String> {
     info!("Setting feeling {feeling:?} on activity {timestamp}");
+    let effort = ActivityEffort::Feeling(feeling);
+    let available = connect.is_available();
     let res = pool
         .run_in_connection(async move |conn| {
-            // Unchanged values aren't stored again nor sent to Connect
-            let changed = Activity::get_feeling(conn, timestamp).await? != feeling;
-            if changed {
-                Activity::set_feeling(conn, timestamp, feeling).await?;
-            }
-            Ok(changed)
+            Ok(apply_activity_effort(conn, timestamp, effort, available).await?)
         })
         .await
         .map_err(|e| {
@@ -428,8 +423,7 @@ pub async fn set_activity_feeling(
         let pool = pool.clone();
         let connect = connect.clone();
         tauri::async_runtime::spawn(async move {
-            sync_activity_effort(&pool, &connect, timestamp, ActivityEffort::Feeling(feeling))
-                .await;
+            sync_activity_effort(&pool, &connect, timestamp, effort).await;
         });
     }
 

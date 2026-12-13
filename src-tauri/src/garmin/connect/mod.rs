@@ -97,6 +97,11 @@ impl ConnectClient {
         }
     }
 
+    /// Whether a request can be tried now: a user is logged in and Connect isn't known to be down.
+    pub fn is_available(&self) -> bool {
+        self.logged_user().is_some() && self.connectivity.is_reachable()
+    }
+
     /// Waits until Connect is reachable again after an outage, see `Connectivity::recovered`.
     pub async fn recovered(&self) {
         self.connectivity.recovered().await;

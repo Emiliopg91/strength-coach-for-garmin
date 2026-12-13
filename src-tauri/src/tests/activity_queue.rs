@@ -4,12 +4,13 @@ use rusqlite_orm::{dao::Repository, database::DatabasePool};
 use crate::{
     ConnectHandle,
     dao::{
+        activity::Activity,
         activity_device::ActivityDevice,
         device::{Device, DeviceRepository},
     },
     garmin::connect::{ActivityEffort, ConnectClient},
     logic::{
-        activities::helpers::edit::queue_activity_edit,
+        activities::helpers::edit::{apply_activity_effort, queue_activity_edit},
         events::EventSink,
         garmin::helpers::{
             connect::activities::sync_activity_effort, mtp::activities::device_activity_file_name,
@@ -141,6 +142,34 @@ async fn an_effort_that_cannot_be_sent_queues_the_activity_just_for_connect() {
             .await
             .unwrap();
         assert_eq!(pending, (vec![1_000], vec![]));
+    }
+}
+
+#[tokio::test]
+async fn an_effort_is_queued_as_it_is_stored_unless_it_can_be_sent_now() {
+    // Linked to Connect, Connect available -> sent now, queued
+    for (on_connect, available, sent, queued) in [
+        (true, true, true, vec![]),
+        (true, false, false, vec![1_000]),
+        (false, true, false, vec![1_000]),
+    ] {
+        let db = setup(1_000, Some(WATCH), on_connect).await;
+        let effort = ActivityEffort::Feeling(Some(3));
+
+        let outcome = db
+            .run_in_connection(async move |conn| {
+                let send = apply_activity_effort(conn, 1_000, effort, available).await?;
+                let pending =
+                    ActivityDevice::get_pending(conn, constants::CONNECT_DEVICE_SERIAL).await?;
+                let feeling = Activity::get_feeling(conn, 1_000).await?;
+                // Unchanged, or of an activity that isn't stored: nothing to send
+                let again = apply_activity_effort(conn, 1_000, effort, true).await?;
+                let unknown = apply_activity_effort(conn, 9_000, effort, false).await?;
+                Ok((send, pending, feeling, again, unknown))
+            })
+            .await
+            .unwrap();
+        assert_eq!(outcome, (sent, queued, Some(3), false, false));
     }
 }
 
