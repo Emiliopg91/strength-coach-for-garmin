@@ -65,7 +65,7 @@ pub(crate) async fn import_file_paths(
     })
     .await
     .expect("FIT reading task panicked");
-    let parsed = prepare_files(connect, files).await;
+    let parsed = prepare_files(pool, connect, files).await;
 
     let res = pool
         .run_in_transaction(async move |tx| Ok(import_file_list(tx, parsed).await?))
@@ -92,7 +92,7 @@ pub(crate) async fn import_pending_activities(
     } = downloaded;
     // Prepared before taking a pooled connection. The files are kept to store them as pending if
     // the transaction fails; their clones share the contents
-    let parsed = prepare_files(connect, files.clone()).await;
+    let parsed = prepare_files(pool, connect, files.clone()).await;
     let mut tx_device = device.clone();
     let res = pool
         .run_in_transaction(async move |tx| {
@@ -273,13 +273,18 @@ pub(crate) struct ParsedFiles {
 }
 
 /// Parses `files` off the async runtime and completes them with Connect, linking each activity to
-/// its Connect one and fetching the edits made there. Every import goes through here, before
-/// taking a pooled connection, so the requests never hold the database.
-pub(crate) async fn prepare_files(connect: &ConnectHandle, files: Vec<FitFile>) -> ParsedFiles {
+/// its Connect one and fetching the edits made there, unless it is already stored. Every import goes
+/// through here, before taking the pooled connection that stores it, so the requests never hold the
+/// database.
+pub(crate) async fn prepare_files(
+    pool: &DatabasePool,
+    connect: &ConnectHandle,
+    files: Vec<FitFile>,
+) -> ParsedFiles {
     let mut parsed = tokio::task::spawn_blocking(move || parse_files(&files))
         .await
         .expect("FIT parsing task panicked");
-    fetch_connect_edits(connect, &mut parsed).await;
+    fetch_connect_edits(pool, connect, &mut parsed).await;
     parsed
 }
 

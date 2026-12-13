@@ -1,10 +1,10 @@
 //! Brings into the activities being imported what the user edited on Connect, which no `.fit` file
 //! carries: Connect keeps handing the one the watch uploaded.
 
-use std::collections::{BTreeSet, HashMap};
+use std::collections::{BTreeSet, HashMap, HashSet};
 
-use rusqlite_orm::rusqlite::Connection;
-use tauri_plugin_log::log::warn;
+use rusqlite_orm::{database::DatabasePool, rusqlite::Connection};
+use tauri_plugin_log::log::{error, warn};
 
 use crate::{
     ConnectHandle,
@@ -15,9 +15,14 @@ use crate::{
 
 /// Links each parsed activity to its Connect one, looked up by its start when the file did not come
 /// from Connect, and fetches the edits made there of every linked activity into
-/// `parsed.connect_edits`. Without a logged user, or on any failure, the activities are left as the
-/// files have them: the import never fails over Connect.
-pub(crate) async fn fetch_connect_edits(connect: &ConnectHandle, parsed: &mut ParsedFiles) {
+/// `parsed.connect_edits`. Those already stored, which the import skips, are not looked up: a watch
+/// can hand the same file every time it is plugged in. Without a logged user, or on any failure, the
+/// activities are left as the files have them: the import never fails over Connect.
+pub(crate) async fn fetch_connect_edits(
+    pool: &DatabasePool,
+    connect: &ConnectHandle,
+    parsed: &mut ParsedFiles,
+) {
     if parsed.activities.is_empty() {
         return;
     }
@@ -25,10 +30,19 @@ pub(crate) async fn fetch_connect_edits(connect: &ConnectHandle, parsed: &mut Pa
         return;
     }
 
+    let dates: Vec<u32> = parsed.activities.iter().map(|a| a.date).collect();
+    let stored = pool
+        .run_in_connection(async move |conn| Ok(Activity::get_existing_dates(conn, &dates).await?))
+        .await
+        .unwrap_or_else(|e| {
+            error!("Error looking for the activities already stored: {e}");
+            HashSet::new()
+        });
+
     let unlinked: Vec<u32> = parsed
         .activities
         .iter()
-        .filter(|a| a.connect_id.is_none())
+        .filter(|a| a.connect_id.is_none() && !stored.contains(&a.date))
         .map(|a| a.date)
         .collect();
     if !unlinked.is_empty()
@@ -47,6 +61,7 @@ pub(crate) async fn fetch_connect_edits(connect: &ConnectHandle, parsed: &mut Pa
     let linked: Vec<(u32, u64)> = parsed
         .activities
         .iter()
+        .filter(|a| !stored.contains(&a.date))
         .filter_map(|a| Some((a.date, a.connect_id.as_deref()?.parse().ok()?)))
         .collect();
     if let Ok(edits) = connect.get_activities_edits(&linked).await {
