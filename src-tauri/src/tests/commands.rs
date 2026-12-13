@@ -544,6 +544,55 @@ async fn planning_export_holds_the_plans_from_today_on_not_done() {
 }
 
 #[tokio::test]
+async fn deleting_a_plan_twice_is_harmless() {
+    let app = test_app().await;
+    save_workout(
+        &app,
+        false,
+        workout("Push", vec![step(0, Intensity::ACTIVE, 60.0, 10)]),
+    )
+    .await;
+    let id = workout_id(&app, "Push").await;
+    let today = today_local_midnight().unwrap();
+    workouts::add_planned_workout(
+        &app.pool,
+        &app.settings,
+        &app.connect,
+        &app.mtp,
+        vec![today],
+        id,
+    )
+    .await
+    .unwrap();
+    assert_eq!(
+        workouts::get_planned_workouts(&app.pool)
+            .await
+            .unwrap()
+            .len(),
+        1
+    );
+
+    for _ in 0..2 {
+        workouts::remove_planned_workout(
+            &app.pool,
+            &app.settings,
+            &app.connect,
+            &app.mtp,
+            today,
+            id,
+        )
+        .await
+        .unwrap();
+        assert!(
+            workouts::get_planned_workouts(&app.pool)
+                .await
+                .unwrap()
+                .is_empty()
+        );
+    }
+}
+
+#[tokio::test]
 async fn workout_for_an_unplugged_device_is_left_pending() {
     let app = test_app().await;
     save_workout(

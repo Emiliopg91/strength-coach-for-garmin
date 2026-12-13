@@ -44,10 +44,20 @@ pub async fn push_plan_to_connect(
             return;
         };
 
-        match connect
-            .schedule_workout(workout_id.parse().unwrap(), date)
-            .await
-        {
+        let workout_id = match parse_connect_id(&workout_id) {
+            Ok(id) => id,
+            Err(e) => {
+                report_error(
+                    e,
+                    settings,
+                    "error_workout_schedule_connect",
+                    "Could not schedule workout in Garmin Connect",
+                );
+                return;
+            }
+        };
+
+        match connect.schedule_workout(workout_id, date).await {
             Ok(schedule_id) => {
                 let res = pool
                     .run_in_connection(async move |conn| {
@@ -84,13 +94,25 @@ pub async fn push_plan_to_connect(
     }
 }
 
+fn parse_connect_id(id: &str) -> Result<u64, String> {
+    id.parse()
+        .map_err(|e| format!("Invalid Connect id '{id}': {e}"))
+}
+
 /// Removes the schedule `schedule_id` from Connect, notifying a failure.
 pub async fn delete_plan_from_connect(
     settings: &SettingsLock,
     connect: &ConnectHandle,
-    schedule_id: u64,
+    schedule_id: &str,
 ) {
-    if let Err(e) = connect.delete_workout_schedule(schedule_id).await {
+    let res = match parse_connect_id(schedule_id) {
+        Ok(id) => connect
+            .delete_workout_schedule(id)
+            .await
+            .map_err(|e| e.to_string()),
+        Err(e) => Err(e),
+    };
+    if let Err(e) = res {
         report_error(
             e,
             settings,

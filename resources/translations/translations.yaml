@@ -805,6 +805,9 @@ export_planning:
 ok_planning_export:
   en: Planning exported successfully
   es: Planificación exportada correctamente
+error_update_planning:
+  en: Error updating planning
+  es: Error actualizando la planificación
 error_planning_export:
   en: Error exporting planning
   es: Error exportando la planificación

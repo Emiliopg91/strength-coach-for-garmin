@@ -448,7 +448,7 @@ pub async fn get_planned_workouts(pool: &DatabasePool) -> Result<Vec<WorkoutPlan
 }
 
 /// Deletes a future plan not done yet, then in the background sends the new schedule to the
-/// plugged in devices and removes the plan from Connect.
+/// plugged in devices and removes the plan from Connect. Does nothing if it was already deleted.
 pub async fn remove_planned_workout(
     pool: &DatabasePool,
     settings: &SettingsLock,
@@ -457,9 +457,11 @@ pub async fn remove_planned_workout(
     date: u32,
     workout: u16,
 ) -> Result<(), String> {
-    let res = pool
+    let deleted = pool
         .run_in_connection(async move |conn| {
-            let entry = WorkoutPlanning::get(conn, date, workout).await?.unwrap();
+            let Some(entry) = WorkoutPlanning::get(conn, date, workout).await? else {
+                return Ok(None);
+            };
             // Kept as the record of what was planned: the UI offers no delete for these either
             if entry.activity.is_some()
                 || today_local_midnight().is_some_and(|today| entry.date < today)
@@ -467,19 +469,28 @@ pub async fn remove_planned_workout(
                 return Err("Past or done planned workouts can't be deleted".into());
             }
             entry.delete_by_id_in(conn).await?;
-            Ok(entry.connect_id)
+            Ok(Some(entry.connect_id))
         })
         .await
-        .map_err(|e| e.to_string());
+        .map_err(|e| {
+            report_error(
+                e,
+                settings,
+                "error_update_planning",
+                "Error deleting planned workout",
+            )
+        })?;
 
-    let connect_id = res?;
+    let Some(connect_id) = deleted else {
+        return Ok(());
+    };
 
     let (pool, settings, connect, mtp) =
         (pool.clone(), settings.clone(), connect.clone(), mtp.clone());
     tauri::async_runtime::spawn(async move {
         send_schedule_to_connected(&pool, &settings, &mtp).await;
         if let Some(id) = connect_id {
-            delete_plan_from_connect(&settings, &connect, id.parse().unwrap()).await;
+            delete_plan_from_connect(&settings, &connect, &id).await;
         }
     });
 
@@ -506,8 +517,7 @@ pub async fn add_planned_workout(
             }
             Ok(added)
         })
-        .await
-        .map_err(|e| e.to_string());
+        .await;
 
     match res {
         Ok(added) if added.is_empty() => Ok(()),
@@ -524,7 +534,12 @@ pub async fn add_planned_workout(
             });
             Ok(())
         }
-        Err(e) => Err(e),
+        Err(e) => Err(report_error(
+            e,
+            settings,
+            "error_update_planning",
+            "Error planning workout",
+        )),
     }
 }
 
