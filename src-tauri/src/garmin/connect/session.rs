@@ -31,6 +31,26 @@ pub trait ConnectPrompter: Send + Sync {
     fn mfa_code(&self, method: String) -> BoxFuture<'static, Option<String>>;
 }
 
+impl Session {
+    /// Session stored in the keyring of the current profile. Each read opens its own connection to
+    /// the keyring and the app waits for them to start, so the tokens are read at once; after the
+    /// email, as a locked keyring is unlocked by the first read and must not ask the user twice.
+    pub(super) fn load() -> Self {
+        let email = ConnectClient::read_keyring(KEYRING_EMAIL).unwrap_or(None);
+        let (oauth1, oauth2) = std::thread::scope(|scope| {
+            let oauth1 =
+                scope.spawn(|| ConnectClient::read_keyring(KEYRING_OAUTH1).unwrap_or(None));
+            let oauth2 = ConnectClient::read_keyring(KEYRING_OAUTH2).unwrap_or(None);
+            (oauth1.join().expect("Keyring thread panicked"), oauth2)
+        });
+        Self {
+            email,
+            oauth1,
+            oauth2,
+        }
+    }
+}
+
 impl ConnectClient {
     pub fn logged_user(&self) -> Option<String> {
         self.session.read().unwrap().email.clone()
@@ -165,38 +185,50 @@ impl ConnectClient {
     }
 
     /// Moves the pre-profiles keyring entries to the current profile's keys, unless it already
-    /// has its own. Runs once per entry: the legacy one is deleted after the copy.
-    pub(super) fn migrate_legacy_keyring() {
+    /// has its own. Runs once per entry: the legacy one is deleted after the copy. Returns whether
+    /// any was moved.
+    pub(super) fn migrate_legacy_keyring() -> bool {
         if is_isolated() {
-            return;
+            return false;
         }
 
+        let mut migrated = false;
         for key in [KEYRING_EMAIL, KEYRING_OAUTH1, KEYRING_OAUTH2] {
-            if let Err(e) = Self::migrate_keyring_entry(key) {
-                warn!("Could not migrate keyring entry '{key}' to the profile: {e}");
+            match Self::migrate_keyring_entry(key) {
+                Ok(moved) => migrated |= moved,
+                Err(e) => warn!("Could not migrate keyring entry '{key}' to the profile: {e}"),
             }
         }
+        migrated
     }
 
-    fn migrate_keyring_entry(key: &str) -> Result<()> {
+    /// Returns whether the entry was moved.
+    fn migrate_keyring_entry(key: &str) -> Result<bool> {
         let legacy_entry = keyring::Entry::new(&constants::APP_NAME, key)?;
         let value = match legacy_entry.get_password() {
             Ok(value) => value,
-            Err(keyring::Error::NoEntry) => return Ok(()),
+            Err(keyring::Error::NoEntry) => return Ok(false),
             Err(e) => return Err(ConnectError::Keyring(e)),
         };
 
         let entry = Self::keyring_entry(key)?;
-        match entry.get_password() {
-            Ok(_) => warn!("Not migrating keyring entry '{key}': the profile already has it"),
+        let moved = match entry.get_password() {
+            Ok(_) => {
+                warn!("Not migrating keyring entry '{key}': the profile already has it");
+                false
+            }
             Err(keyring::Error::NoEntry) => {
                 entry.set_password(&value)?;
                 info!("Migrated keyring entry '{key}' to the profile");
+                true
             }
             Err(e) => return Err(ConnectError::Keyring(e)),
+        };
+        // It was copied anyway: a failure only leaves the old one behind
+        if let Err(e) = legacy_entry.delete_credential() {
+            warn!("Could not delete the old keyring entry '{key}': {e}");
         }
-        legacy_entry.delete_credential()?;
-        Ok(())
+        Ok(moved)
     }
 
     /// Moves the keyring entries of profile `from` to profile `to`, for when a profile is renamed.

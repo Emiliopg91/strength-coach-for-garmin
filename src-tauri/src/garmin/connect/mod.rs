@@ -26,7 +26,6 @@ use crate::garmin::connect::{
     errors::{ConnectError, Result},
 };
 use crate::utils::isolation::is_isolated;
-use session::{KEYRING_EMAIL, KEYRING_OAUTH1, KEYRING_OAUTH2};
 
 const DOWNLOAD_CONCURRENCY: usize = 6;
 const RETRY_ATTEMPTS: u32 = 4;
@@ -44,6 +43,10 @@ struct Session {
 }
 
 impl Session {
+    fn is_complete(&self) -> bool {
+        self.email.is_some() && self.oauth1.is_some() && self.oauth2.is_some()
+    }
+
     /// API client for the domain and token of the session, `None` without them.
     fn client(&self, connectivity: &Arc<Connectivity>) -> Option<GarminClient> {
         Some(GarminClient::new(
@@ -73,12 +76,11 @@ impl ConnectClient {
         on_user_change: impl Fn(Option<String>) + Send + Sync + 'static,
         prompter: impl ConnectPrompter + 'static,
     ) -> Self {
-        Self::migrate_legacy_keyring();
-        let session = Session {
-            email: Self::read_keyring(KEYRING_EMAIL).unwrap_or(None),
-            oauth1: Self::read_keyring(KEYRING_OAUTH1).unwrap_or(None),
-            oauth2: Self::read_keyring(KEYRING_OAUTH2).unwrap_or(None),
-        };
+        let mut session = Session::load();
+        // The entries from before profiles are only looked for while the profile lacks its own
+        if !session.is_complete() && ConnectClient::migrate_legacy_keyring() {
+            session = Session::load();
+        }
         let connectivity = Arc::new(Connectivity::default());
         if !is_isolated() {
             let domain = session.oauth1.as_ref().map(|t| t.domain.as_str());
