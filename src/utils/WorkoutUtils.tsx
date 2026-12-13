@@ -28,6 +28,11 @@ export interface ExerciseMuscles extends ExerciseKey {
     secondaryMuscles: string[];
 }
 
+/// An exercise with its average seconds per repetition, null if it was never performed
+export interface ExerciseRepTime extends ExerciseKey {
+    repTime: number | null;
+}
+
 /// Applies an edit to the latest steps of a level of the editor, like a state setter
 export type UpdateSteps = (
     edit: (steps: WorkoutStepData[]) => WorkoutStepData[],
@@ -46,7 +51,8 @@ export interface LeafErrors {
 
 // Longest time the MM:SS fields can hold
 const MAX_TIME = 99 * 60 + 59;
-const TIME_PER_REP = 4.5;
+// Seconds, for the exercises never performed and the steps without exercise
+const DEFAULT_TIME_PER_REP = 4.5;
 
 export class WorkoutUtils {
     public static isStepGroup(step: WorkoutStepData): step is StepGroup {
@@ -80,32 +86,49 @@ export class WorkoutUtils {
     }
 
     /**
-     * Estimated duration in seconds of the editor steps (reps counted at TIME_PER_REP each,
-     * lap-button steps/rests add nothing).
+     * Estimated duration in seconds of the editor steps: reps are counted at the average time of
+     * their exercise in `catalog`, or at DEFAULT_TIME_PER_REP without one, and lap-button
+     * steps/rests add nothing.
      */
-    public static calculateTime(steps: WorkoutStepData[]): number {
+    public static calculateTime(
+        steps: WorkoutStepData[],
+        catalog: ExerciseRepTime[],
+    ): number {
+        const repTimes = new Map(
+            catalog.map((e) => [`${e.exCat}-${e.exId}`, e.repTime]),
+        );
+        return WorkoutUtils.calculateTimeSteps(steps, repTimes);
+    }
+
+    private static calculateTimeSteps(
+        steps: WorkoutStepData[],
+        repTimes: Map<string, number | null>,
+    ): number {
         let total = 0;
 
         for (const step of steps) {
             total += WorkoutUtils.isStepGroup(step)
-                ? WorkoutUtils.calculateTimeGroup(step)
-                : WorkoutUtils.calculateTimeLeaf(step);
+                ? step.laps *
+                  WorkoutUtils.calculateTimeSteps(step.wrapped, repTimes)
+                : WorkoutUtils.calculateTimeLeaf(step, repTimes);
         }
 
         return total;
     }
 
-    private static calculateTimeGroup(group: StepGroup): number {
-        return group.laps * WorkoutUtils.calculateTime(group.wrapped);
-    }
-
-    private static calculateTimeLeaf(leaf: LeafStep): number {
+    private static calculateTimeLeaf(
+        leaf: LeafStep,
+        repTimes: Map<string, number | null>,
+    ): number {
         let time = 0;
 
         if (leaf.time) {
             time = leaf.time;
         } else if (leaf.kind != StepType.Rest && leaf.reps) {
-            time = leaf.reps * TIME_PER_REP;
+            time =
+                leaf.reps *
+                (repTimes.get(`${leaf.exCat}-${leaf.exId}`) ??
+                    DEFAULT_TIME_PER_REP);
         }
 
         // Rest folded into the step by the editor

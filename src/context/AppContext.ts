@@ -8,6 +8,8 @@ export type ExerciseOption = {
     notes: string | null;
     primaryMuscles: string[];
     secondaryMuscles: string[];
+    /** Average seconds per repetition, null if never performed. */
+    repTime: number | null;
     // Only filled where steps loaded with a percentage of the 1RM are previewed
     /** Current estimated 1RM, in kg; null without recent loaded sets. */
     oneRm?: number | null;

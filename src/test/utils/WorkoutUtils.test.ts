@@ -21,6 +21,34 @@ const parse = (step: WorkoutStep) =>
     WorkoutUtils.parseWorkoutSteps([step], (kg) => kg);
 
 describe("WorkoutUtils", () => {
+    it("estimates the time with the average of each exercise, 4.5 s per rep without one", () => {
+        const catalog = [
+            { exCat: 0, exId: 1, repTime: 8 },
+            { exCat: 1, exId: 2, repTime: null },
+        ];
+        const leaf = (exCat: number | null, exId: number | null) => ({
+            ...WorkoutUtils.DEFAULT_EXERCISE,
+            exCat,
+            exId,
+            reps: 10,
+            time: null,
+            rest: null,
+        });
+        const time = (step: Parameters<typeof WorkoutUtils.calculateTime>[0]) =>
+            WorkoutUtils.calculateTime(step, catalog);
+
+        expect(time([leaf(0, 1)])).toBe(80);
+        // Never performed, missing from the catalog and without exercise
+        expect(time([leaf(1, 2)])).toBe(45);
+        expect(time([leaf(9, 9)])).toBe(45);
+        expect(time([leaf(null, null)])).toBe(45);
+        // A programmed time wins; rests and laps count as before
+        expect(time([{ ...leaf(0, 1), reps: null, time: 30 }])).toBe(30);
+        expect(
+            time([{ laps: 3, wrapped: [{ ...leaf(0, 1), rest: 60 }] }]),
+        ).toBe(420);
+    });
+
     it("collects the muscles of the exercises, nested ones included, primary first", () => {
         const catalog = [
             {

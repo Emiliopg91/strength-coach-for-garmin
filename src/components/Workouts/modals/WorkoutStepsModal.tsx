@@ -182,7 +182,10 @@ export function WorkoutStepsModal({ workout, isEdit, onClose }: Props) {
                                     {translate("estimated_time") +
                                         ": " +
                                         formatDuration(
-                                            WorkoutUtils.calculateTime(steps),
+                                            WorkoutUtils.calculateTime(
+                                                steps,
+                                                fullCatalog,
+                                            ),
                                         )}
                                     <br />
                                     {translate("estimated_weight") +

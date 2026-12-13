@@ -51,11 +51,15 @@ export function AppProvider({
         });
     };
 
-    const loadBackendData = useEffectEvent(() => {
-        // Nothing here is needed to use the app; it fills in without the overlay
+    const loadCatalog = useEffectEvent(() => {
         BackendClient.getExercisesCatalog()
             .then(setRawCatalog)
             .catch(() => console.warn("Could not load exercises catalog"));
+    });
+
+    const loadBackendData = useEffectEvent(() => {
+        // Nothing here is needed to use the app; it fills in without the overlay
+        loadCatalog();
 
         BackendClient.getEnvironment().then((env) => {
             setEnvironment(env);
@@ -101,6 +105,8 @@ export function AppProvider({
         const unregisterProgressionAvailable =
             BackendListener.onProgressionsAvailable((val) => {
                 setProgressionsAvailableVal(val);
+                // Sent whenever the recorded sets change, and the time per rep with them
+                loadCatalog();
             });
         const unregisterConnectLogged =
             BackendListener.onConnectLogged(setConnectUser);
@@ -141,6 +147,7 @@ export function AppProvider({
             id: exId,
             primaryMuscles,
             secondaryMuscles,
+            repTime,
         } of exercises) {
             exercisesCatalog.push({
                 exCat,
@@ -149,6 +156,7 @@ export function AppProvider({
                 notes: exerciseNotes.get(`${exCat}-${exId}`) ?? null,
                 primaryMuscles,
                 secondaryMuscles,
+                repTime,
             });
         }
     }

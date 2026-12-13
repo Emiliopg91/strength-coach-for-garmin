@@ -90,7 +90,8 @@ fn build_exercise_details(
     res
 }
 
-/// Exercises that can be picked, with the muscles they work, by category. The generic exercise of a
+/// Exercises that can be picked, with the muscles they work and their average time per repetition,
+/// by category. The generic exercise of a
 /// category is left out when the category already has a real exercise with its same name (e.g.
 /// `SQUAT` within squats).
 pub(crate) async fn exercises_catalog(
@@ -103,6 +104,7 @@ pub(crate) async fn exercises_catalog(
         .collect();
     let mut exercises = Exercise::get_all(conn).await?;
     Exercise::fill_muscles(conn, &mut exercises).await?;
+    let rep_times = ActivityStep::get_rep_times(conn).await?;
     let named_as_category: HashSet<u16> = exercises
         .iter()
         .filter(|e| {
@@ -125,6 +127,7 @@ pub(crate) async fn exercises_catalog(
                     id: e.id,
                     primary_muscles,
                     secondary_muscles,
+                    rep_time: rep_times.get(&(e.category, e.id)).copied(),
                 });
         }
     }

@@ -4,13 +4,15 @@ use serde::{Deserialize, Serialize};
 
 use crate::{dao::exercise::Exercise, dto::activities::ActivityStepDto, utils::weight::to_kg};
 
-/// An exercise that can be picked, with the muscles it works.
+/// An exercise that can be picked, with the muscles it works and how long its reps take.
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct CatalogExercise {
     pub id: u16,
     pub primary_muscles: Vec<String>,
     pub secondary_muscles: Vec<String>,
+    /// Average seconds per repetition, `None` if it was never performed
+    pub rep_time: Option<f32>,
 }
 
 #[derive(Serialize)]

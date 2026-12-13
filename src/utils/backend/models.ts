@@ -98,6 +98,7 @@ export interface BodyMetricListItem {
 export interface CatalogExercise {
   id: number;
   primaryMuscles: string[];
+  repTime: number | null;
   secondaryMuscles: string[];
 }
 

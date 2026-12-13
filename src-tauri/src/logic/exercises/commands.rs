@@ -35,7 +35,8 @@ pub async fn get_exercise_details(
     exercises::get_exercise_details(&pool, &settings, category, id).await
 }
 
-/// Exercises that can be picked, with the muscles they work, by category. A category's generic
+/// Exercises that can be picked, with the muscles they work and their average time per repetition
+/// (`null` if never performed), by category. A category's generic
 /// exercise is left out when the category has a real exercise with the same name.
 #[traced_command]
 #[tauri::command]

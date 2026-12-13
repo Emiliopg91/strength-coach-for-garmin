@@ -426,6 +426,45 @@ impl ActivityStep {
             .collect())
     }
 
+    /// Average seconds per repetition of every exercise, over all the reps of its sets in the
+    /// activities counted for the stats. Exercises without timed sets are left out.
+    pub async fn get_rep_times(
+        conn: &Connection,
+    ) -> rusqlite_orm::errors::Result<HashMap<(u16, u16), f32>> {
+        let mut totals: HashMap<(u16, u16), (u32, u32)> = HashMap::new();
+        for row in ActivityStepRepository::select()
+            .columns(&[
+                entity::columns::EX_CAT,
+                entity::columns::EX_ID,
+                entity::columns::REPS,
+                entity::columns::DURATION,
+            ])
+            .where_(Where::And(vec![
+                Where::Eq(entity::columns::KIND, StepType::Exercise.into()),
+                Where::NotNull(entity::columns::EX_CAT),
+                Where::NotNull(entity::columns::EX_ID),
+                Where::Gt(entity::columns::REPS, 0_u16.into()),
+                Where::Gt(entity::columns::DURATION, 0_u32.into()),
+                in_counted_activities(),
+            ]))
+            .fetch_in(conn)
+            .await?
+        {
+            let (time, reps) = totals
+                .entry((
+                    row.get_u16(entity::columns::EX_CAT.as_ref()),
+                    row.get_u16(entity::columns::EX_ID.as_ref()),
+                ))
+                .or_default();
+            *time += row.get_u32(entity::columns::DURATION.as_ref());
+            *reps += u32::from(row.get_u16(entity::columns::REPS.as_ref()));
+        }
+        Ok(totals
+            .into_iter()
+            .map(|(key, (time, reps))| (key, time as f32 / reps as f32))
+            .collect())
+    }
+
     /// Volume (reps by weight) and reps, done and planned, in every activity of the workout
     /// `workout` that has sets.
     pub async fn get_totals_by_activity(

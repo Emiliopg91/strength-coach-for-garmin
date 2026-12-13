@@ -9,6 +9,7 @@ import {
 } from "@mui/material";
 import ExpandMoreIcon from "@mui/icons-material/ExpandMore";
 import { BackendClient } from "@/utils/backend/client";
+import { AppContext } from "@/context/AppContext";
 import { useLoadingTask } from "@/hooks/useLoadingTask";
 import { useBackendEvent } from "@/hooks/useBackendEvent";
 import { WorkoutVolumeChart } from "../charts/WorkoutVolumeChart";
@@ -48,6 +49,7 @@ export function WorkoutModal({
         formatNumber,
         formatPercent,
     } = useContext(I18nSettingsContext);
+    const { exercisesCatalog } = useContext(AppContext);
     const [workout, setWorkout] = useState(initialWorkout);
     const [enabled, setEnabled] = useState(initialWorkout.enabled);
     // Needed by the structure for unilateral reps and inherited notes, loaded on first expand
@@ -175,6 +177,7 @@ export function WorkoutModal({
                                                 {formatDuration(
                                                     WorkoutUtils.calculateTime(
                                                         steps,
+                                                        exercisesCatalog,
                                                     ),
                                                 )}
                                             </td>
