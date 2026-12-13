@@ -105,6 +105,13 @@ pub(crate) fn start_device_watcher(
                             if info.vendor_id != constants::MTP_GARMIN_VENDOR_ID {
                                 continue;
                             }
+                            // A watch just plugged in shows up for a while in a mode that doesn't
+                            // answer, without serial, before arriving again in MTP mode. Trying to
+                            // open it would hold back that arrival
+                            if info.serial_number.is_none() {
+                                info!("Waiting for a Garmin device to switch to MTP mode...");
+                                continue;
+                            }
 
                             if let Some(mut device) = identify_device(info.location_id).await {
                                 locations.insert(info.location_id, device.serial.clone());

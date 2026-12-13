@@ -422,11 +422,9 @@ async fn plugged_garmin_devices_are_listed_and_others_skipped() {
     let other = VirtualWatch::new("Other");
     let client = MtpClient::default();
 
-    let listed: Vec<Device> = client.get_connected_devices().await.unwrap();
-    let garmin_listed = listed.iter().find(|d| d.serial == garmin.serial).unwrap();
-    assert_eq!(garmin_listed.model, "Virtual Watch");
-    assert!(garmin_listed.usb);
-    assert!(!listed.iter().any(|d| d.serial == other.serial));
+    let listed = client.connected_serials().unwrap();
+    assert!(listed.contains(&garmin.serial));
+    assert!(!listed.contains(&other.serial));
 
     assert!(client.is_device_connected(&garmin.serial).await.unwrap());
     let serial = garmin.serial.clone();

@@ -5,7 +5,6 @@ use mtp_rs::{MtpDevice, MtpDeviceInfo, NewObjectInfo, ObjectHandle, ObjectInfo, 
 use tauri_plugin_log::log::{debug, error, info};
 
 use crate::{
-    dao::device::Device,
     fit::FitFile,
     garmin::{
         DownloadedFiles,
@@ -38,10 +37,14 @@ fn is_reachable(info: &MtpDeviceInfo) -> bool {
 }
 
 /// Whether the listed device `info` is a Garmin one, judged without opening (claiming) it. In tests,
-/// any virtual device: whether it reports itself as Garmin is checked once opened.
+/// any virtual device that says so, as real ones don't give their manufacturer until opened.
 fn is_garmin(info: &MtpDeviceInfo) -> bool {
     if cfg!(test) {
         info.vendor_id == VIRTUAL_VENDOR_ID
+            && info
+                .manufacturer
+                .as_deref()
+                .is_some_and(|m| m.eq_ignore_ascii_case(constants::MTP_GARMIN_MANUFACTURER))
     } else {
         info.vendor_id == constants::MTP_GARMIN_VENDOR_ID
     }
@@ -325,37 +328,16 @@ impl MtpClient {
         result
     }
 
-    /// Lists MTP devices currently connected over USB, filtered to Garmin ones. A device that can't
-    /// be opened is logged and left out.
-    pub async fn get_connected_devices(&self) -> Result<Vec<Device>> {
-        let mut res = Vec::new();
-
-        let devices = MtpDevice::list_devices().map_err(MtpError::ListDevices)?;
-
-        for device_info in devices {
-            // Skip non-Garmin devices without opening (claiming) them.
-            if !is_garmin(&device_info) {
-                continue;
-            }
-
-            // One that can't be opened (busy, or unplugged meanwhile) is left out, not the others
-            let device = match MtpDevice::open_by_location(device_info.location_id).await {
-                Ok(device) => device,
-                Err(e) => {
-                    error!("{}", MtpError::OpenDevice(device_info.location_id, e));
-                    continue;
-                }
-            };
-
-            let info = device.device_info();
-            if let Ok(device) = Device::try_from(info) {
-                res.push(device)
-            }
-
-            let _ = device.close().await;
-        }
-
-        Ok(res)
+    /// Serial numbers of the Garmin devices connected over USB, without opening (claiming) them.
+    /// Those that give none are left out: a watch just plugged in shows up for a while in a mode
+    /// that doesn't answer, before switching to MTP.
+    pub fn connected_serials(&self) -> Result<Vec<String>> {
+        Ok(MtpDevice::list_devices()
+            .map_err(MtpError::ListDevices)?
+            .into_iter()
+            .filter(is_garmin)
+            .filter_map(|d| d.serial_number)
+            .collect())
     }
 
     /// True if a device with serial number `serial` is currently connected over USB. Does not

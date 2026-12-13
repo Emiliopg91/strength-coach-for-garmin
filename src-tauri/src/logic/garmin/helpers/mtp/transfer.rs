@@ -11,14 +11,11 @@ use crate::{
 /// Serial numbers of the devices plugged in by USB; none if they can't be listed, which is logged.
 pub(super) async fn connected_serials(mtp: &MtpLock) -> Vec<String> {
     // Bound in its own statement so the MTP lock is released before the caller uses the devices
-    let connected = mtp.lock().await.get_connected_devices().await;
-    match connected {
-        Ok(devices) => devices.into_iter().map(|d| d.serial).collect(),
-        Err(e) => {
-            error!("Error listing connected devices: {e}");
-            Vec::new()
-        }
-    }
+    let connected = mtp.lock().await.connected_serials();
+    connected.unwrap_or_else(|e| {
+        error!("Error listing connected devices: {e}");
+        Vec::new()
+    })
 }
 
 pub(in crate::logic::garmin) async fn send_workout_to_device(
