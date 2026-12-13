@@ -432,6 +432,29 @@ async fn activities_are_imported_from_the_device_once() {
 }
 
 #[tokio::test]
+async fn an_unreadable_device_fails_the_import_and_keeps_its_last_sync() {
+    let watch = VirtualWatch::empty();
+    let app = app(&watch.serial).await;
+
+    let res = devices::import_from_device(
+        &app.pool,
+        &app.settings,
+        &app.connect,
+        &app.mtp,
+        &app.events,
+        &watch.serial,
+    )
+    .await;
+
+    assert!(res.is_err());
+    let device = DeviceRepository::select_by_id(&app.pool, watch.serial.as_str())
+        .await
+        .unwrap()
+        .unwrap();
+    assert_eq!(device.last_activity_sync, None);
+}
+
+#[tokio::test]
 async fn activities_that_fail_to_download_are_asked_for_again() {
     let watch = VirtualWatch::new("Garmin");
     let app = app(&watch.serial).await;

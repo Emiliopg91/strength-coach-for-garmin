@@ -10,9 +10,7 @@ use crate::{
     dao::{activity_pending::ActivityPending, device::Device},
     dto::devices::DeviceListItem,
     logic::{
-        activities::helpers::import::{
-            ImportedFiles, finish_activity_import, import_pending_activities,
-        },
+        activities::helpers::import::{finish_activity_import, import_pending_activities},
         devices::helpers::{
             queue::{register_workout_on_device, set_workout_on_device, workout_name},
             transfer::{notify_workout_pending, notify_workout_sent, send_workout_to_device},
@@ -121,17 +119,21 @@ pub async fn import_from_device(
         "Fetching from device activity files after {}...",
         latest_date
     );
-    let mut res = Ok(ImportedFiles::default());
-    let mtp_client = mtp.lock().await;
-
-    if let Ok(downloaded) = mtp_client
-        .download_activities_since(serial, latest_date, &pending)
+    let downloaded = mtp
+        .lock()
         .await
-    {
-        drop(mtp_client);
-        let now = Local::now().timestamp() as u32;
-        res = import_pending_activities(pool, connect, downloaded, &mut device, Some(now)).await;
-    }
+        .download_activities_since(serial, latest_date, &pending)
+        .await;
+
+    let res = match downloaded {
+        Ok(downloaded) => {
+            let now = Local::now().timestamp() as u32;
+            import_pending_activities(pool, connect, downloaded, &mut device, Some(now))
+                .await
+                .map_err(|e| e.to_string())
+        }
+        Err(e) => Err(e.to_string()),
+    };
 
     finish_activity_import(pool, settings, connect, mtp, events, res)
 }
