@@ -1,0 +1,273 @@
+use std::time::{Duration, Instant};
+
+use crate::logic::workouts::helpers::plates::{
+    Ballast, Bar, BarKind, Inventory, Loading, Plate, PlateError, plate_notes,
+};
+use crate::utils::weight::from_kg;
+
+const STRAIGHT: usize = 0;
+const EZ: usize = 1;
+const DUMBBELL: usize = 2;
+
+fn plates(plates: &[(f32, u8)]) -> Vec<Plate> {
+    plates
+        .iter()
+        .map(|&(weight, count)| Plate {
+            weight: from_kg(weight),
+            count,
+        })
+        .collect()
+}
+
+fn home_gym() -> Inventory {
+    let bar = |kind, weight, count| Bar {
+        kind,
+        weight: from_kg(weight),
+        count,
+    };
+    Inventory {
+        bars: vec![
+            bar(BarKind::Barbell, 6.0, 1),
+            bar(BarKind::Barbell, 6.0, 1),
+            bar(BarKind::Dumbbell, 2.0, 3),
+        ],
+        plates: plates(&[(1.0, 10), (2.0, 8), (5.0, 4), (10.0, 4), (20.0, 2)]),
+    }
+}
+
+fn barbell(bar: usize, weight: f32) -> Loading {
+    Loading {
+        weight: from_kg(weight),
+        bar,
+        bars: 1,
+        per_bar: false,
+        ballast: None,
+    }
+}
+
+fn with_vest(weight: f32) -> Loading {
+    Loading {
+        ballast: Some(Ballast {
+            name: "vest".to_string(),
+            weight: from_kg(20.0),
+        }),
+        ..barbell(STRAIGHT, weight)
+    }
+}
+
+/// One dumbbell of `weight`.
+fn dumbbell(weight: f32) -> Loading {
+    barbell(DUMBBELL, weight)
+}
+
+/// Two dumbbells of `weight` in total.
+fn pair(weight: f32) -> Loading {
+    Loading {
+        bars: 2,
+        ..dumbbell(weight)
+    }
+}
+
+/// Two dumbbells of `weight` each.
+fn pair_of(weight: f32) -> Loading {
+    Loading {
+        per_bar: true,
+        ..pair(weight)
+    }
+}
+
+fn notes(supersets: &[Vec<Loading>]) -> Vec<Vec<String>> {
+    plate_notes(&home_gym(), supersets)
+        .into_iter()
+        .map(|notes| notes.unwrap())
+        .collect()
+}
+
+fn error(superset: Vec<Loading>) -> PlateError {
+    plate_notes(&home_gym(), &[superset]).remove(0).unwrap_err()
+}
+
+#[test]
+fn full_body_a() {
+    assert_eq!(
+        notes(&[
+            vec![with_vest(88.0), with_vest(88.0)],
+            vec![barbell(STRAIGHT, 70.0), dumbbell(31.0)],
+            vec![pair(44.0), with_vest(88.0)],
+            vec![dumbbell(18.0), dumbbell(17.0)],
+        ]),
+        [
+            [
+                "vest + (1+10+20)---(20+10+1)",
+                "vest + (1+10+20)---(20+10+1)"
+            ],
+            ["(2+10+20)---(20+10+2)", "(2+2+10)---(10+5)"],
+            ["(10)---(10) (5+5)---(5+5)", "vest + (1+10+20)---(20+10+1)"],
+            ["(1+2+5)---(5+2+1)", "(2+5)---(5+2+1)"],
+        ]
+    );
+}
+
+#[test]
+fn full_body_b() {
+    assert_eq!(
+        notes(&[
+            vec![barbell(STRAIGHT, 78.0)],
+            vec![pair(32.0), barbell(EZ, 22.0)],
+            vec![pair(48.0)],
+            vec![barbell(STRAIGHT, 78.0), dumbbell(15.0)],
+            vec![pair_of(14.0)],
+        ]),
+        [
+            vec!["(1+5+10+20)---(20+10+5+1)"],
+            vec![
+                "(1+1+5)---(5+1+1) (1+1+5)---(5+1+1)",
+                "(2+2+2+2)---(2+2+2+2)"
+            ],
+            vec!["(1+10)---(10+1) (1+10)---(10+1)"],
+            vec!["(1+5+10+20)---(20+10+5+1)", "(1+5)---(5+2)"],
+            vec!["(1+5)---(5+1) (1+5)---(5+1)"],
+        ]
+    );
+}
+
+#[test]
+fn full_body_c() {
+    assert_eq!(
+        notes(&[
+            vec![with_vest(88.0), with_vest(88.0)],
+            vec![barbell(STRAIGHT, 70.0), barbell(EZ, 34.0)],
+            vec![pair(44.0), dumbbell(15.0)],
+            vec![dumbbell(31.0)],
+            vec![],
+        ]),
+        [
+            vec![
+                "vest + (1+10+20)---(20+10+1)",
+                "vest + (1+10+20)---(20+10+1)"
+            ],
+            vec!["(2+10+20)---(20+10+2)", "(2+2+10)---(10+2+2)"],
+            vec!["(10)---(10) (10)---(10)", "(1+5)---(5+2)"],
+            vec!["(2+2+10)---(10+5)"],
+            vec![],
+        ]
+    );
+}
+
+#[test]
+fn exercises_with_the_same_load_share_the_dumbbells() {
+    // Four dumbbells if not shared, one more than there are
+    assert_eq!(
+        notes(&[vec![pair_of(22.0), pair(44.0), dumbbell(22.0)]]),
+        [[
+            "(10)---(10) (10)---(10)",
+            "(10)---(10) (10)---(10)",
+            "(10)---(10)"
+        ]]
+    );
+}
+
+#[test]
+fn a_bar_without_plates_is_noted_as_empty() {
+    assert_eq!(notes(&[vec![barbell(EZ, 6.0)]]), [["(0)---(0)"]]);
+}
+
+#[test]
+fn fractional_plates_are_noted_with_decimals() {
+    let mut gym = home_gym();
+    gym.plates = plates(&[(1.2, 2), (2.5, 2)]);
+    assert_eq!(
+        plate_notes(&gym, &[vec![barbell(STRAIGHT, 13.4)]]),
+        [Ok(vec!["(1.2+2.5)---(2.5+1.2)".to_string()])]
+    );
+}
+
+#[test]
+fn weights_that_cannot_be_loaded_are_unreachable() {
+    // Lighter than the bar, than the bar and the vest, uneven on a barbell, off the plates there
+    // are, over all of them and not divisible between two dumbbells
+    for loading in [
+        barbell(STRAIGHT, 5.0),
+        with_vest(25.0),
+        barbell(STRAIGHT, 69.0),
+        dumbbell(15.5),
+        barbell(STRAIGHT, 200.0),
+        pair(32.1),
+    ] {
+        assert_eq!(
+            error(vec![loading.clone()]),
+            PlateError::UnreachableWeight,
+            "{loading:?}"
+        );
+    }
+}
+
+#[test]
+fn different_loads_on_the_only_bar_need_more_bars() {
+    assert_eq!(
+        error(vec![barbell(STRAIGHT, 70.0), barbell(STRAIGHT, 78.0)]),
+        PlateError::NotEnoughBars
+    );
+    assert_eq!(
+        error(vec![pair(44.0), pair(32.0)]),
+        PlateError::NotEnoughBars
+    );
+}
+
+#[test]
+fn loads_that_only_fit_apart_need_more_plates() {
+    let superset = vec![barbell(STRAIGHT, 90.0), pair(60.0)];
+    for loading in &superset {
+        assert!(plate_notes(&home_gym(), &[vec![loading.clone()]])[0].is_ok());
+    }
+    assert_eq!(error(superset), PlateError::NotEnoughPlates);
+}
+
+#[test]
+fn a_superset_that_cannot_be_loaded_does_not_affect_the_others() {
+    let before = vec![barbell(STRAIGHT, 70.0), dumbbell(31.0)];
+    let after = vec![pair(44.0), with_vest(88.0)];
+    let broken = vec![barbell(STRAIGHT, 69.0)];
+
+    let result = plate_notes(&home_gym(), &[before.clone(), broken, after.clone()]);
+    let alone = plate_notes(&home_gym(), &[before, after]);
+
+    assert_eq!(result[1], Err(PlateError::UnreachableWeight));
+    assert_eq!([&result[0], &result[2]], [&alone[0], &alone[1]]);
+}
+
+#[test]
+fn large_inventories_are_solved_quickly_and_always_alike() {
+    let mut gym = home_gym();
+    gym.bars[DUMBBELL].count = 6;
+    gym.plates = plates(&[
+        (0.5, 20),
+        (1.0, 20),
+        (1.25, 20),
+        (2.0, 20),
+        (2.5, 20),
+        (5.0, 20),
+        (10.0, 20),
+        (15.0, 20),
+        (20.0, 20),
+        (25.0, 20),
+    ]);
+    let supersets = vec![
+        vec![
+            barbell(STRAIGHT, 143.0),
+            barbell(EZ, 57.0),
+            pair(77.0),
+            pair_of(33.5)
+        ];
+        6
+    ];
+
+    let start = Instant::now();
+    let result = plate_notes(&gym, &supersets);
+    let elapsed = start.elapsed();
+
+    assert!(result.iter().all(Result::is_ok), "{result:?}");
+    assert_eq!(result, plate_notes(&gym, &supersets));
+    // Generous, as the tests run unoptimized and in parallel
+    assert!(elapsed < Duration::from_secs(5), "took {elapsed:?}");
+}

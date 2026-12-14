@@ -1,0 +1,601 @@
+//! Plate loading of the bars of a workout: which plates go on each bar so every superset can be
+//! done without reloading, with as few plates as possible and, among those, moving as few as
+//! possible from one superset to the next.
+//!
+//! Weights are in tenths of a kg. The same input always gives the same notes.
+
+use std::collections::HashMap;
+
+use crate::utils::weight::to_kg;
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum BarKind {
+    /// Both sides always carry the same plates
+    Barbell,
+    /// Sides may carry different plates and differ by up to [`DUMBBELL_IMBALANCE`]
+    Dumbbell,
+}
+
+#[derive(Debug, Clone)]
+pub struct Bar {
+    pub kind: BarKind,
+    pub weight: u16,
+    pub count: u8,
+}
+
+#[derive(Debug, Clone)]
+pub struct Plate {
+    pub weight: u16,
+    /// Total units, not pairs
+    pub count: u8,
+}
+
+#[derive(Debug, Clone)]
+pub struct Inventory {
+    pub bars: Vec<Bar>,
+    pub plates: Vec<Plate>,
+}
+
+/// Load worn rather than put on the bar, such as a weight vest. It counts in the exercise weight.
+#[derive(Debug, Clone)]
+pub struct Ballast {
+    pub name: String,
+    pub weight: u16,
+}
+
+/// How an exercise of a superset is loaded.
+#[derive(Debug, Clone)]
+pub struct Loading {
+    pub weight: u16,
+    /// Index in [`Inventory::bars`]
+    pub bar: usize,
+    /// Bars held at once
+    pub bars: u8,
+    /// Whether `weight` is the one of each bar instead of the total
+    pub per_bar: bool,
+    pub ballast: Option<Ballast>,
+}
+
+/// Why a superset can't be loaded.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum PlateError {
+    /// Some exercise can't be loaded at its weight, even on its own
+    UnreachableWeight,
+    /// The exercises need more bars at once than there are
+    NotEnoughBars,
+    /// No way was found to load all the exercises at once with the plates there are
+    NotEnoughPlates,
+}
+
+/// Most the two sides of a dumbbell may differ.
+const DUMBBELL_IMBALANCE: u16 = 10;
+
+// Limits that keep the search short with large inventories, far above what a home gym needs. Past
+// them the result may not be the best one
+const MAX_SIDES: usize = 200;
+const MAX_MOUNTS: usize = 2_000;
+const MAX_TIES: usize = 200;
+const MAX_SEARCH_STEPS: usize = 100_000;
+
+/// Units of each plate on one side of a bar, in the order of the sorted plates.
+type Side = Vec<u8>;
+
+/// Plates on a bar, the lighter side first.
+#[derive(Debug, Clone, PartialEq, Eq)]
+struct Mount {
+    sides: [Side; 2],
+    plates: u32,
+}
+
+/// What one bar has to carry: the index of the bar in the inventory and the weight in plates.
+type Load = (usize, u16);
+
+/// Mount of each load of a superset, in the order of its loads.
+type Setup = Vec<Mount>;
+
+/// Loads a superset needs mounted at once, and for each exercise the positions of those it uses.
+struct Superset {
+    loads: Vec<Load>,
+    uses: Vec<Vec<usize>>,
+}
+
+/// Plate notes of the exercises of each superset, in order, or why that superset can't be loaded,
+/// which doesn't affect the others. Supersets come in the order they are done.
+pub fn plate_notes(
+    inventory: &Inventory,
+    supersets: &[Vec<Loading>],
+) -> Vec<Result<Vec<String>, PlateError>> {
+    let plates = sorted_plates(&inventory.plates);
+    let mut mounts: HashMap<Load, Vec<Mount>> = HashMap::new();
+
+    let solved: Vec<Result<(Superset, Vec<Setup>), PlateError>> = supersets
+        .iter()
+        .map(|exercises| {
+            let superset = superset_loads(inventory, exercises)?;
+            for &load in &superset.loads {
+                mounts
+                    .entry(load)
+                    .or_insert_with(|| mounts_for(inventory.bars[load.0].kind, load.1, &plates));
+            }
+            let options: Vec<&[Mount]> = superset
+                .loads
+                .iter()
+                .map(|load| mounts[load].as_slice())
+                .collect();
+            if options.iter().any(|mounts| mounts.is_empty()) {
+                return Err(PlateError::UnreachableWeight);
+            }
+            let setups = lightest_setups(&superset.loads, &options, &plates);
+            if setups.is_empty() {
+                return Err(PlateError::NotEnoughPlates);
+            }
+            Ok((superset, setups))
+        })
+        .collect();
+
+    // Those that can't be loaded, or use no bar, leave the bars as they were
+    let loaded: Vec<(&[Load], &[Setup])> = solved
+        .iter()
+        .flatten()
+        .filter(|(superset, _)| !superset.loads.is_empty())
+        .map(|(superset, setups)| (superset.loads.as_slice(), setups.as_slice()))
+        .collect();
+    let mut chosen = fewest_changes(&loaded).into_iter();
+
+    supersets
+        .iter()
+        .zip(&solved)
+        .map(|(exercises, solved)| {
+            let (superset, _) = solved.as_ref().map_err(|e| *e)?;
+            if superset.loads.is_empty() {
+                return Ok(Vec::new());
+            }
+            let setup = chosen.next().expect("a setup per loaded superset");
+            Ok(exercises
+                .iter()
+                .zip(&superset.uses)
+                .map(|(exercise, uses)| {
+                    let mounts: Vec<String> = uses
+                        .iter()
+                        .map(|&load| format_mount(&setup[load], &plates))
+                        .collect();
+                    let mounts = mounts.join(" ");
+                    match &exercise.ballast {
+                        Some(ballast) => format!("{} + {mounts}", ballast.name),
+                        None => mounts,
+                    }
+                })
+                .collect())
+        })
+        .collect()
+}
+
+/// Plates from heaviest to lightest, one entry per weight.
+fn sorted_plates(plates: &[Plate]) -> Vec<Plate> {
+    let mut sorted: Vec<Plate> = Vec::new();
+    for plate in plates.iter().filter(|p| p.weight > 0 && p.count > 0) {
+        match sorted.iter_mut().find(|p| p.weight == plate.weight) {
+            Some(same) => same.count = same.count.saturating_add(plate.count),
+            None => sorted.push(plate.clone()),
+        }
+    }
+    sorted.sort_by_key(|p| std::cmp::Reverse(p.weight));
+    sorted
+}
+
+/// Loads `exercises` need mounted at once. Those with the same load share the bars, as they are
+/// done one after the other.
+fn superset_loads(inventory: &Inventory, exercises: &[Loading]) -> Result<Superset, PlateError> {
+    let mut loads: Vec<Load> = Vec::new();
+    let mut uses = Vec::with_capacity(exercises.len());
+    for exercise in exercises {
+        let bar = inventory
+            .bars
+            .get(exercise.bar)
+            .ok_or(PlateError::NotEnoughBars)?;
+        let plates = plates_per_bar(exercise, bar).ok_or(PlateError::UnreachableWeight)?;
+        let load = (exercise.bar, plates);
+
+        let mut used: Vec<usize> = (0..loads.len()).filter(|&i| loads[i] == load).collect();
+        used.truncate(exercise.bars.into());
+        while used.len() < exercise.bars.into() {
+            used.push(loads.len());
+            loads.push(load);
+        }
+        uses.push(used);
+    }
+
+    let enough_bars =
+        inventory.bars.iter().enumerate().all(|(idx, bar)| {
+            loads.iter().filter(|load| load.0 == idx).count() <= bar.count.into()
+        });
+    if !enough_bars {
+        return Err(PlateError::NotEnoughBars);
+    }
+    Ok(Superset { loads, uses })
+}
+
+/// Weight in plates each bar of the exercise carries, `None` if it weighs less than what is
+/// already there without plates or can't be split evenly among the bars.
+fn plates_per_bar(exercise: &Loading, bar: &Bar) -> Option<u16> {
+    let ballast = exercise.ballast.as_ref().map_or(0, |b| b.weight);
+    let weight = exercise.weight.checked_sub(ballast)?;
+    let bars = u16::from(exercise.bars);
+    let per_bar = if exercise.per_bar {
+        weight
+    } else if bars > 0 && weight.is_multiple_of(bars) {
+        weight / bars
+    } else {
+        return None;
+    };
+    per_bar.checked_sub(bar.weight)
+}
+
+/// Ways to put `weight` in plates on a bar, those with the fewest plates first.
+fn mounts_for(kind: BarKind, weight: u16, plates: &[Plate]) -> Vec<Mount> {
+    let mut mounts = match kind {
+        BarKind::Barbell => {
+            if !weight.is_multiple_of(2) {
+                return Vec::new();
+            }
+            let pairs: Vec<Plate> = plates
+                .iter()
+                .map(|p| Plate {
+                    weight: p.weight,
+                    count: p.count / 2,
+                })
+                .collect();
+            sides_for(weight / 2, &pairs)
+                .into_iter()
+                .map(|side| mount(side.clone(), side))
+                .collect()
+        }
+        // The most balanced split there are plates for
+        BarKind::Dumbbell => (0..=DUMBBELL_IMBALANCE.min(weight))
+            .filter(|difference| (weight - difference).is_multiple_of(2))
+            .map(|difference| dumbbell_mounts(weight, difference, plates))
+            .find(|mounts| !mounts.is_empty())
+            .unwrap_or_default(),
+    };
+    // Stable, so ties keep the heaviest plates first
+    mounts.sort_by_key(|mount| mount.plates);
+    mounts.truncate(MAX_MOUNTS);
+    mounts
+}
+
+/// Ways to load a dumbbell with one side `difference` heavier than the other.
+fn dumbbell_mounts(weight: u16, difference: u16, plates: &[Plate]) -> Vec<Mount> {
+    let light = sides_for((weight - difference) / 2, plates);
+    let heavy = if difference == 0 {
+        light.clone()
+    } else {
+        sides_for((weight + difference) / 2, plates)
+    };
+
+    let mut mounts = Vec::new();
+    for (idx, a) in light.iter().enumerate() {
+        // Evenly split, swapping the sides gives the same mount
+        let first = if difference == 0 { idx } else { 0 };
+        for b in &heavy[first..] {
+            let available = a
+                .iter()
+                .zip(b)
+                .zip(plates)
+                .all(|((&a, &b), plate)| u16::from(a) + u16::from(b) <= plate.count.into());
+            if available {
+                mounts.push(mount(a.clone(), b.clone()));
+            }
+        }
+    }
+    mounts
+}
+
+fn mount(light: Side, heavy: Side) -> Mount {
+    let plates = light.iter().chain(&heavy).map(|&n| u32::from(n)).sum();
+    Mount {
+        sides: [light, heavy],
+        plates,
+    }
+}
+
+/// Sets of `plates` weighing exactly `weight`, those with the fewest plates first, up to
+/// [`MAX_SIDES`].
+fn sides_for(weight: u16, plates: &[Plate]) -> Vec<Side> {
+    let ranges = plate_count_ranges(weight, plates);
+    let Some((fewest, most)) = ranges[0][usize::from(weight)] else {
+        return Vec::new();
+    };
+    let mut sides = Vec::new();
+    let mut side = Side::with_capacity(plates.len());
+    for count in fewest..=most {
+        collect_sides(weight, count, plates, &ranges, &mut side, &mut sides);
+        if sides.len() >= MAX_SIDES {
+            break;
+        }
+    }
+    sides
+}
+
+/// For the plates from each index on and each weight up to `weight`, the fewest and the most plates
+/// adding up to it, `None` if they can't.
+fn plate_count_ranges(weight: u16, plates: &[Plate]) -> Vec<Vec<Option<(u16, u16)>>> {
+    let mut ranges = vec![vec![None; usize::from(weight) + 1]; plates.len() + 1];
+    ranges[plates.len()][0] = Some((0, 0));
+    for (idx, plate) in plates.iter().enumerate().rev() {
+        for total in 0..=weight {
+            let range = (0..=u16::from(plate.count).min(total / plate.weight))
+                .filter_map(|n| {
+                    ranges[idx + 1][usize::from(total - n * plate.weight)]
+                        .map(|(fewest, most): (u16, u16)| (fewest + n, most + n))
+                })
+                .reduce(|a, b| (a.0.min(b.0), a.1.max(b.1)));
+            ranges[idx][usize::from(total)] = range;
+        }
+    }
+    ranges
+}
+
+/// Adds to `sides` the ways to complete `side` with exactly `count` plates weighing `weight`.
+fn collect_sides(
+    weight: u16,
+    count: u16,
+    plates: &[Plate],
+    ranges: &[Vec<Option<(u16, u16)>>],
+    side: &mut Side,
+    sides: &mut Vec<Side>,
+) {
+    let reachable = ranges[side.len()][usize::from(weight)]
+        .is_some_and(|(fewest, most)| (fewest..=most).contains(&count));
+    if !reachable || sides.len() >= MAX_SIDES {
+        return;
+    }
+    let Some(plate) = plates.get(side.len()) else {
+        sides.push(side.clone());
+        return;
+    };
+    let most = u16::from(plate.count).min(count).min(weight / plate.weight) as u8;
+    for n in (0..=most).rev() {
+        side.push(n);
+        let n = u16::from(n);
+        collect_sides(
+            weight - n * plate.weight,
+            count - n,
+            plates,
+            ranges,
+            side,
+            sides,
+        );
+        side.pop();
+    }
+}
+
+/// Setups that mount every load at once with the fewest plates, up to [`MAX_TIES`]. Empty if none
+/// fits in `plates`.
+fn lightest_setups(loads: &[Load], options: &[&[Mount]], plates: &[Plate]) -> Vec<Setup> {
+    // Fewest plates the loads from each position on may take
+    let mut remaining = vec![0; options.len() + 1];
+    for (idx, mounts) in options.iter().enumerate().rev() {
+        remaining[idx] = remaining[idx + 1] + mounts[0].plates;
+    }
+
+    let mut search = SetupSearch {
+        loads,
+        options,
+        remaining,
+        free: plates.iter().map(|p| p.count).collect(),
+        picked: Vec::with_capacity(loads.len()),
+        fewest: u32::MAX,
+        best: Vec::new(),
+        steps: 0,
+    };
+    search.run(0);
+
+    search
+        .best
+        .into_iter()
+        .map(|picked| {
+            picked
+                .iter()
+                .zip(options)
+                .map(|(&mount, mounts)| mounts[mount].clone())
+                .collect()
+        })
+        .collect()
+}
+
+struct SetupSearch<'a> {
+    loads: &'a [Load],
+    options: &'a [&'a [Mount]],
+    remaining: Vec<u32>,
+    free: Vec<u8>,
+    /// Option picked for each load so far
+    picked: Vec<usize>,
+    fewest: u32,
+    best: Vec<Vec<usize>>,
+    steps: usize,
+}
+
+impl SetupSearch<'_> {
+    fn run(&mut self, used: u32) {
+        let idx = self.picked.len();
+        if idx == self.options.len() {
+            if used < self.fewest {
+                self.fewest = used;
+                self.best.clear();
+            }
+            if self.best.len() < MAX_TIES {
+                self.best.push(self.picked.clone());
+            }
+            return;
+        }
+
+        // Equal bars are interchangeable, so their options only go forward
+        let first = match idx.checked_sub(1) {
+            Some(previous) if self.loads[previous] == self.loads[idx] => self.picked[previous],
+            _ => 0,
+        };
+        let mounts = self.options[idx];
+        for (option, mount) in mounts.iter().enumerate().skip(first) {
+            // Options go from fewer to more plates, so the next ones are no better
+            if used + mount.plates + self.remaining[idx + 1] > self.fewest
+                || self.steps >= MAX_SEARCH_STEPS
+            {
+                return;
+            }
+            self.steps += 1;
+            if !self.take(mount) {
+                continue;
+            }
+            self.picked.push(option);
+            self.run(used + mount.plates);
+            self.picked.pop();
+            self.put_back(mount);
+        }
+    }
+
+    /// Takes the plates of `mount` off the free ones, or none if some is missing.
+    fn take(&mut self, mount: &Mount) -> bool {
+        let [a, b] = &mount.sides;
+        // Each mount fits in the inventory, so the sum of both sides does in a `u8`
+        if (0..self.free.len()).any(|i| a[i] + b[i] > self.free[i]) {
+            return false;
+        }
+        for (i, free) in self.free.iter_mut().enumerate() {
+            *free -= a[i] + b[i];
+        }
+        true
+    }
+
+    fn put_back(&mut self, mount: &Mount) {
+        let [a, b] = &mount.sides;
+        for (i, free) in self.free.iter_mut().enumerate() {
+            *free += a[i] + b[i];
+        }
+    }
+}
+
+/// Picks a setup for each superset so the fewest plates are moved along them.
+fn fewest_changes(supersets: &[(&[Load], &[Setup])]) -> Vec<Setup> {
+    let Some((_, first)) = supersets.first() else {
+        return Vec::new();
+    };
+
+    // Fewest plates moved up to each setup of the current superset, and for each superset the
+    // setup of the previous one that gets there. The first bars are loaded whatever the choice
+    let mut moved: Vec<u32> = vec![0; first.len()];
+    let mut previous: Vec<Vec<usize>> = Vec::new();
+    for pair in supersets.windows(2) {
+        let [(from_loads, from), (to_loads, to)] = pair else {
+            continue;
+        };
+        let (costs, origins) = to
+            .iter()
+            .map(|to| {
+                from.iter()
+                    .enumerate()
+                    .map(|(idx, from)| (moved[idx] + changes(from_loads, from, to_loads, to), idx))
+                    .min()
+                    .expect("loaded supersets have some setup")
+            })
+            .unzip();
+        moved = costs;
+        previous.push(origins);
+    }
+
+    let mut setup = (0..moved.len())
+        .min_by_key(|&idx| moved[idx])
+        .expect("loaded supersets have some setup");
+    let mut path = vec![setup];
+    for origins in previous.iter().rev() {
+        setup = origins[setup];
+        path.push(setup);
+    }
+    path.iter()
+        .rev()
+        .zip(supersets)
+        .map(|(&setup, (_, setups))| setups[setup].clone())
+        .collect()
+}
+
+/// Plates put on and taken off to go from one setup to the next. Bars the next one doesn't use keep
+/// their plates for free, and those the previous one didn't use start empty.
+fn changes(from_loads: &[Load], from: &Setup, to_loads: &[Load], to: &Setup) -> u32 {
+    let mut bars: Vec<usize> = to_loads.iter().map(|load| load.0).collect();
+    bars.sort_unstable();
+    bars.dedup();
+
+    bars.into_iter()
+        .map(|bar| {
+            let on_bar = |loads: &[Load], setup: &Setup| -> Vec<Mount> {
+                loads
+                    .iter()
+                    .zip(setup)
+                    .filter(|(load, _)| load.0 == bar)
+                    .map(|(_, mount)| mount.clone())
+                    .collect()
+            };
+            let to = on_bar(to_loads, to);
+            let mut from: Vec<Option<Mount>> =
+                on_bar(from_loads, from).into_iter().map(Some).collect();
+            from.resize(from.len().max(to.len()), None);
+            cheapest_match(&mut from, &to)
+        })
+        .sum()
+}
+
+/// Fewest plates moved to get the mounts in `to` out of the bars in `from`, `None` being an empty
+/// one, picking which bar becomes which.
+fn cheapest_match(from: &mut Vec<Option<Mount>>, to: &[Mount]) -> u32 {
+    let Some((target, rest)) = to.split_first() else {
+        return 0;
+    };
+    (0..from.len())
+        .map(|idx| {
+            let bar = from.swap_remove(idx);
+            let cost = match &bar {
+                Some(bar) => mount_changes(bar, target),
+                None => target.plates,
+            };
+            let total = cost + cheapest_match(from, rest);
+            // Undoes the `swap_remove`
+            from.push(bar);
+            let last = from.len() - 1;
+            from.swap(idx, last);
+            total
+        })
+        .min()
+        .unwrap_or_default()
+}
+
+/// Plates moved to turn one mount into the other, whichever way the bar is held.
+fn mount_changes(from: &Mount, to: &Mount) -> u32 {
+    let side = |a: &Side, b: &Side| -> u32 {
+        a.iter()
+            .zip(b)
+            .map(|(&a, &b)| u32::from(a.abs_diff(b)))
+            .sum()
+    };
+    let [a, b] = &from.sides;
+    let [c, d] = &to.sides;
+    (side(a, c) + side(b, d)).min(side(a, d) + side(b, c))
+}
+
+/// The mount as `(1+10+20)---(20+10+1)`, with the plates as seen along the bar.
+fn format_mount(mount: &Mount, plates: &[Plate]) -> String {
+    let side = |side: &Side| -> Vec<String> {
+        let weights: Vec<String> = side
+            .iter()
+            .zip(plates)
+            .flat_map(|(&n, plate)| std::iter::repeat_n(to_kg(plate.weight).to_string(), n.into()))
+            .collect();
+        if weights.is_empty() {
+            vec!["0".to_string()]
+        } else {
+            weights
+        }
+    };
+    let [left, right] = &mount.sides;
+    let mut left = side(left);
+    left.reverse();
+    format!("({})---({})", left.join("+"), side(right).join("+"))
+}

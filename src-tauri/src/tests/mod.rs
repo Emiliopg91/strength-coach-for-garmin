@@ -23,6 +23,7 @@ mod mtp;
 mod notes;
 mod parser;
 mod percent_loads;
+mod plates;
 mod progressions;
 mod prs;
 mod save_paths;
