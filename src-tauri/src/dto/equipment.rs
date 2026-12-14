@@ -74,3 +74,47 @@ impl From<ExerciseEquipment> for ExerciseLoading {
         }
     }
 }
+
+#[derive(Debug, Clone, Copy, PartialEq, Serialize)]
+pub enum LoadingIssueKind {
+    /// The exercise can't be loaded at its weight
+    Weight,
+    /// There are fewer bars than needed at once
+    Bars,
+    /// The exercises can be loaded one by one, but there aren't plates for all at once
+    Plates,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct LoadedExercise {
+    pub ex_cat: u16,
+    pub ex_id: u16,
+}
+
+/// Why some exercises of a workout can't be loaded with the gym equipment.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct LoadingIssue {
+    pub kind: LoadingIssueKind,
+    /// The one with that weight, or those of the superset
+    pub exercises: Vec<LoadedExercise>,
+    /// In kg, only for the issues with the weight
+    pub weight: Option<f32>,
+    /// Dumbbells sharing that weight, `None` if it isn't loaded on them
+    pub dumbbells: Option<u8>,
+    /// Closest weights that can be loaded, below and above, in kg
+    pub nearest: Vec<f32>,
+}
+
+impl LoadingIssue {
+    pub fn of_superset(kind: LoadingIssueKind, exercises: Vec<LoadedExercise>) -> Self {
+        Self {
+            kind,
+            exercises,
+            weight: None,
+            dumbbells: None,
+            nearest: Vec::new(),
+        }
+    }
+}

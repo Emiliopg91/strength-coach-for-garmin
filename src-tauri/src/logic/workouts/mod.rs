@@ -164,7 +164,7 @@ pub async fn set_workout_progression(
 }
 
 /// Generates again the automatic notes of `workout`, sends it in the background if they change and
-/// notifies whether they did.
+/// notifies whether they did, or that some can't be loaded.
 pub async fn recalculate_workout_notes(
     pool: &DatabasePool,
     settings: &SettingsLock,
@@ -172,7 +172,7 @@ pub async fn recalculate_workout_notes(
     mtp: &MtpLock,
     workout: u16,
 ) -> Result<(), String> {
-    let changed = pool
+    let (changed, issues) = pool
         .run_in_transaction(async move |tx| Ok(refresh_workout_plate_notes(tx, workout).await?))
         .await
         .map_err(|e| {
@@ -186,7 +186,9 @@ pub async fn recalculate_workout_notes(
     info!("Recalculated the notes of workout {workout}, changed: {changed}");
 
     let lang = settings_language(settings);
-    let body = if changed {
+    let body = if issues {
+        "recalculate_notes_issues"
+    } else if changed {
         "ok_recalculate_notes"
     } else {
         "recalculate_notes_unchanged"

@@ -1024,3 +1024,24 @@ ok_recalculate_notes:
 recalculate_notes_unchanged:
   en: The notes were already up to date
   es: Las notas ya estaban al día
+recalculate_notes_issues:
+  en: Some exercises can't be loaded with your equipment. Open the workout to see which ones
+  es: Hay ejercicios que no se pueden montar con tu equipamiento. Abre el entreno para ver cuáles
+loading_issue_weight:
+  en: "{}: {} can't be loaded"
+  es: "{}: no se pueden montar {}"
+loading_issue_weight_dumbbells:
+  en: "{}: {} can't be loaded on {} dumbbells"
+  es: "{}: no se pueden montar {} con {} mancuernas"
+loading_issue_nearest:
+  en: "Closest: {}"
+  es: "Lo más cercano: {}"
+loading_issue_nearest_two:
+  en: "Closest: {} or {}"
+  es: "Lo más cercano: {} o {}"
+loading_issue_bars:
+  en: "{}: there aren't enough bars"
+  es: "{}: no hay barras suficientes"
+loading_issue_plates:
+  en: "{}: there aren't enough plates to load them at once"
+  es: "{}: no hay discos suficientes para montarlos a la vez"

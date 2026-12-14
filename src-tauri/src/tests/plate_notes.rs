@@ -17,28 +17,28 @@ use crate::{
     utils::{constants, weight::from_kg},
 };
 
-const SQUAT: (u16, u16) = (28, 6);
+pub const SQUAT: (u16, u16) = (28, 6);
 const CALF_RAISE: (u16, u16) = (1, 20);
-const HAMMER_CURL: (u16, u16) = (7, 16);
-const TRICEPS: (u16, u16) = (30, 15);
-const CRUNCH: (u16, u16) = (6, 79);
-const INCLINE_PRESS: (u16, u16) = (0, 9);
-const AB_WHEEL: (u16, u16) = (5, 19);
-const DEADLIFT: (u16, u16) = (8, 0);
+pub const HAMMER_CURL: (u16, u16) = (7, 16);
+pub const TRICEPS: (u16, u16) = (30, 15);
+pub const CRUNCH: (u16, u16) = (6, 79);
+pub const INCLINE_PRESS: (u16, u16) = (0, 9);
+pub const AB_WHEEL: (u16, u16) = (5, 19);
+pub const DEADLIFT: (u16, u16) = (8, 0);
 
-struct App {
-    pool: DatabasePool,
-    settings: SettingsLock,
-    connect: ConnectHandle,
-    mtp: MtpLock,
-    bar: u16,
-    dumbbell: u16,
-    vest: u16,
+pub struct App {
+    pub pool: DatabasePool,
+    pub settings: SettingsLock,
+    pub connect: ConnectHandle,
+    pub mtp: MtpLock,
+    pub bar: u16,
+    pub dumbbell: u16,
+    pub vest: u16,
 }
 
 impl App {
     /// A gym with a 6 kg bar, three 2 kg dumbbells, plates and a vest of 16 ingots of 1.25 kg.
-    async fn new() -> Self {
+    pub async fn new() -> Self {
         let pool = common::test_db().await;
         let settings = SettingsLock::new(RwLock::new(Settings::load(&pool).await));
         let [bar, dumbbell, vest] = pool
@@ -66,7 +66,7 @@ impl App {
     }
 
     /// Loads the exercise with the equipment, without touching its automatic notes.
-    async fn load(
+    pub async fn load(
         &self,
         exercise: (u16, u16),
         bar: Option<u16>,
@@ -106,7 +106,7 @@ impl App {
     }
 
     /// Saves a workout with each superset in its own loop, along with a rest. Returns its id.
-    async fn program(&self, supersets: &[&[((u16, u16), f32)]]) -> u16 {
+    pub async fn program(&self, supersets: &[&[((u16, u16), f32)]]) -> u16 {
         let mut steps = Vec::new();
         for superset in supersets {
             let begin = steps.len() as u16;

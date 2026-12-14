@@ -20,6 +20,7 @@ mod fit_writer;
 mod generic_exercises;
 mod home;
 mod import;
+mod loading_issues;
 mod mtp;
 mod notes;
 mod parser;

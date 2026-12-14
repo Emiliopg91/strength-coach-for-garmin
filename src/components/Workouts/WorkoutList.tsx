@@ -128,6 +128,7 @@ export function WorkoutsList() {
                     ),
                     primaryMuscles: [],
                     secondaryMuscles: [],
+                    loadingIssues: [],
                 };
                 setWorkoutEdit(workout);
             } else {

@@ -1,7 +1,8 @@
 use serde::Serialize;
 
-use crate::dao::{
-    activity::Activity, workout_planning::WorkoutPlanning, workout_step::WorkoutStep,
+use crate::{
+    dao::{activity::Activity, workout_planning::WorkoutPlanning, workout_step::WorkoutStep},
+    dto::equipment::LoadingIssue,
 };
 
 #[derive(Serialize)]
@@ -64,6 +65,8 @@ pub struct WorkoutDetails {
     pub steps: Vec<WorkoutStep>,
     pub primary_muscles: Vec<String>,
     pub secondary_muscles: Vec<String>,
+    /// What can't be loaded with the gym equipment
+    pub loading_issues: Vec<LoadingIssue>,
 }
 
 /// What a step loaded with a percentage of the 1RM resolves against for an exercise.

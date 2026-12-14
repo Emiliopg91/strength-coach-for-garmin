@@ -74,7 +74,7 @@ pub async fn set_workout_progression(
 }
 
 /// Generates again the automatic notes of `workout` from the equipment of its exercises, even if it's
-/// disabled, and notifies whether they changed. If so, re-sends it in the background to Connect and
+/// disabled, and notifies whether they changed, or that some can't be loaded. If they did, re-sends it in the background to Connect and
 /// the connected USB devices that have it. On failure, shows a persistent error notification and
 /// rejects with the message.
 #[traced_command]

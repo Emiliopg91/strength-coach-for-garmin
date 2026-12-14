@@ -1,0 +1,112 @@
+use crate::{
+    dto::equipment::{LoadedExercise, LoadingIssue, LoadingIssueKind},
+    logic::workouts,
+    tests::plate_notes::{
+        AB_WHEEL, App, CRUNCH, DEADLIFT, HAMMER_CURL, INCLINE_PRESS, SQUAT, TRICEPS,
+    },
+};
+
+impl App {
+    async fn issues(&self, workout: u16) -> Vec<LoadingIssue> {
+        workouts::get_workout_details(&self.pool, &self.settings, workout)
+            .await
+            .unwrap()
+            .loading_issues
+    }
+}
+
+fn keys(exercises: &[(u16, u16)]) -> Vec<LoadedExercise> {
+    exercises
+        .iter()
+        .map(|&(ex_cat, ex_id)| LoadedExercise { ex_cat, ex_id })
+        .collect()
+}
+
+fn weight_issue(
+    exercise: (u16, u16),
+    weight: f32,
+    dumbbells: Option<u8>,
+    nearest: &[f32],
+) -> LoadingIssue {
+    LoadingIssue {
+        kind: LoadingIssueKind::Weight,
+        exercises: keys(&[exercise]),
+        weight: Some(weight),
+        dumbbells,
+        nearest: nearest.to_vec(),
+    }
+}
+
+#[tokio::test]
+async fn the_exercise_of_a_superset_that_cannot_be_loaded_is_told() {
+    let app = App::new().await;
+    for exercise in [HAMMER_CURL, TRICEPS] {
+        app.load(exercise, Some(app.dumbbell), None, Some(1)).await;
+    }
+    app.load(CRUNCH, Some(app.dumbbell), None, Some(2)).await;
+    let workout = app
+        .program(&[&[(HAMMER_CURL, 18.0), (TRICEPS, 17.0), (CRUNCH, 17.0)]])
+        .await;
+    assert_eq!(
+        app.issues(workout).await,
+        [weight_issue(CRUNCH, 17.0, Some(2), &[16.0, 18.0])]
+    );
+
+    app.load(CRUNCH, Some(app.dumbbell), None, Some(1)).await;
+    assert_eq!(app.issues(workout).await, []);
+}
+
+#[tokio::test]
+async fn weights_out_of_reach_tell_the_closest_one_once() {
+    let app = App::new().await;
+    app.load(DEADLIFT, Some(app.bar), None, None).await;
+    app.load(AB_WHEEL, None, Some(app.vest), None).await;
+    let workout = app
+        .program(&[
+            &[(DEADLIFT, 47.0)],
+            &[(DEADLIFT, 47.0)],
+            &[(DEADLIFT, 500.0)],
+            &[(DEADLIFT, 4.0)],
+            &[(AB_WHEEL, 25.0)],
+            &[(AB_WHEEL, 0.4)],
+            // Without weight there is nothing to load
+            &[(DEADLIFT, 0.0), (AB_WHEEL, 0.0)],
+        ])
+        .await;
+    assert_eq!(
+        app.issues(workout).await,
+        [
+            weight_issue(DEADLIFT, 47.0, None, &[46.0, 48.0]),
+            // The bar with every plate on
+            weight_issue(DEADLIFT, 500.0, None, &[132.0]),
+            weight_issue(DEADLIFT, 4.0, None, &[6.0]),
+            weight_issue(AB_WHEEL, 25.0, None, &[20.0]),
+            weight_issue(AB_WHEEL, 0.4, None, &[1.2]),
+        ]
+    );
+}
+
+#[tokio::test]
+async fn supersets_short_of_bars_or_plates_are_told() {
+    let app = App::new().await;
+    for exercise in [SQUAT, DEADLIFT] {
+        app.load(exercise, Some(app.bar), None, None).await;
+    }
+    app.load(INCLINE_PRESS, Some(app.dumbbell), None, Some(2))
+        .await;
+    let workout = app
+        .program(&[
+            // Two loads for the only bar
+            &[(SQUAT, 46.0), (DEADLIFT, 48.0)],
+            // Every plate is already on the bar
+            &[(DEADLIFT, 132.0), (INCLINE_PRESS, 44.0)],
+        ])
+        .await;
+    assert_eq!(
+        app.issues(workout).await,
+        [
+            LoadingIssue::of_superset(LoadingIssueKind::Bars, keys(&[SQUAT, DEADLIFT])),
+            LoadingIssue::of_superset(LoadingIssueKind::Plates, keys(&[DEADLIFT, INCLINE_PRESS])),
+        ]
+    );
+}

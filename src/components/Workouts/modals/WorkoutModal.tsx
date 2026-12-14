@@ -16,6 +16,7 @@ import { WorkoutVolumeChart } from "../charts/WorkoutVolumeChart";
 import { WorkoutActionsMenu } from "../menus/WorkoutActionsMenu";
 import { BackendListener } from "@/utils/backend/listener";
 import { ExercisesMuscleModel } from "../../Exercises/charts/ExercisesMuscleModel";
+import { LoadingIssues } from "../views/LoadingIssues";
 import { WorkoutStructure } from "../views/WorkoutStructure";
 import { Modal } from "@/components/Dialogs/Modal";
 import { WorkoutUtils } from "@/utils/WorkoutUtils";
@@ -295,6 +296,7 @@ export function WorkoutModal({
                             </div>
                         </div>
                     </div>
+                    <LoadingIssues issues={workout.loadingIssues} />
                     {workout.steps.length > 0 && (
                         <Accordion
                             disableGutters

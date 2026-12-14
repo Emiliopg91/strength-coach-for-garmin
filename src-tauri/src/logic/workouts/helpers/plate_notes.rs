@@ -3,7 +3,7 @@
 
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 
-use rusqlite_orm::rusqlite::Transaction;
+use rusqlite_orm::rusqlite::{Connection, Transaction};
 
 use crate::{
     dao::{
@@ -14,8 +14,9 @@ use crate::{
         workout_device::WorkoutDevice,
         workout_step::{StepType, WorkoutStep},
     },
-    logic::workouts::helpers::plates::{
-        Ballast, Bar, BarKind, Inventory, Loading, Plate, plate_notes,
+    logic::workouts::helpers::{
+        loading_issues::loading_issues,
+        plates::{Ballast, Bar, BarKind, Inventory, Loading, Plate, plate_notes},
     },
     utils::time::now,
 };
@@ -49,15 +50,17 @@ pub(crate) async fn refresh_plate_notes(
 }
 
 /// Like `refresh_plate_notes`, for `workout` alone and even if it's disabled. Returns whether its
-/// notes have changed.
+/// notes have changed and whether something in it can't be loaded.
 pub(in crate::logic::workouts) async fn refresh_workout_plate_notes(
     tx: &Transaction<'_>,
     workout: u16,
-) -> rusqlite_orm::errors::Result<bool> {
+) -> rusqlite_orm::errors::Result<(bool, bool)> {
     let Some(workout) = Workout::get_with_steps(tx, workout).await? else {
-        return Ok(false);
+        return Ok((false, false));
     };
-    Ok(!write_plate_notes(tx, workout.steps).await?.is_empty())
+    let issues = loading_issues(tx, &workout.steps).await?;
+    let changed = write_plate_notes(tx, workout.steps).await?;
+    Ok((!changed.is_empty(), !issues.is_empty()))
 }
 
 /// Generates and stores the notes of `steps`, with every step of their workouts in order. Returns
@@ -66,21 +69,7 @@ async fn write_plate_notes(
     tx: &Transaction<'_>,
     steps: Vec<WorkoutStep>,
 ) -> rusqlite_orm::errors::Result<Vec<u16>> {
-    let loadings: HashMap<(u16, u16), ExerciseEquipment> = ExerciseEquipment::get_all(tx)
-        .await?
-        .into_iter()
-        .map(|l| ((l.ex_cat, l.ex_id), l))
-        .collect();
-    let exercises: HashMap<(u16, u16), Exercise> = Exercise::get_by_keys(tx, loadings.keys())
-        .await?
-        .into_iter()
-        .map(|e| ((e.category, e.id), e))
-        .collect();
-    if !exercises.values().any(|e| e.auto_notes) {
-        return Ok(Vec::new());
-    }
-
-    let gym = Gym::new(Equipment::get_all(tx).await?, loadings, exercises);
+    let gym = Gym::load(tx).await?;
     let mut by_workout: BTreeMap<u16, Vec<WorkoutStep>> = BTreeMap::new();
     for step in steps {
         by_workout.entry(step.workout).or_default().push(step);
@@ -106,16 +95,34 @@ async fn write_plate_notes(
 }
 
 /// Equipment of the gym and how the exercises use it.
-struct Gym {
-    inventory: Inventory,
+pub(super) struct Gym {
+    pub(super) inventory: Inventory,
     /// Position in the inventory of each bar, by id
     bars: HashMap<u16, usize>,
-    ballasts: HashMap<u16, Equipment>,
+    pub(super) ballasts: HashMap<u16, Equipment>,
     loadings: HashMap<(u16, u16), ExerciseEquipment>,
     exercises: HashMap<(u16, u16), Exercise>,
 }
 
 impl Gym {
+    pub(super) async fn load(conn: &Connection) -> rusqlite_orm::errors::Result<Self> {
+        let loadings: HashMap<(u16, u16), ExerciseEquipment> = ExerciseEquipment::get_all(conn)
+            .await?
+            .into_iter()
+            .map(|l| ((l.ex_cat, l.ex_id), l))
+            .collect();
+        let exercises = Exercise::get_by_keys(conn, loadings.keys())
+            .await?
+            .into_iter()
+            .map(|e| ((e.category, e.id), e))
+            .collect();
+        Ok(Self::new(
+            Equipment::get_all(conn).await?,
+            loadings,
+            exercises,
+        ))
+    }
+
     fn new(
         equipment: Vec<Equipment>,
         loadings: HashMap<(u16, u16), ExerciseEquipment>,
@@ -160,32 +167,18 @@ impl Gym {
     /// Notes of the steps of a workout, in order, that have them generated, `None` for those that
     /// can't be loaded.
     fn notes<'a>(&self, steps: &'a [WorkoutStep]) -> Vec<(&'a WorkoutStep, Option<String>)> {
-        // The loaded steps, with their bars, of each superset
-        let mut supersets: Vec<Vec<(&WorkoutStep, Loading)>> = Vec::new();
-        let mut notes: BTreeMap<u16, (&WorkoutStep, Option<String>)> = BTreeMap::new();
+        let mut notes: BTreeMap<u16, (&WorkoutStep, Option<String>)> = steps
+            .iter()
+            .filter_map(|step| {
+                let (equipment, exercise) = self.equipment_of(step)?;
+                exercise
+                    .auto_notes
+                    .then(|| (step.idx, (step, self.ballast_notes(step, equipment))))
+            })
+            .collect();
 
-        for superset in supersets_of(steps) {
-            let mut loaded = Vec::new();
-            for step in superset {
-                let Some(key) = step.ex_cat.zip(step.ex_id) else {
-                    continue;
-                };
-                let (Some(equipment), Some(exercise)) =
-                    (self.loadings.get(&key), self.exercises.get(&key))
-                else {
-                    continue;
-                };
-                if exercise.auto_notes {
-                    notes.insert(step.idx, (step, self.ballast_notes(step, equipment)));
-                }
-                // Even without automatic notes, as its plates aren't free for the rest
-                if let Some(loading) = self.loading(step, equipment, exercise.unilateral) {
-                    loaded.push((step, loading));
-                }
-            }
-            supersets.push(loaded);
-        }
-
+        // Even those without automatic notes, as their plates aren't free for the rest
+        let supersets = self.supersets(steps);
         let loadings: Vec<Vec<Loading>> = supersets
             .iter()
             .map(|superset| superset.iter().map(|(_, l)| l.clone()).collect())
@@ -202,6 +195,37 @@ impl Gym {
             }
         }
         notes.into_values().collect()
+    }
+
+    /// Steps of each superset that load a bar, with how they do it.
+    pub(super) fn supersets<'a>(
+        &self,
+        steps: &'a [WorkoutStep],
+    ) -> Vec<Vec<(&'a WorkoutStep, Loading)>> {
+        supersets_of(steps)
+            .into_iter()
+            .map(|superset| {
+                superset
+                    .into_iter()
+                    .filter_map(|step| {
+                        let (equipment, exercise) = self.equipment_of(step)?;
+                        Some((step, self.loading(step, equipment, exercise.unilateral)?))
+                    })
+                    .collect()
+            })
+            .collect()
+    }
+
+    /// Equipment of the exercise of the step, `None` if it has none.
+    pub(super) fn equipment_of(
+        &self,
+        step: &WorkoutStep,
+    ) -> Option<(&ExerciseEquipment, &Exercise)> {
+        if matches!(step.kind, StepType::Rest | StepType::Repeat) {
+            return None;
+        }
+        let key = step.ex_cat.zip(step.ex_id)?;
+        self.loadings.get(&key).zip(self.exercises.get(&key))
     }
 
     /// How the step loads its bar, `None` if it has no bar or weight.
@@ -235,7 +259,11 @@ impl Gym {
 
     /// Notes of a step loaded just with ballast: the ingots closest to its weight, not told when it
     /// is worn full. `None` if it has a bar, no weight or one out of reach.
-    fn ballast_notes(&self, step: &WorkoutStep, equipment: &ExerciseEquipment) -> Option<String> {
+    pub(super) fn ballast_notes(
+        &self,
+        step: &WorkoutStep,
+        equipment: &ExerciseEquipment,
+    ) -> Option<String> {
         if equipment.bar.is_some() {
             return None;
         }
@@ -244,7 +272,8 @@ impl Gym {
 
         let off = |ingots: u8| ballast_weight(ballast, ingots).abs_diff(weight);
         let ingots = (1..=ballast.count).min_by_key(|&ingots| off(ingots))?;
-        if u32::from(off(ingots)) * 10 > u32::from(ballast.weight) {
+        // Over half an ingot, in hundredths of a kg
+        if u32::from(off(ingots)) * 20 > u32::from(ballast.weight) {
             return None;
         }
         Some(if ingots == ballast.count {
@@ -256,7 +285,7 @@ impl Gym {
 }
 
 /// Weight of that many ingots, in tenths of a kg as the one of the exercises, rounded down.
-fn ballast_weight(ballast: &Equipment, ingots: u8) -> u16 {
+pub(super) fn ballast_weight(ballast: &Equipment, ingots: u8) -> u16 {
     let weight = u32::from(ballast.weight) * u32::from(ingots) / 10;
     u16::try_from(weight).unwrap_or(u16::MAX)
 }

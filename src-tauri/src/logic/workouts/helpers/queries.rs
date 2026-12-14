@@ -12,6 +12,7 @@ use crate::{
         split_muscles,
         workouts::{WorkoutActivity, WorkoutDetails, WorkoutListItem},
     },
+    logic::workouts::helpers::loading_issues::loading_issues,
 };
 
 /// Activity stats of a workout, accumulated over its activities.
@@ -119,6 +120,8 @@ pub(in crate::logic::workouts) async fn workout_details(
         activity_list.push(wk_sess);
     }
 
+    let loading_issues = loading_issues(conn, &workout.steps).await?;
+
     let details = WorkoutDetails {
         id,
         name: workout.name,
@@ -137,6 +140,7 @@ pub(in crate::logic::workouts) async fn workout_details(
         steps: workout.steps,
         primary_muscles,
         secondary_muscles,
+        loading_issues,
     };
 
     Ok(details)

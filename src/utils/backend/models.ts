@@ -229,6 +229,28 @@ export enum Languages {
 	English = "English",
 }
 
+// From src-tauri/src/dto/equipment.rs
+export interface LoadedExercise {
+  exCat: number;
+  exId: number;
+}
+
+// From src-tauri/src/dto/equipment.rs
+export interface LoadingIssue {
+  dumbbells: number | null;
+  exercises: LoadedExercise[];
+  kind: LoadingIssueKind;
+  nearest: number[];
+  weight: number | null;
+}
+
+// From src-tauri/src/dto/equipment.rs
+export enum LoadingIssueKind {
+	Weight = "Weight",
+	Bars = "Bars",
+	Plates = "Plates",
+}
+
 // From src-tauri/src/dao/muscle.rs
 export interface Muscle {
   name: string;
@@ -354,6 +376,7 @@ export interface WorkoutDetails {
   enabled: boolean;
   id: number;
   latestActivity: number | null;
+  loadingIssues: LoadingIssue[];
   name: string;
   notes: string | null;
   primaryMuscles: string[];
