@@ -10,8 +10,11 @@ use crate::{
         workout_step::{StepType, WorkoutStep, WorkoutStepRepository},
     },
     dto::exercises::ProgressionSuggestion,
-    logic::exercises::helpers::progressions::{
-        deload_drop, dismiss_progression, fetch_progression_suggestion, progression_suggestions,
+    logic::exercises::{
+        self,
+        helpers::progressions::{
+            deload_drop, dismiss_progression, fetch_progression_suggestion, progression_suggestions,
+        },
     },
     tests::common,
 };
@@ -374,6 +377,34 @@ async fn steps_of_disabled_workouts_give_no_suggestion() {
     .unwrap();
 
     assert_eq!(suggestion(&db, BENCH).await, None);
+}
+
+#[tokio::test]
+async fn status_ignores_disabled_workouts() {
+    let db = common::test_db().await;
+    configure(&db, BENCH, false, "8-10-12").await;
+    program(&db, BENCH, 110.0, 12).await;
+    db.run_in_transaction(async move |tx| {
+        WorkoutRepository::update()
+            .set(workout::entity::columns::ENABLED, false.into())
+            // Names are unique, and `program` gives every workout of an exercise the same one
+            .set(workout::entity::columns::NAME, "Disabled".into())
+            .execute_in(tx)
+            .await?;
+        Ok(())
+    })
+    .await
+    .unwrap();
+    let status = async || {
+        exercises::get_progression_status(&db, BENCH.0, BENCH.1)
+            .await
+            .unwrap()
+    };
+
+    assert_eq!(status().await, None);
+
+    program(&db, BENCH, 100.0, 8).await;
+    assert_eq!(status().await, suggested(100.0, 8));
 }
 
 #[tokio::test]

@@ -352,16 +352,4 @@ impl Workout {
         }
         Ok(())
     }
-
-    /// Ids of the workouts with progression enabled.
-    pub async fn with_progression(conn: &Connection) -> rusqlite_orm::errors::Result<Vec<u16>> {
-        Ok(WorkoutRepository::select()
-            .columns(&[entity::columns::ID])
-            .where_(Where::Eq(entity::columns::PROGRESSION, true.into()))
-            .fetch_in(conn)
-            .await?
-            .iter()
-            .map(|r| r.get_u16(entity::columns::ID.as_ref()))
-            .collect())
-    }
 }

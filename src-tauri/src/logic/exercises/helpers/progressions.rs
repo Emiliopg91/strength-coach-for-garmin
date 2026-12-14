@@ -3,10 +3,7 @@ use std::collections::{HashMap, HashSet};
 use rusqlite_orm::rusqlite::Connection;
 
 use crate::{
-    dao::{
-        activity_step::ActivityStep, exercise::Exercise, workout::Workout,
-        workout_step::WorkoutStep,
-    },
+    dao::{activity_step::ActivityStep, exercise::Exercise, workout_step::WorkoutStep},
     dto::exercises::ProgressionSuggestion,
 };
 
@@ -25,15 +22,14 @@ pub(crate) async fn fetch_progression_suggestion(
         .remove(&(exercise.category, exercise.id)))
 }
 
-/// Highest load programmed for the exercise across the workouts with progression, `None` if none
-/// of them programs it.
+/// Highest load programmed for the exercise across the enabled workouts with progression, `None` if
+/// none of them programs it.
 pub(in crate::logic::exercises) async fn fetch_progression_status(
     conn: &Connection,
     category: u16,
     id: u16,
 ) -> rusqlite_orm::errors::Result<Option<ProgressionSuggestion>> {
-    let workouts = Workout::with_progression(conn).await?;
-    Ok(WorkoutStep::get_highest_load(conn, category, id, &workouts)
+    Ok(WorkoutStep::get_highest_load(conn, category, id)
         .await?
         .map(|(weight, reps)| ProgressionSuggestion {
             weight,

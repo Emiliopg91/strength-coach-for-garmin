@@ -107,7 +107,8 @@ pub async fn set_exercise_progression_parameters(
     .await
 }
 
-/// Highest load programmed for the exercise `category`/`id` across workouts, `null` if none.
+/// Highest load programmed for the exercise `category`/`id` across the enabled workouts with
+/// progression, `null` if none.
 #[traced_command]
 #[tauri::command]
 pub async fn get_progression_status(

@@ -183,13 +183,12 @@ impl WorkoutStep {
             .collect())
     }
 
-    /// Highest load programmed for the exercise across the workouts in `workouts_with_prog`, as
+    /// Highest load programmed for the exercise across the enabled workouts with progression, as
     /// weight and reps, a missing value counting as 0.
     pub async fn get_highest_load(
         conn: &Connection,
         category: u16,
         id: u16,
-        workouts_with_prog: &[u16],
     ) -> rusqlite_orm::errors::Result<Option<(u16, u16)>> {
         Ok(WorkoutStepRepository::select()
             .columns(&[entity::columns::REPS, entity::columns::WEIGHT])
@@ -198,10 +197,7 @@ impl WorkoutStep {
                 Where::Eq(entity::columns::EX_ID, id.into()),
                 Where::Eq(entity::columns::KIND, StepType::Exercise.into()),
                 Where::Null(entity::columns::ONE_RM_PCT),
-                Where::In(
-                    entity::columns::WORKOUT,
-                    workouts_with_prog.iter().map(|&w| w.into()).collect(),
-                ),
+                in_progression_workouts(true),
             ]))
             .order_by(OrderBy::Desc(entity::columns::WEIGHT))
             .order_by(OrderBy::Desc(entity::columns::REPS))
