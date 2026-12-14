@@ -23,11 +23,12 @@ use serde_json::Value;
 
 use crate::{
     ConnectHandle, MtpLock, SettingsLock,
-    dao::{workout::Workout, workout_planning::WorkoutPlanning},
+    dao::{equipment::EquipmentKind, workout::Workout, workout_planning::WorkoutPlanning},
     dto::{
         activities::{ActivityListItem, ActivityUpdate},
         app::Settings,
         body_metrics::BodyMetricListItem,
+        equipment::{EquipmentUpdate, ExerciseLoading},
         exercises::ExerciseListItem,
         workouts::WorkoutListItem,
     },
@@ -35,7 +36,7 @@ use crate::{
     garmin::{connect::ConnectClient, mtp::MtpClient},
     logic::{
         activities::{self, helpers::import::import_file_list, helpers::import::parse_files},
-        body_metrics,
+        body_metrics, equipment,
         events::EventSink,
         exercises,
         prompts::helpers::requests::{AppPrompter, Prompts},
@@ -198,6 +199,9 @@ pub(crate) async fn run(pool: &DatabasePool, fixtures: &Path) {
     let exercises_list = browse_exercises(&app).await;
     let workout_list = browse_workouts(&app, latest).await;
     view_reports(&app, latest).await;
+    // Before the edits, so they generate the plate notes again
+    equip_gym(&app, &exercises_list).await;
+    recalculate_notes(&app, &workout_list).await;
 
     edit_activities(&app, &listed).await;
     edit_workouts(&app, &workout_list, latest).await;
@@ -357,6 +361,107 @@ async fn view_reports(app: &App<'_>, latest: u32) {
             .unwrap(),
         );
     }
+}
+
+/// Adds the equipment of a home gym and loads every exercise with some of it, with automatic notes.
+async fn equip_gym(app: &App<'_>, exercises_list: &[ExerciseListItem]) {
+    for (kind, name, weight, count) in [
+        (EquipmentKind::Plate, "", 2000, 2),
+        (EquipmentKind::Plate, "", 1000, 4),
+        (EquipmentKind::Plate, "", 500, 4),
+        (EquipmentKind::Plate, "", 200, 8),
+        (EquipmentKind::Plate, "", 100, 10),
+        (EquipmentKind::Barbell, "Barbell", 600, 1),
+        (EquipmentKind::Dumbbell, "Dumbbell", 200, 3),
+        (EquipmentKind::Ballast, "Vest", 125, 16),
+    ] {
+        equipment::save_equipment(
+            app.pool,
+            &app.settings,
+            &app.connect,
+            &app.mtp,
+            received(EquipmentUpdate {
+                id: None,
+                kind,
+                name: name.to_string(),
+                weight,
+                count,
+            }),
+        )
+        .await
+        .unwrap();
+    }
+    let gym = sent(
+        equipment::get_equipment(app.pool, &app.settings)
+            .await
+            .unwrap(),
+    );
+    let id_of = |kind| gym.iter().find(|e| e.kind == kind).map(|e| e.id);
+
+    for (i, ex) in exercises_list.iter().enumerate() {
+        let (bar, ballast) = match i % 4 {
+            0 | 1 => (id_of(EquipmentKind::Dumbbell), None),
+            2 => (id_of(EquipmentKind::Barbell), None),
+            _ => (None, id_of(EquipmentKind::Ballast)),
+        };
+        equipment::set_exercise_loading(
+            app.pool,
+            &app.settings,
+            &app.connect,
+            &app.mtp,
+            received(ex.category),
+            received(ex.id),
+            received(Some(ExerciseLoading {
+                bar,
+                ballast,
+                dumbbells: None,
+            })),
+        )
+        .await
+        .unwrap();
+        exercises::set_exercise_auto_notes(
+            app.pool,
+            &app.settings,
+            &app.connect,
+            &app.mtp,
+            received(ex.category),
+            received(ex.id),
+            received(true),
+        )
+        .await
+        .unwrap();
+    }
+}
+
+/// Recalculates the notes of every workout and checks its steps as the editor does.
+async fn recalculate_notes(app: &App<'_>, workout_list: &[WorkoutListItem]) {
+    let mut generated = 0;
+    for workout in workout_list {
+        workouts::recalculate_workout_notes(
+            app.pool,
+            &app.settings,
+            &app.connect,
+            &app.mtp,
+            received(workout.id),
+        )
+        .await
+        .unwrap();
+        let steps = workouts::get_workout_details(app.pool, &app.settings, workout.id)
+            .await
+            .unwrap()
+            .steps;
+        generated += steps
+            .iter()
+            .filter(|s| s.notes.as_deref().is_some_and(|n| n.contains(")---(")))
+            .count();
+        sent(
+            workouts::get_loading_issues(app.pool, received(steps))
+                .await
+                .unwrap(),
+        );
+    }
+    // Otherwise the solver would be missing from the profile
+    assert!(generated > 0);
 }
 
 /// Saves one in ten activities as the frontend sends them back, whole, and rates its effort.
