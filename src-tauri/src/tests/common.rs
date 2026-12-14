@@ -8,6 +8,7 @@ use rusqlite_orm::{
 use tokio::sync::OnceCell;
 
 use crate::{
+    ConnectHandle,
     dao::{
         activity::{Activity, ActivityRepository},
         activity_data::{ActivityData, ActivityDataRepository},
@@ -15,6 +16,11 @@ use crate::{
         activity_step::{ActivityStep, ActivityStepRepository},
         workout::Workout,
         workout_step::StepType,
+    },
+    garmin::connect::ConnectClient,
+    logic::{
+        events::EventSink,
+        prompts::helpers::requests::{AppPrompter, Prompts},
     },
     schema_ddls,
     utils::weight::from_kg,
@@ -53,6 +59,12 @@ pub async fn test_db() -> DatabasePool {
         .contents(template.clone())
         .build("test")
         .expect("in-memory database")
+}
+
+/// Connect client without a logged user, which never reaches the network.
+pub fn offline_connect() -> ConnectHandle {
+    let prompter = AppPrompter::new(Prompts::default(), EventSink::new(|_| Ok(())));
+    ConnectHandle::new(ConnectClient::new(|_| {}, prompter))
 }
 
 pub fn activity(date: u32) -> Activity {

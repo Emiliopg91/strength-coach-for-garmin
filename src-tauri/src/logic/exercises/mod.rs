@@ -23,9 +23,11 @@ use crate::{
             queries::{exercise_list, exercises_catalog, fetch_exercise_details},
         },
         report_error,
-        workouts::helpers::sync::spawn_workout_sync,
+        workouts::helpers::{
+            plate_notes::{refresh_loads, refresh_plate_notes},
+            sync::spawn_workout_sync,
+        },
     },
-    utils::time::now,
 };
 
 /// Returns the exercises with a personal record, annotated with it, plus those planned in some
@@ -97,9 +99,9 @@ pub async fn set_exercise_unilateral(
 ) -> Result<(), String> {
     pool.run_in_transaction(async move |tx| {
         Exercise::set_unilateral(tx, category, id, value).await?;
-        // Unilateral sets estimate the 1RM from half their reps
+        // Unilateral sets estimate the 1RM from half their reps, and use a single dumbbell
         let keys: HashSet<(u16, u16)> = [(category, id)].into();
-        Ok(WorkoutStep::refresh_percent_loads(tx, Some(&keys), now()).await?)
+        Ok(refresh_loads(tx, &keys).await?)
     })
     .await
     .map(|refreshed| spawn_workout_sync(pool, settings, connect, mtp, refreshed, true))
@@ -139,14 +141,18 @@ pub async fn set_exercise_progression(
 pub async fn set_exercise_auto_notes(
     pool: &DatabasePool,
     settings: &SettingsLock,
+    connect: &ConnectHandle,
+    mtp: &MtpLock,
     category: u16,
     id: u16,
     value: bool,
 ) -> Result<(), String> {
-    pool.run_in_connection(async move |conn| {
-        Ok(Exercise::set_auto_notes(conn, category, id, value).await?)
+    pool.run_in_transaction(async move |tx| {
+        Exercise::set_auto_notes(tx, category, id, value).await?;
+        Ok(refresh_plate_notes(tx, Vec::new()).await?)
     })
     .await
+    .map(|changed| spawn_workout_sync(pool, settings, connect, mtp, changed, true))
     .inspect(|_| info!("Updated automatic notes flag for exercise"))
     .map_err(|e| {
         report_error(
@@ -172,7 +178,7 @@ pub async fn set_exercise_progression_parameters(
         Exercise::set_progression_parameters(tx, category, id, reps, from_kg(weight)).await?;
         // Percentage loads are rounded to the weight increment
         let keys: HashSet<(u16, u16)> = [(category, id)].into();
-        Ok(WorkoutStep::refresh_percent_loads(tx, Some(&keys), now()).await?)
+        Ok(refresh_loads(tx, &keys).await?)
     })
     .await
     .map(|refreshed| spawn_workout_sync(pool, settings, connect, mtp, refreshed, true))
@@ -233,7 +239,7 @@ pub async fn apply_progression_suggestion(
             .await?;
             // Committed with the change, so the upload is retried if the background one never runs
             WorkoutDevice::set_connect_pending(tx, &workouts, true).await?;
-            Ok((modified, workouts))
+            Ok((modified, refresh_plate_notes(tx, workouts).await?))
         })
         .await
         .map_err(|e| e.to_string());

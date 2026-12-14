@@ -296,6 +296,12 @@ export class BackendClient {
 	}
 	
 
+	// From src-tauri/src/logic/workouts/commands.rs
+	public static recalculateWorkoutNotes(workout: number): Promise<void> {
+	  return BackendClient.inner_invoke("recalculate_workout_notes", { workout }); 
+	}
+	
+
 	// From src-tauri/src/logic/app/commands.rs
 	public static renameProfile(name: string): Promise<void> {
 	  return BackendClient.inner_invoke("rename_profile", { name }); 

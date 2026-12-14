@@ -77,18 +77,21 @@ pub async fn set_exercise_progression(
     exercises::set_exercise_progression(&pool, &settings, category, id, value).await
 }
 
-/// Sets whether the plate notes of the exercise `category`/`id` are generated. On failure, shows a
+/// Sets whether the plate notes of the exercise `category`/`id` are generated, and sends again the
+/// workouts whose notes change. Those it had are kept when turned off. On failure, shows a
 /// persistent error notification and rejects with the message.
 #[traced_command]
 #[tauri::command]
 pub async fn set_exercise_auto_notes(
     pool: State<'_, DatabasePool>,
     settings: State<'_, SettingsLock>,
+    connect: State<'_, ConnectHandle>,
+    mtp: State<'_, MtpLock>,
     category: u16,
     id: u16,
     value: bool,
 ) -> Result<(), String> {
-    exercises::set_exercise_auto_notes(&pool, &settings, category, id, value).await
+    exercises::set_exercise_auto_notes(&pool, &settings, &connect, &mtp, category, id, value).await
 }
 
 /// Sets the progression parameters of the exercise `category`/`id`: the rep range `reps` (e.g.

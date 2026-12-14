@@ -22,6 +22,8 @@ type Props = {
     send: boolean;
     onOpenEdit: () => void;
     onOpenDuplicate?: () => void;
+    /** Called once the notes of the steps have been recalculated. */
+    onNotesRecalculated?: () => void;
 };
 
 export function WorkoutActionsMenu({
@@ -29,6 +31,7 @@ export function WorkoutActionsMenu({
     send,
     onOpenEdit,
     onOpenDuplicate = undefined,
+    onNotesRecalculated = undefined,
     dense = false,
 }: Props) {
     const withLoading = useLoadingTask();
@@ -50,6 +53,12 @@ export function WorkoutActionsMenu({
 
     const sendToConnect = (serial: string) => {
         withLoading(BackendClient.sendToConnect(workoutId, serial));
+    };
+
+    const recalculateNotes = () => {
+        withLoading(BackendClient.recalculateWorkoutNotes(workoutId)).then(() =>
+            onNotesRecalculated?.(),
+        );
     };
 
     const saveAsPdf = () => {
@@ -91,6 +100,16 @@ export function WorkoutActionsMenu({
                     }}
                 >
                     <ListItemText>{translate("edit_workout")}</ListItemText>
+                </MenuItem>
+                <MenuItem
+                    onClick={() => {
+                        closeMenus();
+                        recalculateNotes();
+                    }}
+                >
+                    <ListItemText>
+                        {translate("recalculate_notes")}
+                    </ListItemText>
                 </MenuItem>
                 <MenuItem
                     onClick={(e) => setSendMenuAnchor(e.currentTarget)}

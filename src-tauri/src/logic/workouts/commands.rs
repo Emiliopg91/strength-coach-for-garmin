@@ -73,6 +73,22 @@ pub async fn set_workout_progression(
         .await
 }
 
+/// Generates again the automatic notes of `workout` from the equipment of its exercises, even if it's
+/// disabled, and notifies whether they changed. If so, re-sends it in the background to Connect and
+/// the connected USB devices that have it. On failure, shows a persistent error notification and
+/// rejects with the message.
+#[traced_command]
+#[tauri::command]
+pub async fn recalculate_workout_notes(
+    pool: State<'_, DatabasePool>,
+    settings: State<'_, SettingsLock>,
+    connect: State<'_, ConnectHandle>,
+    mtp: State<'_, MtpLock>,
+    workout: u16,
+) -> Result<(), String> {
+    workouts::recalculate_workout_notes(&pool, &settings, &connect, &mtp, workout).await
+}
+
 /// Creates `workout`, or replaces the name, notes and steps of the existing one with its id when
 /// `edit`, and uploads it to Connect in the background. A renamed workout has its old file deleted
 /// from each USB device before the next push there. When editing, it is also pushed to the

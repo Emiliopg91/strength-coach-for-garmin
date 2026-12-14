@@ -4,7 +4,7 @@ use rusqlite_orm::database::DatabasePool;
 use serde_json::json;
 
 use crate::{
-    SettingsLock,
+    ConnectHandle, MtpLock, SettingsLock,
     dao::equipment::EquipmentKind,
     dto::{
         app::Settings,
@@ -20,17 +20,25 @@ const CURL: (u16, u16) = (7, 46);
 struct Gym {
     pool: DatabasePool,
     settings: SettingsLock,
+    connect: ConnectHandle,
+    mtp: MtpLock,
 }
 
 impl Gym {
     async fn new() -> Self {
         let pool = common::test_db().await;
         let settings = SettingsLock::new(RwLock::new(Settings::load(&pool).await));
-        Self { pool, settings }
+        Self {
+            pool,
+            settings,
+            connect: common::offline_connect(),
+            mtp: MtpLock::default(),
+        }
     }
 
     async fn save(&self, update: EquipmentUpdate) -> Result<(), String> {
-        equipment::save_equipment(&self.pool, &self.settings, update).await
+        equipment::save_equipment(&self.pool, &self.settings, &self.connect, &self.mtp, update)
+            .await
     }
 
     /// Adds the equipment and returns its id.
@@ -46,7 +54,7 @@ impl Gym {
     }
 
     async fn delete(&self, id: u16) {
-        equipment::delete_equipment(&self.pool, &self.settings, id)
+        equipment::delete_equipment(&self.pool, &self.settings, &self.connect, &self.mtp, id)
             .await
             .unwrap();
     }
@@ -56,8 +64,16 @@ impl Gym {
         exercise: (u16, u16),
         loading: Option<ExerciseLoading>,
     ) -> Result<(), String> {
-        equipment::set_exercise_loading(&self.pool, &self.settings, exercise.0, exercise.1, loading)
-            .await
+        equipment::set_exercise_loading(
+            &self.pool,
+            &self.settings,
+            &self.connect,
+            &self.mtp,
+            exercise.0,
+            exercise.1,
+            loading,
+        )
+        .await
     }
 
     async fn loading(&self, exercise: (u16, u16)) -> Option<ExerciseLoading> {
@@ -204,9 +220,17 @@ async fn automatic_notes_are_off_by_default_and_outlive_the_equipment() {
     };
     assert!(!auto_notes().await);
 
-    exercises::set_exercise_auto_notes(&gym.pool, &gym.settings, SQUAT.0, SQUAT.1, true)
-        .await
-        .unwrap();
+    exercises::set_exercise_auto_notes(
+        &gym.pool,
+        &gym.settings,
+        &gym.connect,
+        &gym.mtp,
+        SQUAT.0,
+        SQUAT.1,
+        true,
+    )
+    .await
+    .unwrap();
     gym.load(SQUAT, Some(on(bar))).await.unwrap();
     assert!(auto_notes().await);
 

@@ -1,0 +1,433 @@
+use std::sync::RwLock;
+
+use rusqlite_orm::database::DatabasePool;
+use rustyfit::profile::typedef::Intensity;
+
+use crate::{
+    ConnectHandle, MtpLock, SettingsLock,
+    dao::{
+        equipment::{Equipment, EquipmentKind},
+        workout::Workout,
+        workout_device::WorkoutDevice,
+        workout_step::{StepType, WorkoutStep},
+    },
+    dto::{app::Settings, equipment::ExerciseLoading, exercises::ProgressionSuggestion},
+    logic::{equipment, exercises, workouts},
+    tests::common,
+    utils::{constants, weight::from_kg},
+};
+
+const SQUAT: (u16, u16) = (28, 6);
+const CALF_RAISE: (u16, u16) = (1, 20);
+const HAMMER_CURL: (u16, u16) = (7, 16);
+const TRICEPS: (u16, u16) = (30, 15);
+const CRUNCH: (u16, u16) = (6, 79);
+const INCLINE_PRESS: (u16, u16) = (0, 9);
+const AB_WHEEL: (u16, u16) = (5, 19);
+const DEADLIFT: (u16, u16) = (8, 0);
+
+struct App {
+    pool: DatabasePool,
+    settings: SettingsLock,
+    connect: ConnectHandle,
+    mtp: MtpLock,
+    bar: u16,
+    dumbbell: u16,
+    vest: u16,
+}
+
+impl App {
+    /// A gym with a 6 kg bar, three 2 kg dumbbells, plates and a vest of 16 ingots of 1.25 kg.
+    async fn new() -> Self {
+        let pool = common::test_db().await;
+        let settings = SettingsLock::new(RwLock::new(Settings::load(&pool).await));
+        let [bar, dumbbell, vest] = pool
+            .run_in_transaction(async |tx| {
+                for (weight, count) in [(2000, 2), (1000, 4), (500, 4), (200, 8), (100, 10)] {
+                    add(tx, EquipmentKind::Plate, "", weight, count).await?;
+                }
+                Ok([
+                    add(tx, EquipmentKind::Barbell, "Bar", 600, 1).await?,
+                    add(tx, EquipmentKind::Dumbbell, "Dumbbell", 200, 3).await?,
+                    add(tx, EquipmentKind::Ballast, "Vest", 125, 16).await?,
+                ])
+            })
+            .await
+            .unwrap();
+        Self {
+            pool,
+            settings,
+            connect: common::offline_connect(),
+            mtp: MtpLock::default(),
+            bar,
+            dumbbell,
+            vest,
+        }
+    }
+
+    /// Loads the exercise with the equipment, without touching its automatic notes.
+    async fn load(
+        &self,
+        exercise: (u16, u16),
+        bar: Option<u16>,
+        ballast: Option<u16>,
+        dumbbells: Option<u8>,
+    ) {
+        let loading = ExerciseLoading {
+            bar,
+            ballast,
+            dumbbells,
+        };
+        equipment::set_exercise_loading(
+            &self.pool,
+            &self.settings,
+            &self.connect,
+            &self.mtp,
+            exercise.0,
+            exercise.1,
+            Some(loading),
+        )
+        .await
+        .unwrap();
+    }
+
+    async fn auto(&self, exercise: (u16, u16), value: bool) {
+        exercises::set_exercise_auto_notes(
+            &self.pool,
+            &self.settings,
+            &self.connect,
+            &self.mtp,
+            exercise.0,
+            exercise.1,
+            value,
+        )
+        .await
+        .unwrap();
+    }
+
+    /// Saves a workout with each superset in its own loop, along with a rest. Returns its id.
+    async fn program(&self, supersets: &[&[((u16, u16), f32)]]) -> u16 {
+        let mut steps = Vec::new();
+        for superset in supersets {
+            let begin = steps.len() as u16;
+            for &(exercise, weight) in *superset {
+                steps.push(step(
+                    steps.len() as u16,
+                    StepType::Exercise,
+                    Some(exercise),
+                    weight,
+                ));
+            }
+            steps.push(step(steps.len() as u16, StepType::Rest, None, 0.0));
+            let mut repeat = step(steps.len() as u16, StepType::Repeat, None, 0.0);
+            repeat.begin_idx = Some(begin);
+            steps.push(repeat);
+        }
+        let workout = Workout {
+            id: 0,
+            name: "Workout".to_string(),
+            enabled: true,
+            notes: None,
+            connect_id: None,
+            connect_created_time: None,
+            steps,
+            progression: true,
+        };
+        workouts::save_workout(
+            &self.pool,
+            &self.settings,
+            &self.connect,
+            &self.mtp,
+            false,
+            workout,
+        )
+        .await
+        .unwrap();
+        common::workout_id_in(&self.pool, "Workout").await
+    }
+
+    /// Notes of the exercise steps of the workout, in order.
+    async fn notes(&self, workout: u16) -> Vec<Option<String>> {
+        self.pool
+            .run_in_connection(async move |conn| Ok(Workout::get_with_steps(conn, workout).await?))
+            .await
+            .unwrap()
+            .unwrap()
+            .steps
+            .into_iter()
+            .filter(|s| s.kind == StepType::Exercise)
+            .map(|s| s.notes)
+            .collect()
+    }
+
+    async fn set_note(&self, workout: u16, idx: u16, notes: &str) {
+        let notes = notes.to_string();
+        self.pool
+            .run_in_connection(async move |conn| {
+                Ok(WorkoutStep::set_notes(conn, workout, idx, Some(notes.clone())).await?)
+            })
+            .await
+            .unwrap();
+    }
+
+    async fn set_status(&self, workout: u16, enabled: bool) {
+        workouts::set_workout_status(
+            &self.pool,
+            &self.settings,
+            &self.connect,
+            &self.mtp,
+            workout,
+            enabled,
+        )
+        .await
+        .unwrap();
+    }
+}
+
+async fn add(
+    conn: &rusqlite_orm::rusqlite::Connection,
+    kind: EquipmentKind,
+    name: &str,
+    weight: u16,
+    count: u8,
+) -> rusqlite_orm::errors::Result<u16> {
+    let mut equipment = Equipment {
+        id: 0,
+        kind,
+        name: name.to_string(),
+        weight,
+        count,
+    };
+    equipment.insert(conn).await?;
+    Ok(equipment.id)
+}
+
+fn step(idx: u16, kind: StepType, exercise: Option<(u16, u16)>, weight: f32) -> WorkoutStep {
+    let mut step = WorkoutStep::active(
+        0,
+        idx,
+        Intensity::ACTIVE,
+        exercise,
+        from_kg(weight),
+        Some(10),
+        None,
+        None,
+    );
+    step.kind = kind;
+    step
+}
+
+fn texts(notes: &[&str]) -> Vec<Option<String>> {
+    notes
+        .iter()
+        .map(|n| Some(n.to_string()).filter(|n| !n.is_empty()))
+        .collect()
+}
+
+#[tokio::test]
+async fn saved_workouts_get_the_notes_of_each_superset() {
+    let app = App::new().await;
+    for exercise in [SQUAT, CALF_RAISE] {
+        app.load(exercise, Some(app.bar), Some(app.vest), None)
+            .await;
+    }
+    // In the catalog the curl and the extension are unilateral or not: the number is explicit here
+    for exercise in [HAMMER_CURL, TRICEPS, CRUNCH] {
+        app.load(exercise, Some(app.dumbbell), None, Some(1)).await;
+    }
+    app.load(INCLINE_PRESS, Some(app.dumbbell), None, Some(2))
+        .await;
+    app.load(AB_WHEEL, None, Some(app.vest), None).await;
+    for exercise in [
+        SQUAT,
+        CALF_RAISE,
+        HAMMER_CURL,
+        TRICEPS,
+        CRUNCH,
+        INCLINE_PRESS,
+        AB_WHEEL,
+    ] {
+        app.auto(exercise, true).await;
+    }
+
+    let workout = app
+        .program(&[
+            &[(SQUAT, 88.0), (CALF_RAISE, 88.0)],
+            &[(INCLINE_PRESS, 44.0), (DEADLIFT, 60.0)],
+            &[(HAMMER_CURL, 18.0), (TRICEPS, 17.0), (CRUNCH, 17.0)],
+            &[(AB_WHEEL, 15.0)],
+        ])
+        .await;
+    assert_eq!(
+        app.notes(workout).await,
+        texts(&[
+            "Vest + (1+10+20)---(20+10+1)",
+            "Vest + (1+10+20)---(20+10+1)",
+            "(10)---(10) (10)---(10)",
+            // Without equipment
+            "",
+            "(1+2+5)---(5+2+1)",
+            "(2+5)---(5+2+1)",
+            // Shares the dumbbell with the previous one
+            "(2+5)---(5+2+1)",
+            "Vest 12",
+        ])
+    );
+}
+
+#[tokio::test]
+async fn ballast_on_its_own_rounds_to_the_closest_ingot() {
+    let app = App::new().await;
+    app.load(AB_WHEEL, None, Some(app.vest), None).await;
+    app.auto(AB_WHEEL, true).await;
+    // An ingot weighs 1.2 kg, rounded down
+    let workout = app
+        .program(&[
+            &[(AB_WHEEL, 1.2)],
+            &[(AB_WHEEL, 14.2)],
+            &[(AB_WHEEL, 20.0)],
+            &[(AB_WHEEL, 25.0)],
+            &[(AB_WHEEL, 0.0)],
+        ])
+        .await;
+    assert_eq!(
+        app.notes(workout).await,
+        texts(&["Vest 1", "Vest 11", "Vest", "", ""])
+    );
+}
+
+#[tokio::test]
+async fn a_superset_that_cannot_be_loaded_loses_its_notes() {
+    let app = App::new().await;
+    for exercise in [HAMMER_CURL, CRUNCH, TRICEPS] {
+        app.load(exercise, Some(app.dumbbell), None, Some(1)).await;
+        app.auto(exercise, true).await;
+    }
+    let workout = app
+        .program(&[&[(HAMMER_CURL, 18.0), (CRUNCH, 17.0)], &[(TRICEPS, 17.0)]])
+        .await;
+    assert!(app.notes(workout).await.iter().all(Option::is_some));
+
+    // Two dumbbells of 8.5 kg: no plates for that
+    app.load(CRUNCH, Some(app.dumbbell), None, Some(2)).await;
+    let notes = app.notes(workout).await;
+    assert_eq!(notes[..2], [None, None]);
+    assert!(notes[2].is_some());
+}
+
+#[tokio::test]
+async fn only_automatic_notes_are_written_but_every_plate_counts() {
+    let app = App::new().await;
+    app.load(DEADLIFT, Some(app.bar), None, None).await;
+    app.load(HAMMER_CURL, Some(app.dumbbell), None, Some(1))
+        .await;
+    let workout = app
+        .program(&[&[(DEADLIFT, 86.0), (HAMMER_CURL, 42.0)]])
+        .await;
+    app.set_note(workout, 0, "mine").await;
+
+    // The bar takes both 20 kg plates and two of the 10 kg ones
+    app.auto(HAMMER_CURL, true).await;
+    let notes = app.notes(workout).await;
+    assert_eq!(notes[0].as_deref(), Some("mine"));
+    let curl = notes[1].clone().unwrap();
+    assert!(!curl.contains("20"), "{curl}");
+
+    // Turned off, the last notes stay as if typed
+    app.auto(HAMMER_CURL, false).await;
+    assert_eq!(app.notes(workout).await, notes);
+}
+
+#[tokio::test]
+async fn notes_follow_the_progression_and_queue_the_workout() {
+    let app = App::new().await;
+    app.load(DEADLIFT, Some(app.bar), None, None).await;
+    app.auto(DEADLIFT, true).await;
+    let workout = app.program(&[&[(DEADLIFT, 46.0)]]).await;
+    assert_eq!(app.notes(workout).await, texts(&["(20)---(20)"]));
+
+    exercises::apply_progression_suggestion(
+        &app.pool,
+        &app.settings,
+        &app.connect,
+        &app.mtp,
+        DEADLIFT.0,
+        DEADLIFT.1,
+        ProgressionSuggestion {
+            weight: from_kg(48.0),
+            reps: 10,
+            stall: false,
+        },
+    )
+    .await
+    .unwrap();
+    assert_eq!(app.notes(workout).await, texts(&["(1+20)---(20+1)"]));
+}
+
+#[tokio::test]
+async fn only_workouts_whose_notes_change_are_queued() {
+    let app = App::new().await;
+    app.load(DEADLIFT, Some(app.bar), None, None).await;
+    app.auto(DEADLIFT, true).await;
+    let workout = app.program(&[&[(DEADLIFT, 46.0)]]).await;
+
+    let refresh = async || {
+        app.pool
+            .run_in_transaction(async move |tx| {
+                WorkoutDevice::set_connect_pending(tx, &[workout], false).await?;
+                let changed =
+                    workouts::helpers::plate_notes::refresh_plate_notes(tx, Vec::new()).await?;
+                let pending =
+                    WorkoutDevice::get_pending(tx, constants::CONNECT_DEVICE_SERIAL, None).await?;
+                Ok((changed, !pending.is_empty()))
+            })
+            .await
+            .unwrap()
+    };
+    assert_eq!(refresh().await, (vec![], false));
+
+    app.set_note(workout, 0, "stale").await;
+    assert_eq!(refresh().await, (vec![workout], true));
+}
+
+#[tokio::test]
+async fn disabled_workouts_get_their_notes_when_enabled() {
+    let app = App::new().await;
+    app.load(DEADLIFT, Some(app.bar), None, None).await;
+    let workout = app.program(&[&[(DEADLIFT, 46.0)]]).await;
+    app.set_status(workout, false).await;
+
+    app.auto(DEADLIFT, true).await;
+    assert_eq!(app.notes(workout).await, [None]);
+
+    app.set_status(workout, true).await;
+    assert_eq!(app.notes(workout).await, texts(&["(20)---(20)"]));
+}
+
+#[tokio::test]
+async fn exercises_without_equipment_keep_their_notes() {
+    let app = App::new().await;
+    let workout = app.program(&[&[(DEADLIFT, 46.0)]]).await;
+    app.set_note(workout, 0, "mine").await;
+    app.auto(DEADLIFT, true).await;
+    app.load(SQUAT, Some(app.bar), None, None).await;
+    app.auto(SQUAT, true).await;
+    assert_eq!(app.notes(workout).await, texts(&["mine"]));
+}
+
+#[tokio::test]
+async fn the_notes_of_a_single_workout_are_recalculated_even_if_disabled() {
+    let app = App::new().await;
+    app.load(DEADLIFT, Some(app.bar), None, None).await;
+    app.auto(DEADLIFT, true).await;
+    let workout = app.program(&[&[(DEADLIFT, 46.0)], &[(SQUAT, 60.0)]]).await;
+    app.set_status(workout, false).await;
+    app.set_note(workout, 0, "stale").await;
+    // The squat has no equipment, so its note stays
+    app.set_note(workout, 3, "mine").await;
+
+    workouts::recalculate_workout_notes(&app.pool, &app.settings, &app.connect, &app.mtp, workout)
+        .await
+        .unwrap();
+    assert_eq!(app.notes(workout).await, texts(&["(20)---(20)", "mine"]));
+}

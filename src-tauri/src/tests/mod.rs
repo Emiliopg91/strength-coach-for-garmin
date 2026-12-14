@@ -24,6 +24,7 @@ mod mtp;
 mod notes;
 mod parser;
 mod percent_loads;
+mod plate_notes;
 mod plates;
 mod progressions;
 mod prs;

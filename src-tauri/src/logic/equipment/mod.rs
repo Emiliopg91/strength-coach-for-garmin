@@ -6,13 +6,16 @@ use rusqlite_orm::database::DatabasePool;
 use tauri_plugin_log::log::info;
 
 use crate::{
-    SettingsLock,
+    ConnectHandle, MtpLock, SettingsLock,
     dao::{
         equipment::{Equipment, EquipmentKind},
         exercise_equipment::ExerciseEquipment,
     },
     dto::equipment::{EquipmentItem, EquipmentUpdate, ExerciseLoading},
-    logic::report_error,
+    logic::{
+        report_error,
+        workouts::helpers::{plate_notes::refresh_plate_notes, sync::spawn_workout_sync},
+    },
 };
 
 /// Returns the gym equipment, the heaviest first, with how many exercises use each piece.
@@ -52,20 +55,25 @@ pub async fn get_equipment(
 pub async fn save_equipment(
     pool: &DatabasePool,
     settings: &SettingsLock,
+    connect: &ConnectHandle,
+    mtp: &MtpLock,
     equipment: EquipmentUpdate,
 ) -> Result<(), String> {
     let saved = match validate(&equipment) {
         Ok(()) => store_equipment(pool, equipment).await,
         Err(e) => Err(e.to_string()),
     };
-    saved.inspect(|_| info!("Saved equipment")).map_err(|e| {
-        report_error(
-            e,
-            settings,
-            "error_equipment_save",
-            "Error saving equipment",
-        )
-    })
+    saved
+        .map(|changed| spawn_workout_sync(pool, settings, connect, mtp, changed, true))
+        .inspect(|_| info!("Saved equipment"))
+        .map_err(|e| {
+            report_error(
+                e,
+                settings,
+                "error_equipment_save",
+                "Error saving equipment",
+            )
+        })
 }
 
 fn validate(equipment: &EquipmentUpdate) -> Result<(), &'static str> {
@@ -81,7 +89,11 @@ fn validate(equipment: &EquipmentUpdate) -> Result<(), &'static str> {
     Ok(())
 }
 
-async fn store_equipment(pool: &DatabasePool, equipment: EquipmentUpdate) -> Result<(), String> {
+/// Returns the workouts whose plate notes have changed.
+async fn store_equipment(
+    pool: &DatabasePool,
+    equipment: EquipmentUpdate,
+) -> Result<Vec<u16>, String> {
     let stored = pool
         .run_in_transaction(async move |tx| {
             let EquipmentUpdate {
@@ -104,44 +116,51 @@ async fn store_equipment(pool: &DatabasePool, equipment: EquipmentUpdate) -> Res
                     count,
                 };
                 equipment.insert(tx).await?;
-                return Ok(true);
+                return Ok(Some(refresh_plate_notes(tx, Vec::new()).await?));
             };
             // The exercises using it rely on its kind
             if Equipment::get(tx, id).await?.is_none_or(|e| e.kind != kind) {
-                return Ok(false);
+                return Ok(None);
             }
-            Ok(Equipment::update(tx, id, name, weight, count).await?)
+            Equipment::update(tx, id, name, weight, count).await?;
+            Ok(Some(refresh_plate_notes(tx, Vec::new()).await?))
         })
         .await
         .map_err(|e| e.to_string())?;
-    stored
-        .then_some(())
-        .ok_or_else(|| "There is no such equipment".to_string())
+    stored.ok_or_else(|| "There is no such equipment".to_string())
 }
 
 /// Deletes the equipment `id`, along with the loading of the exercises that use it.
 pub async fn delete_equipment(
     pool: &DatabasePool,
     settings: &SettingsLock,
+    connect: &ConnectHandle,
+    mtp: &MtpLock,
     id: u16,
 ) -> Result<(), String> {
-    pool.run_in_connection(async move |conn| Ok(Equipment::delete(conn, id).await?))
-        .await
-        .inspect(|_| info!("Deleted equipment {id}"))
-        .map_err(|e| {
-            report_error(
-                e,
-                settings,
-                "error_equipment_delete",
-                "Error deleting equipment",
-            )
-        })
+    pool.run_in_transaction(async move |tx| {
+        Equipment::delete(tx, id).await?;
+        Ok(refresh_plate_notes(tx, Vec::new()).await?)
+    })
+    .await
+    .map(|changed| spawn_workout_sync(pool, settings, connect, mtp, changed, true))
+    .inspect(|_| info!("Deleted equipment {id}"))
+    .map_err(|e| {
+        report_error(
+            e,
+            settings,
+            "error_equipment_delete",
+            "Error deleting equipment",
+        )
+    })
 }
 
 /// Stores how the exercise is loaded, `None` to leave it without equipment.
 pub async fn set_exercise_loading(
     pool: &DatabasePool,
     settings: &SettingsLock,
+    connect: &ConnectHandle,
+    mtp: &MtpLock,
     category: u16,
     id: u16,
     loading: Option<ExerciseLoading>,
@@ -150,30 +169,30 @@ pub async fn set_exercise_loading(
         .run_in_transaction(async move |tx| {
             let Some(loading) = loading.clone() else {
                 ExerciseEquipment::delete(tx, category, id).await?;
-                return Ok(true);
+                return Ok(Some(refresh_plate_notes(tx, Vec::new()).await?));
             };
 
             if loading.bar.is_none() && loading.ballast.is_none() {
-                return Ok(false);
+                return Ok(None);
             }
             let bar_kind = match loading.bar {
                 Some(bar) => match Equipment::get(tx, bar).await? {
                     Some(bar) if bar.kind.is_bar() => Some(bar.kind),
-                    _ => return Ok(false),
+                    _ => return Ok(None),
                 },
                 None => None,
             };
             if let Some(dumbbells) = loading.dumbbells
                 && (bar_kind != Some(EquipmentKind::Dumbbell) || !matches!(dumbbells, 1 | 2))
             {
-                return Ok(false);
+                return Ok(None);
             }
             if let Some(ballast) = loading.ballast
                 && Equipment::get(tx, ballast)
                     .await?
                     .is_none_or(|e| e.kind != EquipmentKind::Ballast)
             {
-                return Ok(false);
+                return Ok(None);
             }
 
             let mut equipment = ExerciseEquipment {
@@ -184,17 +203,16 @@ pub async fn set_exercise_loading(
                 dumbbells: loading.dumbbells,
             };
             equipment.save(tx).await?;
-            Ok(true)
+            Ok(Some(refresh_plate_notes(tx, Vec::new()).await?))
         })
         .await
         .map_err(|e| e.to_string());
 
     stored
-        .and_then(|valid| {
-            valid
-                .then_some(())
-                .ok_or_else(|| "The equipment can't load an exercise".to_string())
+        .and_then(|changed| {
+            changed.ok_or_else(|| "The equipment can't load an exercise".to_string())
         })
+        .map(|changed| spawn_workout_sync(pool, settings, connect, mtp, changed, true))
         .inspect(|_| info!("Updated the loading of exercise {category} - {id}"))
         .map_err(|e| {
             report_error(

@@ -16,15 +16,17 @@ use crate::{
         activity_step::ActivityStep,
         device::Device,
         settings::WeightUnit,
-        workout_step::WorkoutStep,
     },
     dto::activities::ActivityUpdate,
     fit::writer::FitWriter,
     garmin::connect::ActivityEffort,
-    logic::exercises::helpers::progressions::{
-        progression_suggestions, progression_suggestions_among,
+    logic::{
+        exercises::helpers::progressions::{
+            progression_suggestions, progression_suggestions_among,
+        },
+        workouts::helpers::plate_notes::refresh_loads,
     },
-    utils::{constants, time::now, translations::Languages},
+    utils::{constants, translations::Languages},
 };
 
 /// Looks up in Connect the activity at `timestamp` and stores its id, if a user is logged in.
@@ -165,7 +167,8 @@ pub(crate) struct AppliedActivityChanges {
 pub(crate) struct AppliedStatsChange {
     /// Whether any exercise has a progression suggestion pending.
     pub any_progression: bool,
-    /// Workouts whose percentage loads changed as the activity's sets left or joined the stats.
+    /// Workouts whose percentage loads, or the notes that depend on them, changed as the activity's
+    /// sets left or joined the stats.
     pub refreshed_workouts: Vec<u16>,
 }
 
@@ -191,8 +194,7 @@ pub(in crate::logic::activities) async fn apply_hide_stats(
         .filter_map(|s| s.ex_cat.zip(s.ex_id))
         .collect();
     ActivityStep::update_prs(tx, &exercises, &[]).await?;
-    let refreshed_workouts =
-        WorkoutStep::refresh_percent_loads(tx, Some(&exercises), now()).await?;
+    let refreshed_workouts = refresh_loads(tx, &exercises).await?;
 
     Ok(Some(AppliedStatsChange {
         any_progression: !progression_suggestions(tx).await?.is_empty(),
@@ -216,8 +218,7 @@ pub(in crate::logic::activities) async fn apply_delete_activity(
     }
 
     ActivityStep::update_prs(tx, &exercises, &[]).await?;
-    let refreshed_workouts =
-        WorkoutStep::refresh_percent_loads(tx, Some(&exercises), now()).await?;
+    let refreshed_workouts = refresh_loads(tx, &exercises).await?;
 
     Ok(Some(AppliedStatsChange {
         any_progression: !progression_suggestions(tx).await?.is_empty(),
@@ -279,8 +280,7 @@ pub(in crate::logic::activities) async fn apply_activity_changes(
     }
 
     let new_prs = ActivityStep::update_prs(tx, &exercises, &[details.timestamp]).await?;
-    let refreshed_workouts =
-        WorkoutStep::refresh_percent_loads(tx, Some(&exercises), now()).await?;
+    let refreshed_workouts = refresh_loads(tx, &exercises).await?;
 
     // Evaluated once: tells both which exercises now progress and whether any does
     let suggested_after = progression_suggestions(tx).await?;

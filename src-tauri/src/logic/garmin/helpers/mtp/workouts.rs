@@ -17,6 +17,7 @@ use crate::{
         },
         notifications::show_notification,
         settings_language, store_pending_files,
+        workouts::helpers::plate_notes::refresh_plate_notes,
     },
     utils::{constants, translations::translate},
 };
@@ -218,6 +219,7 @@ async fn store_pending_workouts(
         let res = pool
             .run_in_transaction(async move |tx| {
                 Workout::store_steps(tx, &mut workout).await?;
+                refresh_plate_notes(tx, Vec::new()).await?;
                 Ok(workout.id)
             })
             .await;

@@ -62,11 +62,15 @@ export function WorkoutModal({
         setWorkout(initialWorkout);
     }
 
+    const reload = () => {
+        withLoading(BackendClient.getWorkoutDetails(initialWorkout.id)).then(
+            setWorkout,
+        );
+    };
+
     useBackendEvent(BackendListener.onAddedWorkoutSteps, (ids) => {
         if (ids.includes(initialWorkout.id)) {
-            withLoading(
-                BackendClient.getWorkoutDetails(initialWorkout.id),
-            ).then(setWorkout);
+            reload();
         }
     });
 
@@ -127,6 +131,7 @@ export function WorkoutModal({
                         onOpenDuplicate={
                             onOpenDuplicate && (() => onOpenDuplicate(workout))
                         }
+                        onNotesRecalculated={reload}
                         send={workout.enabled}
                     />
                 ) : undefined

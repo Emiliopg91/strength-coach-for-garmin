@@ -128,6 +128,42 @@ impl WorkoutStep {
             .collect())
     }
 
+    /// Steps of the enabled workouts, in order within each.
+    pub async fn get_of_enabled_workouts(
+        conn: &Connection,
+    ) -> rusqlite_orm::errors::Result<Vec<WorkoutStep>> {
+        WorkoutStepRepository::select()
+            .where_(Where::InSub(
+                entity::columns::WORKOUT,
+                WorkoutRepository::select()
+                    .columns(&[workout_cols::ID])
+                    .where_(Where::Eq(workout_cols::ENABLED, true.into()))
+                    .to_subquery(),
+            ))
+            .order_by(OrderBy::Asc(entity::columns::WORKOUT))
+            .order_by(OrderBy::Asc(entity::columns::IDX))
+            .fetch_in(conn)
+            .await
+    }
+
+    /// Stores the notes of the step, `None` to clear them.
+    pub async fn set_notes(
+        conn: &Connection,
+        workout: u16,
+        idx: u16,
+        notes: Option<String>,
+    ) -> rusqlite_orm::errors::Result<()> {
+        WorkoutStepRepository::update()
+            .set(entity::columns::NOTES, notes.into())
+            .where_(Where::And(vec![
+                Where::Eq(entity::columns::WORKOUT, workout.into()),
+                Where::Eq(entity::columns::IDX, idx.into()),
+            ]))
+            .execute_in(conn)
+            .await?;
+        Ok(())
+    }
+
     /// Ids of the workouts with some step stored.
     pub async fn get_workouts_with_steps(
         conn: &Connection,

@@ -12,7 +12,7 @@ use crate::{
     ConnectHandle, MtpLock, SettingsLock,
     dao::{
         activity::Activity, activity_pending::ActivityPending, activity_step::ActivityStep,
-        device::Device, workout_step::WorkoutStep,
+        device::Device,
     },
     dto::notifications::{NotificationDefinition, NotificationKind},
     fit::{FitFile, parser::FitParser},
@@ -22,11 +22,10 @@ use crate::{
         exercises::helpers::progressions::progression_suggestions,
         notifications::show_notification,
         report_error, settings_language, store_pending_files,
-        workouts::helpers::sync::spawn_workout_sync,
+        workouts::helpers::{plate_notes::refresh_loads, sync::spawn_workout_sync},
     },
     utils::{
         constants,
-        time::now,
         translations::{Languages, translate, translate_and_replace},
     },
 };
@@ -386,8 +385,7 @@ pub(crate) async fn import_file_list(
         (false, false, None, Vec::new())
     } else {
         let new_prs = ActivityStep::update_prs(tx, &handled_exercises, &success).await?;
-        let refreshed =
-            WorkoutStep::refresh_percent_loads(tx, Some(&handled_exercises), now()).await?;
+        let refreshed = refresh_loads(tx, &handled_exercises).await?;
 
         // Evaluated once: tells both whether the imported exercises progress and whether any
         // does

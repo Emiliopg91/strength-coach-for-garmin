@@ -1012,3 +1012,12 @@ exercise_no_ballast:
 auto_notes:
   en: Automatic notes
   es: Notas automáticas
+recalculate_notes:
+  en: Recalculate notes
+  es: Recalcular notas
+ok_recalculate_notes:
+  en: Workout notes updated
+  es: Notas del entreno actualizadas
+recalculate_notes_unchanged:
+  en: The notes were already up to date
+  es: Las notas ya estaban al día

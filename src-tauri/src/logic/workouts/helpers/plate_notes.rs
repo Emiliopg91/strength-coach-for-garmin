@@ -1,0 +1,294 @@
+//! Generates the notes of the workout steps that tell how to load them, from the gym equipment and
+//! the one each exercise uses.
+
+use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
+
+use rusqlite_orm::rusqlite::Transaction;
+
+use crate::{
+    dao::{
+        equipment::{Equipment, EquipmentKind},
+        exercise::Exercise,
+        exercise_equipment::ExerciseEquipment,
+        workout::Workout,
+        workout_device::WorkoutDevice,
+        workout_step::{StepType, WorkoutStep},
+    },
+    logic::workouts::helpers::plates::{
+        Ballast, Bar, BarKind, Inventory, Loading, Plate, plate_notes,
+    },
+    utils::time::now,
+};
+
+/// Longest notes a step can store.
+const MAX_NOTES: usize = 200;
+
+/// Resolves the percentage loads of `exercises` and then generates the plate notes, as they depend on
+/// the loads. Returns the workouts changed by either, already queued for their devices and for
+/// Connect.
+pub(crate) async fn refresh_loads(
+    tx: &Transaction<'_>,
+    exercises: &HashSet<(u16, u16)>,
+) -> rusqlite_orm::errors::Result<Vec<u16>> {
+    let refreshed = WorkoutStep::refresh_percent_loads(tx, Some(exercises), now()).await?;
+    refresh_plate_notes(tx, refreshed).await
+}
+
+/// Generates the notes of the steps of the enabled workouts whose exercise has equipment and
+/// automatic notes, clearing them if it can't be loaded. Returns `workouts`, those the caller already
+/// changed, along with the ones whose notes have changed, which are queued for their devices and for
+/// Connect.
+pub(crate) async fn refresh_plate_notes(
+    tx: &Transaction<'_>,
+    workouts: Vec<u16>,
+) -> rusqlite_orm::errors::Result<Vec<u16>> {
+    let steps = WorkoutStep::get_of_enabled_workouts(tx).await?;
+    let changed = write_plate_notes(tx, steps).await?;
+    let workouts: BTreeSet<u16> = workouts.into_iter().chain(changed).collect();
+    Ok(workouts.into_iter().collect())
+}
+
+/// Like `refresh_plate_notes`, for `workout` alone and even if it's disabled. Returns whether its
+/// notes have changed.
+pub(in crate::logic::workouts) async fn refresh_workout_plate_notes(
+    tx: &Transaction<'_>,
+    workout: u16,
+) -> rusqlite_orm::errors::Result<bool> {
+    let Some(workout) = Workout::get_with_steps(tx, workout).await? else {
+        return Ok(false);
+    };
+    Ok(!write_plate_notes(tx, workout.steps).await?.is_empty())
+}
+
+/// Generates and stores the notes of `steps`, with every step of their workouts in order. Returns
+/// the workouts whose notes have changed, once queued.
+async fn write_plate_notes(
+    tx: &Transaction<'_>,
+    steps: Vec<WorkoutStep>,
+) -> rusqlite_orm::errors::Result<Vec<u16>> {
+    let loadings: HashMap<(u16, u16), ExerciseEquipment> = ExerciseEquipment::get_all(tx)
+        .await?
+        .into_iter()
+        .map(|l| ((l.ex_cat, l.ex_id), l))
+        .collect();
+    let exercises: HashMap<(u16, u16), Exercise> = Exercise::get_by_keys(tx, loadings.keys())
+        .await?
+        .into_iter()
+        .map(|e| ((e.category, e.id), e))
+        .collect();
+    if !exercises.values().any(|e| e.auto_notes) {
+        return Ok(Vec::new());
+    }
+
+    let gym = Gym::new(Equipment::get_all(tx).await?, loadings, exercises);
+    let mut by_workout: BTreeMap<u16, Vec<WorkoutStep>> = BTreeMap::new();
+    for step in steps {
+        by_workout.entry(step.workout).or_default().push(step);
+    }
+
+    let mut changed = Vec::new();
+    for (workout, steps) in by_workout {
+        let mut any = false;
+        for (step, notes) in gym.notes(&steps) {
+            if step.notes.as_deref().unwrap_or_default() != notes.as_deref().unwrap_or_default() {
+                WorkoutStep::set_notes(tx, workout, step.idx, notes).await?;
+                any = true;
+            }
+        }
+        if any {
+            changed.push(workout);
+        }
+    }
+    WorkoutDevice::requeue_on_devices(tx, &changed).await?;
+    // Also those never uploaded to Connect, which have no entry for it yet
+    WorkoutDevice::set_connect_pending(tx, &changed, true).await?;
+    Ok(changed)
+}
+
+/// Equipment of the gym and how the exercises use it.
+struct Gym {
+    inventory: Inventory,
+    /// Position in the inventory of each bar, by id
+    bars: HashMap<u16, usize>,
+    ballasts: HashMap<u16, Equipment>,
+    loadings: HashMap<(u16, u16), ExerciseEquipment>,
+    exercises: HashMap<(u16, u16), Exercise>,
+}
+
+impl Gym {
+    fn new(
+        equipment: Vec<Equipment>,
+        loadings: HashMap<(u16, u16), ExerciseEquipment>,
+        exercises: HashMap<(u16, u16), Exercise>,
+    ) -> Self {
+        let mut gym = Self {
+            inventory: Inventory {
+                bars: Vec::new(),
+                plates: Vec::new(),
+            },
+            bars: HashMap::new(),
+            ballasts: HashMap::new(),
+            loadings,
+            exercises,
+        };
+        for item in equipment {
+            let kind = match item.kind {
+                EquipmentKind::Barbell => BarKind::Barbell,
+                EquipmentKind::Dumbbell => BarKind::Dumbbell,
+                EquipmentKind::Plate => {
+                    gym.inventory.plates.push(Plate {
+                        weight: item.weight,
+                        count: item.count,
+                    });
+                    continue;
+                }
+                EquipmentKind::Ballast => {
+                    gym.ballasts.insert(item.id, item);
+                    continue;
+                }
+            };
+            gym.bars.insert(item.id, gym.inventory.bars.len());
+            gym.inventory.bars.push(Bar {
+                kind,
+                weight: item.weight,
+                count: item.count,
+            });
+        }
+        gym
+    }
+
+    /// Notes of the steps of a workout, in order, that have them generated, `None` for those that
+    /// can't be loaded.
+    fn notes<'a>(&self, steps: &'a [WorkoutStep]) -> Vec<(&'a WorkoutStep, Option<String>)> {
+        // The loaded steps, with their bars, of each superset
+        let mut supersets: Vec<Vec<(&WorkoutStep, Loading)>> = Vec::new();
+        let mut notes: BTreeMap<u16, (&WorkoutStep, Option<String>)> = BTreeMap::new();
+
+        for superset in supersets_of(steps) {
+            let mut loaded = Vec::new();
+            for step in superset {
+                let Some(key) = step.ex_cat.zip(step.ex_id) else {
+                    continue;
+                };
+                let (Some(equipment), Some(exercise)) =
+                    (self.loadings.get(&key), self.exercises.get(&key))
+                else {
+                    continue;
+                };
+                if exercise.auto_notes {
+                    notes.insert(step.idx, (step, self.ballast_notes(step, equipment)));
+                }
+                // Even without automatic notes, as its plates aren't free for the rest
+                if let Some(loading) = self.loading(step, equipment, exercise.unilateral) {
+                    loaded.push((step, loading));
+                }
+            }
+            supersets.push(loaded);
+        }
+
+        let loadings: Vec<Vec<Loading>> = supersets
+            .iter()
+            .map(|superset| superset.iter().map(|(_, l)| l.clone()).collect())
+            .collect();
+        for (superset, solved) in supersets
+            .iter()
+            .zip(plate_notes(&self.inventory, &loadings))
+        {
+            // One that can't be loaded leaves the whole superset without notes
+            for ((step, _), text) in superset.iter().zip(solved.unwrap_or_default()) {
+                if let Some((_, notes)) = notes.get_mut(&step.idx) {
+                    *notes = Some(text).filter(|text| text.chars().count() <= MAX_NOTES);
+                }
+            }
+        }
+        notes.into_values().collect()
+    }
+
+    /// How the step loads its bar, `None` if it has no bar or weight.
+    fn loading(
+        &self,
+        step: &WorkoutStep,
+        equipment: &ExerciseEquipment,
+        unilateral: bool,
+    ) -> Option<Loading> {
+        let bar = *self.bars.get(&equipment.bar?)?;
+        let bars = match self.inventory.bars[bar].kind {
+            BarKind::Barbell => 1,
+            BarKind::Dumbbell => equipment
+                .dumbbells
+                .unwrap_or(if unilateral { 1 } else { 2 }),
+        };
+        let ballast = equipment
+            .ballast
+            .and_then(|id| self.ballasts.get(&id))
+            .map(|ballast| Ballast {
+                name: ballast.name.clone(),
+                weight: ballast_weight(ballast, ballast.count).saturating_mul(10),
+            });
+        Some(Loading {
+            weight: step.weight.filter(|&weight| weight > 0)?,
+            bar,
+            bars,
+            ballast,
+        })
+    }
+
+    /// Notes of a step loaded just with ballast: the ingots closest to its weight, not told when it
+    /// is worn full. `None` if it has a bar, no weight or one out of reach.
+    fn ballast_notes(&self, step: &WorkoutStep, equipment: &ExerciseEquipment) -> Option<String> {
+        if equipment.bar.is_some() {
+            return None;
+        }
+        let ballast = self.ballasts.get(&equipment.ballast?)?;
+        let weight = step.weight.filter(|&weight| weight > 0)?;
+
+        let off = |ingots: u8| ballast_weight(ballast, ingots).abs_diff(weight);
+        let ingots = (1..=ballast.count).min_by_key(|&ingots| off(ingots))?;
+        if u32::from(off(ingots)) * 10 > u32::from(ballast.weight) {
+            return None;
+        }
+        Some(if ingots == ballast.count {
+            ballast.name.clone()
+        } else {
+            format!("{} {ingots}", ballast.name)
+        })
+    }
+}
+
+/// Weight of that many ingots, in tenths of a kg as the one of the exercises, rounded down.
+fn ballast_weight(ballast: &Equipment, ingots: u8) -> u16 {
+    let weight = u32::from(ballast.weight) * u32::from(ingots) / 10;
+    u16::try_from(weight).unwrap_or(u16::MAX)
+}
+
+/// The exercise steps done in turns without time to reload, in order: those in the same innermost
+/// loop, or each on its own out of any.
+fn supersets_of(steps: &[WorkoutStep]) -> Vec<Vec<&WorkoutStep>> {
+    let loops: Vec<(u16, u16)> = steps
+        .iter()
+        .filter(|s| s.kind == StepType::Repeat)
+        .filter_map(|s| Some((s.begin_idx?, s.idx)))
+        .collect();
+
+    let mut supersets: Vec<Vec<&WorkoutStep>> = Vec::new();
+    // Position of the superset of each loop
+    let mut by_loop: HashMap<(u16, u16), usize> = HashMap::new();
+    for step in steps {
+        if matches!(step.kind, StepType::Rest | StepType::Repeat) {
+            continue;
+        }
+        let within = loops
+            .iter()
+            .filter(|(begin, end)| (*begin..*end).contains(&step.idx))
+            .min_by_key(|(begin, end)| end - begin);
+        let superset = match within {
+            Some(&within) => *by_loop.entry(within).or_insert(supersets.len()),
+            None => supersets.len(),
+        };
+        if superset == supersets.len() {
+            supersets.push(Vec::new());
+        }
+        supersets[superset].push(step);
+    }
+    supersets
+}

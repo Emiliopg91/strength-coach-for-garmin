@@ -14,13 +14,9 @@ use crate::utils::weight::to_kg;
 use crate::{
     ConnectHandle, MtpLock, SettingsLock,
     dao::{
-        exercise::Exercise,
-        settings::WeightUnit,
-        workout::Workout,
-        workout_device::WorkoutDevice,
-        workout_planning::WorkoutPlanning,
-        workout_planning_deleted::WorkoutPlanningDeleted,
-        workout_step::{WorkoutStep, current_one_rms},
+        exercise::Exercise, settings::WeightUnit, workout::Workout, workout_device::WorkoutDevice,
+        workout_planning::WorkoutPlanning, workout_planning_deleted::WorkoutPlanningDeleted,
+        workout_step::current_one_rms,
     },
     dto::{
         notifications::{NotificationDefinition, NotificationKind},
@@ -34,7 +30,7 @@ use crate::{
         garmin::helpers::{
             connect::{
                 plans::{delete_plan_from_connect, push_plan_to_connect},
-                workouts::send_enabled_workout_to_connect_devices,
+                workouts::{send_enabled_workout_to_connect_devices, sync_workouts_connect},
             },
             mtp::{
                 pending::{delete_pending_from_connected, push_pending_to_usb},
@@ -45,6 +41,7 @@ use crate::{
         report_error, settings_language,
         workouts::helpers::{
             import::{notify_workout_import, parse_workout_files, store_imported_workouts},
+            plate_notes::{refresh_loads, refresh_plate_notes, refresh_workout_plate_notes},
             queries::{workout_details, workout_list},
             sync::spawn_workout_sync,
         },
@@ -104,7 +101,12 @@ pub async fn set_workout_status(
     workout: u16,
     status: bool,
 ) -> Result<(), String> {
-    pool.run_in_transaction(async move |tx| Ok(Workout::set_enabled(tx, workout, status).await?))
+    let changed = pool
+        .run_in_transaction(async move |tx| {
+            Workout::set_enabled(tx, workout, status).await?;
+            // Those of disabled workouts aren't kept up to date
+            Ok(refresh_plate_notes(tx, Vec::new()).await?)
+        })
         .await
         .map_err(|e| {
             report_error(
@@ -116,6 +118,7 @@ pub async fn set_workout_status(
         })?;
 
     if status {
+        sync_workouts_connect(pool, settings, connect, &changed).await;
         push_pending_to_usb(pool, settings, mtp).await;
         send_enabled_workout_to_connect_devices(pool, settings, connect, workout).await;
     } else {
@@ -160,6 +163,45 @@ pub async fn set_workout_progression(
     }
 }
 
+/// Generates again the automatic notes of `workout`, sends it in the background if they change and
+/// notifies whether they did.
+pub async fn recalculate_workout_notes(
+    pool: &DatabasePool,
+    settings: &SettingsLock,
+    connect: &ConnectHandle,
+    mtp: &MtpLock,
+    workout: u16,
+) -> Result<(), String> {
+    let changed = pool
+        .run_in_transaction(async move |tx| Ok(refresh_workout_plate_notes(tx, workout).await?))
+        .await
+        .map_err(|e| {
+            report_error(
+                e,
+                settings,
+                "error_workout_save",
+                "Error recalculating the notes of the workout",
+            )
+        })?;
+    info!("Recalculated the notes of workout {workout}, changed: {changed}");
+
+    let lang = settings_language(settings);
+    let body = if changed {
+        "ok_recalculate_notes"
+    } else {
+        "recalculate_notes_unchanged"
+    };
+    show_notification(NotificationDefinition {
+        title: translate("recalculate_notes", lang),
+        body: translate(body, lang),
+        kind: NotificationKind::Temporal,
+    });
+    if changed {
+        spawn_workout_sync(pool, settings, connect, mtp, vec![workout], true);
+    }
+    Ok(())
+}
+
 /// Reads the workouts in the `.fit` files at `files` and stores them as new ones, then uploads them
 /// to Connect in the background. Returns how many were imported; the rest are notified one by one.
 pub async fn import_workouts(
@@ -177,8 +219,12 @@ pub async fn import_workouts(
         .await
         .expect("FIT parsing task panicked");
 
-    let imported = pool
-        .run_in_transaction(async move |tx| Ok(store_imported_workouts(tx, parsed, lang).await?))
+    let (imported, changed) = pool
+        .run_in_transaction(async move |tx| {
+            let imported = store_imported_workouts(tx, parsed, lang).await?;
+            let changed = refresh_plate_notes(tx, imported.workouts.clone()).await?;
+            Ok((imported, changed))
+        })
         .await
         .map_err(|e| {
             report_error(
@@ -192,7 +238,7 @@ pub async fn import_workouts(
     notify_workout_import(&imported, lang);
     let count = imported.workouts.len();
     if count > 0 {
-        spawn_workout_sync(pool, settings, connect, mtp, imported.workouts, false);
+        spawn_workout_sync(pool, settings, connect, mtp, changed, false);
     }
     Ok(count)
 }
@@ -377,8 +423,7 @@ pub async fn save_workout(
                 .filter(|s| s.one_rm_pct.is_some())
                 .filter_map(|s| s.ex_cat.zip(s.ex_id))
                 .collect();
-            let mut workouts =
-                WorkoutStep::refresh_percent_loads(tx, Some(&exercises), now()).await?;
+            let mut workouts = refresh_loads(tx, &exercises).await?;
             if !workouts.contains(&id) {
                 workouts.push(id);
             }

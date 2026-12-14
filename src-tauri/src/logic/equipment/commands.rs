@@ -3,7 +3,7 @@ use strength_coach_for_garmin_macros::traced_command;
 use tauri::State;
 
 use crate::{
-    SettingsLock,
+    ConnectHandle, MtpLock, SettingsLock,
     dto::equipment::{EquipmentItem, EquipmentUpdate, ExerciseLoading},
     logic::equipment,
 };
@@ -19,16 +19,18 @@ pub async fn get_equipment(
     equipment::get_equipment(&pool, &settings).await
 }
 
-/// Adds or changes a piece of equipment. On failure, or if it is not valid, shows a persistent error
-/// notification and rejects with the message.
+/// Adds or changes a piece of equipment, and sends again the workouts whose plate notes change. On
+/// failure, or if it is not valid, shows a persistent error notification and rejects with the message.
 #[traced_command]
 #[tauri::command]
 pub async fn save_equipment(
     pool: State<'_, DatabasePool>,
     settings: State<'_, SettingsLock>,
+    connect: State<'_, ConnectHandle>,
+    mtp: State<'_, MtpLock>,
     equipment: EquipmentUpdate,
 ) -> Result<(), String> {
-    equipment::save_equipment(&pool, &settings, equipment).await
+    equipment::save_equipment(&pool, &settings, &connect, &mtp, equipment).await
 }
 
 /// Deletes a piece of equipment. The exercises using it are left without equipment. On failure,
@@ -38,9 +40,11 @@ pub async fn save_equipment(
 pub async fn delete_equipment(
     pool: State<'_, DatabasePool>,
     settings: State<'_, SettingsLock>,
+    connect: State<'_, ConnectHandle>,
+    mtp: State<'_, MtpLock>,
     id: u16,
 ) -> Result<(), String> {
-    equipment::delete_equipment(&pool, &settings, id).await
+    equipment::delete_equipment(&pool, &settings, &connect, &mtp, id).await
 }
 
 /// Stores how the exercise `category`/`id` is loaded, `null` to leave it without equipment. On
@@ -51,9 +55,11 @@ pub async fn delete_equipment(
 pub async fn set_exercise_loading(
     pool: State<'_, DatabasePool>,
     settings: State<'_, SettingsLock>,
+    connect: State<'_, ConnectHandle>,
+    mtp: State<'_, MtpLock>,
     category: u16,
     id: u16,
     loading: Option<ExerciseLoading>,
 ) -> Result<(), String> {
-    equipment::set_exercise_loading(&pool, &settings, category, id, loading).await
+    equipment::set_exercise_loading(&pool, &settings, &connect, &mtp, category, id, loading).await
 }
