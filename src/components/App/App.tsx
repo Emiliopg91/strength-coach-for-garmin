@@ -17,6 +17,7 @@ import SettingsIcon from "@mui/icons-material/Settings";
 import { Home } from "../Home/Home";
 import PriorityHighIcon from "@mui/icons-material/PriorityHigh";
 import { PromptDialog } from "../Dialogs/PromptDialog";
+import FitnessCenterIcon from "@mui/icons-material/FitnessCenter";
 import WatchIcon from "@mui/icons-material/Watch";
 import PersonIcon from "@mui/icons-material/Person";
 
@@ -25,7 +26,7 @@ const loadActivitiesList = () => import("../Activities/ActivityList");
 const loadExercisesList = () => import("../Exercises/ExercisesList");
 const loadBodyMetricList = () => import("../BodyMetrics/BodyMetricList");
 const loadWorkoutsList = () => import("../Workouts/WorkoutList");
-const loadEquipmentList = () => import("../Equipment/EquipmentList");
+const loadEquipment = () => import("../Equipment/Equipment");
 const loadDevices = () => import("../Devices/Devices");
 const loadSettings = () => import("../Settings/Settings");
 const loadProfiles = () => import("../Profiles/Profiles");
@@ -42,8 +43,8 @@ const BodyMetricList = lazy(() =>
 const WorkoutsList = lazy(() =>
     loadWorkoutsList().then((m) => ({ default: m.WorkoutsList })),
 );
-const EquipmentList = lazy(() =>
-    loadEquipmentList().then((m) => ({ default: m.EquipmentList })),
+const Equipment = lazy(() =>
+    loadEquipment().then((m) => ({ default: m.Equipment })),
 );
 const Devices = lazy(() => loadDevices().then((m) => ({ default: m.Devices })));
 const Settings = lazy(() =>
@@ -58,6 +59,7 @@ export function App(): JSX.Element {
     const { translate } = useContext(I18nSettingsContext);
 
     const [settingsOpened, setSettingsOpened] = useState(false);
+    const [equipmentOpened, setEquipmentOpened] = useState(false);
     const [devicesOpened, setDevicesOpened] = useState(false);
     const [profilesOpened, setProfilesOpened] = useState(false);
     const [tab, setTabState] = useState(Tabs.HOME);
@@ -68,7 +70,7 @@ export function App(): JSX.Element {
         void loadExercisesList();
         void loadBodyMetricList();
         void loadWorkoutsList();
-        void loadEquipmentList();
+        void loadEquipment();
         void loadDevices();
         void loadSettings();
         void loadProfiles();
@@ -86,6 +88,15 @@ export function App(): JSX.Element {
 
     const closeSettings = () => {
         setSettingsOpened(false);
+    };
+
+    // Like settings: a transition avoids the fallback while the lazy dialog resolves
+    const showEquipment = () => {
+        startTransition(() => setEquipmentOpened(true));
+    };
+
+    const closeEquipment = () => {
+        setEquipmentOpened(false);
     };
 
     // Like settings: a transition avoids the fallback while the lazy dialog resolves
@@ -149,16 +160,20 @@ export function App(): JSX.Element {
             },
             selected: tab == Tabs.BODY_METRICS,
         },
-        {
-            label: <span>{translate("equipment")}</span>,
-            onSelected: () => {
-                setTab(Tabs.EQUIPMENT);
-            },
-            selected: tab == Tabs.EQUIPMENT,
-        },
     ];
 
     const rightNavBarItems: NavBarItem[] = [
+        {
+            label: (
+                <span>
+                    <FitnessCenterIcon />
+                </span>
+            ),
+            onSelected: () => {
+                showEquipment();
+            },
+            selected: false,
+        },
         {
             label: (
                 <span>
@@ -214,9 +229,11 @@ export function App(): JSX.Element {
                                 {tab == Tabs.EXERCISES && <ExercisesList />}
                                 {tab == Tabs.WORKOUTS && <WorkoutsList />}
                                 {tab == Tabs.BODY_METRICS && <BodyMetricList />}
-                                {tab == Tabs.EQUIPMENT && <EquipmentList />}
                                 {settingsOpened && (
                                     <Settings onClose={closeSettings} />
+                                )}
+                                {equipmentOpened && (
+                                    <Equipment onClose={closeEquipment} />
                                 )}
                                 {devicesOpened && (
                                     <Devices onClose={closeDevices} />
