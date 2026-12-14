@@ -30,11 +30,17 @@ with open(PNPM_LOCK_FILE, "r", encoding="utf-8") as f:
 rust_packages = {}
 with open(CARGO_TOML_FILE, "r", encoding="utf-8") as f:
     cargo_toml = toml.load(f)
+# Those of every platform
+tables = [cargo_toml, *cargo_toml["target"].values()]
+direct = {name for table in tables for kind in ("dependencies", "build-dependencies") for name in table.get(kind, {})}
 with open(CARGO_LOCK_FILE, "r", encoding="utf-8") as f:
-    content = toml.load(f)
-    for package in content["package"]:
-        if package["name"] in cargo_toml["dependencies"] or package["name"] in cargo_toml["build-dependencies"]:
-            rust_packages[package["name"]] = package["version"]
+    packages = toml.load(f)["package"]
+# The project lists its dependencies as "<name>", plus " <version>" if the lock has several
+root = next(p for p in packages if p["name"] == cargo_toml["package"]["name"])
+for dependency in root["dependencies"]:
+    name, _, version = dependency.partition(" ")
+    if name in direct:
+        rust_packages[name] = version or next(p["version"] for p in packages if p["name"] == name)
 
 
 versions = {

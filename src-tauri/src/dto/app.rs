@@ -11,6 +11,7 @@ pub enum AppEnvironment {
     Debug,
     Release,
     /// Release build running from an AppImage
+    #[cfg_attr(windows, allow(dead_code))]
     AppImage,
 }
 

@@ -6,6 +6,7 @@ mod fit;
 mod garmin;
 mod logic;
 pub mod pgo;
+#[cfg(target_os = "linux")]
 mod udev;
 mod utils;
 
@@ -30,6 +31,7 @@ use tauri_plugin_log::{
     Target, TargetKind,
     log::{LevelFilter, debug, error, info, warn},
 };
+#[cfg(target_os = "linux")]
 use tokio::signal::unix::{SignalKind, signal};
 
 use crate::{
@@ -180,7 +182,34 @@ fn schema_ddls() -> Vec<DdlVersion> {
     ddls
 }
 
+/// Turns the end request of a new instance and Ctrl+C into a regular `app.exit(0)`, the signals
+/// Windows doesn't have.
+#[cfg(windows)]
+fn listen_for_signals(app: &AppHandle) {
+    {
+        let app = app.clone();
+        std::thread::spawn(move || {
+            if utils::single_instance::wait_for_stop_request() {
+                info!("Replaced by a new instance, shutting down...");
+                app.exit(0);
+            }
+        });
+    }
+
+    let app = app.clone();
+    tauri::async_runtime::spawn(async move {
+        match tokio::signal::ctrl_c().await {
+            Ok(()) => {
+                info!("Received Ctrl+C, shutting down...");
+                app.exit(0);
+            }
+            Err(e) => error!("Could not listen for Ctrl+C: {e}"),
+        }
+    });
+}
+
 /// Turns SIGTERM/SIGINT/SIGHUP into a regular `app.exit(0)` so they are logged instead of killing the process.
+#[cfg(target_os = "linux")]
 fn listen_for_signals(app: &AppHandle) {
     for (kind, name) in [
         (SignalKind::terminate(), "SIGTERM"),

@@ -34,8 +34,6 @@ embedded-io-adapters = { version = "^0", features = ["std"] }
 futures-util = "^0"
 strength-coach-for-garmin-macros = { path = "../src-tauri-macros" }
 hmac = "^0.13"
-keyring = { version = "^3", features = ["sync-secret-service", "crypto-rust"] }
-libc = "^0"
 mtp-rs = "^0"
 ouroboros = "^0"
 percent-encoding = "^2"
@@ -75,10 +73,28 @@ tokio = { version = "^1", features = [
     "sync",
     "time",
 ] }
+zip = { version = "^9", default-features = false, features = ["deflate"] }
+
+[target.'cfg(target_os = "linux")'.dependencies]
+keyring = { version = "^3", features = ["sync-secret-service", "crypto-rust"] }
+libc = "^0"
 # Must match the versions wry depends on, to reach the WebKitGTK webview
 gtk = "0.19"
 webkit2gtk = "3.0"
-zip = { version = "^9", default-features = false, features = ["deflate"] }
+
+[target.'cfg(windows)'.dependencies]
+keyring = { version = "^3", features = ["windows-native"] }
+tauri-winrt-notification = "^0.8"
+# Must match the versions wry depends on, to reach the WebView2 webview
+webview2-com = "0.39"
+windows = { version = "0.62", features = [
+    "Win32_Foundation",
+    "Win32_Globalization",
+    "Win32_Security",
+    "Win32_System_Threading",
+    "Win32_UI_Shell",
+    "Win32_UI_WindowsAndMessaging",
+] }
 
 [profile.release]
 lto = "fat"

@@ -65,48 +65,19 @@ jobs:
         run: |
           python resources/scripts/release.py
 
-      - name: Setup SSH for AUR
-        env:
-          AUR_SSH_PRIVATE_KEY: ${{ secrets.AUR_SSH_PRIVATE_KEY }}
+      - name: Upload AUR files for the packages job
         if: steps.check_version.outputs.different == 'true'
-        run: |
-          mkdir -p ~/.ssh
-
-          echo "$AUR_SSH_PRIVATE_KEY" > ~/.ssh/aur
-          chmod 600 ~/.ssh/aur
-
-          cat >> ~/.ssh/config <<EOF
-          Host aur.archlinux.org
-            IdentityFile ~/.ssh/aur
-            User aur
-            StrictHostKeyChecking no
-          EOF
-
-      - name: Publish package to AUR
-        env:
-          VERSION: ${{ steps.version.outputs.version }}
-        if: steps.check_version.outputs.different == 'true'
-        run: |
-          git clone ssh://aur@aur.archlinux.org/strength-coach-for-garmin.git strength_coach_for_garmin_repo
-
-          cd strength_coach_for_garmin_repo
-
-          git config user.name "github-actions[bot]"
-          git config user.email "github-actions[bot]@users.noreply.github.com"
-
-          cp ../dist/PKGBUILD .
-          cp ../dist/.SRCINFO .
-          cp ../dist/strength-coach-for-garmin.install .
-
-          git add PKGBUILD .SRCINFO strength-coach-for-garmin.install
-
-          if ! git diff --cached --quiet; then
-            git commit -m "Release ${VERSION}-1"
-            # Explicit refspec, as the first push to a new AUR package starts from an empty clone
-            git push origin HEAD:master
-          else
-            echo "No changes to publish"
-          fi
+        uses: actions/upload-artifact@v4
+        with:
+          name: aur
+          path: |
+            dist/PKGBUILD
+            dist/.SRCINFO
+            dist/strength-coach-for-garmin.install
+          # .SRCINFO
+          include-hidden-files: true
+          if-no-files-found: error
+          retention-days: 1
 
       - name: Create Git tag
         if: steps.check_version.outputs.different == 'true'
@@ -132,7 +103,7 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
-  packages:
+  linux:
     needs: release
     if: needs.release.outputs.released == 'true'
     runs-on: ubuntu-latest
@@ -145,8 +116,46 @@ jobs:
 
     steps:
       # zstd is what the cache is compressed with, much faster than the gzip it falls back to
-      - name: Install git and zstd
-        run: apt-get update && apt-get install -y --no-install-recommends ca-certificates git zstd
+      - name: Install git, ssh and zstd
+        run: apt-get update && apt-get install -y --no-install-recommends ca-certificates git openssh-client zstd
+
+      # First, as it takes seconds and the packages below don't depend on it. The PKGBUILD builds from
+      # the tag, already pushed
+      - name: Download AUR files
+        uses: actions/download-artifact@v4
+        with:
+          name: aur
+          path: aur-files
+
+      - name: Publish package to AUR
+        shell: bash
+        env:
+          AUR_SSH_PRIVATE_KEY: ${{ secrets.AUR_SSH_PRIVATE_KEY }}
+          VERSION: ${{ needs.release.outputs.version }}
+        run: |
+          KEY="$RUNNER_TEMP/aur-key"
+          trap 'rm -f "$KEY"' EXIT
+          (umask 077 && echo "$AUR_SSH_PRIVATE_KEY" > "$KEY")
+          # In a container, ssh doesn't look for its configuration in the $HOME of the job
+          export GIT_SSH_COMMAND="ssh -F none -i $KEY -o IdentitiesOnly=yes -o StrictHostKeyChecking=no"
+
+          REPO="$RUNNER_TEMP/aur-repo"
+          git clone ssh://aur@aur.archlinux.org/strength-coach-for-garmin.git "$REPO"
+          mv aur-files/{PKGBUILD,.SRCINFO,strength-coach-for-garmin.install} "$REPO"
+          cd "$REPO"
+
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+
+          git add PKGBUILD .SRCINFO strength-coach-for-garmin.install
+
+          if ! git diff --cached --quiet; then
+            git commit -m "Release ${VERSION}-1"
+            # Explicit refspec, as the first push to a new AUR package starts from an empty clone
+            git push origin HEAD:master
+          else
+            echo "No changes to publish"
+          fi
 
       - name: Checkout release tag
         uses: actions/checkout@v6
@@ -199,5 +208,70 @@ jobs:
           files: |
             src-tauri/target/release/bundle/appimage/*.AppImage
             src-tauri/target/release/bundle/appimage/*.AppImage.zsync
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+  windows:
+    needs: release
+    if: needs.release.outputs.released == 'true'
+    runs-on: windows-latest
+
+    permissions:
+      contents: write
+
+    defaults:
+      run:
+        shell: bash
+
+    steps:
+      - name: Checkout release tag
+        uses: actions/checkout@v6
+        with:
+          ref: ${{ needs.release.outputs.version }}
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 12
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v6
+        with:
+          node-version: 26
+
+      - name: Update Rust
+        run: rustup update stable && rustup default stable
+
+      - name: Cache Rust dependencies
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri
+
+      - name: Install frontend dependencies
+        run: pnpm install --frozen-lockfile
+
+      # The official NSIS, also the one Tauri downloads, only makes 32-bit installers
+      - name: Install 64-bit NSIS
+        shell: pwsh
+        env:
+          NSIS_VERSION: 3.13.7507.353
+          NSIS_SHA256: 22da08f172a757c7e3bce05273250d535876487da2d96c4bb0767672a003fd75
+        run: |
+          $setup = "$env:RUNNER_TEMP\nsis-setup.exe"
+          $dir = "$env:RUNNER_TEMP\nsis"
+          Invoke-WebRequest "https://github.com/negrutiu/nsis/releases/download/v$env:NSIS_VERSION/nsis-$env:NSIS_VERSION-negrutiu-amd64.exe" -OutFile $setup
+          if ((Get-FileHash $setup -Algorithm SHA256).Hash -ne $env:NSIS_SHA256) { throw "Unexpected NSIS checksum" }
+          Start-Process $setup -ArgumentList "/S", "/D=$dir" -Wait
+          if (-not (Test-Path "$dir\makensis.exe")) { throw "NSIS was not installed" }
+          "NSIS_PATH=$dir" >> $env:GITHUB_ENV
+
+      - name: Build Windows installer
+        run: resources/packaging/nsis/build.sh
+
+      - name: Upload Windows installer to GitHub release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ needs.release.outputs.version }}
+          files: src-tauri/target/x86_64-pc-windows-msvc/release/bundle/nsis/*-setup.exe
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

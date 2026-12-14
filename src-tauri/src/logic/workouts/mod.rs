@@ -43,7 +43,7 @@ use crate::{
             },
         },
         notifications::show_notification,
-        report_error, settings_language,
+        report_error, safe_file_name, settings_language,
         workouts::helpers::{
             import::{notify_workout_import, parse_workout_files, store_imported_workouts},
             loading_issues::loading_issues,
@@ -349,7 +349,7 @@ pub async fn default_workout_file(pool: &DatabasePool, workout: u16) -> PathBuf 
         .await
         .ok()
         .flatten()
-        .map(|w| w.name.trim().replace('/', "-"))
+        .map(|w| safe_file_name(&w.name))
         .filter(|name| !name.is_empty())
         .unwrap_or_else(|| "workout".to_string());
     constants::HOME_DIR.join(format!("{name}.fit"))

@@ -2,7 +2,6 @@
 //! laid out like a Garmin watch.
 
 use std::{
-    os::unix::fs::PermissionsExt,
     path::{Path, PathBuf},
     sync::{
         RwLock,
@@ -531,6 +530,50 @@ async fn an_unreadable_device_fails_the_import_and_keeps_its_last_sync() {
     assert_eq!(device.last_activity_sync, None);
 }
 
+/// Keeps a file from being read until dropped: without permissions, or on Windows, which has none
+/// that forbid it to its owner, open for the exclusive use of this.
+struct Unreadable {
+    #[cfg(unix)]
+    path: PathBuf,
+    #[cfg(windows)]
+    _file: std::fs::File,
+}
+
+#[cfg(unix)]
+impl Unreadable {
+    fn new(path: PathBuf) -> Self {
+        Self::set_mode(&path, 0o000);
+        Self { path }
+    }
+
+    fn set_mode(path: &Path, mode: u32) {
+        use std::os::unix::fs::PermissionsExt;
+
+        std::fs::set_permissions(path, std::fs::Permissions::from_mode(mode)).unwrap();
+    }
+}
+
+#[cfg(unix)]
+impl Drop for Unreadable {
+    fn drop(&mut self) {
+        Self::set_mode(&self.path, 0o644);
+    }
+}
+
+#[cfg(windows)]
+impl Unreadable {
+    fn new(path: PathBuf) -> Self {
+        use std::os::windows::fs::OpenOptionsExt;
+
+        let file = std::fs::OpenOptions::new()
+            .read(true)
+            .share_mode(0)
+            .open(path)
+            .unwrap();
+        Self { _file: file }
+    }
+}
+
 #[tokio::test]
 async fn activities_that_fail_to_download_are_asked_for_again() {
     let watch = VirtualWatch::new("Garmin");
@@ -539,13 +582,6 @@ async fn activities_that_fail_to_download_are_asked_for_again() {
     let broken = "2026-01-01-08-00-00.fit";
     watch.put(activity, broken, &fixture("strength_1"));
     watch.put(activity, "2026-02-01-08-00-00.fit", &fixture("strength_2"));
-    let set_mode = |mode| {
-        std::fs::set_permissions(
-            watch.folder(activity).join(broken),
-            std::fs::Permissions::from_mode(mode),
-        )
-        .unwrap()
-    };
 
     let import = async || {
         garmin::import_from_device(
@@ -568,7 +604,7 @@ async fn activities_that_fail_to_download_are_asked_for_again() {
             .unwrap()
     };
 
-    set_mode(0o000);
+    let unreadable = Unreadable::new(watch.folder(activity).join(broken));
     assert_eq!(import().await, 1);
     assert_eq!(pending().await, [broken]);
     // Still unreadable: kept for the next import
@@ -576,7 +612,7 @@ async fn activities_that_fail_to_download_are_asked_for_again() {
     assert_eq!(pending().await, [broken]);
 
     // Older than the last sync, but pending
-    set_mode(0o644);
+    drop(unreadable);
     assert_eq!(import().await, 1);
     assert!(pending().await.is_empty());
 }

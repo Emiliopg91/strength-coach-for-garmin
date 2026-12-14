@@ -39,18 +39,23 @@ use crate::{
 
 /// Times a device just plugged in is tried to be opened, as it may be busy at first: the previous
 /// instance of the app or the file manager can still be holding it.
-const OPEN_ATTEMPTS: u32 = 5;
+/// Windows also has to set up the driver the first time it sees a device, which takes longer.
+const OPEN_ATTEMPTS: u32 = if cfg!(windows) { 20 } else { 5 };
 const OPEN_RETRY_DELAY: Duration = Duration::from_secs(1);
 
 /// Opens the device just plugged in at `location_id` to learn which one it is. `None` if it isn't a
-/// Garmin one or can't be opened, which is logged.
-async fn identify_device(location_id: u64) -> Option<Device> {
+/// Garmin one or can't be opened, which is logged. It is identified by `serial`, the one it is listed
+/// with over USB and looked up by later: on Windows the open device gives that of its driver.
+async fn identify_device(location_id: u64, serial: &str) -> Option<Device> {
     for attempt in 1..=OPEN_ATTEMPTS {
         match MtpDevice::open_by_location(location_id).await {
             Ok(device) => {
                 let parsed = Device::try_from(device.device_info());
                 let _ = device.close().await;
-                return parsed.ok();
+                return parsed.ok().map(|device| Device {
+                    serial: serial.to_string(),
+                    ..device
+                });
             }
             Err(e) if attempt < OPEN_ATTEMPTS => {
                 warn!(
@@ -87,7 +92,7 @@ pub(crate) fn start_device_watcher(
                 let mut devices: HashMap<String, Device> = HashMap::new();
                 let mut locations: HashMap<u64, String> = HashMap::new();
 
-                // The watch only reads the udev netlink socket while polled, and a sync below can
+                // On Linux, the watch only reads the udev netlink socket while polled, and a sync below can
                 // take minutes: uevents of every subsystem pile up meanwhile until the kernel drops
                 // them with ENOBUFS. A separate task keeps polling it and queues the events.
                 let (tx, mut rx) = tokio::sync::mpsc::unbounded_channel();
@@ -108,12 +113,14 @@ pub(crate) fn start_device_watcher(
                             // A watch just plugged in shows up for a while in a mode that doesn't
                             // answer, without serial, before arriving again in MTP mode. Trying to
                             // open it would hold back that arrival
-                            if info.serial_number.is_none() {
+                            let Some(serial) = info.serial_number.as_deref() else {
                                 info!("Waiting for a Garmin device to switch to MTP mode...");
                                 continue;
-                            }
+                            };
 
-                            if let Some(mut device) = identify_device(info.location_id).await {
+                            if let Some(mut device) =
+                                identify_device(info.location_id, serial).await
+                            {
                                 locations.insert(info.location_id, device.serial.clone());
                                 on_device_connected(
                                     &pool,

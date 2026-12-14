@@ -24,6 +24,7 @@ use crate::{
         exercises::helpers::progressions::{
             progression_suggestions, progression_suggestions_among,
         },
+        safe_file_name,
         workouts::helpers::plate_notes::refresh_loads,
     },
     utils::{constants, translations::Languages},
@@ -52,7 +53,7 @@ pub(crate) fn activity_file_name(timestamp: u32, name: &str) -> String {
         .timestamp_opt(timestamp as i64, 0)
         .unwrap()
         .format("%Y-%m-%d");
-    let name = name.trim().replace('/', "-");
+    let name = safe_file_name(name);
 
     if name.is_empty() {
         format!("{date}.fit")

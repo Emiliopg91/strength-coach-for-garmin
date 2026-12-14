@@ -6,6 +6,7 @@ use super::{ConnectClient, Session, log_error, with_retry};
 use crate::{
     garmin::connect::{
         client::{GarminError, SsoClient},
+        credentials::Credential,
         errors::{ConnectError, Result},
     },
     utils::{constants, isolation::is_isolated},
@@ -204,28 +205,28 @@ impl ConnectClient {
 
     /// Returns whether the entry was moved.
     fn migrate_keyring_entry(key: &str) -> Result<bool> {
-        let legacy_entry = keyring::Entry::new(&constants::APP_NAME, key)?;
-        let value = match legacy_entry.get_password() {
+        let legacy_entry = Credential::new(key);
+        let value = match legacy_entry.get() {
             Ok(value) => value,
             Err(keyring::Error::NoEntry) => return Ok(false),
             Err(e) => return Err(ConnectError::Keyring(e)),
         };
 
-        let entry = Self::keyring_entry(key)?;
-        let moved = match entry.get_password() {
+        let entry = Self::keyring_entry(key);
+        let moved = match entry.get() {
             Ok(_) => {
                 warn!("Not migrating keyring entry '{key}': the profile already has it");
                 false
             }
             Err(keyring::Error::NoEntry) => {
-                entry.set_password(&value)?;
+                entry.set(&value)?;
                 info!("Migrated keyring entry '{key}' to the profile");
                 true
             }
             Err(e) => return Err(ConnectError::Keyring(e)),
         };
         // It was copied anyway: a failure only leaves the old one behind
-        if let Err(e) = legacy_entry.delete_credential() {
+        if let Err(e) = legacy_entry.delete() {
             warn!("Could not delete the old keyring entry '{key}': {e}");
         }
         Ok(moved)
@@ -283,7 +284,7 @@ impl ConnectClient {
 
     /// Sets entry `key` of profile `to` to that of `from`, deleting it if `from` has none.
     fn copy_keyring_entry(from: &str, to: &str, key: &str) -> Result<()> {
-        let value = match Self::profile_keyring_entry(from, key)?.get_password() {
+        let value = match Self::profile_keyring_entry(from, key).get() {
             Ok(value) => value,
             Err(keyring::Error::NoEntry) => return Self::delete_keyring_entry(to, key),
             Err(e) => {
@@ -294,8 +295,8 @@ impl ConnectClient {
             }
         };
 
-        Self::profile_keyring_entry(to, key)?
-            .set_password(&value)
+        Self::profile_keyring_entry(to, key)
+            .set(&value)
             .map_err(|e| {
                 log_error(
                     &format!("Error writing key '{key}' of profile '{to}'"),
@@ -305,13 +306,14 @@ impl ConnectClient {
     }
 
     fn delete_keyring_entry(profile: &str, key: &str) -> Result<()> {
-        match Self::profile_keyring_entry(profile, key)?.delete_credential() {
-            Ok(()) | Err(keyring::Error::NoEntry) => Ok(()),
-            Err(e) => Err(log_error(
-                &format!("Error deleting key '{key}' of profile '{profile}'"),
-                ConnectError::Keyring(e),
-            )),
-        }
+        Self::profile_keyring_entry(profile, key)
+            .delete_if_present()
+            .map_err(|e| {
+                log_error(
+                    &format!("Error deleting key '{key}' of profile '{profile}'"),
+                    ConnectError::Keyring(e),
+                )
+            })
     }
 
     pub(super) fn read_keyring<T: DeserializeOwned>(key: &str) -> Result<Option<T>> {
@@ -319,8 +321,7 @@ impl ConnectClient {
             return Ok(None);
         }
 
-        let entry = Self::keyring_entry(key)?;
-        match entry.get_password() {
+        match Self::keyring_entry(key).get() {
             Ok(json) => Ok(Some(serde_json::from_str(&json).map_err(|e| {
                 log_error(
                     &format!("Error deserializing token '{}'", key),
@@ -349,7 +350,7 @@ impl ConnectClient {
             )
         })?;
         tokio::task::spawn_blocking(move || {
-            Self::keyring_entry(key)?.set_password(&json).map_err(|e| {
+            Self::keyring_entry(key).set(&json).map_err(|e| {
                 log_error(
                     &format!("Error writing key '{}' to keyring", key),
                     ConnectError::Keyring(e),
@@ -365,33 +366,26 @@ impl ConnectClient {
             return Ok(());
         }
 
-        tokio::task::spawn_blocking(
-            move || match Self::keyring_entry(key)?.delete_credential() {
-                Ok(()) | Err(keyring::Error::NoEntry) => Ok(()),
-                Err(e) => Err(log_error(
+        tokio::task::spawn_blocking(move || {
+            Self::keyring_entry(key).delete_if_present().map_err(|e| {
+                log_error(
                     &format!("Error deleting key '{}' from keyring", key),
                     ConnectError::Keyring(e),
-                )),
-            },
-        )
+                )
+            })
+        })
         .await
         .expect("Keyring task panicked")
     }
 
     /// Entry of `key` for the current profile. Only reached outside isolation: resolving the
     /// profile reads and writes the data dir of the user.
-    fn keyring_entry(key: &str) -> Result<keyring::Entry> {
+    fn keyring_entry(key: &str) -> Credential {
         Self::profile_keyring_entry(&constants::PROFILE_NAME, key)
     }
 
     /// Entry of `key` for `profile`.
-    fn profile_keyring_entry(profile: &str, key: &str) -> Result<keyring::Entry> {
-        let profile_key = format!("{profile}:{key}");
-        keyring::Entry::new(&constants::APP_NAME, &profile_key).map_err(|e| {
-            log_error(
-                &format!("Error opening keyring entry '{}'", key),
-                ConnectError::Keyring(e),
-            )
-        })
+    fn profile_keyring_entry(profile: &str, key: &str) -> Credential {
+        Credential::new(format!("{profile}:{key}"))
     }
 }

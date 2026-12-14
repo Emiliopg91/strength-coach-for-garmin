@@ -11,6 +11,7 @@ pub enum NotificationKind {
 
 impl NotificationKind {
     /// Display timeout in milliseconds for this notification kind (`0` means persistent, no auto-dismiss).
+    #[cfg(target_os = "linux")]
     pub fn get_timeout(&self) -> u128 {
         match self {
             Self::Temporal => 5000,

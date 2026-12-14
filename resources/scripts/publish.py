@@ -19,6 +19,7 @@ RELEASE_STEPS = {
     "Debian package": "Upload Debian package to GitHub release",
     "RPM package": "Upload RPM package to GitHub release",
     "AppImage": "Upload AppImage to GitHub release",
+    "Windows installer": "Upload Windows installer to GitHub release",
 }
 # Unauthenticated, the GitHub API allows 60 requests an hour: one every 20s keeps under it for the
 # whole run. A token, as `gh auth token` prints, lifts the limit
@@ -212,7 +213,8 @@ if __name__ == "__main__":
     run = wait_until("the release workflow to start", lambda: find_release_run(sha))
     print(f"Release workflow: {run['html_url']}")
     # Checked together, each marked done as soon as it is out: the release job creates the GitHub
-    # release and pushes the PKGBUILD to AUR, the packages are built from the tag later
+    # release, then one job pushes the PKGBUILD to AUR and builds the Linux packages while another
+    # builds the Windows installer
     checks = {name: (lambda jobs, step=step: step_succeeded(jobs, step)) for name, step in RELEASE_STEPS.items()}
     checks["AUR package"] = lambda jobs: aur_published(version)
     print(f"Waiting for {', '.join(checks)}...")

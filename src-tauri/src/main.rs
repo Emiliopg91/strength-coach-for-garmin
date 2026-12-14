@@ -16,9 +16,10 @@ fn main() {
         ));
     }
 
-    // Only debug runs generate the TypeScript bindings, but a profile can't drop a dependency:
+    // Only debug runs on Linux generate the TypeScript bindings (on Windows they would name the
+    // sources with backslashes), but a profile can't drop a dependency:
     // marked as used in release so its unused dependencies lint stays quiet
-    #[cfg(not(debug_assertions))]
+    #[cfg(any(windows, not(debug_assertions)))]
     use tauri_rs_ts_ipc as _;
 
     #[cfg(debug_assertions)]
@@ -26,6 +27,7 @@ fn main() {
         if let Some(code) = strength_coach_for_garmin_lib::debug::run_option(&args) {
             exit(code);
         }
+        #[cfg(not(windows))]
         if std::env::var("IN_DEBUG").is_err() {
             tauri_rs_ts_ipc::build();
         }

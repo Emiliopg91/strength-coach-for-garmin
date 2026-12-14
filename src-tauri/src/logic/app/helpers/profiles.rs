@@ -1,4 +1,4 @@
-use std::{env, os::unix::process::CommandExt, process::Command};
+use std::{env, process::Command};
 
 use rusqlite_orm::database::DatabasePool;
 use tauri_plugin_log::log::{error, info, warn};
@@ -155,20 +155,37 @@ pub async fn rename_profile(
     restart(new_name)
 }
 
+/// Runs `cmd` in place of this process, with its same arguments. Only returns if it can't.
+#[cfg(unix)]
+fn replace_process(mut cmd: Command) -> std::io::Error {
+    use std::os::unix::process::CommandExt;
+
+    let mut args = env::args_os();
+    if let Some(arg0) = args.next() {
+        cmd.arg0(arg0);
+    }
+    cmd.args(args).exec()
+}
+
+/// Runs `cmd` with the arguments of this process, which ends. The new instance waits for that
+/// before taking the single-instance lock. Only returns if it can't be run.
+#[cfg(windows)]
+fn replace_process(mut cmd: Command) -> std::io::Error {
+    match cmd.args(env::args_os().skip(1)).spawn() {
+        Ok(_) => std::process::exit(0),
+        Err(e) => e,
+    }
+}
+
 /// Replaces this process with a new instance of the app on `profile`, with the same arguments.
 /// Exits if that fails: the database is closed by then.
 fn restart(profile: &str) -> ! {
     info!("Restarting application on profile '{profile}'...");
     let err = match env::current_exe() {
         Ok(exe) => {
-            let mut args = env::args_os();
             let mut cmd = Command::new(exe);
-            if let Some(arg0) = args.next() {
-                cmd.arg0(arg0);
-            }
-            cmd.args(args)
-                .env(constants::PROFILE_ENV_VAR, profile)
-                .exec()
+            cmd.env(constants::PROFILE_ENV_VAR, profile);
+            replace_process(cmd)
         }
         Err(e) => e,
     };

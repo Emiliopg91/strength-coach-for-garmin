@@ -5,7 +5,7 @@
 > [!NOTE]
 > Strength Coach for Garmin is an independent, unofficial project. It is not affiliated with, endorsed by, sponsored by or supported by Garmin Ltd. or its subsidiaries. Garmin, Garmin Connect and Garmin Express are trademarks of Garmin Ltd. or its subsidiaries, used here only to describe compatibility. Garmin Connect integration relies on unofficial interfaces that may change or stop working at any time.
 
-**Strength training for Garmin watches on Linux: offline, with your data in a local file.**
+**Strength training for Garmin watches on Linux and Windows: offline, with your data in a local file.**
 
 Plug in your watch and your activities are imported, analyzed and turned into your next workout, which goes back to the watch. No account needed; Garmin Connect sync is optional.
 
@@ -55,7 +55,7 @@ Plug in your watch and your activities are imported, analyzed and turned into yo
 
 ## Installation
 
-Garmin Connect sign-in needs a Secret Service provider, such as GNOME Keyring or KWallet.
+On Linux, Garmin Connect sign-in needs a Secret Service provider, such as GNOME Keyring or KWallet.
 
 ### Arch Linux
 
@@ -91,6 +91,12 @@ Requires `sudo`, `udev`, `notify-send` and `xdg-open`. Starting on boot must be 
 
 Tools such as [AppImageUpdate](https://github.com/AppImageCommunity/AppImageUpdate) or [Gear Lever](https://github.com/mijorus/gearlever) can update it, downloading only what changed.
 
+### Windows 10 / 11 (64-bit)
+
+Download the `-setup.exe` from the [releases page](https://github.com/Emiliopg91/strength-coach-for-garmin/releases) and run it. It installs for the current user, without administrator rights.
+
+The installer is not signed, so Windows may warn that it comes from an unknown publisher: choose **More info** and then **Run anyway**.
+
 ### From source
 
 Requires [Rust](https://www.rust-lang.org/tools/install), [pnpm](https://pnpm.io/) and the [Tauri prerequisites](https://tauri.app/start/prerequisites/).
@@ -113,6 +119,8 @@ just test         # frontend and backend tests
 just pgo          # PGO profile of an instrumented release run, gathered by `just publish`
 just lint         # eslint, tsc and clippy
 ```
+
+On Windows, use `pnpm tauri dev` and `cargo test --lib` (in `src-tauri`) instead. The TypeScript bindings and the PGO profile are only generated on Linux.
 
 The `justfile` ([`just`](https://github.com/casey/just)) uses [`mold`](https://github.com/rui314/mold) and [`sccache`](https://github.com/mozilla/sccache).
 

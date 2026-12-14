@@ -7,7 +7,9 @@ pub enum PromptKind {
     ConnectCredentials,
     /// Garmin Connect MFA verification code. Answered with `[code]`.
     ConnectMfa,
-    /// Password to run the udev rules installation through sudo. Answered with `[password]`.
+    /// Password to run the udev rules installation through sudo, on Linux. Answered with
+    /// `[password]`.
+    #[cfg_attr(windows, allow(dead_code))]
     SudoPassword,
 }
 

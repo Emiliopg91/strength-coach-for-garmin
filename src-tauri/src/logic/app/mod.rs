@@ -16,7 +16,7 @@ use crate::{
     },
     logic::{
         activities::helpers::geolocation::spawn_geolocation_update,
-        app::helpers::{udev::install_udev_rules, updates::check_for_update},
+        app::helpers::updates::check_for_update,
         events::{BackendEvent, EventSink},
         garmin::{
             helpers::{
@@ -29,12 +29,10 @@ use crate::{
         prompts::helpers::requests::Prompts,
         report_error, settings_language,
     },
-    udev::UdevManager,
-    utils::{
-        appimage::APPDIR,
-        translations::{Languages, TRANSLATIONS, translate},
-    },
+    utils::translations::{Languages, TRANSLATIONS, translate},
 };
+#[cfg(target_os = "linux")]
+use crate::{logic::app::helpers::udev::install_udev_rules, udev::UdevManager};
 
 /// Returns the current in-memory app settings.
 pub async fn get_settings(settings: &SettingsLock) -> Result<Settings, String> {
@@ -52,9 +50,13 @@ pub async fn startup_sync(
     prompts: &Prompts,
     events: &EventSink,
 ) -> Result<(), String> {
+    // Windows gives access to the devices without any setup
+    #[cfg(target_os = "linux")]
     if !UdevManager::rules_up_to_date() {
         install_udev_rules(prompts, events).await?;
     }
+    #[cfg(not(target_os = "linux"))]
+    let _ = prompts;
 
     start_device_watcher(pool, settings, connect, mtp, events);
     Ok(())
@@ -117,12 +119,13 @@ pub fn start_background_tasks(
 /// Reports whether this is a debug build, a release one or a release one running from an AppImage.
 pub async fn get_environment() -> AppEnvironment {
     if cfg!(debug_assertions) {
-        AppEnvironment::Debug
-    } else if APPDIR.is_some() {
-        AppEnvironment::AppImage
-    } else {
-        AppEnvironment::Release
+        return AppEnvironment::Debug;
     }
+    #[cfg(target_os = "linux")]
+    if crate::utils::appimage::APPDIR.is_some() {
+        return AppEnvironment::AppImage;
+    }
+    AppEnvironment::Release
 }
 
 /// Updates a single named setting: persists it to the DB, applies its side effect (`set_autostart`

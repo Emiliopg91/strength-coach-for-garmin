@@ -5,7 +5,6 @@ use std::path::{Path, PathBuf};
 
 use tauri::{AppHandle, Emitter, Manager, Runtime, WebviewWindow, WebviewWindowBuilder};
 use tauri_plugin_dialog::DialogExt;
-use tauri_plugin_log::log::{error, info};
 use tokio::sync::oneshot;
 
 use crate::{
@@ -14,9 +13,9 @@ use crate::{
     logic::{
         ensure_extension,
         events::{BackendEvent, EventSink},
-        settings_language,
+        pdf, safe_file_name, settings_language,
     },
-    utils::{appimage::system_command, constants, translations::translate},
+    utils::{constants, translations::translate},
 };
 
 /// Sink that emits each [`BackendEvent`] to the frontend as its Tauri event. Every event is
@@ -196,14 +195,12 @@ async fn start_pdf_print<R: Runtime>(
     w: WebviewWindow<R>,
     default_name: &str,
 ) -> Result<(), String> {
-    use webkit2gtk::{PrintOperation, PrintOperationExt};
-
     let lang = settings_language(&w.state::<SettingsLock>());
     let default_file = w
         .path()
         .download_dir()
         .map_err(|e| e.to_string())?
-        .join(format!("{default_name}.pdf"));
+        .join(format!("{}.pdf", safe_file_name(default_name)));
 
     let Some(file) = ask_save_path(
         w.app_handle(),
@@ -219,42 +216,5 @@ async fn start_pdf_print<R: Runtime>(
         return Ok(());
     };
 
-    let uri = format!("file://{}", file.display());
-    w.clone()
-        .with_webview(move |pw| {
-            let settings = gtk::PrintSettings::new();
-            // GTK registers its file backend under a localized name
-            settings.set_printer(&gtk::glib::dgettext(Some("gtk30"), "Print to File"));
-            settings.set(gtk::PRINT_SETTINGS_OUTPUT_FILE_FORMAT, Some("pdf"));
-            settings.set(gtk::PRINT_SETTINGS_OUTPUT_URI, Some(&uri));
-
-            let page_setup = gtk::PageSetup::new();
-            page_setup.set_paper_size(&gtk::PaperSize::new(Some(gtk::PAPER_NAME_A4)));
-            page_setup.set_top_margin(15.0, gtk::Unit::Mm);
-            page_setup.set_bottom_margin(15.0, gtk::Unit::Mm);
-            page_setup.set_left_margin(15.0, gtk::Unit::Mm);
-            page_setup.set_right_margin(15.0, gtk::Unit::Mm);
-
-            let op = PrintOperation::new(&pw.inner());
-            op.set_print_settings(&settings);
-            op.set_page_setup(&page_setup);
-            op.connect_failed(move |_, e| {
-                error!("PDF print failed: {e}");
-            });
-            // Emitted after `failed` too, so the hidden window is always released here
-            op.connect_finished(move |_| {
-                info!("PDF printed to {uri}");
-                // Runs on the GTK main thread, so the viewer is launched without waiting for it
-                let uri = uri.clone();
-                tauri::async_runtime::spawn(async move {
-                    let _ = tokio::process::Command::from(system_command("xdg-open"))
-                        .arg(&uri)
-                        .status()
-                        .await;
-                });
-                let _ = w.close();
-            });
-            op.print();
-        })
-        .map_err(|e| e.to_string())
+    pdf::print(w, file)
 }

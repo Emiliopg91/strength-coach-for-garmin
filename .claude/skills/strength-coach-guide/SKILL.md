@@ -5,7 +5,7 @@ description: Orientation guide for the Strength Coach for Garmin repo (taurfit) 
 
 # Strength Coach for Garmin — working guide
 
-A Linux-only desktop app that imports strength activities from Garmin watches, suggests
+A desktop app for Linux and Windows that imports strength activities from Garmin watches, suggests
 progressions, and pushes workouts back to the watch. Offline-first, with one or more profiles
 (users), each with its own local SQLite file. Package/binary name: `strength-coach-for-garmin`
 (the repo folder is `taurfit`).
@@ -32,7 +32,7 @@ fit together and the conventions the code follows.
 | `resources/ddl/NNN_*.sql` | Versioned schema migrations, applied at startup |
 | `resources/translations/` | `translations.yaml` (UI strings, `en`/`es`) and `catalog/*.yaml` (exercises, muscles, sports) |
 | `resources/linux/` | Files for the user's system: udev rules, launcher run by them and AppStream metadata |
-| `resources/packaging/` | One folder per package format (`arch`, `deb`, `rpm`, `appimage`) and the toolchain setup the release workflow runs |
+| `resources/packaging/` | One folder per package format (`arch`, `deb`, `rpm`, `appimage`, `nsis`) and the toolchain setup the release workflow runs |
 | `resources/scripts/` | Python scripts behind `just release`, `publish` and `update` |
 | `resources/versions/` | Dependency versions of the current and previous release, for the changelog |
 
@@ -91,8 +91,16 @@ Extra entry points: `workout.html`/`src/workout.tsx` (printable workout) and
   run in parallel: keep them independent of each other (unique temp file names, no shared
   state). Frontend tests (vitest) cover `src/utils/` and
   the backend client/listener only — no React component tests.
-- **Notifications** go through `notify-send` (`logic/notifications.rs`) on purpose;
+- **Notifications** go through `notify-send` (`logic/notifications.rs`) on purpose on Linux, and as toasts on Windows;
   tauri-plugin-notification doesn't offer the needed control.
+- **Platforms**: Linux is the main one, where it is developed; Windows is built by the release
+  workflow. What differs is behind `#[cfg(target_os = "linux")]` / `#[cfg(windows)]` in the module
+  that needs it, with the same function on both sides: `utils/constants.rs` (folders, locale),
+  `utils/single_instance.rs`, `logic/{pdf,notifications}.rs`, `logic/app/helpers/profiles.rs`
+  (restart) and `garmin/connect/credentials.rs` (the Windows keyring limits each entry to 2560
+  bytes, so values are split). udev and the AppImage only exist on Linux. Dependencies of one
+  platform go in its `[target.…]` table of `Cargo.toml`, and the Windows bundle in
+  `tauri.windows.conf.json`.
 - **Scope decisions** — don't propose these, they were rejected on purpose: a light theme (the app
   is dark-only), reminder or nudge features.
 - **Profiles**: several users share one install through profiles, each with its own folder
@@ -120,6 +128,7 @@ For a quicker loop: `npx tsc --noEmit -p .`, `npx prettier --check <file>`,
 
 - `just run` — dev mode (`pnpm tauri dev`, verbose logs, sccache + mold). `just build` for a
   release bundle.
+- On Windows the data is in `%LOCALAPPDATA%\strength-coach-for-garmin`, with the same layout.
 - Data: `~/.local/share/strength-coach-for-garmin/profiles/<profile>/database.db` (SQLite), with
   `logs/` and `latestProfile` (the profile last used) in `~/.local/share/strength-coach-for-garmin/`.
   The profiles hold real training data — read them freely, but never write to them, delete them

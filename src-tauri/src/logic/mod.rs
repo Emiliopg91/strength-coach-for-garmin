@@ -6,6 +6,7 @@ pub mod events;
 pub mod exercises;
 pub mod garmin;
 pub mod notifications;
+mod pdf;
 pub mod prompts;
 pub mod report;
 pub mod ui;
@@ -51,6 +52,16 @@ pub(crate) fn settings_language(settings: &SettingsLock) -> Languages {
 pub(crate) fn fit_settings(settings: &SettingsLock) -> (Languages, WeightUnit) {
     let settings = settings.read().unwrap();
     (settings.language, settings.weight_unit)
+}
+
+/// `name`, given by the user, as a file name: without the characters the system forbids in one.
+pub(crate) fn safe_file_name(name: &str) -> String {
+    let forbidden: &[char] = if cfg!(windows) {
+        &['/', '\\', ':', '*', '?', '"', '<', '>', '|']
+    } else {
+        &['/']
+    };
+    name.trim().replace(forbidden, "-")
 }
 
 /// Adds `extension` to `path` unless it already ends in it.

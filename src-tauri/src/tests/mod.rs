@@ -1,14 +1,18 @@
 mod activity_names;
 mod activity_queue;
 mod additional_data;
+#[cfg(target_os = "linux")]
 mod appimage;
 mod batch_queries;
+// On Windows the generator names the sources with backslashes
+#[cfg(not(windows))]
 mod bindings;
 mod commands;
 mod common;
 mod connect;
 mod connect_edits;
 mod connectivity;
+mod credentials;
 mod device_sync;
 mod dto;
 // The dump tool only exists in debug builds
