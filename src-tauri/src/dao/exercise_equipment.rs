@@ -9,10 +9,12 @@ pub struct ExerciseEquipment {
     pub ex_cat: u16,
     #[column("exercise_id")]
     pub ex_id: u16,
-    /// A dumbbell is held in pairs, sharing the weight of the exercise, unless it is unilateral
     pub bar: Option<u16>,
     /// Worn full along with a bar; on its own, with the ingots that add up to the weight
     pub ballast: Option<u16>,
+    /// Dumbbells held at once, sharing the weight of the exercise. `None` for the usual ones: one if
+    /// the exercise is unilateral, else two
+    pub dumbbells: Option<u8>,
 }
 
 impl ExerciseEquipment {

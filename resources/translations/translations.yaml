@@ -997,3 +997,18 @@ delete_equipment:
 confirm_delete_equipment:
   en: "Exercises using it: {}. They will be left without equipment. This can't be undone."
   es: "Ejercicios que lo usan: {}. Se quedarán sin equipamiento. No se puede deshacer."
+exercise_bar:
+  en: Bar
+  es: Barra
+exercise_no_bar:
+  en: No bar
+  es: Sin barra
+exercise_ballast:
+  en: Ballast
+  es: Lastre
+exercise_no_ballast:
+  en: No ballast
+  es: Sin lastre
+auto_notes:
+  en: Automatic notes
+  es: Notas automáticas

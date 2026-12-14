@@ -82,6 +82,7 @@ fn on(bar: u16) -> ExerciseLoading {
     ExerciseLoading {
         bar: Some(bar),
         ballast: None,
+        dumbbells: None,
     }
 }
 
@@ -89,6 +90,7 @@ fn wearing(ballast: u16) -> ExerciseLoading {
     ExerciseLoading {
         bar: None,
         ballast: Some(ballast),
+        dumbbells: None,
     }
 }
 
@@ -176,6 +178,13 @@ async fn exercise_loading_is_stored_replaced_and_removed() {
         .collect();
     assert_eq!(uses, [(bar, 1), (dumbbell, 1), (vest, 1)]);
 
+    let single = ExerciseLoading {
+        dumbbells: Some(1),
+        ..on(dumbbell)
+    };
+    gym.load(CURL, Some(single.clone())).await.unwrap();
+    assert_eq!(gym.loading(CURL).await, Some(single));
+
     gym.load(CURL, Some(wearing(vest))).await.unwrap();
     assert_eq!(gym.loading(CURL).await, Some(wearing(vest)));
 
@@ -209,6 +218,7 @@ async fn automatic_notes_are_off_by_default_and_outlive_the_equipment() {
 async fn exercises_are_only_loaded_on_bars_and_with_ballast() {
     let gym = Gym::new().await;
     let bar = gym.add(EquipmentKind::Barbell, "Bar", 600, 1).await;
+    let dumbbell = gym.add(EquipmentKind::Dumbbell, "Dumbbell", 200, 3).await;
     let plate = gym.add(EquipmentKind::Plate, "", 500, 4).await;
     let vest = gym.add(EquipmentKind::Ballast, "Vest", 125, 16).await;
 
@@ -221,6 +231,24 @@ async fn exercises_are_only_loaded_on_bars_and_with_ballast() {
         ExerciseLoading {
             bar: None,
             ballast: None,
+            dumbbells: None,
+        },
+        // Only dumbbells are held one or two at once
+        ExerciseLoading {
+            dumbbells: Some(1),
+            ..on(bar)
+        },
+        ExerciseLoading {
+            dumbbells: Some(1),
+            ..wearing(vest)
+        },
+        ExerciseLoading {
+            dumbbells: Some(0),
+            ..on(dumbbell)
+        },
+        ExerciseLoading {
+            dumbbells: Some(3),
+            ..on(dumbbell)
         },
         ExerciseLoading {
             ballast: Some(plate),

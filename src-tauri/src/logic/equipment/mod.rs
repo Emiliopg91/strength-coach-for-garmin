@@ -156,10 +156,15 @@ pub async fn set_exercise_loading(
             if loading.bar.is_none() && loading.ballast.is_none() {
                 return Ok(false);
             }
-            if let Some(bar) = loading.bar
-                && Equipment::get(tx, bar)
-                    .await?
-                    .is_none_or(|e| !e.kind.is_bar())
+            let bar_kind = match loading.bar {
+                Some(bar) => match Equipment::get(tx, bar).await? {
+                    Some(bar) if bar.kind.is_bar() => Some(bar.kind),
+                    _ => return Ok(false),
+                },
+                None => None,
+            };
+            if let Some(dumbbells) = loading.dumbbells
+                && (bar_kind != Some(EquipmentKind::Dumbbell) || !matches!(dumbbells, 1 | 2))
             {
                 return Ok(false);
             }
@@ -176,6 +181,7 @@ pub async fn set_exercise_loading(
                 ex_id: id,
                 bar: loading.bar,
                 ballast: loading.ballast,
+                dumbbells: loading.dumbbells,
             };
             equipment.save(tx).await?;
             Ok(true)

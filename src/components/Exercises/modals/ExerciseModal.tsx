@@ -11,6 +11,7 @@ import { BackendClient } from "@/utils/backend/client";
 import { MuscleModel } from "../charts/MuscleModel";
 import { AppContext } from "@/context/AppContext";
 import { Modal } from "@/components/Dialogs/Modal";
+import { ExerciseEquipmentButton } from "./equipment/ExerciseEquipmentButton";
 import { useProgression } from "./progression/useProgression";
 import { ProgressionParametersRow } from "./progression/ProgressionParametersRow";
 import { ProgressionSuggestionBox } from "./progression/ProgressionSuggestionBox";
@@ -36,6 +37,7 @@ export function ExerciseModal({
         useContext(AppContext);
 
     const [unilateral, setUnilateral] = useState(exercise.unilateral);
+    const [autoNotes, setAutoNotes] = useState(exercise.autoNotes);
     const [notes, setNotes] = useState(exercise.notes);
     const [originalNotes, setOriginalNotes] = useState(() => exercise.notes);
     const loadingTask = useLoadingTask();
@@ -62,6 +64,18 @@ export function ExerciseModal({
         });
     };
 
+    const toggleAutoNotes = () => {
+        loadingTask(
+            BackendClient.setExerciseAutoNotes(
+                exercise.category,
+                exercise.id,
+                !autoNotes,
+            ),
+        ).then(() => {
+            setAutoNotes((prev) => !prev);
+        });
+    };
+
     const saveNotes = () => {
         loadingTask(
             BackendClient.saveExerciseNotes(
@@ -80,6 +94,12 @@ export function ExerciseModal({
             size="sm"
             onClose={onClose}
             header={<span>{exerciseName(exercise.category, exercise.id)}</span>}
+            actions={
+                <ExerciseEquipmentButton
+                    exercise={exercise}
+                    unilateral={unilateral}
+                />
+            }
             body={
                 <>
                     <div style={{ display: "flex" }}>
@@ -160,6 +180,23 @@ export function ExerciseModal({
                                                         "aria-label":
                                                             translate(
                                                                 "unilateral",
+                                                            ),
+                                                    },
+                                                }}
+                                            />
+                                        </td>
+                                    </tr>
+                                    <tr>
+                                        <td>{translate("auto_notes")}:</td>
+                                        <td>
+                                            <Switch
+                                                checked={autoNotes}
+                                                onChange={toggleAutoNotes}
+                                                slotProps={{
+                                                    input: {
+                                                        "aria-label":
+                                                            translate(
+                                                                "auto_notes",
                                                             ),
                                                     },
                                                 }}

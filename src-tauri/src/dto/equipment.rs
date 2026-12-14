@@ -55,12 +55,14 @@ pub struct EquipmentUpdate {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ExerciseLoading {
-    /// Id of the barbell or dumbbell. The latter is held in pairs, sharing the weight of the
-    /// exercise, unless it is unilateral
+    /// Id of the barbell or dumbbell
     pub bar: Option<u16>,
     /// Id of the ballast worn, whose weight counts in the one of the exercise. Along with a bar it
     /// is worn full; on its own, with the ingots that add up to the weight
     pub ballast: Option<u16>,
+    /// Dumbbells held at once, 1 or 2, sharing the weight of the exercise. `None` if its bar isn't a
+    /// dumbbell, or for the usual ones: one if the exercise is unilateral, else two
+    pub dumbbells: Option<u8>,
 }
 
 impl From<ExerciseEquipment> for ExerciseLoading {
@@ -68,6 +70,7 @@ impl From<ExerciseEquipment> for ExerciseLoading {
         Self {
             bar: value.bar,
             ballast: value.ballast,
+            dumbbells: value.dumbbells,
         }
     }
 }

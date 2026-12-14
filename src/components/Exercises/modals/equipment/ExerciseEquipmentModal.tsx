@@ -1,0 +1,147 @@
+import { Modal } from "@/components/Dialogs/Modal";
+import { I18nSettingsContext } from "@/context/I18nSettingsContext";
+import {
+    EquipmentItem,
+    EquipmentKind,
+    ExerciseLoading,
+} from "@/utils/backend/models";
+import { MenuItem, Select } from "@mui/material";
+import { useContext } from "react";
+
+type Props = {
+    equipment: EquipmentItem[];
+    loading: ExerciseLoading;
+    unilateral: boolean;
+    onChange: (loading: ExerciseLoading) => void;
+    onClose: () => void;
+};
+
+/**
+ * Chooses the bar and the ballast of an exercise. Each selector is only shown if the catalog has
+ * something to choose.
+ */
+export function ExerciseEquipmentModal({
+    equipment,
+    loading,
+    unilateral,
+    onChange,
+    onClose,
+}: Props) {
+    const { translate } = useContext(I18nSettingsContext);
+
+    const bars = equipment.filter(
+        (item) =>
+            item.kind == EquipmentKind.Barbell ||
+            item.kind == EquipmentKind.Dumbbell,
+    );
+    const ballasts = equipment.filter(
+        (item) => item.kind == EquipmentKind.Ballast,
+    );
+
+    const isDumbbell = (id: number | null) =>
+        equipment.some(
+            (item) => item.id == id && item.kind == EquipmentKind.Dumbbell,
+        );
+    const usualDumbbells = unilateral ? 1 : 2;
+
+    const selector = (
+        label: string,
+        none: string,
+        items: EquipmentItem[],
+        value: number | null,
+        onSelect: (id: number | null) => void,
+    ) =>
+        items.length > 0 && (
+            <tr>
+                <td>{translate(label)}:</td>
+                <td>
+                    <Select
+                        size="small"
+                        fullWidth
+                        // Ids start at 1
+                        value={value ?? 0}
+                        onChange={(e) => onSelect(e.target.value || null)}
+                        inputProps={{ "aria-label": translate(label) }}
+                    >
+                        <MenuItem value={0}>{translate(none)}</MenuItem>
+                        {items.map((item) => (
+                            <MenuItem key={item.id} value={item.id}>
+                                {item.name}
+                            </MenuItem>
+                        ))}
+                    </Select>
+                </td>
+            </tr>
+        );
+
+    return (
+        <Modal
+            onClose={onClose}
+            header={<span>{translate("equipment")}</span>}
+            body={
+                <table>
+                    <colgroup>
+                        <col className="col-180" />
+                        <col className="col-250" />
+                    </colgroup>
+                    <tbody>
+                        {selector(
+                            "exercise_bar",
+                            "exercise_no_bar",
+                            bars,
+                            loading.bar,
+                            (bar) =>
+                                onChange({
+                                    ...loading,
+                                    bar,
+                                    dumbbells: isDumbbell(bar)
+                                        ? loading.dumbbells
+                                        : null,
+                                }),
+                        )}
+                        {isDumbbell(loading.bar) && (
+                            <tr>
+                                <td>{translate("equipment_dumbbells")}:</td>
+                                <td>
+                                    <Select
+                                        size="small"
+                                        fullWidth
+                                        value={
+                                            loading.dumbbells ?? usualDumbbells
+                                        }
+                                        onChange={(e) =>
+                                            onChange({
+                                                ...loading,
+                                                // The usual ones keep following the unilateral switch
+                                                dumbbells:
+                                                    e.target.value ==
+                                                    usualDumbbells
+                                                        ? null
+                                                        : e.target.value,
+                                            })
+                                        }
+                                        inputProps={{
+                                            "aria-label": translate(
+                                                "equipment_dumbbells",
+                                            ),
+                                        }}
+                                    >
+                                        <MenuItem value={1}>1</MenuItem>
+                                        <MenuItem value={2}>2</MenuItem>
+                                    </Select>
+                                </td>
+                            </tr>
+                        )}
+                        {selector(
+                            "exercise_ballast",
+                            "exercise_no_ballast",
+                            ballasts,
+                            loading.ballast,
+                            (ballast) => onChange({ ...loading, ballast }),
+                        )}
+                    </tbody>
+                </table>
+            }
+        />
+    );
+}
