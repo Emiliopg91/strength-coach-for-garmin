@@ -9,11 +9,16 @@ const STRAIGHT: usize = 0;
 const EZ: usize = 1;
 const DUMBBELL: usize = 2;
 
+/// Hundredths of a kg, in which the equipment weighs.
+fn hundredths(kg: f32) -> u16 {
+    (kg * 100.0).round() as u16
+}
+
 fn plates(plates: &[(f32, u8)]) -> Vec<Plate> {
     plates
         .iter()
         .map(|&(weight, count)| Plate {
-            weight: from_kg(weight),
+            weight: hundredths(weight),
             count,
         })
         .collect()
@@ -22,7 +27,7 @@ fn plates(plates: &[(f32, u8)]) -> Vec<Plate> {
 fn home_gym() -> Inventory {
     let bar = |kind, weight, count| Bar {
         kind,
-        weight: from_kg(weight),
+        weight: hundredths(weight),
         count,
     };
     Inventory {
@@ -49,7 +54,7 @@ fn with_vest(weight: f32) -> Loading {
     Loading {
         ballast: Some(Ballast {
             name: "vest".to_string(),
-            weight: from_kg(20.0),
+            weight: hundredths(20.0),
         }),
         ..barbell(STRAIGHT, weight)
     }
@@ -180,6 +185,49 @@ fn fractional_plates_are_noted_with_decimals() {
         plate_notes(&gym, &[vec![barbell(STRAIGHT, 13.4)]]),
         [Ok(vec!["(1.2+2.5)---(2.5+1.2)".to_string()])]
     );
+}
+
+#[test]
+fn quarter_kilo_plates_add_up() {
+    let mut gym = home_gym();
+    gym.plates = plates(&[(1.25, 8), (2.5, 2)]);
+    assert_eq!(
+        plate_notes(
+            &gym,
+            &[
+                vec![barbell(STRAIGHT, 13.5), dumbbell(4.5)],
+                vec![pair(9.0)]
+            ]
+        ),
+        [
+            Ok(vec![
+                "(1.25+2.5)---(2.5+1.25)".to_string(),
+                "(1.25)---(1.25)".to_string()
+            ]),
+            Ok(vec!["(1.25)---(1.25) (1.25)---(1.25)".to_string()]),
+        ]
+    );
+}
+
+#[test]
+fn unreachable_weights_are_found_quickly_in_large_inventories() {
+    let mut gym = home_gym();
+    gym.plates = plates(&[(1.25, 20), (2.5, 20), (5.0, 20), (10.0, 20), (25.0, 20)]);
+
+    let start = Instant::now();
+    let result = plate_notes(
+        &gym,
+        &[vec![dumbbell(100.1)], vec![barbell(STRAIGHT, 300.1)]],
+    );
+    let elapsed = start.elapsed();
+
+    assert!(
+        result
+            .iter()
+            .all(|r| *r == Err(PlateError::UnreachableWeight)),
+        "{result:?}"
+    );
+    assert!(elapsed < Duration::from_secs(5), "took {elapsed:?}");
 }
 
 #[test]

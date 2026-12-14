@@ -2,11 +2,10 @@
 //! done without reloading, with as few plates as possible and, among those, moving as few as
 //! possible from one superset to the next.
 //!
-//! Weights are in tenths of a kg. The same input always gives the same notes.
+//! Equipment weighs in hundredths of a kg, as there are plates of 1.25 kg, and exercises in tenths, as
+//! they are stored. The same input always gives the same notes.
 
 use std::collections::HashMap;
-
-use crate::utils::weight::to_kg;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum BarKind {
@@ -19,12 +18,14 @@ pub enum BarKind {
 #[derive(Debug, Clone)]
 pub struct Bar {
     pub kind: BarKind,
+    /// In hundredths of a kg
     pub weight: u16,
     pub count: u8,
 }
 
 #[derive(Debug, Clone)]
 pub struct Plate {
+    /// In hundredths of a kg
     pub weight: u16,
     /// Total units, not pairs
     pub count: u8,
@@ -40,12 +41,14 @@ pub struct Inventory {
 #[derive(Debug, Clone)]
 pub struct Ballast {
     pub name: String,
+    /// In hundredths of a kg
     pub weight: u16,
 }
 
 /// How an exercise of a superset is loaded.
 #[derive(Debug, Clone)]
 pub struct Loading {
+    /// In tenths of a kg
     pub weight: u16,
     /// Index in [`Inventory::bars`]
     pub bar: usize,
@@ -67,8 +70,8 @@ pub enum PlateError {
     NotEnoughPlates,
 }
 
-/// Most the two sides of a dumbbell may differ.
-const DUMBBELL_IMBALANCE: u16 = 10;
+/// Most the two sides of a dumbbell may differ, in hundredths of a kg.
+const DUMBBELL_IMBALANCE: u16 = 100;
 
 // Limits that keep the search short with large inventories, far above what a home gym needs. Past
 // them the result may not be the best one
@@ -87,7 +90,8 @@ struct Mount {
     plates: u32,
 }
 
-/// What one bar has to carry: the index of the bar in the inventory and the weight in plates.
+/// What one bar has to carry: the index of the bar in the inventory and the weight in plates, in
+/// hundredths of a kg.
 type Load = (usize, u16);
 
 /// Mount of each load of a superset, in the order of its loads.
@@ -215,11 +219,11 @@ fn superset_loads(inventory: &Inventory, exercises: &[Loading]) -> Result<Supers
     Ok(Superset { loads, uses })
 }
 
-/// Weight in plates each bar of the exercise carries, `None` if it weighs less than what is
+/// Weight in plates each bar of the exercise carries, in hundredths of a kg, `None` if it weighs less than what is
 /// already there without plates or can't be split evenly among the bars.
 fn plates_per_bar(exercise: &Loading, bar: &Bar) -> Option<u16> {
     let ballast = exercise.ballast.as_ref().map_or(0, |b| b.weight);
-    let weight = exercise.weight.checked_sub(ballast)?;
+    let weight = exercise.weight.checked_mul(10)?.checked_sub(ballast)?;
     let bars = u16::from(exercise.bars);
     let per_bar = if exercise.per_bar {
         weight
@@ -301,19 +305,38 @@ fn mount(light: Side, heavy: Side) -> Mount {
 /// Sets of `plates` weighing exactly `weight`, those with the fewest plates first, up to
 /// [`MAX_SIDES`].
 fn sides_for(weight: u16, plates: &[Plate]) -> Vec<Side> {
-    let ranges = plate_count_ranges(weight, plates);
+    // In units of the largest weight that divides every plate, which keeps the tables small
+    let unit = plates.iter().fold(0, |unit, p| gcd(unit, p.weight)).max(1);
+    if !weight.is_multiple_of(unit) {
+        return Vec::new();
+    }
+    let weight = weight / unit;
+    let plates: Vec<Plate> = plates
+        .iter()
+        .map(|p| Plate {
+            weight: p.weight / unit,
+            count: p.count,
+        })
+        .collect();
+
+    let ranges = plate_count_ranges(weight, &plates);
     let Some((fewest, most)) = ranges[0][usize::from(weight)] else {
         return Vec::new();
     };
     let mut sides = Vec::new();
     let mut side = Side::with_capacity(plates.len());
     for count in fewest..=most {
-        collect_sides(weight, count, plates, &ranges, &mut side, &mut sides);
+        collect_sides(weight, count, &plates, &ranges, &mut side, &mut sides);
         if sides.len() >= MAX_SIDES {
             break;
         }
     }
     sides
+}
+
+/// Greatest common divisor, 0 being a multiple of everything.
+fn gcd(a: u16, b: u16) -> u16 {
+    if b == 0 { a } else { gcd(b, a % b) }
 }
 
 /// For the plates from each index on and each weight up to `weight`, the fewest and the most plates
@@ -586,7 +609,9 @@ fn format_mount(mount: &Mount, plates: &[Plate]) -> String {
         let weights: Vec<String> = side
             .iter()
             .zip(plates)
-            .flat_map(|(&n, plate)| std::iter::repeat_n(to_kg(plate.weight).to_string(), n.into()))
+            .flat_map(|(&n, plate)| {
+                std::iter::repeat_n((f32::from(plate.weight) / 100.0).to_string(), n.into())
+            })
             .collect();
         if weights.is_empty() {
             vec!["0".to_string()]
