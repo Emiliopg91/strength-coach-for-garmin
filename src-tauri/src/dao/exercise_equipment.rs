@@ -1,0 +1,57 @@
+use rusqlite_orm::{Entity, dao::Repository, rusqlite::Connection, types::where_clause::Where};
+
+/// Equipment an exercise is loaded with; those without an entry use none.
+#[derive(Entity, Clone, Debug)]
+#[entity("exercise_equipment")]
+#[primary_key(ex_cat, ex_id)]
+pub struct ExerciseEquipment {
+    #[column("exercise_category")]
+    pub ex_cat: u16,
+    #[column("exercise_id")]
+    pub ex_id: u16,
+    /// A dumbbell is held in pairs, sharing the weight of the exercise, unless it is unilateral
+    pub bar: u16,
+    pub ballast: Option<u16>,
+}
+
+impl ExerciseEquipment {
+    pub async fn get_all(
+        conn: &Connection,
+    ) -> rusqlite_orm::errors::Result<Vec<ExerciseEquipment>> {
+        ExerciseEquipmentRepository::select().fetch_in(conn).await
+    }
+
+    pub async fn get(
+        conn: &Connection,
+        category: u16,
+        id: u16,
+    ) -> rusqlite_orm::errors::Result<Option<ExerciseEquipment>> {
+        ExerciseEquipmentRepository::select_by_id_in(conn, category, id).await
+    }
+
+    /// Stores the equipment of the exercise, replacing what it had.
+    pub async fn save(&mut self, conn: &Connection) -> rusqlite_orm::errors::Result<()> {
+        ExerciseEquipmentRepository::insert()
+            .or_replace()
+            .item(self)
+            .execute_in(conn)
+            .await?;
+        Ok(())
+    }
+
+    /// Leaves the exercise without equipment.
+    pub async fn delete(
+        conn: &Connection,
+        category: u16,
+        id: u16,
+    ) -> rusqlite_orm::errors::Result<()> {
+        ExerciseEquipmentRepository::delete()
+            .where_(Where::And(vec![
+                Where::Eq(entity::columns::EX_CAT, category.into()),
+                Where::Eq(entity::columns::EX_ID, id.into()),
+            ]))
+            .execute_in(conn)
+            .await?;
+        Ok(())
+    }
+}

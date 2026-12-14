@@ -388,6 +388,7 @@ fn step_exercise(category: u16, id: u16) -> Exercise {
         notes: None,
         name: String::new(),
         dismissed_progression: None,
+        auto_notes: false,
     }
 }
 

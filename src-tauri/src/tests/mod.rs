@@ -14,6 +14,7 @@ mod dto;
 // The dump tool only exists in debug builds
 #[cfg(debug_assertions)]
 mod dump;
+mod equipment;
 mod exercise_notes;
 mod fit_writer;
 mod generic_exercises;

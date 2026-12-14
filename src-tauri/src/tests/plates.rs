@@ -45,7 +45,6 @@ fn barbell(bar: usize, weight: f32) -> Loading {
         weight: from_kg(weight),
         bar,
         bars: 1,
-        per_bar: false,
         ballast: None,
     }
 }
@@ -70,14 +69,6 @@ fn pair(weight: f32) -> Loading {
     Loading {
         bars: 2,
         ..dumbbell(weight)
-    }
-}
-
-/// Two dumbbells of `weight` each.
-fn pair_of(weight: f32) -> Loading {
-    Loading {
-        per_bar: true,
-        ..pair(weight)
     }
 }
 
@@ -121,7 +112,7 @@ fn full_body_b() {
             vec![pair(32.0), barbell(EZ, 22.0)],
             vec![pair(48.0)],
             vec![barbell(STRAIGHT, 78.0), dumbbell(15.0)],
-            vec![pair_of(14.0)],
+            vec![dumbbell(14.0)],
         ]),
         [
             vec!["(1+5+10+20)---(20+10+5+1)"],
@@ -131,7 +122,7 @@ fn full_body_b() {
             ],
             vec!["(1+10)---(10+1) (1+10)---(10+1)"],
             vec!["(1+5+10+20)---(20+10+5+1)", "(1+5)---(5+2)"],
-            vec!["(1+5)---(5+1) (1+5)---(5+1)"],
+            vec!["(1+5)---(5+1)"],
         ]
     );
 }
@@ -163,7 +154,7 @@ fn full_body_c() {
 fn exercises_with_the_same_load_share_the_dumbbells() {
     // Four dumbbells if not shared, one more than there are
     assert_eq!(
-        notes(&[vec![pair_of(22.0), pair(44.0), dumbbell(22.0)]]),
+        notes(&[vec![pair(44.0), pair(44.0), dumbbell(22.0)]]),
         [[
             "(10)---(10) (10)---(10)",
             "(10)---(10) (10)---(10)",
@@ -305,7 +296,7 @@ fn large_inventories_are_solved_quickly_and_always_alike() {
             barbell(STRAIGHT, 143.0),
             barbell(EZ, 57.0),
             pair(77.0),
-            pair_of(33.5)
+            pair(67.0)
         ];
         6
     ];

@@ -2,7 +2,11 @@ use std::collections::HashMap;
 
 use serde::{Deserialize, Serialize};
 
-use crate::{dao::exercise::Exercise, dto::activities::ActivityStepDto, utils::weight::to_kg};
+use crate::{
+    dao::exercise::Exercise,
+    dto::{activities::ActivityStepDto, equipment::ExerciseLoading},
+    utils::weight::to_kg,
+};
 
 /// An exercise that can be picked, with the muscles it works and how long its reps take.
 #[derive(Serialize)]
@@ -77,6 +81,10 @@ pub struct ExerciseDetails {
     pub primary_muscles: Vec<String>,
     pub secondary_muscles: Vec<String>,
     pub notes: Option<String>,
+    /// `None` if it uses no equipment
+    pub loading: Option<ExerciseLoading>,
+    /// Whether its plate notes are generated, if it uses equipment
+    pub auto_notes: bool,
 }
 
 impl From<&Exercise> for ExerciseDetails {
@@ -116,6 +124,8 @@ impl From<&Exercise> for ExerciseDetails {
                 })
                 .collect(),
             notes: value.notes.clone(),
+            loading: None,
+            auto_notes: value.auto_notes,
         }
     }
 }

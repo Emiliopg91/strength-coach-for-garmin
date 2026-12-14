@@ -1,0 +1,255 @@
+use std::sync::RwLock;
+
+use rusqlite_orm::database::DatabasePool;
+use serde_json::json;
+
+use crate::{
+    SettingsLock,
+    dao::equipment::EquipmentKind,
+    dto::{
+        app::Settings,
+        equipment::{EquipmentItem, EquipmentUpdate, ExerciseLoading},
+    },
+    logic::{equipment, exercises},
+    tests::common,
+};
+
+const SQUAT: (u16, u16) = (28, 6);
+const CURL: (u16, u16) = (7, 46);
+
+struct Gym {
+    pool: DatabasePool,
+    settings: SettingsLock,
+}
+
+impl Gym {
+    async fn new() -> Self {
+        let pool = common::test_db().await;
+        let settings = SettingsLock::new(RwLock::new(Settings::load(&pool).await));
+        Self { pool, settings }
+    }
+
+    async fn save(&self, update: EquipmentUpdate) -> Result<(), String> {
+        equipment::save_equipment(&self.pool, &self.settings, update).await
+    }
+
+    /// Adds the equipment and returns its id.
+    async fn add(&self, kind: EquipmentKind, name: &str, weight: u16, count: u8) -> u16 {
+        self.save(piece(kind, name, weight, count)).await.unwrap();
+        self.list().await.iter().map(|e| e.id).max().unwrap()
+    }
+
+    async fn list(&self) -> Vec<EquipmentItem> {
+        equipment::get_equipment(&self.pool, &self.settings)
+            .await
+            .unwrap()
+    }
+
+    async fn delete(&self, id: u16) {
+        equipment::delete_equipment(&self.pool, &self.settings, id)
+            .await
+            .unwrap();
+    }
+
+    async fn load(
+        &self,
+        exercise: (u16, u16),
+        loading: Option<ExerciseLoading>,
+    ) -> Result<(), String> {
+        equipment::set_exercise_loading(&self.pool, &self.settings, exercise.0, exercise.1, loading)
+            .await
+    }
+
+    async fn loading(&self, exercise: (u16, u16)) -> Option<ExerciseLoading> {
+        exercises::get_exercise_details(&self.pool, &self.settings, exercise.0, exercise.1)
+            .await
+            .unwrap()
+            .loading
+    }
+}
+
+fn piece(kind: EquipmentKind, name: &str, weight: u16, count: u8) -> EquipmentUpdate {
+    EquipmentUpdate {
+        id: None,
+        kind,
+        name: name.to_string(),
+        weight,
+        count,
+    }
+}
+
+fn on(bar: u16) -> ExerciseLoading {
+    ExerciseLoading { bar, ballast: None }
+}
+
+#[tokio::test]
+async fn equipment_is_added_listed_by_weight_and_changed() {
+    let gym = Gym::new().await;
+    let plate = gym.add(EquipmentKind::Plate, "ignored", 125, 8).await;
+    let bar = gym.add(EquipmentKind::Barbell, " EZ bar ", 600, 1).await;
+    let item = |id, kind, name: &str, weight, count| EquipmentItem {
+        id,
+        kind,
+        name: name.to_string(),
+        weight,
+        count,
+        exercises: 0,
+    };
+    assert_eq!(
+        gym.list().await,
+        [
+            item(bar, EquipmentKind::Barbell, "EZ bar", 600, 1),
+            item(plate, EquipmentKind::Plate, "", 125, 8),
+        ]
+    );
+
+    gym.save(EquipmentUpdate {
+        id: Some(bar),
+        ..piece(EquipmentKind::Barbell, "Olympic bar", 2000, 2)
+    })
+    .await
+    .unwrap();
+    assert_eq!(
+        gym.list().await[0],
+        item(bar, EquipmentKind::Barbell, "Olympic bar", 2000, 2)
+    );
+}
+
+#[tokio::test]
+async fn invalid_equipment_is_rejected() {
+    let gym = Gym::new().await;
+    let plate = gym.add(EquipmentKind::Plate, "", 500, 4).await;
+    let before = gym.list().await;
+
+    for invalid in [
+        piece(EquipmentKind::Plate, "", 0, 2),
+        piece(EquipmentKind::Plate, "", 500, 0),
+        piece(EquipmentKind::Ballast, " ", 2000, 1),
+        EquipmentUpdate {
+            id: Some(99),
+            ..piece(EquipmentKind::Plate, "", 500, 2)
+        },
+        // The kind can't change
+        EquipmentUpdate {
+            id: Some(plate),
+            ..piece(EquipmentKind::Barbell, "Bar", 500, 2)
+        },
+    ] {
+        assert!(gym.save(invalid.clone()).await.is_err(), "{invalid:?}");
+    }
+    assert_eq!(gym.list().await, before);
+}
+
+#[tokio::test]
+async fn exercise_loading_is_stored_replaced_and_removed() {
+    let gym = Gym::new().await;
+    let bar = gym.add(EquipmentKind::Barbell, "Bar", 600, 1).await;
+    let dumbbell = gym.add(EquipmentKind::Dumbbell, "Dumbbell", 200, 3).await;
+    let vest = gym.add(EquipmentKind::Ballast, "Vest", 2000, 1).await;
+    assert_eq!(gym.loading(SQUAT).await, None);
+
+    let with_vest = ExerciseLoading {
+        ballast: Some(vest),
+        ..on(bar)
+    };
+    gym.load(SQUAT, Some(with_vest.clone())).await.unwrap();
+    gym.load(CURL, Some(on(bar))).await.unwrap();
+    gym.load(CURL, Some(on(dumbbell))).await.unwrap();
+
+    assert_eq!(gym.loading(SQUAT).await, Some(with_vest));
+    assert_eq!(gym.loading(CURL).await, Some(on(dumbbell)));
+    let uses: Vec<(u16, u16)> = gym
+        .list()
+        .await
+        .iter()
+        .map(|e| (e.id, e.exercises))
+        .collect();
+    assert_eq!(uses, [(vest, 1), (bar, 1), (dumbbell, 1)]);
+
+    gym.load(CURL, None).await.unwrap();
+    assert_eq!(gym.loading(CURL).await, None);
+}
+
+#[tokio::test]
+async fn automatic_notes_are_off_by_default_and_outlive_the_equipment() {
+    let gym = Gym::new().await;
+    let bar = gym.add(EquipmentKind::Barbell, "Bar", 600, 1).await;
+    let auto_notes = async || {
+        exercises::get_exercise_details(&gym.pool, &gym.settings, SQUAT.0, SQUAT.1)
+            .await
+            .unwrap()
+            .auto_notes
+    };
+    assert!(!auto_notes().await);
+
+    exercises::set_exercise_auto_notes(&gym.pool, &gym.settings, SQUAT.0, SQUAT.1, true)
+        .await
+        .unwrap();
+    gym.load(SQUAT, Some(on(bar))).await.unwrap();
+    assert!(auto_notes().await);
+
+    gym.delete(bar).await;
+    assert!(auto_notes().await);
+}
+
+#[tokio::test]
+async fn exercises_are_only_loaded_on_bars_and_with_ballast() {
+    let gym = Gym::new().await;
+    let bar = gym.add(EquipmentKind::Barbell, "Bar", 600, 1).await;
+    let plate = gym.add(EquipmentKind::Plate, "", 500, 4).await;
+    let vest = gym.add(EquipmentKind::Ballast, "Vest", 2000, 1).await;
+
+    for invalid in [
+        on(plate),
+        on(vest),
+        on(99),
+        ExerciseLoading {
+            ballast: Some(plate),
+            ..on(bar)
+        },
+    ] {
+        assert!(
+            gym.load(SQUAT, Some(invalid.clone())).await.is_err(),
+            "{invalid:?}"
+        );
+    }
+    assert_eq!(gym.loading(SQUAT).await, None);
+}
+
+#[tokio::test]
+async fn deleting_equipment_updates_the_exercises_using_it() {
+    let gym = Gym::new().await;
+    let bar = gym.add(EquipmentKind::Barbell, "Bar", 600, 1).await;
+    let vest = gym.add(EquipmentKind::Ballast, "Vest", 2000, 1).await;
+    let with_vest = ExerciseLoading {
+        ballast: Some(vest),
+        ..on(bar)
+    };
+    gym.load(SQUAT, Some(with_vest)).await.unwrap();
+
+    gym.delete(vest).await;
+    assert_eq!(gym.loading(SQUAT).await, Some(on(bar)));
+
+    gym.delete(bar).await;
+    assert_eq!(gym.loading(SQUAT).await, None);
+    assert!(gym.list().await.is_empty());
+}
+
+#[test]
+fn equipment_weight_travels_in_kg() {
+    let update: EquipmentUpdate = serde_json::from_value(
+        json!({ "id": null, "kind": "Plate", "name": "", "weight": 1.25, "count": 4 }),
+    )
+    .unwrap();
+    assert_eq!(update.weight, 125);
+
+    let item = EquipmentItem {
+        id: 1,
+        kind: EquipmentKind::Plate,
+        name: String::new(),
+        weight: 125,
+        count: 4,
+        exercises: 0,
+    };
+    assert_eq!(serde_json::to_value(item).unwrap()["weight"], 1.25);
+}

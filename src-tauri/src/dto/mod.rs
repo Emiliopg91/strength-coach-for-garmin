@@ -3,6 +3,7 @@ pub mod app;
 pub mod body_metrics;
 pub mod connect;
 pub mod devices;
+pub mod equipment;
 pub mod exercises;
 pub mod notifications;
 pub mod prompts;

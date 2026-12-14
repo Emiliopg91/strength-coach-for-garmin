@@ -48,14 +48,12 @@ pub struct Ballast {
 /// How an exercise of a superset is loaded.
 #[derive(Debug, Clone)]
 pub struct Loading {
-    /// In tenths of a kg
+    /// Total of its bars and ballast, in tenths of a kg
     pub weight: u16,
     /// Index in [`Inventory::bars`]
     pub bar: usize,
     /// Bars held at once
     pub bars: u8,
-    /// Whether `weight` is the one of each bar instead of the total
-    pub per_bar: bool,
     pub ballast: Option<Ballast>,
 }
 
@@ -225,14 +223,10 @@ fn plates_per_bar(exercise: &Loading, bar: &Bar) -> Option<u16> {
     let ballast = exercise.ballast.as_ref().map_or(0, |b| b.weight);
     let weight = exercise.weight.checked_mul(10)?.checked_sub(ballast)?;
     let bars = u16::from(exercise.bars);
-    let per_bar = if exercise.per_bar {
-        weight
-    } else if bars > 0 && weight.is_multiple_of(bars) {
-        weight / bars
-    } else {
+    if bars == 0 || !weight.is_multiple_of(bars) {
         return None;
-    };
-    per_bar.checked_sub(bar.weight)
+    }
+    (weight / bars).checked_sub(bar.weight)
 }
 
 /// Ways to put `weight` in plates on a bar, those with the fewest plates first.

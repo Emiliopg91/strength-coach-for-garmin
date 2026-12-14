@@ -119,8 +119,36 @@ export enum DistanceUnit {
 	Miles = "Miles",
 }
 
+// From src-tauri/src/dto/equipment.rs
+export interface EquipmentItem {
+  count: number;
+  exercises: number;
+  id: number;
+  kind: EquipmentKind;
+  name: string;
+  weight: number;
+}
+
+// From src-tauri/src/dao/equipment.rs
+export enum EquipmentKind {
+	Barbell = "Barbell",
+	Dumbbell = "Dumbbell",
+	Plate = "Plate",
+	Ballast = "Ballast",
+}
+
+// From src-tauri/src/dto/equipment.rs
+export interface EquipmentUpdate {
+  count: number;
+  id: number | null;
+  kind: EquipmentKind;
+  name: string;
+  weight: number;
+}
+
 // From src-tauri/src/dao/exercise.rs
 export interface Exercise {
+  autoNotes: boolean;
   category: number;
   dismissedProgression: number | null;
   exerciseCategory: ExerciseCategory | null;
@@ -149,8 +177,10 @@ export interface ExerciseCategory {
 // From src-tauri/src/dto/exercises.rs
 export interface ExerciseDetails {
   activities: Record<string, ExerciseActivity>;
+  autoNotes: boolean;
   category: number;
   id: number;
+  loading: ExerciseLoading | null;
   notes: string | null;
   prDate: number;
   primaryMuscles: string[];
@@ -177,6 +207,12 @@ export interface ExerciseListItem {
   unilateral: boolean;
   used: boolean;
   weight: number;
+}
+
+// From src-tauri/src/dto/equipment.rs
+export interface ExerciseLoading {
+  ballast: number | null;
+  bar: number;
 }
 
 // From src-tauri/src/dao/activity_data.rs

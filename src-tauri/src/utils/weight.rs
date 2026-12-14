@@ -25,6 +25,20 @@ pub mod kg {
     }
 }
 
+/// Serde adapter for a `u16` in hundredths of a kg, as the equipment weighs, that travels as kg.
+pub mod kg_hundredths {
+    use serde::{Deserialize, Deserializer, Serializer};
+
+    pub fn serialize<S: Serializer>(value: &u16, serializer: S) -> Result<S::Ok, S::Error> {
+        serializer.serialize_f32(f32::from(*value) / 100.0)
+    }
+
+    pub fn deserialize<'de, D: Deserializer<'de>>(deserializer: D) -> Result<u16, D::Error> {
+        // `as` saturates: negatives and NaN go to 0, values over the range to u16::MAX
+        f32::deserialize(deserializer).map(|kg| (kg * 100.0).round() as u16)
+    }
+}
+
 /// Serde adapter for an `Option<u16>` in tenths of a kg that travels as kg.
 pub mod kg_opt {
     use serde::{Deserialize, Deserializer, Serializer};

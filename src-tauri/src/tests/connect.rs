@@ -61,6 +61,7 @@ fn exercise_step(idx: u16) -> WorkoutStep {
             notes: None,
             name: "BARBELL_BENCH_PRESS".to_string(),
             dismissed_progression: None,
+            auto_notes: false,
             exercise_category: Some(ExerciseCategory {
                 id: 0,
                 name: "BENCH_PRESS".to_string(),

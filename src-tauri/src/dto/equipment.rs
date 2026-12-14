@@ -1,0 +1,71 @@
+use serde::{Deserialize, Serialize};
+
+use crate::dao::{
+    equipment::{Equipment, EquipmentKind},
+    exercise_equipment::ExerciseEquipment,
+};
+
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct EquipmentItem {
+    pub id: u16,
+    pub kind: EquipmentKind,
+    /// Empty for plates
+    pub name: String,
+    /// In hundredths of a kg; crosses the IPC in kg
+    #[serde(with = "crate::utils::weight::kg_hundredths")]
+    pub weight: u16,
+    /// Units, not pairs
+    pub count: u8,
+    /// Exercises using it
+    pub exercises: u16,
+}
+
+impl EquipmentItem {
+    pub fn new(equipment: Equipment, exercises: u16) -> Self {
+        Self {
+            id: equipment.id,
+            kind: equipment.kind,
+            name: equipment.name,
+            weight: equipment.weight,
+            count: equipment.count,
+            exercises,
+        }
+    }
+}
+
+/// Equipment to add or change.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct EquipmentUpdate {
+    /// `None` to add it
+    pub id: Option<u16>,
+    /// Must be the one it has when changing it
+    pub kind: EquipmentKind,
+    /// Ignored for plates
+    pub name: String,
+    /// In hundredths of a kg; crosses the IPC in kg
+    #[serde(with = "crate::utils::weight::kg_hundredths")]
+    pub weight: u16,
+    pub count: u8,
+}
+
+/// How an exercise is loaded.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ExerciseLoading {
+    /// Id of the barbell or dumbbell. The latter is held in pairs, sharing the weight of the
+    /// exercise, unless it is unilateral
+    pub bar: u16,
+    /// Id of the ballast worn, whose weight counts in the one of the exercise
+    pub ballast: Option<u16>,
+}
+
+impl From<ExerciseEquipment> for ExerciseLoading {
+    fn from(value: ExerciseEquipment) -> Self {
+        Self {
+            bar: value.bar,
+            ballast: value.ballast,
+        }
+    }
+}

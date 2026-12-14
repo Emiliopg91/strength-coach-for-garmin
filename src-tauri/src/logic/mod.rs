@@ -1,6 +1,7 @@
 pub mod activities;
 pub mod app;
 pub mod body_metrics;
+pub mod equipment;
 pub mod events;
 pub mod exercises;
 pub mod garmin;

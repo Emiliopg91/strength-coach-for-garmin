@@ -2,7 +2,7 @@
 
 import { invoke, InvokeArgs } from "@tauri-apps/api/core";
 
-import { ActivityDetails, ActivityListItem, ActivityUpdate, AppEnvironment, BodyMetricListItem, CatalogExercise, DeviceListItem, ExerciseDetails, ExerciseListItem, MuscleSets, PercentLoadBase, ProgressionSuggestion, ReportData, Settings, Workout, WorkoutDetails, WorkoutListItem, WorkoutPlanListItem } from "./models";
+import { ActivityDetails, ActivityListItem, ActivityUpdate, AppEnvironment, BodyMetricListItem, CatalogExercise, DeviceListItem, EquipmentItem, EquipmentUpdate, ExerciseDetails, ExerciseListItem, ExerciseLoading, MuscleSets, PercentLoadBase, ProgressionSuggestion, ReportData, Settings, Workout, WorkoutDetails, WorkoutListItem, WorkoutPlanListItem } from "./models";
 
 export class BackendClient {
 
@@ -74,6 +74,12 @@ export class BackendClient {
 	}
 	
 
+	// From src-tauri/src/logic/equipment/commands.rs
+	public static deleteEquipment(id: number): Promise<void> {
+	  return BackendClient.inner_invoke("delete_equipment", { id }); 
+	}
+	
+
 	// From src-tauri/src/logic/workouts/commands.rs
 	public static deletePlannedWorkout(date: number, workout: number): Promise<void> {
 	  return BackendClient.inner_invoke("delete_planned_workout", { date, workout }); 
@@ -125,6 +131,12 @@ export class BackendClient {
 	// From src-tauri/src/logic/app/commands.rs
 	public static getEnvironment(): Promise<AppEnvironment> {
 	  return BackendClient.inner_invoke("get_environment"); 
+	}
+	
+
+	// From src-tauri/src/logic/equipment/commands.rs
+	public static getEquipment(): Promise<EquipmentItem[]> {
+	  return BackendClient.inner_invoke("get_equipment"); 
 	}
 	
 
@@ -302,6 +314,12 @@ export class BackendClient {
 	}
 	
 
+	// From src-tauri/src/logic/equipment/commands.rs
+	public static saveEquipment(equipment: EquipmentUpdate): Promise<void> {
+	  return BackendClient.inner_invoke("save_equipment", { equipment }); 
+	}
+	
+
 	// From src-tauri/src/logic/exercises/commands.rs
 	public static saveExerciseNotes(category: number, id: number, notes: string): Promise<void> {
 	  return BackendClient.inner_invoke("save_exercise_notes", { category, id, notes }); 
@@ -353,6 +371,18 @@ export class BackendClient {
 	// From src-tauri/src/logic/garmin/commands.rs
 	public static setDeviceName(serial: string, name: string): Promise<string> {
 	  return BackendClient.inner_invoke("set_device_name", { serial, name }); 
+	}
+	
+
+	// From src-tauri/src/logic/exercises/commands.rs
+	public static setExerciseAutoNotes(category: number, id: number, value: boolean): Promise<void> {
+	  return BackendClient.inner_invoke("set_exercise_auto_notes", { category, id, value }); 
+	}
+	
+
+	// From src-tauri/src/logic/equipment/commands.rs
+	public static setExerciseLoading(category: number, id: number, loading: ExerciseLoading | null): Promise<void> {
+	  return BackendClient.inner_invoke("set_exercise_loading", { category, id, loading }); 
 	}
 	
 

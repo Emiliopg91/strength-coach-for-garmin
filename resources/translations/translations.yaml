@@ -10,6 +10,15 @@ device_connected:
 device_disconnected:
   en: Device disconnected
   es: Dispositivo desconectado
+error_equipment_list:
+  en: Error getting the equipment
+  es: Error obteniendo el equipamiento
+error_equipment_save:
+  en: Error saving the equipment
+  es: Error guardando el equipamiento
+error_equipment_delete:
+  en: Error deleting the equipment
+  es: Error eliminando el equipamiento
 error_exercise_details:
   en: Error getting exercise details
   es: Error obteniendo detalles del ejercicio

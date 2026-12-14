@@ -9,7 +9,10 @@ use tauri_plugin_log::log::info;
 use crate::utils::weight::from_kg;
 use crate::{
     ConnectHandle, MtpLock, SettingsLock,
-    dao::{exercise::Exercise, workout_device::WorkoutDevice, workout_step::WorkoutStep},
+    dao::{
+        exercise::Exercise, exercise_equipment::ExerciseEquipment, workout_device::WorkoutDevice,
+        workout_step::WorkoutStep,
+    },
     dto::exercises::{CatalogExercise, ExerciseDetails, ExerciseListItem, ProgressionSuggestion},
     logic::{
         exercises::helpers::{
@@ -57,7 +60,11 @@ pub async fn get_exercise_details(
         category, id
     );
     pool.run_in_connection(async move |conn| {
-        Ok(fetch_exercise_details(conn, category, id, None).await?)
+        let mut details = fetch_exercise_details(conn, category, id, None).await?;
+        details.loading = ExerciseEquipment::get(conn, category, id)
+            .await?
+            .map(Into::into);
+        Ok(details)
     })
     .await
     .inspect(|_| info!("Found details for exercise {} - {}", category, id))
@@ -125,6 +132,28 @@ pub async fn set_exercise_progression(
             settings,
             "error_updating_exercise",
             "Error updating progression flag for exercise",
+        )
+    })
+}
+
+pub async fn set_exercise_auto_notes(
+    pool: &DatabasePool,
+    settings: &SettingsLock,
+    category: u16,
+    id: u16,
+    value: bool,
+) -> Result<(), String> {
+    pool.run_in_connection(async move |conn| {
+        Ok(Exercise::set_auto_notes(conn, category, id, value).await?)
+    })
+    .await
+    .inspect(|_| info!("Updated automatic notes flag for exercise"))
+    .map_err(|e| {
+        report_error(
+            e,
+            settings,
+            "error_updating_exercise",
+            "Error updating automatic notes flag for exercise",
         )
     })
 }
