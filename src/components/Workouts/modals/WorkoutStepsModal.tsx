@@ -37,7 +37,8 @@ export function WorkoutStepsModal({ workout, isEdit, onClose }: Props) {
         formatNumber,
         getWeightUnit,
     } = useContext(I18nSettingsContext);
-    const { exercisesCatalog: fullCatalog } = useContext(AppContext);
+    const { exercisesCatalog: fullCatalog, reloadCatalog } =
+        useContext(AppContext);
     // Null until loaded: steps loaded with a percentage show their last saved load meanwhile
     const [loadBases, setLoadBases] = useState<PercentLoadBase[] | null>(null);
     // Exercise notes only reach the steps of workouts with progression, so they aren't offered as
@@ -54,12 +55,14 @@ export function WorkoutStepsModal({ workout, isEdit, onClose }: Props) {
         };
     });
 
-    const fetchLoadBases = useEffectEvent(() => {
+    const fetchExerciseData = useEffectEvent(() => {
+        // Which exercises have their notes generated may have changed since it was loaded
+        reloadCatalog();
         withLoading(BackendClient.getPercentLoadBases()).then(setLoadBases);
     });
 
     useEffect(() => {
-        fetchLoadBases();
+        fetchExerciseData();
     }, []);
 
     const [name, setName] = useState(workout?.name);

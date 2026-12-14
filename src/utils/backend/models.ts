@@ -96,6 +96,7 @@ export interface BodyMetricListItem {
 
 // From src-tauri/src/dto/exercises.rs
 export interface CatalogExercise {
+  autoNotes: boolean;
   id: number;
   primaryMuscles: string[];
   repTime: number | null;

@@ -10,6 +10,8 @@ export type ExerciseOption = {
     secondaryMuscles: string[];
     /** Average seconds per repetition, null if never performed. */
     repTime: number | null;
+    /** Whether the notes of its workout steps are generated from its equipment. */
+    autoNotes: boolean;
     // Only filled where steps loaded with a percentage of the 1RM are previewed
     /** Current estimated 1RM, in kg; null without recent loaded sets. */
     oneRm?: number | null;
@@ -23,6 +25,7 @@ interface AppContexType {
     activitiesVersion: number;
     // Empty until loaded, or if loading failed
     exercisesCatalog: ExerciseOption[];
+    reloadCatalog: () => void;
     updateExerciseNotes: (exCat: number, exId: number, notes: string) => void;
     // Translated names, keyed by the Garmin names of the catalog; ids until it loads
     exerciseName: (exCat: number | null, exId: number | null) => string;
@@ -38,6 +41,9 @@ const defaultValue: AppContexType = {
     environment: AppEnvironment.Release,
     activitiesVersion: 0,
     exercisesCatalog: [],
+    reloadCatalog: () => {
+        /** */
+    },
     updateExerciseNotes: () => {
         /** */
     },

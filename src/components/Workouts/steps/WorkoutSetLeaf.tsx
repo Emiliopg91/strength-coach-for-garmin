@@ -241,6 +241,8 @@ function SetLeaf({
             exId: opt?.exId ?? null,
             // A percentage resolved for the previous exercise no longer applies
             weight: leaf.oneRmPct != null ? null : leaf.weight,
+            // Nor do the notes generated for it, or the typed ones if they are to be generated
+            notes: selected?.autoNotes || opt?.autoNotes ? "" : leaf.notes,
         });
     };
 
@@ -277,6 +279,9 @@ function SetLeaf({
                                           ...leaf,
                                           exCat: null,
                                           exId: null,
+                                          notes: selected?.autoNotes
+                                              ? ""
+                                              : leaf.notes,
                                           // Without an exercise there is no 1RM
                                           ...(leaf.oneRmPct != null && {
                                               weight: 0,
@@ -342,6 +347,7 @@ function SetLeaf({
                     <StepNotesField
                         value={leaf.notes ?? ""}
                         placeholder={notesPlaceholder}
+                        generated={isActive && !!selected?.autoNotes}
                         onChange={(notes) => onChange({ ...leaf, notes })}
                     />
                 </Box>

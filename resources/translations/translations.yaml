@@ -1012,6 +1012,9 @@ exercise_no_ballast:
 auto_notes:
   en: Automatic notes
   es: Notas automáticas
+auto_notes_hint:
+  en: Generated from the equipment of the exercise when the workout is saved
+  es: Se generan a partir del equipamiento del ejercicio al guardar el entreno
 recalculate_notes:
   en: Recalculate notes
   es: Recalcular notas

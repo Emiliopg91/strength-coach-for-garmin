@@ -51,11 +51,13 @@ export function AppProvider({
         });
     };
 
-    const loadCatalog = useEffectEvent(() => {
+    const reloadCatalog = () => {
         BackendClient.getExercisesCatalog()
             .then(setRawCatalog)
             .catch(() => console.warn("Could not load exercises catalog"));
-    });
+    };
+
+    const loadCatalog = useEffectEvent(reloadCatalog);
 
     const loadBackendData = useEffectEvent(() => {
         // Nothing here is needed to use the app; it fills in without the overlay
@@ -148,6 +150,7 @@ export function AppProvider({
             primaryMuscles,
             secondaryMuscles,
             repTime,
+            autoNotes,
         } of exercises) {
             exercisesCatalog.push({
                 exCat,
@@ -157,6 +160,7 @@ export function AppProvider({
                 primaryMuscles,
                 secondaryMuscles,
                 repTime,
+                autoNotes,
             });
         }
     }
@@ -167,6 +171,7 @@ export function AppProvider({
         environment,
         activitiesVersion,
         exercisesCatalog,
+        reloadCatalog,
         updateExerciseNotes,
         exerciseName,
         categoryName,

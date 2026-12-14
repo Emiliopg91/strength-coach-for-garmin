@@ -17,6 +17,8 @@ pub struct CatalogExercise {
     pub secondary_muscles: Vec<String>,
     /// Average time per repetition in whole seconds, `None` if it was never performed
     pub rep_time: Option<u32>,
+    /// Whether the notes of its workout steps are generated: automatic notes on and some equipment
+    pub auto_notes: bool,
 }
 
 #[derive(Serialize)]

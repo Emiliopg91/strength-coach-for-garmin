@@ -431,3 +431,25 @@ async fn the_notes_of_a_single_workout_are_recalculated_even_if_disabled() {
         .unwrap();
     assert_eq!(app.notes(workout).await, texts(&["(20)---(20)", "mine"]));
 }
+
+#[tokio::test]
+async fn the_catalog_tells_the_exercises_with_generated_notes() {
+    let app = App::new().await;
+    app.load(SQUAT, Some(app.bar), None, None).await;
+    app.auto(SQUAT, true).await;
+    // Without equipment, or with it but without automatic notes
+    app.auto(DEADLIFT, true).await;
+    app.load(AB_WHEEL, None, Some(app.vest), None).await;
+
+    let catalog = exercises::get_exercises_catalog(&app.pool).await.unwrap();
+    let generated: Vec<(u16, u16)> = catalog
+        .iter()
+        .flat_map(|(&category, exercises)| {
+            exercises
+                .iter()
+                .filter(|e| e.auto_notes)
+                .map(move |e| (category, e.id))
+        })
+        .collect();
+    assert_eq!(generated, [SQUAT]);
+}

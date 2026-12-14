@@ -10,6 +10,7 @@ use crate::{
         body_metric::BodyMetric,
         exercise::{Exercise, GENERIC_EXERCISE_ID},
         exercise_category::ExerciseCategory,
+        exercise_equipment::ExerciseEquipment,
         workout_step::WorkoutStep,
     },
     dto::{
@@ -90,10 +91,9 @@ fn build_exercise_details(
     res
 }
 
-/// Exercises that can be picked, with the muscles they work and their average time per repetition,
-/// by category. The generic exercise of a
-/// category is left out when the category already has a real exercise with its same name (e.g.
-/// `SQUAT` within squats).
+/// Exercises that can be picked, with the muscles they work, their average time per repetition and
+/// whether their notes are generated, by category. The generic exercise of a category is left out
+/// when the category already has a real exercise with its same name (e.g. `SQUAT` within squats).
 pub(crate) async fn exercises_catalog(
     conn: &Connection,
 ) -> rusqlite_orm::errors::Result<HashMap<u16, Vec<CatalogExercise>>> {
@@ -105,6 +105,11 @@ pub(crate) async fn exercises_catalog(
     let mut exercises = Exercise::get_all(conn).await?;
     Exercise::fill_muscles(conn, &mut exercises).await?;
     let rep_times = ActivityStep::get_rep_times(conn).await?;
+    let equipped: HashSet<(u16, u16)> = ExerciseEquipment::get_all(conn)
+        .await?
+        .into_iter()
+        .map(|e| (e.ex_cat, e.ex_id))
+        .collect();
     let named_as_category: HashSet<u16> = exercises
         .iter()
         .filter(|e| {
@@ -128,6 +133,7 @@ pub(crate) async fn exercises_catalog(
                     primary_muscles,
                     secondary_muscles,
                     rep_time: rep_times.average((e.category, e.id)),
+                    auto_notes: e.auto_notes && equipped.contains(&(e.category, e.id)),
                 });
         }
     }
