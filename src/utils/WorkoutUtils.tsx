@@ -1,4 +1,9 @@
-import { StepType, WorkoutActivity, WorkoutStep } from "./backend/models";
+import {
+    PercentLoadBase,
+    StepType,
+    WorkoutActivity,
+    WorkoutStep,
+} from "./backend/models";
 
 /// Rest after an active step in the editor: seconds, the lap button or none
 export type RestOption = number | "lap" | null;
@@ -530,6 +535,31 @@ export class WorkoutUtils {
         const step = increment > 0 ? increment : 0.5;
         const load = (oneRm * pct) / 100;
         return Math.round(Math.round(load / step) * step * 10) / 10;
+    }
+
+    /** `steps` with the load their percentages resolve to, as the backend does when saving them. */
+    public static withPercentLoads(
+        steps: WorkoutStep[],
+        bases: PercentLoadBase[],
+    ): WorkoutStep[] {
+        return steps.map((step) => {
+            if (step.oneRmPct == null) {
+                return step;
+            }
+            const base = bases.find(
+                (b) => b.exCat == step.exCat && b.exId == step.exId,
+            );
+            return {
+                ...step,
+                weight: base
+                    ? WorkoutUtils.percentLoad(
+                          base.oneRm,
+                          step.oneRmPct,
+                          base.increment,
+                      )
+                    : null,
+            };
+        });
     }
 
     public static getDefaultLeaf(kind: StepType): LeafStep {

@@ -7,18 +7,23 @@ use std::{
 };
 
 use chrono::Local;
-use rusqlite_orm::database::DatabasePool;
+use rusqlite_orm::{database::DatabasePool, errors::DatabaseError};
 use tauri_plugin_log::log::info;
 
 use crate::utils::weight::to_kg;
 use crate::{
     ConnectHandle, MtpLock, SettingsLock,
     dao::{
-        exercise::Exercise, settings::WeightUnit, workout::Workout, workout_device::WorkoutDevice,
-        workout_planning::WorkoutPlanning, workout_planning_deleted::WorkoutPlanningDeleted,
-        workout_step::current_one_rms,
+        exercise::Exercise,
+        settings::WeightUnit,
+        workout::Workout,
+        workout_device::WorkoutDevice,
+        workout_planning::WorkoutPlanning,
+        workout_planning_deleted::WorkoutPlanningDeleted,
+        workout_step::{WorkoutStep, current_one_rms},
     },
     dto::{
+        equipment::LoadingIssue,
         notifications::{NotificationDefinition, NotificationKind},
         workouts::{PercentLoadBase, WorkoutDetails, WorkoutListItem, WorkoutPlanListItem},
     },
@@ -41,6 +46,7 @@ use crate::{
         report_error, settings_language,
         workouts::helpers::{
             import::{notify_workout_import, parse_workout_files, store_imported_workouts},
+            loading_issues::loading_issues,
             plate_notes::{refresh_loads, refresh_plate_notes, refresh_workout_plate_notes},
             queries::{workout_details, workout_list},
             sync::spawn_workout_sync,
@@ -454,6 +460,16 @@ pub async fn save_workout(
             "Error saving workout",
         )),
     }
+}
+
+/// What can't be loaded with the gym equipment in a workout with those `steps`, stored or not.
+pub async fn get_loading_issues(
+    pool: &DatabasePool,
+    steps: Vec<WorkoutStep>,
+) -> Result<Vec<LoadingIssue>, String> {
+    pool.run_in_connection(async move |conn| Ok(loading_issues(conn, &steps).await?))
+        .await
+        .map_err(|e: DatabaseError| e.to_string())
 }
 
 /// Current estimated 1RM and weight increment of every exercise with recent loaded sets.

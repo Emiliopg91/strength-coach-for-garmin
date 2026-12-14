@@ -1,4 +1,5 @@
 import {
+    LoadingIssue,
     PercentLoadBase,
     StepType,
     Workout,
@@ -9,6 +10,7 @@ import { useContext, useEffect, useEffectEvent, useState } from "react";
 import { WorkoutUtils } from "@/utils/WorkoutUtils";
 import { WorkoutSetGroup } from "../steps/WorkoutSetGroup";
 import { WorkoutSetLeaf } from "../steps/WorkoutSetLeaf";
+import { LoadingIssues } from "../views/LoadingIssues";
 import { StepTypeMenu } from "../menus/StepTypeMenu";
 import { I18nSettingsContext } from "@/context/I18nSettingsContext";
 import { BackendClient } from "@/utils/backend/client";
@@ -81,6 +83,33 @@ export function WorkoutStepsModal({ workout, isEdit, onClose }: Props) {
             WorkoutUtils.parseWorkoutSteps(workout!.steps, fromKg),
         ),
     );
+    const [loadingIssues, setLoadingIssues] = useState(workout.loadingIssues);
+    // What is asked about, without the notes so typing them doesn't ask again
+    const loadedSteps = JSON.stringify(
+        WorkoutUtils.withPercentLoads(
+            WorkoutUtils.toWorkoutSteps(steps, toKg),
+            loadBases ?? [],
+        ).map((step) => ({ ...step, notes: null })),
+    );
+
+    // Debounced, and only the answer to the latest steps counts
+    useEffect(() => {
+        let current = true;
+        const timer = setTimeout(() => {
+            BackendClient.getLoadingIssues(JSON.parse(loadedSteps))
+                .then((issues: LoadingIssue[]) => {
+                    if (current) {
+                        setLoadingIssues(issues);
+                    }
+                })
+                .catch(() => console.warn("Could not check the equipment"));
+        }, 300);
+        return () => {
+            current = false;
+            clearTimeout(timer);
+        };
+    }, [loadedSteps]);
+
     const [addMenuAnchor, setAddMenuAnchor] = useState<HTMLElement | null>(
         null,
     );
@@ -239,6 +268,7 @@ export function WorkoutStepsModal({ workout, isEdit, onClose }: Props) {
                                     </fieldset>
                                 ),
                             )}
+                            <LoadingIssues issues={loadingIssues} />
                             <div
                                 style={{
                                     display: "flex",

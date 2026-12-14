@@ -110,3 +110,23 @@ async fn supersets_short_of_bars_or_plates_are_told() {
         ]
     );
 }
+
+#[tokio::test]
+async fn steps_being_edited_are_checked_without_storing_them() {
+    let app = App::new().await;
+    app.load(DEADLIFT, Some(app.bar), None, None).await;
+    let workout = app.program(&[&[(DEADLIFT, 46.0)]]).await;
+
+    let mut steps = workouts::get_workout_details(&app.pool, &app.settings, workout)
+        .await
+        .unwrap()
+        .steps;
+    steps[0].weight = Some(470);
+    assert_eq!(
+        workouts::get_loading_issues(&app.pool, steps)
+            .await
+            .unwrap(),
+        [weight_issue(DEADLIFT, 47.0, None, &[46.0, 48.0])]
+    );
+    assert_eq!(app.issues(workout).await, []);
+}

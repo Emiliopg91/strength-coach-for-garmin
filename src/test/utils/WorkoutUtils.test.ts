@@ -250,6 +250,20 @@ describe("WorkoutUtils", () => {
         expect(WorkoutUtils.percentLoad(101, 50, 0)).toBe(50.5);
     });
 
+    it("resolves the percentage loads of the steps with their 1RM", () => {
+        const steps = [
+            exerciseStep({ exCat: 0, exId: 1, oneRmPct: 70, weight: null }),
+            exerciseStep({ exCat: 2, exId: 3, oneRmPct: 70, weight: 40 }),
+            exerciseStep({ exCat: 0, exId: 1, oneRmPct: null, weight: 60 }),
+        ];
+        const bases = [{ exCat: 0, exId: 1, oneRm: 120, increment: 2.5 }];
+
+        expect(
+            WorkoutUtils.withPercentLoads(steps, bases).map((s) => s.weight),
+            // Without a 1RM it goes unloaded
+        ).toEqual([85, null, 60]);
+    });
+
     it("rejects percentages outside 1-100 or with decimals", () => {
         for (const oneRmPct of [0, 101, 72.5]) {
             const steps = parse(exerciseStep({ reps: 5, oneRmPct }));

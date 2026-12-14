@@ -5,8 +5,11 @@ use tauri_plugin_log::log::info;
 
 use crate::{
     ConnectHandle, MtpLock, SettingsLock,
-    dao::workout::Workout,
-    dto::workouts::{PercentLoadBase, WorkoutDetails, WorkoutListItem, WorkoutPlanListItem},
+    dao::{workout::Workout, workout_step::WorkoutStep},
+    dto::{
+        equipment::LoadingIssue,
+        workouts::{PercentLoadBase, WorkoutDetails, WorkoutListItem, WorkoutPlanListItem},
+    },
     logic::{
         settings_language,
         ui::{ask_open_paths, ask_save_path, event_sink, open_window, print_to_pdf},
@@ -182,6 +185,17 @@ pub async fn load_workout_page(app: AppHandle, workout: u16) -> Result<(), Strin
 pub async fn workout_print_ready(window: WebviewWindow, workout: &str) -> Result<(), String> {
     info!("Workout ready, printing");
     print_to_pdf(window, workout).await
+}
+
+/// What can't be loaded with the gym equipment in a workout with those `steps`, as it is being
+/// edited. Percentage loads must come resolved.
+#[traced_command]
+#[tauri::command]
+pub async fn get_loading_issues(
+    pool: State<'_, DatabasePool>,
+    steps: Vec<WorkoutStep>,
+) -> Result<Vec<LoadingIssue>, String> {
+    workouts::get_loading_issues(&pool, steps).await
 }
 
 /// Current estimated 1RM (best of the last weeks) and weight increment of every exercise with
