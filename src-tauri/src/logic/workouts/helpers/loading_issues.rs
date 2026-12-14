@@ -1,10 +1,18 @@
 //! Tells what of a workout can't be loaded with the gym equipment, and why.
 
+use std::collections::BTreeMap;
+
 use rusqlite_orm::rusqlite::Connection;
 
 use crate::{
-    dao::workout_step::WorkoutStep,
-    dto::equipment::{LoadedExercise, LoadingIssue, LoadingIssueKind},
+    dao::{
+        workout::Workout,
+        workout_step::{StepType, WorkoutStep},
+    },
+    dto::{
+        equipment::{LoadedExercise, LoadingIssue, LoadingIssueKind, WorkoutLoadingIssues},
+        exercises::ProgressionSuggestion,
+    },
     logic::workouts::helpers::{
         plate_notes::{Gym, ballast_weight},
         plates::{BarKind, Loading, PlateError, plate_notes},
@@ -19,6 +27,70 @@ pub(in crate::logic) async fn loading_issues(
     steps: &[WorkoutStep],
 ) -> rusqlite_orm::errors::Result<Vec<LoadingIssue>> {
     Ok(Gym::load(conn).await?.issues(steps))
+}
+
+/// What the exercise `category`/`id` couldn't load in each enabled workout, by name, with
+/// `suggestion` applied, on its own or along with its superset. Workouts without issues are left
+/// out.
+pub(in crate::logic) async fn suggestion_loading_issues(
+    conn: &Connection,
+    category: u16,
+    id: u16,
+    suggestion: &ProgressionSuggestion,
+) -> rusqlite_orm::errors::Result<Vec<WorkoutLoadingIssues>> {
+    let gym = Gym::load(conn).await?;
+    let mut steps: BTreeMap<u16, Vec<WorkoutStep>> = BTreeMap::new();
+    for step in WorkoutStep::get_of_enabled_workouts(conn).await? {
+        steps.entry(step.workout).or_default().push(step);
+    }
+
+    let exercise = LoadedExercise {
+        ex_cat: category,
+        ex_id: id,
+    };
+    let mut res: Vec<WorkoutLoadingIssues> = Workout::get_all(conn)
+        .await?
+        .into_iter()
+        // Suggestions are only applied to those with progression
+        .filter(|workout| workout.progression)
+        .filter_map(|workout| {
+            let mut steps = steps.remove(&workout.id)?;
+            for step in &mut steps {
+                apply_weight(step, &exercise, suggestion);
+            }
+            let mut issues = gym.issues(&steps);
+            issues.retain(|issue| issue.exercises.contains(&exercise));
+            (!issues.is_empty()).then_some(WorkoutLoadingIssues {
+                workout: workout.name,
+                issues,
+            })
+        })
+        .collect();
+    res.sort_by(|a, b| a.workout.cmp(&b.workout));
+    Ok(res)
+}
+
+/// Gives the step the suggested weight in the same cases as [`WorkoutStep::apply_progression`].
+fn apply_weight(
+    step: &mut WorkoutStep,
+    exercise: &LoadedExercise,
+    suggestion: &ProgressionSuggestion,
+) {
+    if step.kind != StepType::Exercise
+        || step.one_rm_pct.is_some()
+        || loaded_exercise(step).as_ref() != Some(exercise)
+    {
+        return;
+    }
+    let weight = step.weight.unwrap_or_default();
+    let applies = if suggestion.stall {
+        weight > suggestion.weight
+    } else {
+        weight < suggestion.weight
+    };
+    if applies {
+        step.weight = Some(suggestion.weight);
+    }
 }
 
 impl Gym {

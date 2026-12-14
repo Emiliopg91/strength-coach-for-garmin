@@ -16,6 +16,8 @@ type Props = {
     exercise: ExerciseDetails;
     /** Current value, which may have changed since the details were read. */
     unilateral: boolean;
+    /** Called once the equipment has been changed. */
+    onChange: () => void;
 };
 
 const NO_EQUIPMENT: ExerciseLoading = {
@@ -25,7 +27,11 @@ const NO_EQUIPMENT: ExerciseLoading = {
 };
 
 /** Opens the equipment of the exercise. Not shown while the catalog has no bars nor ballast. */
-export function ExerciseEquipmentButton({ exercise, unilateral }: Props) {
+export function ExerciseEquipmentButton({
+    exercise,
+    unilateral,
+    onChange,
+}: Props) {
     const { translate } = useContext(I18nSettingsContext);
     const loadingTask = useLoadingTask();
     const [equipment] = useBackendList(BackendClient.getEquipment, []);
@@ -39,7 +45,10 @@ export function ExerciseEquipmentButton({ exercise, unilateral }: Props) {
                 exercise.id,
                 changed.bar == null && changed.ballast == null ? null : changed,
             ),
-        ).then(() => setLoading(changed));
+        ).then(() => {
+            setLoading(changed);
+            onChange();
+        });
     };
 
     if (equipment.every((item) => item.kind == EquipmentKind.Plate)) {

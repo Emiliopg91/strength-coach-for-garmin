@@ -107,6 +107,14 @@ pub struct LoadingIssue {
     pub nearest: Vec<f32>,
 }
 
+/// What can't be loaded in a workout.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct WorkoutLoadingIssues {
+    pub workout: String,
+    pub issues: Vec<LoadingIssue>,
+}
+
 impl LoadingIssue {
     pub fn of_superset(kind: LoadingIssueKind, exercises: Vec<LoadedExercise>) -> Self {
         Self {

@@ -6,10 +6,12 @@ import { useContext } from "react";
 
 type Props = {
     issues: LoadingIssue[];
+    /** Workout they are in, where it isn't the one shown */
+    workout?: string;
 };
 
 /** What can't be loaded with the gym equipment, with the closest weights that can. */
-export function LoadingIssues({ issues }: Props) {
+export function LoadingIssues({ issues, workout }: Props) {
     const { exerciseName } = useContext(AppContext);
     const { translate, fromKg, formatNumber, getWeightUnit } =
         useContext(I18nSettingsContext);
@@ -57,6 +59,7 @@ export function LoadingIssues({ issues }: Props) {
 
     return (
         <Alert severity="warning" sx={{ my: 1, textAlign: "left" }}>
+            {workout && <b>{workout}</b>}
             {issues.map((issue, idx) => (
                 <div key={idx}>{issueText(issue)}</div>
             ))}

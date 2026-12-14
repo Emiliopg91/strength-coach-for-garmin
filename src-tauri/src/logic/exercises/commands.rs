@@ -6,7 +6,10 @@ use tauri::State;
 
 use crate::{
     ConnectHandle, MtpLock, SettingsLock,
-    dto::exercises::{CatalogExercise, ExerciseDetails, ExerciseListItem, ProgressionSuggestion},
+    dto::{
+        equipment::WorkoutLoadingIssues,
+        exercises::{CatalogExercise, ExerciseDetails, ExerciseListItem, ProgressionSuggestion},
+    },
     logic::exercises,
 };
 
@@ -145,6 +148,19 @@ pub async fn get_progression_suggestion(
     id: u16,
 ) -> Result<Option<ProgressionSuggestion>, String> {
     exercises::get_progression_suggestion(&pool, category, id).await
+}
+
+/// What the exercise `category`/`id` couldn't load with the gym equipment in each enabled workout
+/// if `suggestion` was applied. Workouts where it can are left out.
+#[traced_command]
+#[tauri::command]
+pub async fn get_suggestion_loading_issues(
+    pool: State<'_, DatabasePool>,
+    category: u16,
+    id: u16,
+    suggestion: ProgressionSuggestion,
+) -> Result<Vec<WorkoutLoadingIssues>, String> {
+    exercises::get_suggestion_loading_issues(&pool, category, id, suggestion).await
 }
 
 /// Whether any exercise has a progression suggestion pending. `false` if it can't be checked.

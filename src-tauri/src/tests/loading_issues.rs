@@ -1,9 +1,13 @@
 use crate::{
-    dto::equipment::{LoadedExercise, LoadingIssue, LoadingIssueKind},
-    logic::workouts,
+    dto::{
+        equipment::{LoadedExercise, LoadingIssue, LoadingIssueKind, WorkoutLoadingIssues},
+        exercises::ProgressionSuggestion,
+    },
+    logic::{exercises, workouts},
     tests::plate_notes::{
         AB_WHEEL, App, CRUNCH, DEADLIFT, HAMMER_CURL, INCLINE_PRESS, SQUAT, TRICEPS,
     },
+    utils::weight::from_kg,
 };
 
 impl App {
@@ -129,4 +133,47 @@ async fn steps_being_edited_are_checked_without_storing_them() {
         [weight_issue(DEADLIFT, 47.0, None, &[46.0, 48.0])]
     );
     assert_eq!(app.issues(workout).await, []);
+}
+
+#[tokio::test]
+async fn suggestions_that_cannot_be_loaded_are_told_with_their_workout() {
+    let app = App::new().await;
+    app.load(DEADLIFT, Some(app.bar), None, None).await;
+    app.load(AB_WHEEL, None, Some(app.vest), None).await;
+    // The wheel can't be loaded either, but the suggestion isn't for it
+    let workout = app
+        .program(&[&[(DEADLIFT, 46.0)], &[(AB_WHEEL, 25.0)]])
+        .await;
+
+    let issues = async |weight, stall| {
+        let suggestion = ProgressionSuggestion {
+            weight: from_kg(weight),
+            reps: 8,
+            stall,
+        };
+        exercises::get_suggestion_loading_issues(&app.pool, DEADLIFT.0, DEADLIFT.1, suggestion)
+            .await
+            .unwrap()
+    };
+    let told = |issue| {
+        vec![WorkoutLoadingIssues {
+            workout: "Workout".to_string(),
+            issues: vec![issue],
+        }]
+    };
+    let nearest = [46.0, 48.0];
+    assert_eq!(
+        issues(47.0, false).await,
+        told(weight_issue(DEADLIFT, 47.0, None, &nearest))
+    );
+    assert_eq!(issues(48.0, false).await, []);
+    // Already above it, so it wouldn't be changed
+    assert_eq!(issues(45.0, false).await, []);
+    assert_eq!(
+        issues(45.0, true).await,
+        told(weight_issue(DEADLIFT, 45.0, None, &[44.0, 46.0]))
+    );
+
+    app.set_status(workout, false).await;
+    assert_eq!(issues(47.0, false).await, []);
 }

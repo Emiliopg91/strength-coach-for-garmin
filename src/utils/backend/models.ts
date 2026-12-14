@@ -397,6 +397,12 @@ export interface WorkoutListItem {
   name: string;
 }
 
+// From src-tauri/src/dto/equipment.rs
+export interface WorkoutLoadingIssues {
+  issues: LoadingIssue[];
+  workout: string;
+}
+
 // From src-tauri/src/dto/workouts.rs
 export interface WorkoutPlanListItem {
   activity: number | null;

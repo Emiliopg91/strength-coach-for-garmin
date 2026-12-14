@@ -37,6 +37,8 @@ export function ExerciseModal({
         useContext(AppContext);
 
     const [unilateral, setUnilateral] = useState(exercise.unilateral);
+    // Equipment changes since it opened, to check again whether the suggestion can be loaded
+    const [equipmentChanges, setEquipmentChanges] = useState(0);
     const [autoNotes, setAutoNotes] = useState(exercise.autoNotes);
     const [notes, setNotes] = useState(exercise.notes);
     const [originalNotes, setOriginalNotes] = useState(() => exercise.notes);
@@ -98,6 +100,7 @@ export function ExerciseModal({
                 <ExerciseEquipmentButton
                     exercise={exercise}
                     unilateral={unilateral}
+                    onChange={() => setEquipmentChanges((prev) => prev + 1)}
                 />
             }
             body={
@@ -305,6 +308,9 @@ export function ExerciseModal({
                     </table>
                     {progression && suggestion && (
                         <ProgressionSuggestionBox
+                            key={`${unilateral}-${equipmentChanges}`}
+                            category={exercise.category}
+                            id={exercise.id}
                             suggestion={suggestion}
                             onApply={progressionState.applySuggestion}
                             onDismiss={progressionState.dismissSuggestion}

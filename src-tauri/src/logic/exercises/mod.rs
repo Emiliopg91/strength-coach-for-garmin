@@ -13,7 +13,10 @@ use crate::{
         exercise::Exercise, exercise_equipment::ExerciseEquipment, workout_device::WorkoutDevice,
         workout_step::WorkoutStep,
     },
-    dto::exercises::{CatalogExercise, ExerciseDetails, ExerciseListItem, ProgressionSuggestion},
+    dto::{
+        equipment::WorkoutLoadingIssues,
+        exercises::{CatalogExercise, ExerciseDetails, ExerciseListItem, ProgressionSuggestion},
+    },
     logic::{
         exercises::helpers::{
             progressions::{
@@ -24,6 +27,7 @@ use crate::{
         },
         report_error,
         workouts::helpers::{
+            loading_issues::suggestion_loading_issues,
             plate_notes::{refresh_loads, refresh_plate_notes},
             sync::spawn_workout_sync,
         },
@@ -212,6 +216,20 @@ pub async fn get_progression_suggestion(
 ) -> Result<Option<ProgressionSuggestion>, String> {
     pool.run_in_connection(async move |conn| {
         Ok(fetch_progression_suggestion(conn, category, id).await?)
+    })
+    .await
+    .map_err(|e: DatabaseError| e.to_string())
+}
+
+/// What couldn't be loaded in each enabled workout after applying `suggestion` to the exercise.
+pub async fn get_suggestion_loading_issues(
+    pool: &DatabasePool,
+    category: u16,
+    id: u16,
+    suggestion: ProgressionSuggestion,
+) -> Result<Vec<WorkoutLoadingIssues>, String> {
+    pool.run_in_connection(async move |conn| {
+        Ok(suggestion_loading_issues(conn, category, id, &suggestion).await?)
     })
     .await
     .map_err(|e: DatabaseError| e.to_string())

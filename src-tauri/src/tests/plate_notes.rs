@@ -170,7 +170,7 @@ impl App {
             .unwrap();
     }
 
-    async fn set_status(&self, workout: u16, enabled: bool) {
+    pub async fn set_status(&self, workout: u16, enabled: bool) {
         workouts::set_workout_status(
             &self.pool,
             &self.settings,

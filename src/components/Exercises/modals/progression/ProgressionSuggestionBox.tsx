@@ -1,22 +1,49 @@
 import { I18nSettingsContext } from "@/context/I18nSettingsContext";
-import { ProgressionSuggestion } from "@/utils/backend/models";
+import { LoadingIssues } from "@/components/Workouts/views/LoadingIssues";
+import { BackendClient } from "@/utils/backend/client";
+import {
+    ProgressionSuggestion,
+    WorkoutLoadingIssues,
+} from "@/utils/backend/models";
 import { Button } from "@mui/material";
-import { useContext } from "react";
+import { useContext, useEffect, useState } from "react";
 
 type Props = {
+    category: number;
+    id: number;
     suggestion: ProgressionSuggestion;
     onApply: () => void;
     onDismiss: () => void;
 };
 
-/** Pending suggestion, raising the load or deloading after a stall, with the buttons to apply or dismiss it. */
+/**
+ * Pending suggestion, raising the load or deloading after a stall, with the buttons to apply or dismiss
+ * it and the workouts where it couldn't be loaded.
+ */
 export function ProgressionSuggestionBox({
+    category,
+    id,
     suggestion,
     onApply,
     onDismiss,
 }: Props) {
     const { translate, fromKg, formatNumber, getWeightUnit } =
         useContext(I18nSettingsContext);
+    const [issues, setIssues] = useState<WorkoutLoadingIssues[]>([]);
+
+    useEffect(() => {
+        let current = true;
+        BackendClient.getSuggestionLoadingIssues(category, id, suggestion)
+            .then((found) => {
+                if (current) {
+                    setIssues(found);
+                }
+            })
+            .catch(() => console.warn("Could not check the equipment"));
+        return () => {
+            current = false;
+        };
+    }, [category, id, suggestion]);
 
     return (
         <>
@@ -57,6 +84,13 @@ export function ProgressionSuggestionBox({
                     </tr>
                 </tbody>
             </table>
+            {issues.map(({ workout, issues }) => (
+                <LoadingIssues
+                    key={workout}
+                    workout={workout}
+                    issues={issues}
+                />
+            ))}
         </>
     );
 }
