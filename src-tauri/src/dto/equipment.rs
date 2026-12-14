@@ -12,10 +12,10 @@ pub struct EquipmentItem {
     pub kind: EquipmentKind,
     /// Empty for plates
     pub name: String,
-    /// In hundredths of a kg; crosses the IPC in kg
+    /// In hundredths of a kg; crosses the IPC in kg. Of each ingot for ballast
     #[serde(with = "crate::utils::weight::kg_hundredths")]
     pub weight: u16,
-    /// Units, not pairs
+    /// Units, not pairs. Ingots for ballast
     pub count: u8,
     /// Exercises using it
     pub exercises: u16,
@@ -44,20 +44,22 @@ pub struct EquipmentUpdate {
     pub kind: EquipmentKind,
     /// Ignored for plates
     pub name: String,
-    /// In hundredths of a kg; crosses the IPC in kg
+    /// In hundredths of a kg; crosses the IPC in kg. Of each ingot for ballast
     #[serde(with = "crate::utils::weight::kg_hundredths")]
     pub weight: u16,
+    /// Units, not pairs. Ingots for ballast
     pub count: u8,
 }
 
-/// How an exercise is loaded.
+/// How an exercise is loaded: with a bar, ballast or both.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ExerciseLoading {
     /// Id of the barbell or dumbbell. The latter is held in pairs, sharing the weight of the
     /// exercise, unless it is unilateral
-    pub bar: u16,
-    /// Id of the ballast worn, whose weight counts in the one of the exercise
+    pub bar: Option<u16>,
+    /// Id of the ballast worn, whose weight counts in the one of the exercise. Along with a bar it
+    /// is worn full; on its own, with the ingots that add up to the weight
     pub ballast: Option<u16>,
 }
 

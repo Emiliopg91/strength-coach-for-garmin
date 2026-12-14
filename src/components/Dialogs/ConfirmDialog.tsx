@@ -15,6 +15,8 @@ type Props = {
     title: string;
     /** Translation key of the message. */
     message: string;
+    /** Values for the placeholders of the message. */
+    messageValues?: string[];
     /** Translation key of the confirm button. */
     confirmLabel: string;
     onConfirm: () => void;
@@ -25,6 +27,7 @@ type Props = {
 export function ConfirmDialog({
     title,
     message,
+    messageValues,
     confirmLabel,
     onConfirm,
     onCancel,
@@ -35,7 +38,9 @@ export function ConfirmDialog({
         <Dialog open={true} onClose={closeUnlessBackdrop(onCancel)}>
             <DialogTitle>{translate(title)}</DialogTitle>
             <DialogContent>
-                <DialogContentText>{translate(message)}</DialogContentText>
+                <DialogContentText>
+                    {translate(message, messageValues)}
+                </DialogContentText>
             </DialogContent>
             <DialogActions>
                 <Button onClick={onCancel}>{translate("cancel")}</Button>

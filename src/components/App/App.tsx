@@ -25,6 +25,7 @@ const loadActivitiesList = () => import("../Activities/ActivityList");
 const loadExercisesList = () => import("../Exercises/ExercisesList");
 const loadBodyMetricList = () => import("../BodyMetrics/BodyMetricList");
 const loadWorkoutsList = () => import("../Workouts/WorkoutList");
+const loadEquipmentList = () => import("../Equipment/EquipmentList");
 const loadDevices = () => import("../Devices/Devices");
 const loadSettings = () => import("../Settings/Settings");
 const loadProfiles = () => import("../Profiles/Profiles");
@@ -40,6 +41,9 @@ const BodyMetricList = lazy(() =>
 );
 const WorkoutsList = lazy(() =>
     loadWorkoutsList().then((m) => ({ default: m.WorkoutsList })),
+);
+const EquipmentList = lazy(() =>
+    loadEquipmentList().then((m) => ({ default: m.EquipmentList })),
 );
 const Devices = lazy(() => loadDevices().then((m) => ({ default: m.Devices })));
 const Settings = lazy(() =>
@@ -64,6 +68,7 @@ export function App(): JSX.Element {
         void loadExercisesList();
         void loadBodyMetricList();
         void loadWorkoutsList();
+        void loadEquipmentList();
         void loadDevices();
         void loadSettings();
         void loadProfiles();
@@ -144,6 +149,13 @@ export function App(): JSX.Element {
             },
             selected: tab == Tabs.BODY_METRICS,
         },
+        {
+            label: <span>{translate("equipment")}</span>,
+            onSelected: () => {
+                setTab(Tabs.EQUIPMENT);
+            },
+            selected: tab == Tabs.EQUIPMENT,
+        },
     ];
 
     const rightNavBarItems: NavBarItem[] = [
@@ -202,6 +214,7 @@ export function App(): JSX.Element {
                                 {tab == Tabs.EXERCISES && <ExercisesList />}
                                 {tab == Tabs.WORKOUTS && <WorkoutsList />}
                                 {tab == Tabs.BODY_METRICS && <BodyMetricList />}
+                                {tab == Tabs.EQUIPMENT && <EquipmentList />}
                                 {settingsOpened && (
                                     <Settings onClose={closeSettings} />
                                 )}

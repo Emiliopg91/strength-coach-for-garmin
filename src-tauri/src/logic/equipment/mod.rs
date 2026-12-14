@@ -23,7 +23,7 @@ pub async fn get_equipment(
     pool.run_in_connection(async move |conn| {
         let mut uses: HashMap<u16, u16> = HashMap::new();
         for loading in ExerciseEquipment::get_all(conn).await? {
-            for id in [Some(loading.bar), loading.ballast].into_iter().flatten() {
+            for id in [loading.bar, loading.ballast].into_iter().flatten() {
                 *uses.entry(id).or_default() += 1;
             }
         }
@@ -119,7 +119,7 @@ async fn store_equipment(pool: &DatabasePool, equipment: EquipmentUpdate) -> Res
         .ok_or_else(|| "There is no such equipment".to_string())
 }
 
-/// Deletes the equipment `id`, along with the loading of the exercises that use it as bar.
+/// Deletes the equipment `id`, along with the loading of the exercises that use it.
 pub async fn delete_equipment(
     pool: &DatabasePool,
     settings: &SettingsLock,
@@ -153,14 +153,21 @@ pub async fn set_exercise_loading(
                 return Ok(true);
             };
 
-            let bar = Equipment::get(tx, loading.bar).await?;
-            let valid_ballast = match loading.ballast {
-                Some(ballast) => Equipment::get(tx, ballast)
+            if loading.bar.is_none() && loading.ballast.is_none() {
+                return Ok(false);
+            }
+            if let Some(bar) = loading.bar
+                && Equipment::get(tx, bar)
                     .await?
-                    .is_some_and(|e| e.kind == EquipmentKind::Ballast),
-                None => true,
-            };
-            if !valid_ballast || !bar.is_some_and(|e| e.kind.is_bar()) {
+                    .is_none_or(|e| !e.kind.is_bar())
+            {
+                return Ok(false);
+            }
+            if let Some(ballast) = loading.ballast
+                && Equipment::get(tx, ballast)
+                    .await?
+                    .is_none_or(|e| e.kind != EquipmentKind::Ballast)
+            {
                 return Ok(false);
             }
 

@@ -1,0 +1,196 @@
+import { ConfirmDialog } from "@/components/Dialogs/ConfirmDialog";
+import { I18nSettingsContext } from "@/context/I18nSettingsContext";
+import { EquipmentUtils } from "@/utils/EquipmentUtils";
+import {
+    EquipmentItem,
+    EquipmentKind,
+    EquipmentUpdate,
+} from "@/utils/backend/models";
+import AddIcon from "@mui/icons-material/Add";
+import DeleteIcon from "@mui/icons-material/Delete";
+import SaveIcon from "@mui/icons-material/Save";
+import { IconButton, TextField } from "@mui/material";
+import { KeyboardEvent, useContext, useState } from "react";
+
+type Props = {
+    kind: EquipmentKind;
+    /** Equipment to edit; without it the row adds a new one. */
+    item?: EquipmentItem;
+    onSave: (update: EquipmentUpdate) => Promise<void>;
+    onDelete?: (id: number) => void;
+};
+
+/**
+ * Editable piece of equipment. Plates have no name, as their weight tells them apart, and ballast is
+ * given by its ingots, along with what they add up to.
+ */
+export function EquipmentRow({ kind, item, onSave, onDelete }: Props) {
+    const { translate, fromKg, toKg, formatNumber } =
+        useContext(I18nSettingsContext);
+
+    const initialWeight = item
+        ? String(EquipmentUtils.displayWeight(fromKg(item.weight)))
+        : "";
+    const initialCount = item ? String(item.count) : "";
+    const [name, setName] = useState(item?.name ?? "");
+    const [weight, setWeight] = useState(initialWeight);
+    const [count, setCount] = useState(initialCount);
+    const [confirmingDelete, setConfirmingDelete] = useState(false);
+
+    const isBallast = kind == EquipmentKind.Ballast;
+    const hasName = kind != EquipmentKind.Plate;
+    const parsedWeight = EquipmentUtils.parseWeight(weight);
+    const parsedCount = EquipmentUtils.parseCount(count);
+    const changed =
+        name != (item?.name ?? "") ||
+        weight != initialWeight ||
+        count != initialCount;
+    const nameMissing = hasName && name.trim() == "";
+    // A new row isn't wrong until something is typed in it
+    const showErrors = item != null || changed;
+
+    const save = () => {
+        if (!changed || nameMissing || !parsedWeight || !parsedCount) {
+            return;
+        }
+        onSave({
+            id: item?.id ?? null,
+            kind,
+            name,
+            // Untouched, it goes back as it was instead of rounded in the display unit
+            weight:
+                item && weight == initialWeight
+                    ? item.weight
+                    : toKg(parsedWeight),
+            count: parsedCount,
+        }).then(() => {
+            if (!item) {
+                setName("");
+                setWeight("");
+                setCount("");
+            }
+        });
+    };
+
+    const onKeyDown = (e: KeyboardEvent) => {
+        if (e.key == "Enter") {
+            save();
+        }
+    };
+
+    const remove = () => {
+        if (!item || !onDelete) {
+            return;
+        }
+        if (item.exercises > 0 && !confirmingDelete) {
+            setConfirmingDelete(true);
+            return;
+        }
+        setConfirmingDelete(false);
+        onDelete(item.id);
+    };
+
+    const numberField = (
+        label: string,
+        value: string,
+        setValue: (value: string) => void,
+        valid: boolean,
+        step: number,
+    ) => (
+        <TextField
+            type="number"
+            size="small"
+            fullWidth
+            value={value}
+            error={showErrors && !valid}
+            onChange={(e) => setValue(e.target.value)}
+            onKeyDown={onKeyDown}
+            slotProps={{
+                htmlInput: {
+                    className: "no-spinner",
+                    min: 0,
+                    step,
+                    "aria-label": translate(label),
+                    style: { textAlign: "center" },
+                },
+            }}
+        />
+    );
+
+    return (
+        <tr>
+            {hasName && (
+                <td>
+                    <TextField
+                        size="small"
+                        fullWidth
+                        value={name}
+                        error={showErrors && nameMissing}
+                        onChange={(e) => setName(e.target.value)}
+                        onKeyDown={onKeyDown}
+                        slotProps={{
+                            htmlInput: {
+                                maxLength: 30,
+                                "aria-label": translate("name"),
+                            },
+                        }}
+                    />
+                </td>
+            )}
+            <td>
+                {numberField(
+                    isBallast ? "equipment_ingot_weight" : "weight",
+                    weight,
+                    setWeight,
+                    parsedWeight != null,
+                    0.01,
+                )}
+            </td>
+            <td>
+                {numberField(
+                    isBallast ? "equipment_ingots" : "equipment_units",
+                    count,
+                    setCount,
+                    parsedCount != null,
+                    1,
+                )}
+            </td>
+            {isBallast && (
+                <td className="text-center">
+                    {parsedWeight && parsedCount
+                        ? formatNumber(parsedWeight * parsedCount, 2)
+                        : "-"}
+                </td>
+            )}
+            <td>
+                <IconButton
+                    onClick={save}
+                    disabled={
+                        !changed || nameMissing || !parsedWeight || !parsedCount
+                    }
+                    aria-label={translate(item ? "save" : "add")}
+                >
+                    {item ? <SaveIcon /> : <AddIcon />}
+                </IconButton>
+                {item && (
+                    <IconButton
+                        onClick={remove}
+                        aria-label={translate("delete")}
+                    >
+                        <DeleteIcon />
+                    </IconButton>
+                )}
+                {item && confirmingDelete && (
+                    <ConfirmDialog
+                        title="delete_equipment"
+                        message="confirm_delete_equipment"
+                        messageValues={[String(item.exercises)]}
+                        confirmLabel="delete"
+                        onConfirm={remove}
+                        onCancel={() => setConfirmingDelete(false)}
+                    />
+                )}
+            </td>
+        </tr>
+    );
+}

@@ -964,3 +964,36 @@ new_profile:
 create:
   en: Create
   es: Crear
+equipment:
+  en: Equipment
+  es: Equipamiento
+equipment_barbells:
+  en: Barbells
+  es: Barras
+equipment_dumbbells:
+  en: Dumbbells
+  es: Mancuernas
+equipment_plates:
+  en: Plates
+  es: Discos
+equipment_ballast:
+  en: Ballast (weight vest, belt...)
+  es: Lastre (chaleco, cinturón...)
+equipment_units:
+  en: Units
+  es: Unidades
+equipment_ingot_weight:
+  en: Ingot weight
+  es: Peso del lingote
+equipment_ingots:
+  en: Ingots
+  es: Lingotes
+equipment_total:
+  en: Total
+  es: Total
+delete_equipment:
+  en: Delete equipment
+  es: Eliminar equipamiento
+confirm_delete_equipment:
+  en: "Exercises using it: {}. They will be left without equipment. This can't be undone."
+  es: "Ejercicios que lo usan: {}. Se quedarán sin equipamiento. No se puede deshacer."

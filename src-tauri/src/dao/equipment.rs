@@ -20,9 +20,9 @@ pub struct Equipment {
     pub kind: EquipmentKind,
     /// Empty for plates, told apart by their weight
     pub name: String,
-    /// In hundredths of a kg
+    /// In hundredths of a kg. Of each ingot for ballast
     pub weight: u16,
-    /// Units, not pairs
+    /// Units, not pairs. Ingots for ballast
     pub count: u8,
 }
 
@@ -70,8 +70,7 @@ impl Equipment {
         Ok(updated > 0)
     }
 
-    /// Deletes the equipment `id`. The exercises using it as bar are left without equipment, and
-    /// those using it as ballast without it.
+    /// Deletes the equipment `id`. The exercises using it are left without equipment.
     pub async fn delete(conn: &Connection, id: u16) -> rusqlite_orm::errors::Result<()> {
         EquipmentRepository::delete()
             .where_(Where::Eq(entity::columns::ID, id.into()))
@@ -87,7 +86,7 @@ pub enum EquipmentKind {
     Barbell,
     Dumbbell,
     Plate,
-    /// Load worn, such as a weight vest
+    /// Load worn, such as a weight vest, made of equal ingots
     Ballast,
 }
 

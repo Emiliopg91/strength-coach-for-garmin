@@ -79,7 +79,17 @@ fn piece(kind: EquipmentKind, name: &str, weight: u16, count: u8) -> EquipmentUp
 }
 
 fn on(bar: u16) -> ExerciseLoading {
-    ExerciseLoading { bar, ballast: None }
+    ExerciseLoading {
+        bar: Some(bar),
+        ballast: None,
+    }
+}
+
+fn wearing(ballast: u16) -> ExerciseLoading {
+    ExerciseLoading {
+        bar: None,
+        ballast: Some(ballast),
+    }
 }
 
 #[tokio::test]
@@ -145,7 +155,7 @@ async fn exercise_loading_is_stored_replaced_and_removed() {
     let gym = Gym::new().await;
     let bar = gym.add(EquipmentKind::Barbell, "Bar", 600, 1).await;
     let dumbbell = gym.add(EquipmentKind::Dumbbell, "Dumbbell", 200, 3).await;
-    let vest = gym.add(EquipmentKind::Ballast, "Vest", 2000, 1).await;
+    let vest = gym.add(EquipmentKind::Ballast, "Vest", 125, 16).await;
     assert_eq!(gym.loading(SQUAT).await, None);
 
     let with_vest = ExerciseLoading {
@@ -164,7 +174,10 @@ async fn exercise_loading_is_stored_replaced_and_removed() {
         .iter()
         .map(|e| (e.id, e.exercises))
         .collect();
-    assert_eq!(uses, [(vest, 1), (bar, 1), (dumbbell, 1)]);
+    assert_eq!(uses, [(bar, 1), (dumbbell, 1), (vest, 1)]);
+
+    gym.load(CURL, Some(wearing(vest))).await.unwrap();
+    assert_eq!(gym.loading(CURL).await, Some(wearing(vest)));
 
     gym.load(CURL, None).await.unwrap();
     assert_eq!(gym.loading(CURL).await, None);
@@ -197,12 +210,18 @@ async fn exercises_are_only_loaded_on_bars_and_with_ballast() {
     let gym = Gym::new().await;
     let bar = gym.add(EquipmentKind::Barbell, "Bar", 600, 1).await;
     let plate = gym.add(EquipmentKind::Plate, "", 500, 4).await;
-    let vest = gym.add(EquipmentKind::Ballast, "Vest", 2000, 1).await;
+    let vest = gym.add(EquipmentKind::Ballast, "Vest", 125, 16).await;
 
     for invalid in [
         on(plate),
         on(vest),
         on(99),
+        wearing(bar),
+        wearing(99),
+        ExerciseLoading {
+            bar: None,
+            ballast: None,
+        },
         ExerciseLoading {
             ballast: Some(plate),
             ..on(bar)
@@ -220,18 +239,20 @@ async fn exercises_are_only_loaded_on_bars_and_with_ballast() {
 async fn deleting_equipment_updates_the_exercises_using_it() {
     let gym = Gym::new().await;
     let bar = gym.add(EquipmentKind::Barbell, "Bar", 600, 1).await;
-    let vest = gym.add(EquipmentKind::Ballast, "Vest", 2000, 1).await;
+    let vest = gym.add(EquipmentKind::Ballast, "Vest", 125, 16).await;
     let with_vest = ExerciseLoading {
         ballast: Some(vest),
         ..on(bar)
     };
     gym.load(SQUAT, Some(with_vest)).await.unwrap();
+    gym.load(CURL, Some(on(bar))).await.unwrap();
 
     gym.delete(vest).await;
-    assert_eq!(gym.loading(SQUAT).await, Some(on(bar)));
+    assert_eq!(gym.loading(SQUAT).await, None);
+    assert_eq!(gym.loading(CURL).await, Some(on(bar)));
 
     gym.delete(bar).await;
-    assert_eq!(gym.loading(SQUAT).await, None);
+    assert_eq!(gym.loading(CURL).await, None);
     assert!(gym.list().await.is_empty());
 }
 

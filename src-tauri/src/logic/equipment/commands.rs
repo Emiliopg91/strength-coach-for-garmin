@@ -31,9 +31,8 @@ pub async fn save_equipment(
     equipment::save_equipment(&pool, &settings, equipment).await
 }
 
-/// Deletes a piece of equipment. The exercises loaded on it are left without equipment, and those
-/// using it as ballast without it. On failure, shows a persistent error notification and rejects
-/// with the message.
+/// Deletes a piece of equipment. The exercises using it are left without equipment. On failure,
+/// shows a persistent error notification and rejects with the message.
 #[traced_command]
 #[tauri::command]
 pub async fn delete_equipment(

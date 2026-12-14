@@ -212,7 +212,7 @@ export interface ExerciseListItem {
 // From src-tauri/src/dto/equipment.rs
 export interface ExerciseLoading {
   ballast: number | null;
-  bar: number;
+  bar: number | null;
 }
 
 // From src-tauri/src/dao/activity_data.rs
