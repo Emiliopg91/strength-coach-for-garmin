@@ -180,6 +180,8 @@ export function WorkoutStepsModal({ workout, isEdit, onClose }: Props) {
                                 The model sits right of the notes and estimates, so it doesn't push
                                 the steps down */}
                             <Box
+                                // Covers the top of the scrolled steps, as StepScroll knows
+                                data-sticky-header
                                 sx={{
                                     position: "sticky",
                                     top: -16,

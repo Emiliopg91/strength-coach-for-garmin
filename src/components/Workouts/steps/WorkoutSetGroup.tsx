@@ -1,4 +1,5 @@
 import { StepGroup, UpdateSteps, WorkoutUtils } from "@/utils/WorkoutUtils";
+import { StepScroll } from "@/utils/StepScroll";
 import { StepType } from "@/utils/backend/models";
 import { WorkoutSetLeaf } from "./WorkoutSetLeaf";
 import { StepTypeMenu } from "../menus/StepTypeMenu";
@@ -54,6 +55,7 @@ function SetGroup({
 
     const onMove = (to: number) => {
         updateSiblings((steps) => WorkoutUtils.swapSteps(steps, index, to));
+        StepScroll.revealAfterMove(group);
     };
 
     const onDelete = () => {
@@ -84,6 +86,7 @@ function SetGroup({
     return (
         <>
             <fieldset
+                ref={(element) => StepScroll.register(group, element)}
                 style={{
                     backgroundColor: "rgba(0, 0, 0, 0.15)",
                     borderRadius: "10px",

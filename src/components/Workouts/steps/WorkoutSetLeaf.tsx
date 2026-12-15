@@ -1,6 +1,7 @@
 import { I18nSettingsContext } from "@/context/I18nSettingsContext";
 import { StepType } from "@/utils/backend/models";
 import { LeafStep, UpdateSteps, WorkoutUtils } from "@/utils/WorkoutUtils";
+import { StepScroll } from "@/utils/StepScroll";
 import { Box, SelectChangeEvent } from "@mui/material";
 import { memo, useContext, useState } from "react";
 import { ExerciseOption } from "@/context/AppContext";
@@ -113,6 +114,7 @@ function SetLeaf({
 
     const onMove = (to: number) => {
         updateSiblings((steps) => WorkoutUtils.swapSteps(steps, index, to));
+        StepScroll.revealAfterMove(leaf);
     };
 
     const onDelete = () => {
@@ -248,6 +250,9 @@ function SetLeaf({
 
     return (
         <Box
+            ref={(element: HTMLElement | null) =>
+                StepScroll.register(leaf, element)
+            }
             sx={{
                 display: "flex",
                 flexDirection: "column",
