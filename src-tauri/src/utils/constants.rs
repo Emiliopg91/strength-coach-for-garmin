@@ -102,32 +102,37 @@ pub const PROFILE_ENV_VAR: &str = "ST4G_PROFILE";
 pub static LATEST_PROFILE_PATH: LazyLock<PathBuf> =
     LazyLock::new(|| DATA_LOCAL_DIR.join("latestProfile"));
 pub static PROFILE_NAME: LazyLock<String> = LazyLock::new(|| {
-    let val = match std::env::var(PROFILE_ENV_VAR) {
+    // An explicit profile is not saved as the latest one, so it doesn't stick to later runs.
+    // Profile switches save it themselves before restarting on it
+    let (val, save) = match std::env::var(PROFILE_ENV_VAR) {
         // An explicit profile that can't be used is a user error: better to stop than to open
         // a different one
-        Ok(val) if is_valid_profile_name(&val) => val,
+        Ok(val) if is_valid_profile_name(&val) => (val, false),
         Ok(val) => panic!("Invalid profile name: '{}'", val),
-        Err(_) => fs::read_to_string(&*LATEST_PROFILE_PATH)
-            .ok()
-            .map(|content| content.trim().to_string())
-            .filter(|name| {
-                let valid = is_valid_profile_name(name);
-                if !valid {
-                    warn!("Ignoring invalid latest profile '{}'", name);
-                }
-                valid
-            })
-            .inspect(|_| info!("Fetched latest profile from file"))
-            .or_else(|| {
-                std::env::var(if cfg!(windows) { "USERNAME" } else { "USER" })
-                    .ok()
-                    .filter(|u| is_valid_profile_name(u))
-            })
-            .unwrap_or_else(|| "default".into()),
+        Err(_) => (
+            fs::read_to_string(&*LATEST_PROFILE_PATH)
+                .ok()
+                .map(|content| content.trim().to_string())
+                .filter(|name| {
+                    let valid = is_valid_profile_name(name);
+                    if !valid {
+                        warn!("Ignoring invalid latest profile '{}'", name);
+                    }
+                    valid
+                })
+                .inspect(|_| info!("Fetched latest profile from file"))
+                .or_else(|| {
+                    std::env::var(if cfg!(windows) { "USERNAME" } else { "USER" })
+                        .ok()
+                        .filter(|u| is_valid_profile_name(u))
+                })
+                .unwrap_or_else(|| "default".into()),
+            true,
+        ),
     };
 
     info!("Starting '{}' profile", val);
-    if let Err(e) = fs::write(&*LATEST_PROFILE_PATH, &val) {
+    if save && let Err(e) = fs::write(&*LATEST_PROFILE_PATH, &val) {
         warn!("Could not save latest profile: {e}");
     }
 

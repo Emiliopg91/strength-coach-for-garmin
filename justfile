@@ -76,3 +76,8 @@ dump:
 # Dumps the content of FIT files
 decode +files:
     ./src-tauri/target/debug/strength-coach-for-garmin --decode {{files}}
+
+dev:
+    rm -Rf ~/.local/share/strength-coach-for-garmin/profiles/develop
+    cp -R ~/.local/share/strength-coach-for-garmin/profiles/${USER} ~/.local/share/strength-coach-for-garmin/profiles/develop
+    ST4G_PROFILE=develop {{just_executable()}} run
