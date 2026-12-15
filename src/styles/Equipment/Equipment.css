@@ -1,0 +1,44 @@
+/* Same height whichever tab is open, so the dialog doesn't jump when switching */
+.equipment-panel {
+  min-height: 420px;
+  padding-top: 12px;
+}
+
+.equipment-hint {
+  margin-bottom: 8px;
+  font-size: 0.85rem;
+  opacity: 0.7;
+}
+
+.equipment-empty {
+  padding: 40px 0 16px;
+  text-align: center;
+  opacity: 0.7;
+}
+
+.equipment-table {
+  width: 100%;
+  border-collapse: collapse;
+
+  th {
+    padding-bottom: 4px;
+    font-weight: normal;
+    font-size: 0.85rem;
+    opacity: 0.7;
+  }
+
+  td {
+    padding: 4px;
+    text-align: center;
+  }
+
+  td:last-child {
+    white-space: nowrap;
+  }
+}
+
+.equipment-actions {
+  display: flex;
+  justify-content: flex-end;
+  padding-top: 8px;
+}

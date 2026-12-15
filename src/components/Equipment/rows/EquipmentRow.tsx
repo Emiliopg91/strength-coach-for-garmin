@@ -7,6 +7,7 @@ import {
     EquipmentUpdate,
 } from "@/utils/backend/models";
 import AddIcon from "@mui/icons-material/Add";
+import CloseIcon from "@mui/icons-material/Close";
 import DeleteIcon from "@mui/icons-material/Delete";
 import SaveIcon from "@mui/icons-material/Save";
 import { IconButton, TextField } from "@mui/material";
@@ -18,6 +19,8 @@ type Props = {
     item?: EquipmentItem;
     onSave: (update: EquipmentUpdate) => Promise<void>;
     onDelete?: (id: number) => void;
+    /** Gives up adding a new one. */
+    onCancel?: () => void;
 };
 
 /** Whether the kind has a name: plates and bands are told apart by their weight. */
@@ -28,7 +31,13 @@ export const hasName = (kind: EquipmentKind) =>
  * Editable piece of equipment. Plates and bands have no name, as their weight tells them apart, and
  * ballast is given by its ingots, along with what they add up to.
  */
-export function EquipmentRow({ kind, item, onSave, onDelete }: Props) {
+export function EquipmentRow({
+    kind,
+    item,
+    onSave,
+    onDelete,
+    onCancel,
+}: Props) {
     const { translate, fromKg, toKg, formatNumber } =
         useContext(I18nSettingsContext);
 
@@ -79,6 +88,10 @@ export function EquipmentRow({ kind, item, onSave, onDelete }: Props) {
     const onKeyDown = (e: KeyboardEvent) => {
         if (e.key == "Enter") {
             save();
+        } else if (e.key == "Escape" && onCancel) {
+            // Only the new row, not the whole dialog
+            e.stopPropagation();
+            onCancel();
         }
     };
 
@@ -100,9 +113,11 @@ export function EquipmentRow({ kind, item, onSave, onDelete }: Props) {
         setValue: (value: string) => void,
         valid: boolean,
         step: number,
+        autoFocus = false,
     ) => (
         <TextField
             type="number"
+            autoFocus={autoFocus}
             size="small"
             fullWidth
             value={value}
@@ -128,6 +143,7 @@ export function EquipmentRow({ kind, item, onSave, onDelete }: Props) {
                     <TextField
                         size="small"
                         fullWidth
+                        autoFocus={!item}
                         value={name}
                         error={showErrors && nameMissing}
                         onChange={(e) => setName(e.target.value)}
@@ -148,6 +164,7 @@ export function EquipmentRow({ kind, item, onSave, onDelete }: Props) {
                     setWeight,
                     parsedWeight != null,
                     0.01,
+                    !item && !named,
                 )}
             </td>
             <td>
@@ -182,6 +199,14 @@ export function EquipmentRow({ kind, item, onSave, onDelete }: Props) {
                         aria-label={translate("delete")}
                     >
                         <DeleteIcon />
+                    </IconButton>
+                )}
+                {!item && onCancel && (
+                    <IconButton
+                        onClick={onCancel}
+                        aria-label={translate("cancel")}
+                    >
+                        <CloseIcon />
                     </IconButton>
                 )}
                 {item && confirmingDelete && (

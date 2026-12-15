@@ -4,8 +4,12 @@ import { useBackendList } from "@/hooks/useBackendList";
 import { useLoadingTask } from "@/hooks/useLoadingTask";
 import { BackendClient } from "@/utils/backend/client";
 import { EquipmentKind, EquipmentUpdate } from "@/utils/backend/models";
-import { Fragment, useContext } from "react";
+import AddIcon from "@mui/icons-material/Add";
+import { NavBar } from "@/components/NavBar/NavBar";
+import { Button } from "@mui/material";
+import { useContext, useState } from "react";
 import { EquipmentRow, hasName } from "./rows/EquipmentRow";
+import "@/styles/Equipment/Equipment.css";
 
 type Props = {
     onClose: () => void;
@@ -44,7 +48,7 @@ const SECTIONS = [
     },
 ];
 
-/** Catalog of the gym equipment, by kind, each with a row to add more. */
+/** Catalog of the gym equipment, a tab per kind, each with a button to add more. */
 export function Equipment({ onClose }: Props) {
     const { translate, getWeightUnit } = useContext(I18nSettingsContext);
     const withLoading = useLoadingTask();
@@ -52,75 +56,109 @@ export function Equipment({ onClose }: Props) {
         BackendClient.getEquipment,
         [],
     );
+    const [tab, setTab] = useState(0);
+    const [adding, setAdding] = useState(false);
 
     const save = (update: EquipmentUpdate) =>
         withLoading(BackendClient.saveEquipment(update)).then(refresh);
+
+    const add = (update: EquipmentUpdate) =>
+        save(update).then(() => setAdding(false));
 
     const remove = (id: number) => {
         withLoading(BackendClient.deleteEquipment(id)).then(refresh);
     };
 
+    const selectTab = (idx: number) => {
+        setTab(idx);
+        setAdding(false);
+    };
+
+    const { kind, hint, weight, count } = SECTIONS[tab];
+    const items = equipment.filter((item) => item.kind == kind);
+    const isBallast = kind == EquipmentKind.Ballast;
+    const named = hasName(kind);
+
     return (
         <Modal
+            size="md"
             onClose={onClose}
             header={<span>{translate("equipment")}</span>}
             body={
-                <>
-                    {SECTIONS.map(({ kind, title, weight, count }, idx) => (
-                        <Fragment key={kind}>
-                            {idx > 0 && <br />}
-                            <fieldset>
-                                <legend>{translate(title)}</legend>
-                                <table>
-                                    <colgroup>
-                                        {hasName(kind) && (
-                                            <col className="col-250" />
+                <div className="equipment">
+                    <NavBar
+                        leftItems={SECTIONS.map((section, idx) => ({
+                            label: <span>{translate(section.title)}</span>,
+                            selected: idx == tab,
+                            onSelected: () => selectTab(idx),
+                        }))}
+                        rightItems={[]}
+                    />
+                    <div className="equipment-panel">
+                        {hint && (
+                            <div className="equipment-hint">
+                                {translate(hint)}
+                            </div>
+                        )}
+                        {items.length == 0 && !adding ? (
+                            <div className="equipment-empty">
+                                {translate("equipment_empty")}
+                            </div>
+                        ) : (
+                            <table className="equipment-table">
+                                <colgroup>
+                                    {named && <col />}
+                                    <col className="col-120" />
+                                    <col className="col-100" />
+                                    {isBallast && <col className="col-100" />}
+                                    <col className="col-100" />
+                                </colgroup>
+                                <thead>
+                                    <tr>
+                                        {named && <th>{translate("name")}</th>}
+                                        <th>
+                                            {`${translate(weight)} (${getWeightUnit()})`}
+                                        </th>
+                                        <th>{translate(count)}</th>
+                                        {isBallast && (
+                                            <th>{`${translate("equipment_total")} (${getWeightUnit()})`}</th>
                                         )}
-                                        <col className="col-120" />
-                                        <col className="col-120" />
-                                        {kind == EquipmentKind.Ballast && (
-                                            <col className="col-120" />
-                                        )}
-                                        <col className="col-100" />
-                                    </colgroup>
-                                    <thead>
-                                        <tr>
-                                            {hasName(kind) && (
-                                                <th>{translate("name")}</th>
-                                            )}
-                                            <th>
-                                                {`${translate(weight)} (${getWeightUnit()})`}
-                                            </th>
-                                            <th>{translate(count)}</th>
-                                            {kind == EquipmentKind.Ballast && (
-                                                <th>{`${translate("equipment_total")} (${getWeightUnit()})`}</th>
-                                            )}
-                                            <th></th>
-                                        </tr>
-                                    </thead>
-                                    <tbody>
-                                        {equipment
-                                            .filter((item) => item.kind == kind)
-                                            .map((item) => (
-                                                <EquipmentRow
-                                                    // Remounted with what was saved
-                                                    key={JSON.stringify(item)}
-                                                    kind={kind}
-                                                    item={item}
-                                                    onSave={save}
-                                                    onDelete={remove}
-                                                />
-                                            ))}
+                                        <th></th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    {items.map((item) => (
+                                        <EquipmentRow
+                                            // Remounted with what was saved
+                                            key={JSON.stringify(item)}
+                                            kind={kind}
+                                            item={item}
+                                            onSave={save}
+                                            onDelete={remove}
+                                        />
+                                    ))}
+                                    {adding && (
                                         <EquipmentRow
                                             kind={kind}
-                                            onSave={save}
+                                            onSave={add}
+                                            onCancel={() => setAdding(false)}
                                         />
-                                    </tbody>
-                                </table>
-                            </fieldset>
-                        </Fragment>
-                    ))}
-                </>
+                                    )}
+                                </tbody>
+                            </table>
+                        )}
+                        {!adding && (
+                            <div className="equipment-actions">
+                                <Button
+                                    startIcon={<AddIcon />}
+                                    onClick={() => setAdding(true)}
+                                >
+                                    {translate("add")}
+                                </Button>
+                            </div>
+                        )}
+                    </div>
+                </div>
             }
         />
     );

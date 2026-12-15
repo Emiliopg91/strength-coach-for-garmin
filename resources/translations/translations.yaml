@@ -983,8 +983,11 @@ equipment_resistance:
   en: Resistance
   es: Resistencia
 equipment_ballast:
-  en: Ballast (weight vest, belt...)
-  es: Lastre (chaleco, cinturón...)
+  en: Ballast
+  es: Lastre
+equipment_empty:
+  en: Nothing added yet.
+  es: Aún no has añadido nada.
 equipment_units:
   en: Units
   es: Unidades
