@@ -20,9 +20,13 @@ type Props = {
     onDelete?: (id: number) => void;
 };
 
+/** Whether the kind has a name: plates and bands are told apart by their weight. */
+export const hasName = (kind: EquipmentKind) =>
+    kind != EquipmentKind.Plate && kind != EquipmentKind.Band;
+
 /**
- * Editable piece of equipment. Plates have no name, as their weight tells them apart, and ballast is
- * given by its ingots, along with what they add up to.
+ * Editable piece of equipment. Plates and bands have no name, as their weight tells them apart, and
+ * ballast is given by its ingots, along with what they add up to.
  */
 export function EquipmentRow({ kind, item, onSave, onDelete }: Props) {
     const { translate, fromKg, toKg, formatNumber } =
@@ -38,14 +42,14 @@ export function EquipmentRow({ kind, item, onSave, onDelete }: Props) {
     const [confirmingDelete, setConfirmingDelete] = useState(false);
 
     const isBallast = kind == EquipmentKind.Ballast;
-    const hasName = kind != EquipmentKind.Plate;
+    const named = hasName(kind);
     const parsedWeight = EquipmentUtils.parseWeight(weight);
     const parsedCount = EquipmentUtils.parseCount(count);
     const changed =
         name != (item?.name ?? "") ||
         weight != initialWeight ||
         count != initialCount;
-    const nameMissing = hasName && name.trim() == "";
+    const nameMissing = named && name.trim() == "";
     // A new row isn't wrong until something is typed in it
     const showErrors = item != null || changed;
 
@@ -119,7 +123,7 @@ export function EquipmentRow({ kind, item, onSave, onDelete }: Props) {
 
     return (
         <tr>
-            {hasName && (
+            {named && (
                 <td>
                     <TextField
                         size="small"

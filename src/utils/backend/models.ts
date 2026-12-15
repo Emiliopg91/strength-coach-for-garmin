@@ -136,6 +136,7 @@ export enum EquipmentKind {
 	Dumbbell = "Dumbbell",
 	Plate = "Plate",
 	Ballast = "Ballast",
+	Band = "Band",
 }
 
 // From src-tauri/src/dto/equipment.rs
@@ -213,6 +214,7 @@ export interface ExerciseListItem {
 // From src-tauri/src/dto/equipment.rs
 export interface ExerciseLoading {
   ballast: number | null;
+  bands: boolean;
   bar: number | null;
   dumbbells: number | null;
 }

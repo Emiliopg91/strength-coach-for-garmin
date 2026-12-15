@@ -78,6 +78,34 @@ const MAX_MOUNTS: usize = 2_000;
 const MAX_TIES: usize = 200;
 const MAX_SEARCH_STEPS: usize = 100_000;
 
+/// Pieces of `pieces`, sorted by [`sorted_plates`], adding up to `weight` in hundredths of a kg
+/// without a bar, such as bands: the fewest, as `25+15` in kg, the heaviest first. `None` if none do.
+pub(super) fn stack_notes(weight: u16, pieces: &[Plate]) -> Option<String> {
+    let side = sides_for(weight, pieces).into_iter().next()?;
+    let weights: Vec<String> = side
+        .iter()
+        .zip(pieces)
+        .flat_map(|(&n, piece)| {
+            std::iter::repeat_n((f32::from(piece.weight) / 100.0).to_string(), n.into())
+        })
+        .collect();
+    (!weights.is_empty()).then(|| weights.join("+"))
+}
+
+/// Every weight some of `pieces` add up to without a bar, in hundredths of a kg, the lightest
+/// first.
+pub(super) fn stack_weights(pieces: &[Plate]) -> Vec<u32> {
+    let mut weights = std::collections::BTreeSet::from([0]);
+    for piece in pieces {
+        let previous: Vec<u32> = weights.iter().copied().collect();
+        for n in 1..=u32::from(piece.count) {
+            weights.extend(previous.iter().map(|w| w + n * u32::from(piece.weight)));
+        }
+    }
+    weights.remove(&0);
+    weights.into_iter().collect()
+}
+
 /// Units of each plate on one side of a bar, in the order of the sorted plates.
 type Side = Vec<u8>;
 
@@ -173,7 +201,7 @@ pub fn plate_notes(
 }
 
 /// Plates from heaviest to lightest, one entry per weight.
-fn sorted_plates(plates: &[Plate]) -> Vec<Plate> {
+pub(super) fn sorted_plates(plates: &[Plate]) -> Vec<Plate> {
     let mut sorted: Vec<Plate> = Vec::new();
     for plate in plates.iter().filter(|p| p.weight > 0 && p.count > 0) {
         match sorted.iter_mut().find(|p| p.weight == plate.weight) {

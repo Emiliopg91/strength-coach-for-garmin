@@ -16,7 +16,10 @@ use crate::{
     },
     logic::workouts::helpers::{
         loading_issues::loading_issues,
-        plates::{Ballast, Bar, BarKind, Inventory, Loading, Plate, plate_notes},
+        plates::{
+            Ballast, Bar, BarKind, Inventory, Loading, Plate, plate_notes, sorted_plates,
+            stack_notes,
+        },
     },
     utils::time::now,
 };
@@ -100,6 +103,8 @@ pub(super) struct Gym {
     /// Position in the inventory of each bar, by id
     bars: HashMap<u16, usize>,
     pub(super) ballasts: HashMap<u16, Equipment>,
+    /// Bands, the strongest first, one entry per resistance
+    pub(super) bands: Vec<Plate>,
     loadings: HashMap<(u16, u16), ExerciseEquipment>,
     exercises: HashMap<(u16, u16), Exercise>,
 }
@@ -135,6 +140,7 @@ impl Gym {
             },
             bars: HashMap::new(),
             ballasts: HashMap::new(),
+            bands: Vec::new(),
             loadings,
             exercises,
         };
@@ -153,6 +159,13 @@ impl Gym {
                     gym.ballasts.insert(item.id, item);
                     continue;
                 }
+                EquipmentKind::Band => {
+                    gym.bands.push(Plate {
+                        weight: item.weight,
+                        count: item.count,
+                    });
+                    continue;
+                }
             };
             gym.bars.insert(item.id, gym.inventory.bars.len());
             gym.inventory.bars.push(Bar {
@@ -161,6 +174,7 @@ impl Gym {
                 count: item.count,
             });
         }
+        gym.bands = sorted_plates(&gym.bands);
         gym
     }
 
@@ -171,9 +185,12 @@ impl Gym {
             .iter()
             .filter_map(|step| {
                 let (equipment, exercise) = self.equipment_of(step)?;
-                exercise
-                    .auto_notes
-                    .then(|| (step.idx, (step, self.ballast_notes(step, equipment))))
+                exercise.auto_notes.then(|| {
+                    let notes = self
+                        .ballast_notes(step, equipment)
+                        .or_else(|| self.band_notes(step, equipment));
+                    (step.idx, (step, notes))
+                })
             })
             .collect();
 
@@ -281,6 +298,22 @@ impl Gym {
         } else {
             format!("{} {ingots}", ballast.name)
         })
+    }
+}
+
+impl Gym {
+    /// Notes of a step loaded with bands: the fewest that add up to its weight. `None` if it isn't
+    /// loaded with them, has no weight or no bands add up to it.
+    pub(super) fn band_notes(
+        &self,
+        step: &WorkoutStep,
+        equipment: &ExerciseEquipment,
+    ) -> Option<String> {
+        if !equipment.bands {
+            return None;
+        }
+        let weight = step.weight.filter(|&weight| weight > 0)?;
+        stack_notes(weight.checked_mul(10)?, &self.bands)
     }
 }
 

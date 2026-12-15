@@ -5,7 +5,7 @@ import { useLoadingTask } from "@/hooks/useLoadingTask";
 import { BackendClient } from "@/utils/backend/client";
 import { EquipmentKind, EquipmentUpdate } from "@/utils/backend/models";
 import { Fragment, useContext } from "react";
-import { EquipmentRow } from "./rows/EquipmentRow";
+import { EquipmentRow, hasName } from "./rows/EquipmentRow";
 
 type Props = {
     onClose: () => void;
@@ -28,6 +28,12 @@ const SECTIONS = [
         kind: EquipmentKind.Plate,
         title: "equipment_plates",
         weight: "weight",
+        count: "equipment_units",
+    },
+    {
+        kind: EquipmentKind.Band,
+        title: "equipment_bands",
+        weight: "equipment_resistance",
         count: "equipment_units",
     },
     {
@@ -67,7 +73,7 @@ export function Equipment({ onClose }: Props) {
                                 <legend>{translate(title)}</legend>
                                 <table>
                                     <colgroup>
-                                        {kind != EquipmentKind.Plate && (
+                                        {hasName(kind) && (
                                             <col className="col-250" />
                                         )}
                                         <col className="col-120" />
@@ -79,7 +85,7 @@ export function Equipment({ onClose }: Props) {
                                     </colgroup>
                                     <thead>
                                         <tr>
-                                            {kind != EquipmentKind.Plate && (
+                                            {hasName(kind) && (
                                                 <th>{translate("name")}</th>
                                             )}
                                             <th>

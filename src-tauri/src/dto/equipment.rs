@@ -10,9 +10,10 @@ use crate::dao::{
 pub struct EquipmentItem {
     pub id: u16,
     pub kind: EquipmentKind,
-    /// Empty for plates
+    /// Empty for plates and bands
     pub name: String,
-    /// In hundredths of a kg; crosses the IPC in kg. Of each ingot for ballast
+    /// In hundredths of a kg; crosses the IPC in kg. Of each ingot for ballast, the resistance for
+    /// bands
     #[serde(with = "crate::utils::weight::kg_hundredths")]
     pub weight: u16,
     /// Units, not pairs. Ingots for ballast
@@ -42,16 +43,17 @@ pub struct EquipmentUpdate {
     pub id: Option<u16>,
     /// Must be the one it has when changing it
     pub kind: EquipmentKind,
-    /// Ignored for plates
+    /// Ignored for plates and bands
     pub name: String,
-    /// In hundredths of a kg; crosses the IPC in kg. Of each ingot for ballast
+    /// In hundredths of a kg; crosses the IPC in kg. Of each ingot for ballast, the resistance for
+    /// bands
     #[serde(with = "crate::utils::weight::kg_hundredths")]
     pub weight: u16,
     /// Units, not pairs. Ingots for ballast
     pub count: u8,
 }
 
-/// How an exercise is loaded: with a bar, ballast or both.
+/// How an exercise is loaded: with a bar, ballast or both, or with bands alone.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ExerciseLoading {
@@ -63,6 +65,8 @@ pub struct ExerciseLoading {
     /// Dumbbells held at once, 1 or 2, sharing the weight of the exercise. `None` if its bar isn't a
     /// dumbbell, or for the usual ones: one if the exercise is unilateral, else two
     pub dumbbells: Option<u8>,
+    /// With the bands that add up to its weight, without bar nor ballast
+    pub bands: bool,
 }
 
 impl From<ExerciseEquipment> for ExerciseLoading {
@@ -71,6 +75,7 @@ impl From<ExerciseEquipment> for ExerciseLoading {
             bar: value.bar,
             ballast: value.ballast,
             dumbbells: value.dumbbells,
+            bands: value.bands,
         }
     }
 }

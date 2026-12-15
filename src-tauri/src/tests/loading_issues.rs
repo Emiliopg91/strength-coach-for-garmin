@@ -177,3 +177,23 @@ async fn suggestions_that_cannot_be_loaded_are_told_with_their_workout() {
     app.set_status(workout, false).await;
     assert_eq!(issues(47.0, false).await, []);
 }
+
+#[tokio::test]
+async fn bands_out_of_reach_tell_the_closest_totals() {
+    let app = App::new().await;
+    app.load_bands(AB_WHEEL, &[(25.0, 1), (15.0, 1)]).await;
+    let workout = app
+        .program(&[
+            &[(AB_WHEEL, 20.0)],
+            &[(AB_WHEEL, 50.0)],
+            &[(AB_WHEEL, 40.0)],
+        ])
+        .await;
+    assert_eq!(
+        app.issues(workout).await,
+        [
+            weight_issue(AB_WHEEL, 20.0, None, &[15.0, 25.0]),
+            weight_issue(AB_WHEEL, 50.0, None, &[40.0]),
+        ]
+    );
+}

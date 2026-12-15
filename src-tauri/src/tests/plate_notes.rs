@@ -77,6 +77,7 @@ impl App {
             bar,
             ballast,
             dumbbells,
+            bands: false,
         };
         equipment::set_exercise_loading(
             &self.pool,
@@ -89,6 +90,40 @@ impl App {
         )
         .await
         .unwrap();
+    }
+
+    /// Adds bands of each resistance, in kg, and loads the exercise with them, with automatic notes.
+    pub async fn load_bands(&self, exercise: (u16, u16), bands: &[(f32, u8)]) {
+        let bands: Vec<(u16, u8)> = bands
+            .iter()
+            .map(|&(kg, count)| (from_kg(kg) * 10, count))
+            .collect();
+        self.pool
+            .run_in_transaction(async move |tx| {
+                for &(weight, count) in &bands {
+                    add(tx, EquipmentKind::Band, "", weight, count).await?;
+                }
+                Ok(())
+            })
+            .await
+            .unwrap();
+        equipment::set_exercise_loading(
+            &self.pool,
+            &self.settings,
+            &self.connect,
+            &self.mtp,
+            exercise.0,
+            exercise.1,
+            Some(ExerciseLoading {
+                bar: None,
+                ballast: None,
+                dumbbells: None,
+                bands: true,
+            }),
+        )
+        .await
+        .unwrap();
+        self.auto(exercise, true).await;
     }
 
     async fn auto(&self, exercise: (u16, u16), value: bool) {
@@ -452,4 +487,23 @@ async fn the_catalog_tells_the_exercises_with_generated_notes() {
         })
         .collect();
     assert_eq!(generated, [SQUAT]);
+}
+
+#[tokio::test]
+async fn bands_add_up_to_the_weight_with_the_fewest() {
+    let app = App::new().await;
+    app.load_bands(AB_WHEEL, &[(25.0, 1), (15.0, 2), (10.0, 1), (5.0, 1)])
+        .await;
+    let workout = app
+        .program(&[
+            &[(AB_WHEEL, 25.0)],
+            &[(AB_WHEEL, 30.0)],
+            &[(AB_WHEEL, 40.0)],
+            &[(AB_WHEEL, 12.0)],
+        ])
+        .await;
+    assert_eq!(
+        app.notes(workout).await,
+        texts(&["25", "25+5", "25+15", ""])
+    );
 }

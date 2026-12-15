@@ -99,6 +99,7 @@ fn on(bar: u16) -> ExerciseLoading {
         bar: Some(bar),
         ballast: None,
         dumbbells: None,
+        bands: false,
     }
 }
 
@@ -107,6 +108,7 @@ fn wearing(ballast: u16) -> ExerciseLoading {
         bar: None,
         ballast: Some(ballast),
         dumbbells: None,
+        bands: false,
     }
 }
 
@@ -256,6 +258,7 @@ async fn exercises_are_only_loaded_on_bars_and_with_ballast() {
             bar: None,
             ballast: None,
             dumbbells: None,
+            bands: false,
         },
         // Only dumbbells are held one or two at once
         ExerciseLoading {
@@ -325,4 +328,56 @@ fn equipment_weight_travels_in_kg() {
         exercises: 0,
     };
     assert_eq!(serde_json::to_value(item).unwrap()["weight"], 1.25);
+}
+
+fn with_bands() -> ExerciseLoading {
+    ExerciseLoading {
+        bar: None,
+        ballast: None,
+        dumbbells: None,
+        bands: true,
+    }
+}
+
+#[tokio::test]
+async fn bands_have_no_name_and_load_exercises_alone() {
+    let gym = Gym::new().await;
+    let band = gym.add(EquipmentKind::Band, "Red", 1500, 2).await;
+    let bar = gym.add(EquipmentKind::Barbell, "Bar", 600, 1).await;
+    let vest = gym.add(EquipmentKind::Ballast, "Vest", 125, 16).await;
+    assert_eq!(
+        gym.list().await[0],
+        EquipmentItem {
+            id: band,
+            kind: EquipmentKind::Band,
+            name: String::new(),
+            weight: 1500,
+            count: 2,
+            exercises: 0,
+        }
+    );
+
+    for invalid in [
+        ExerciseLoading {
+            bands: true,
+            ..on(bar)
+        },
+        ExerciseLoading {
+            bands: true,
+            ..wearing(vest)
+        },
+        ExerciseLoading {
+            dumbbells: Some(1),
+            ..with_bands()
+        },
+        on(band),
+        wearing(band),
+    ] {
+        assert!(
+            gym.load(SQUAT, Some(invalid.clone())).await.is_err(),
+            "{invalid:?}"
+        );
+    }
+    gym.load(SQUAT, Some(with_bands())).await.unwrap();
+    assert_eq!(gym.loading(SQUAT).await, Some(with_bands()));
 }

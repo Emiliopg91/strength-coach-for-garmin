@@ -15,7 +15,7 @@ use crate::{
     },
     logic::workouts::helpers::{
         plate_notes::{Gym, ballast_weight},
-        plates::{BarKind, Loading, PlateError, plate_notes},
+        plates::{BarKind, Loading, PlateError, plate_notes, stack_weights},
     },
     utils::weight::to_kg,
 };
@@ -100,7 +100,11 @@ impl Gym {
             .supersets(steps)
             .into_iter()
             .flat_map(|superset| self.superset_issues(&superset))
-            .chain(steps.iter().filter_map(|step| self.ballast_issue(step)));
+            .chain(
+                steps
+                    .iter()
+                    .filter_map(|step| self.ballast_issue(step).or_else(|| self.band_issue(step))),
+            );
         for issue in found {
             if !issues.contains(&issue) {
                 issues.push(issue);
@@ -208,6 +212,33 @@ impl Gym {
             weight: Some(to_kg(weight)),
             dumbbells: None,
             nearest: below.into_iter().chain(above).map(to_kg).collect(),
+        })
+    }
+}
+
+impl Gym {
+    /// The issue of a step loaded with bands, if no bands add up to its weight.
+    fn band_issue(&self, step: &WorkoutStep) -> Option<LoadingIssue> {
+        let (equipment, _) = self.equipment_of(step)?;
+        if self.band_notes(step, equipment).is_some() || !equipment.bands {
+            return None;
+        }
+        let weight = step.weight.filter(|&weight| weight > 0)?;
+
+        // Those an exercise can weigh, in tenths of a kg
+        let weights: Vec<u16> = stack_weights(&self.bands)
+            .into_iter()
+            .filter(|w| w.is_multiple_of(10))
+            .filter_map(|w| u16::try_from(w / 10).ok())
+            .collect();
+        let below = weights.iter().rfind(|&&w| w < weight);
+        let above = weights.iter().find(|&&w| w > weight);
+        Some(LoadingIssue {
+            kind: LoadingIssueKind::Weight,
+            exercises: vec![loaded_exercise(step)?],
+            weight: Some(to_kg(weight)),
+            dumbbells: None,
+            nearest: below.into_iter().chain(above).copied().map(to_kg).collect(),
         })
     }
 }

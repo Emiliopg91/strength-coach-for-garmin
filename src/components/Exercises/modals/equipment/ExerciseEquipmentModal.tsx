@@ -5,7 +5,7 @@ import {
     EquipmentKind,
     ExerciseLoading,
 } from "@/utils/backend/models";
-import { MenuItem, Select } from "@mui/material";
+import { MenuItem, Select, Switch } from "@mui/material";
 import { useContext } from "react";
 
 type Props = {
@@ -17,8 +17,8 @@ type Props = {
 };
 
 /**
- * Chooses the bar and the ballast of an exercise. Each selector is only shown if the catalog has
- * something to choose.
+ * Chooses the bar and the ballast of an exercise, or loads it with bands alone. Each selector is only
+ * shown if the catalog has something to choose.
  */
 export function ExerciseEquipmentModal({
     equipment,
@@ -37,6 +37,8 @@ export function ExerciseEquipmentModal({
     const ballasts = equipment.filter(
         (item) => item.kind == EquipmentKind.Ballast,
     );
+
+    const hasBands = equipment.some((item) => item.kind == EquipmentKind.Band);
 
     const isDumbbell = (id: number | null) =>
         equipment.some(
@@ -85,20 +87,46 @@ export function ExerciseEquipmentModal({
                         <col className="col-250" />
                     </colgroup>
                     <tbody>
-                        {selector(
-                            "exercise_bar",
-                            "exercise_no_bar",
-                            bars,
-                            loading.bar,
-                            (bar) =>
-                                onChange({
-                                    ...loading,
-                                    bar,
-                                    dumbbells: isDumbbell(bar)
-                                        ? loading.dumbbells
-                                        : null,
-                                }),
+                        {(hasBands || loading.bands) && (
+                            <tr>
+                                <td>{translate("exercise_bands")}:</td>
+                                <td>
+                                    <Switch
+                                        checked={loading.bands}
+                                        // They go alone
+                                        onChange={(e) =>
+                                            onChange({
+                                                bar: null,
+                                                ballast: null,
+                                                dumbbells: null,
+                                                bands: e.target.checked,
+                                            })
+                                        }
+                                        slotProps={{
+                                            input: {
+                                                "aria-label":
+                                                    translate("exercise_bands"),
+                                            },
+                                        }}
+                                    />
+                                </td>
+                            </tr>
                         )}
+                        {!loading.bands &&
+                            selector(
+                                "exercise_bar",
+                                "exercise_no_bar",
+                                bars,
+                                loading.bar,
+                                (bar) =>
+                                    onChange({
+                                        ...loading,
+                                        bar,
+                                        dumbbells: isDumbbell(bar)
+                                            ? loading.dumbbells
+                                            : null,
+                                    }),
+                            )}
                         {isDumbbell(loading.bar) && (
                             <tr>
                                 <td>{translate("equipment_dumbbells")}:</td>
@@ -132,13 +160,14 @@ export function ExerciseEquipmentModal({
                                 </td>
                             </tr>
                         )}
-                        {selector(
-                            "exercise_ballast",
-                            "exercise_no_ballast",
-                            ballasts,
-                            loading.ballast,
-                            (ballast) => onChange({ ...loading, ballast }),
-                        )}
+                        {!loading.bands &&
+                            selector(
+                                "exercise_ballast",
+                                "exercise_no_ballast",
+                                ballasts,
+                                loading.ballast,
+                                (ballast) => onChange({ ...loading, ballast }),
+                            )}
                     </tbody>
                 </table>
             }

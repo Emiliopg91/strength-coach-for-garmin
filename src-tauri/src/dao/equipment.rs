@@ -18,9 +18,9 @@ pub struct Equipment {
     #[autoincrement]
     pub id: u16,
     pub kind: EquipmentKind,
-    /// Empty for plates, told apart by their weight
+    /// Empty for plates and bands, told apart by their weight
     pub name: String,
-    /// In hundredths of a kg. Of each ingot for ballast
+    /// In hundredths of a kg. Of each ingot for ballast, the resistance for bands
     pub weight: u16,
     /// Units, not pairs. Ingots for ballast
     pub count: u8,
@@ -88,6 +88,8 @@ pub enum EquipmentKind {
     Plate,
     /// Load worn, such as a weight vest, made of equal ingots
     Ballast,
+    /// Elastic band, its weight being its resistance. Several are used at once to add it up
+    Band,
 }
 
 impl EquipmentKind {
@@ -98,7 +100,13 @@ impl EquipmentKind {
             EquipmentKind::Dumbbell => "Dumbbell",
             EquipmentKind::Plate => "Plate",
             EquipmentKind::Ballast => "Ballast",
+            EquipmentKind::Band => "Band",
         }
+    }
+
+    /// Whether it has a name. Plates and bands are told apart by their weight.
+    pub fn has_name(&self) -> bool {
+        !matches!(self, EquipmentKind::Plate | EquipmentKind::Band)
     }
 
     /// Whether plates go on it.
@@ -120,6 +128,7 @@ impl FromSql for EquipmentKind {
             "Dumbbell" => Ok(EquipmentKind::Dumbbell),
             "Plate" => Ok(EquipmentKind::Plate),
             "Ballast" => Ok(EquipmentKind::Ballast),
+            "Band" => Ok(EquipmentKind::Band),
             other => Err(FromSqlError::Other(
                 format!("Invalid EquipmentKind '{other}'").into(),
             )),

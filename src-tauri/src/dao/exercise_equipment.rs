@@ -1,6 +1,7 @@
 use rusqlite_orm::{Entity, dao::Repository, rusqlite::Connection, types::where_clause::Where};
 
-/// Equipment an exercise is loaded with: a bar, ballast or both. Those without an entry use none.
+/// Equipment an exercise is loaded with: a bar, ballast or both, or the bands alone. Those without
+/// an entry use none.
 #[derive(Entity, Clone, Debug)]
 #[entity("exercise_equipment")]
 #[primary_key(ex_cat, ex_id)]
@@ -15,6 +16,8 @@ pub struct ExerciseEquipment {
     /// Dumbbells held at once, sharing the weight of the exercise. `None` for the usual ones: one if
     /// the exercise is unilateral, else two
     pub dumbbells: Option<u8>,
+    /// Loaded with the bands of the gym that add up to its weight, without bar nor ballast
+    pub bands: bool,
 }
 
 impl ExerciseEquipment {

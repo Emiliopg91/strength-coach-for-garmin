@@ -24,9 +24,10 @@ const NO_EQUIPMENT: ExerciseLoading = {
     bar: null,
     ballast: null,
     dumbbells: null,
+    bands: false,
 };
 
-/** Opens the equipment of the exercise. Not shown while the catalog has no bars nor ballast. */
+/** Opens the equipment of the exercise. Not shown while the catalog has only plates. */
 export function ExerciseEquipmentButton({
     exercise,
     unilateral,
@@ -43,7 +44,9 @@ export function ExerciseEquipmentButton({
             BackendClient.setExerciseLoading(
                 exercise.category,
                 exercise.id,
-                changed.bar == null && changed.ballast == null ? null : changed,
+                changed.bar == null && changed.ballast == null && !changed.bands
+                    ? null
+                    : changed,
             ),
         ).then(() => {
             setLoading(changed);

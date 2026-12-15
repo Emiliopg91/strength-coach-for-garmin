@@ -976,6 +976,12 @@ equipment_dumbbells:
 equipment_plates:
   en: Plates
   es: Discos
+equipment_bands:
+  en: Elastic bands
+  es: Bandas elásticas
+equipment_resistance:
+  en: Resistance
+  es: Resistencia
 equipment_ballast:
   en: Ballast (weight vest, belt...)
   es: Lastre (chaleco, cinturón...)
@@ -1003,6 +1009,9 @@ exercise_bar:
 exercise_no_bar:
   en: No bar
   es: Sin barra
+exercise_bands:
+  en: With bands
+  es: Con bandas
 exercise_ballast:
   en: Ballast
   es: Lastre

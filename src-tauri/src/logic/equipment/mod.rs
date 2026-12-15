@@ -83,7 +83,7 @@ fn validate(equipment: &EquipmentUpdate) -> Result<(), &'static str> {
     if equipment.count == 0 {
         return Err("The count must be greater than 0");
     }
-    if equipment.kind != EquipmentKind::Plate && equipment.name.trim().is_empty() {
+    if equipment.kind.has_name() && equipment.name.trim().is_empty() {
         return Err("The name is missing");
     }
     Ok(())
@@ -103,9 +103,10 @@ async fn store_equipment(
                 weight,
                 count,
             } = equipment.clone();
-            let name = match kind {
-                EquipmentKind::Plate => String::new(),
-                _ => name.trim().to_string(),
+            let name = if kind.has_name() {
+                name.trim().to_string()
+            } else {
+                String::new()
             };
             let Some(id) = id else {
                 let mut equipment = Equipment {
@@ -172,7 +173,9 @@ pub async fn set_exercise_loading(
                 return Ok(Some(refresh_plate_notes(tx, Vec::new()).await?));
             };
 
-            if loading.bar.is_none() && loading.ballast.is_none() {
+            let loaded = loading.bar.is_some() || loading.ballast.is_some();
+            // Bands go alone
+            if loaded == loading.bands || (loading.bands && loading.dumbbells.is_some()) {
                 return Ok(None);
             }
             let bar_kind = match loading.bar {
@@ -201,6 +204,7 @@ pub async fn set_exercise_loading(
                 bar: loading.bar,
                 ballast: loading.ballast,
                 dumbbells: loading.dumbbells,
+                bands: loading.bands,
             };
             equipment.save(tx).await?;
             Ok(Some(refresh_plate_notes(tx, Vec::new()).await?))
