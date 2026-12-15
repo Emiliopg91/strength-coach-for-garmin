@@ -110,7 +110,14 @@ fn initialize(events: &EventSink, prompts: &Prompts) -> (DatabasePool, Settings,
         .enable_foreign_keys()
         // Commits don't wait for the disk; a power loss may lose the latest ones, never corrupt
         .journal_mode(JournalMode::Wal)
-        .synchronous(Synchronous::Normal);
+        .synchronous(Synchronous::Normal)
+        // The app runs far more distinct statements than the default 16 a connection caches
+        .statement_cache_capacity(128)
+        // The whole database fits, instead of the default 2 MiB
+        .cache_size_kib(8 * 1024);
+    // Warns in the logs of the statements and commits worth a look, while developing
+    #[cfg(debug_assertions)]
+    let builder = builder.slow_statement_threshold(Duration::from_millis(50));
     match builder.build("gtrs") {
         Ok(database) => {
             // `setup` is synchronous and runs outside the async runtime, so it can wait here
