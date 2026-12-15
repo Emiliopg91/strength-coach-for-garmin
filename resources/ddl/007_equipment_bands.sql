@@ -1,3 +1,4 @@
+-- Elastic bands and plates held without a bar in the equipment
 -- Elastic bands, told apart by their resistance as plates by their weight, and exercises loaded
 -- with them alone. SQLite can't change a CHECK constraint, so both tables are rebuilt with their
 -- data and the ids of the equipment, without those on the kinds of equipment and of loading: the
@@ -45,6 +46,8 @@ CREATE TABLE EXERCISE_EQUIPMENT (
     ballast           INTEGER, -- Worn, and counted in the exercise weight
     dumbbells         INTEGER CHECK (dumbbells IN (1, 2)), -- NULL to follow the rule above
     bands             BOOLEAN NOT NULL DEFAULT FALSE, -- Loaded with the bands alone, no bar nor ballast
+    -- Loaded with plates held as they are, without a bar: no bar nor bands along with them
+    plates            BOOLEAN NOT NULL DEFAULT FALSE,
 
     PRIMARY KEY (exercise_category, exercise_id),
     FOREIGN KEY (exercise_category, exercise_id) REFERENCES EXERCISE(category, id) ON DELETE CASCADE,
