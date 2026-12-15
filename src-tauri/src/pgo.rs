@@ -416,6 +416,7 @@ async fn equip_gym(app: &App<'_>, exercises_list: &[ExerciseListItem]) {
                 ballast,
                 dumbbells: None,
                 bands: false,
+                plates: false,
             })),
         )
         .await

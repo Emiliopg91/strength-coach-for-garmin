@@ -13,6 +13,8 @@ pub enum BarKind {
     Barbell,
     /// Sides may carry different plates and differ by up to [`DUMBBELL_IMBALANCE`]
     Dumbbell,
+    /// No bar: the plates are held as they are, weighing 0 and with as many as exercises need
+    Plates,
 }
 
 #[derive(Debug, Clone)]
@@ -187,7 +189,10 @@ pub fn plate_notes(
                 .map(|(exercise, uses)| {
                     let mounts: Vec<String> = uses
                         .iter()
-                        .map(|&load| format_mount(&setup[load], &plates))
+                        .map(|&load| {
+                            let kind = inventory.bars[superset.loads[load].0].kind;
+                            format_mount(kind, &setup[load], &plates)
+                        })
                         .collect();
                     let mounts = mounts.join(" ");
                     match &exercise.ballast {
@@ -260,6 +265,11 @@ fn plates_per_bar(exercise: &Loading, bar: &Bar) -> Option<u16> {
 /// Ways to put `weight` in plates on a bar, those with the fewest plates first.
 fn mounts_for(kind: BarKind, weight: u16, plates: &[Plate]) -> Vec<Mount> {
     let mut mounts = match kind {
+        // A single side, the other left empty
+        BarKind::Plates => sides_for(weight, plates)
+            .into_iter()
+            .map(|side| mount(vec![0; plates.len()], side))
+            .collect(),
         BarKind::Barbell => {
             if !weight.is_multiple_of(2) {
                 return Vec::new();
@@ -625,8 +635,9 @@ fn mount_changes(from: &Mount, to: &Mount) -> u32 {
     (side(a, c) + side(b, d)).min(side(a, d) + side(b, c))
 }
 
-/// The mount as `(1+10+20)---(20+10+1)`, with the plates as seen along the bar.
-fn format_mount(mount: &Mount, plates: &[Plate]) -> String {
+/// The mount as `(1+10+20)---(20+10+1)`, with the plates as seen along the bar, or as `20+10+1`
+/// without one.
+fn format_mount(kind: BarKind, mount: &Mount, plates: &[Plate]) -> String {
     let side = |side: &Side| -> Vec<String> {
         let weights: Vec<String> = side
             .iter()
@@ -642,6 +653,9 @@ fn format_mount(mount: &Mount, plates: &[Plate]) -> String {
         }
     };
     let [left, right] = &mount.sides;
+    if kind == BarKind::Plates {
+        return side(right).join("+");
+    }
     let mut left = side(left);
     left.reverse();
     format!("({})---({})", left.join("+"), side(right).join("+"))

@@ -197,3 +197,20 @@ async fn bands_out_of_reach_tell_the_closest_totals() {
         ]
     );
 }
+
+#[tokio::test]
+async fn plates_without_a_bar_out_of_reach_tell_the_closest_weights() {
+    let app = App::new().await;
+    app.load_plates(AB_WHEEL, None).await;
+    let workout = app
+        .program(&[&[(AB_WHEEL, 250.0)], &[(AB_WHEEL, 0.5)]])
+        .await;
+    assert_eq!(
+        app.issues(workout).await,
+        [
+            // Every plate there is
+            weight_issue(AB_WHEEL, 250.0, None, &[126.0]),
+            weight_issue(AB_WHEEL, 0.5, None, &[1.0]),
+        ]
+    );
+}

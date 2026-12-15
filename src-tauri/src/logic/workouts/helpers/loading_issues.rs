@@ -197,7 +197,10 @@ impl Gym {
     /// The issue of a step loaded just with ballast, if its weight is out of reach.
     fn ballast_issue(&self, step: &WorkoutStep) -> Option<LoadingIssue> {
         let (equipment, _) = self.equipment_of(step)?;
-        if equipment.bar.is_some() || self.ballast_notes(step, equipment).is_some() {
+        if equipment.bar.is_some()
+            || equipment.plates
+            || self.ballast_notes(step, equipment).is_some()
+        {
             return None;
         }
         let ballast = self.ballasts.get(&equipment.ballast?)?;

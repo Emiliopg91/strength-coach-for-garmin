@@ -173,9 +173,15 @@ pub async fn set_exercise_loading(
                 return Ok(Some(refresh_plate_notes(tx, Vec::new()).await?));
             };
 
-            let loaded = loading.bar.is_some() || loading.ballast.is_some();
-            // Bands go alone
-            if loaded == loading.bands || (loading.bands && loading.dumbbells.is_some()) {
+            let valid = if loading.bands {
+                // Bands go alone
+                loading.bar.is_none() && loading.ballast.is_none() && !loading.plates
+            } else if loading.plates {
+                loading.bar.is_none()
+            } else {
+                loading.bar.is_some() || loading.ballast.is_some()
+            };
+            if !valid {
                 return Ok(None);
             }
             let bar_kind = match loading.bar {
@@ -205,6 +211,7 @@ pub async fn set_exercise_loading(
                 ballast: loading.ballast,
                 dumbbells: loading.dumbbells,
                 bands: loading.bands,
+                plates: loading.plates,
             };
             equipment.save(tx).await?;
             Ok(Some(refresh_plate_notes(tx, Vec::new()).await?))

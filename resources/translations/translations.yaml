@@ -1009,6 +1009,9 @@ exercise_bar:
 exercise_no_bar:
   en: No bar
   es: Sin barra
+exercise_plates:
+  en: Plates without a bar
+  es: Discos sin barra
 exercise_bands:
   en: With bands
   es: Con bandas

@@ -17,8 +17,8 @@ type Props = {
 };
 
 /**
- * Chooses the bar and the ballast of an exercise, or loads it with bands alone. Each selector is only
- * shown if the catalog has something to choose.
+ * Chooses the bar, or plates without one, and the ballast of an exercise, or loads it with bands
+ * alone. Each selector is only shown if the catalog has something to choose.
  */
 export function ExerciseEquipmentModal({
     equipment,
@@ -39,6 +39,9 @@ export function ExerciseEquipmentModal({
     );
 
     const hasBands = equipment.some((item) => item.kind == EquipmentKind.Band);
+    const hasPlates = equipment.some(
+        (item) => item.kind == EquipmentKind.Plate,
+    );
 
     const isDumbbell = (id: number | null) =>
         equipment.some(
@@ -100,6 +103,7 @@ export function ExerciseEquipmentModal({
                                                 ballast: null,
                                                 dumbbells: null,
                                                 bands: e.target.checked,
+                                                plates: false,
                                             })
                                         }
                                         slotProps={{
@@ -112,7 +116,35 @@ export function ExerciseEquipmentModal({
                                 </td>
                             </tr>
                         )}
+                        {!loading.bands && (hasPlates || loading.plates) && (
+                            <tr>
+                                <td>{translate("exercise_plates")}:</td>
+                                <td>
+                                    <Switch
+                                        checked={loading.plates}
+                                        // Instead of a bar
+                                        onChange={(e) =>
+                                            onChange({
+                                                ...loading,
+                                                bar: null,
+                                                dumbbells: null,
+                                                plates: e.target.checked,
+                                            })
+                                        }
+                                        slotProps={{
+                                            input: {
+                                                "aria-label":
+                                                    translate(
+                                                        "exercise_plates",
+                                                    ),
+                                            },
+                                        }}
+                                    />
+                                </td>
+                            </tr>
+                        )}
                         {!loading.bands &&
+                            !loading.plates &&
                             selector(
                                 "exercise_bar",
                                 "exercise_no_bar",

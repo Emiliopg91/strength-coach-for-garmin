@@ -78,6 +78,7 @@ impl App {
             ballast,
             dumbbells,
             bands: false,
+            plates: false,
         };
         equipment::set_exercise_loading(
             &self.pool,
@@ -90,6 +91,29 @@ impl App {
         )
         .await
         .unwrap();
+    }
+
+    /// Loads the exercise with plates held without a bar, and the ballast if given, with automatic
+    /// notes.
+    pub async fn load_plates(&self, exercise: (u16, u16), ballast: Option<u16>) {
+        equipment::set_exercise_loading(
+            &self.pool,
+            &self.settings,
+            &self.connect,
+            &self.mtp,
+            exercise.0,
+            exercise.1,
+            Some(ExerciseLoading {
+                bar: None,
+                ballast,
+                dumbbells: None,
+                bands: false,
+                plates: true,
+            }),
+        )
+        .await
+        .unwrap();
+        self.auto(exercise, true).await;
     }
 
     /// Adds bands of each resistance, in kg, and loads the exercise with them, with automatic notes.
@@ -119,6 +143,7 @@ impl App {
                 ballast: None,
                 dumbbells: None,
                 bands: true,
+                plates: false,
             }),
         )
         .await
@@ -505,5 +530,27 @@ async fn bands_add_up_to_the_weight_with_the_fewest() {
     assert_eq!(
         app.notes(workout).await,
         texts(&["25", "25+5", "25+15", ""])
+    );
+}
+
+#[tokio::test]
+async fn plates_without_a_bar_take_the_fewest_left_free_by_the_superset() {
+    let app = App::new().await;
+    app.load(SQUAT, Some(app.bar), None, None).await;
+    app.auto(SQUAT, true).await;
+    app.load_plates(AB_WHEEL, None).await;
+    app.load_plates(CRUNCH, Some(app.vest)).await;
+    let workout = app
+        .program(&[
+            &[(AB_WHEEL, 25.0)],
+            // Both 20 kg plates are on the bar
+            &[(SQUAT, 46.0), (AB_WHEEL, 20.0)],
+            // The vest, worn full, weighs 20 kg
+            &[(CRUNCH, 30.0)],
+        ])
+        .await;
+    assert_eq!(
+        app.notes(workout).await,
+        texts(&["20+5", "(20)---(20)", "10+10", "Vest + 10"])
     );
 }

@@ -102,6 +102,8 @@ pub(super) struct Gym {
     pub(super) inventory: Inventory,
     /// Position in the inventory of each bar, by id
     bars: HashMap<u16, usize>,
+    /// Position in the inventory of the plates held without a bar
+    plates: usize,
     pub(super) ballasts: HashMap<u16, Equipment>,
     /// Bands, the strongest first, one entry per resistance
     pub(super) bands: Vec<Plate>,
@@ -139,6 +141,7 @@ impl Gym {
                 plates: Vec::new(),
             },
             bars: HashMap::new(),
+            plates: 0,
             ballasts: HashMap::new(),
             bands: Vec::new(),
             loadings,
@@ -175,6 +178,12 @@ impl Gym {
             });
         }
         gym.bands = sorted_plates(&gym.bands);
+        gym.plates = gym.inventory.bars.len();
+        gym.inventory.bars.push(Bar {
+            kind: BarKind::Plates,
+            weight: 0,
+            count: u8::MAX,
+        });
         gym
     }
 
@@ -214,7 +223,7 @@ impl Gym {
         notes.into_values().collect()
     }
 
-    /// Steps of each superset that load a bar, with how they do it.
+    /// Steps of each superset that load a bar or plates without one, with how they do it.
     pub(super) fn supersets<'a>(
         &self,
         steps: &'a [WorkoutStep],
@@ -245,16 +254,20 @@ impl Gym {
         self.loadings.get(&key).zip(self.exercises.get(&key))
     }
 
-    /// How the step loads its bar, `None` if it has no bar or weight.
+    /// How the step loads its bar or plates, `None` if it has neither or no weight.
     fn loading(
         &self,
         step: &WorkoutStep,
         equipment: &ExerciseEquipment,
         unilateral: bool,
     ) -> Option<Loading> {
-        let bar = *self.bars.get(&equipment.bar?)?;
+        let bar = if equipment.plates {
+            self.plates
+        } else {
+            *self.bars.get(&equipment.bar?)?
+        };
         let bars = match self.inventory.bars[bar].kind {
-            BarKind::Barbell => 1,
+            BarKind::Barbell | BarKind::Plates => 1,
             BarKind::Dumbbell => equipment
                 .dumbbells
                 .unwrap_or(if unilateral { 1 } else { 2 }),
@@ -275,13 +288,13 @@ impl Gym {
     }
 
     /// Notes of a step loaded just with ballast: the ingots closest to its weight, not told when it
-    /// is worn full. `None` if it has a bar, no weight or one out of reach.
+    /// is worn full. `None` if it has a bar or plates, no weight or one out of reach.
     pub(super) fn ballast_notes(
         &self,
         step: &WorkoutStep,
         equipment: &ExerciseEquipment,
     ) -> Option<String> {
-        if equipment.bar.is_some() {
+        if equipment.bar.is_some() || equipment.plates {
             return None;
         }
         let ballast = self.ballasts.get(&equipment.ballast?)?;

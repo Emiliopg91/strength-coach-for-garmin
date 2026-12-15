@@ -100,6 +100,7 @@ fn on(bar: u16) -> ExerciseLoading {
         ballast: None,
         dumbbells: None,
         bands: false,
+        plates: false,
     }
 }
 
@@ -109,6 +110,7 @@ fn wearing(ballast: u16) -> ExerciseLoading {
         ballast: Some(ballast),
         dumbbells: None,
         bands: false,
+        plates: false,
     }
 }
 
@@ -259,6 +261,7 @@ async fn exercises_are_only_loaded_on_bars_and_with_ballast() {
             ballast: None,
             dumbbells: None,
             bands: false,
+            plates: false,
         },
         // Only dumbbells are held one or two at once
         ExerciseLoading {
@@ -336,6 +339,7 @@ fn with_bands() -> ExerciseLoading {
         ballast: None,
         dumbbells: None,
         bands: true,
+        plates: false,
     }
 }
 
@@ -380,4 +384,54 @@ async fn bands_have_no_name_and_load_exercises_alone() {
     }
     gym.load(SQUAT, Some(with_bands())).await.unwrap();
     assert_eq!(gym.loading(SQUAT).await, Some(with_bands()));
+}
+
+fn with_plates() -> ExerciseLoading {
+    ExerciseLoading {
+        plates: true,
+        ..with_bands()
+    }
+}
+
+#[tokio::test]
+async fn plates_without_a_bar_go_with_ballast_but_no_bar_nor_bands() {
+    let gym = Gym::new().await;
+    let bar = gym.add(EquipmentKind::Barbell, "Bar", 600, 1).await;
+    let dumbbell = gym.add(EquipmentKind::Dumbbell, "Dumbbell", 200, 3).await;
+    let vest = gym.add(EquipmentKind::Ballast, "Vest", 125, 16).await;
+    let plates = ExerciseLoading {
+        bands: false,
+        ..with_plates()
+    };
+
+    for invalid in [
+        with_plates(),
+        ExerciseLoading {
+            plates: true,
+            ..on(bar)
+        },
+        ExerciseLoading {
+            plates: true,
+            dumbbells: Some(1),
+            ..on(dumbbell)
+        },
+        ExerciseLoading {
+            dumbbells: Some(1),
+            ..plates.clone()
+        },
+    ] {
+        assert!(
+            gym.load(SQUAT, Some(invalid.clone())).await.is_err(),
+            "{invalid:?}"
+        );
+    }
+
+    gym.load(SQUAT, Some(plates.clone())).await.unwrap();
+    assert_eq!(gym.loading(SQUAT).await, Some(plates.clone()));
+    let with_vest = ExerciseLoading {
+        ballast: Some(vest),
+        ..plates
+    };
+    gym.load(SQUAT, Some(with_vest.clone())).await.unwrap();
+    assert_eq!(gym.loading(SQUAT).await, Some(with_vest));
 }

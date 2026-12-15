@@ -2,11 +2,7 @@ import { I18nSettingsContext } from "@/context/I18nSettingsContext";
 import { useBackendList } from "@/hooks/useBackendList";
 import { useLoadingTask } from "@/hooks/useLoadingTask";
 import { BackendClient } from "@/utils/backend/client";
-import {
-    EquipmentKind,
-    ExerciseDetails,
-    ExerciseLoading,
-} from "@/utils/backend/models";
+import { ExerciseDetails, ExerciseLoading } from "@/utils/backend/models";
 import FitnessCenterIcon from "@mui/icons-material/FitnessCenter";
 import { IconButton, Tooltip } from "@mui/material";
 import { useContext, useState } from "react";
@@ -25,9 +21,10 @@ const NO_EQUIPMENT: ExerciseLoading = {
     ballast: null,
     dumbbells: null,
     bands: false,
+    plates: false,
 };
 
-/** Opens the equipment of the exercise. Not shown while the catalog has only plates. */
+/** Opens the equipment of the exercise. Not shown while the catalog is empty. */
 export function ExerciseEquipmentButton({
     exercise,
     unilateral,
@@ -44,7 +41,10 @@ export function ExerciseEquipmentButton({
             BackendClient.setExerciseLoading(
                 exercise.category,
                 exercise.id,
-                changed.bar == null && changed.ballast == null && !changed.bands
+                changed.bar == null &&
+                    changed.ballast == null &&
+                    !changed.bands &&
+                    !changed.plates
                     ? null
                     : changed,
             ),
@@ -54,7 +54,7 @@ export function ExerciseEquipmentButton({
         });
     };
 
-    if (equipment.every((item) => item.kind == EquipmentKind.Plate)) {
+    if (equipment.length == 0) {
         return null;
     }
 

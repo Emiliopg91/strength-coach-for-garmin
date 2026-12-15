@@ -217,6 +217,7 @@ export interface ExerciseLoading {
   bands: boolean;
   bar: number | null;
   dumbbells: number | null;
+  plates: boolean;
 }
 
 // From src-tauri/src/dao/activity_data.rs

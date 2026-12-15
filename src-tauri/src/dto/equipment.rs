@@ -53,7 +53,7 @@ pub struct EquipmentUpdate {
     pub count: u8,
 }
 
-/// How an exercise is loaded: with a bar, ballast or both, or with bands alone.
+/// How an exercise is loaded: with a bar or plates without one, ballast, or with bands alone.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ExerciseLoading {
@@ -67,6 +67,8 @@ pub struct ExerciseLoading {
     pub dumbbells: Option<u8>,
     /// With the bands that add up to its weight, without bar nor ballast
     pub bands: bool,
+    /// With the plates that add up to its weight, held without a bar. Ballast may go along
+    pub plates: bool,
 }
 
 impl From<ExerciseEquipment> for ExerciseLoading {
@@ -76,6 +78,7 @@ impl From<ExerciseEquipment> for ExerciseLoading {
             ballast: value.ballast,
             dumbbells: value.dumbbells,
             bands: value.bands,
+            plates: value.plates,
         }
     }
 }
