@@ -1,0 +1,37 @@
+# Troubleshooting
+
+### The watch is plugged in but nothing happens (Linux)
+
+The USB rule may be missing: restart the app and enter your password when asked. Make sure no other program, such as a file manager, has the watch open over MTP.
+
+### I can't sign in to Garmin Connect on Linux
+
+A Secret Service provider, such as GNOME Keyring or KWallet, must be running to store the session.
+
+### A workout doesn't change on the watch
+
+Changed workouts are sent the next time the watch is plugged in or through Garmin Connect. Check **Devices** for the last sync.
+
+### A step has no plate notes
+
+Check that the exercise has equipment assigned and **automatic notes** enabled, and that the weight can be built with your equipment; otherwise the workout lists it as a loading issue.
+
+### No progression is suggested
+
+Progression must be enabled for the exercise, with a rep range and weight increment, and every set of the latest activity must share a weight and reach the range. Activities hidden from stats don't count.
+
+### An activity has the wrong exercise or reps
+
+Edit its sets in the activity detail; records, 1RM and progression follow the edit.
+
+### Windows warns about an unknown publisher
+
+The installer is not signed: choose **More info** and then **Run anyway**.
+
+### Where are the logs?
+
+In the `logs/` folder of the data folder (see [Where the data lives](profiles.md#where-the-data-lives)).
+
+---
+
+[Home](../README.md) · [← Profiles, settings and backups](profiles.md) · [Development →](development.md)

@@ -1,0 +1,35 @@
+# Profiles, settings and backups
+
+## Profiles
+
+Several people can share an install. Each profile has its own database, files and Garmin Connect session.
+
+- **Create** a profile, then **switch** to it: the app restarts on it.
+- **Rename** the current one; its data and Connect session move with it.
+- Names use letters, numbers, dots, dashes and underscores, without a leading dot.
+- The app starts on the profile last used. The `ST4G_PROFILE` environment variable picks one for a single run without changing that.
+
+## Backups
+
+- **Save backup** writes a copy of the database of the current profile to a `.db` file of your choice. It is consistent even while the app is writing.
+- **Restore backup** replaces the data of the current profile with a backup, after asking, and restarts the app. The backup is checked first; one from an older version is migrated, and one from a newer version is rejected. The replaced data is kept next to the database as `database.db.before-restore`.
+- The Garmin Connect session is not part of the backup: it lives in the system keyring.
+
+## Settings
+
+- Language (English, Spanish), weight unit and distance unit.
+- Startup mode: start on boot or manually.
+- Garmin Connect sign-in and *Sync on startup*.
+
+## Where the data lives
+
+| System | Folder |
+|---|---|
+| Linux | `~/.local/share/strength-coach-for-garmin` |
+| Windows | `%LOCALAPPDATA%\strength-coach-for-garmin` |
+
+Inside it, each profile has a folder `profiles/<name>/` with its SQLite database, `database.db`, and the files still pending. Logs are in `logs/`.
+
+---
+
+[Home](../README.md) · [← Watch and Garmin Connect](sync.md) · [Troubleshooting →](troubleshooting.md)

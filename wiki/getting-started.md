@@ -1,0 +1,35 @@
+# Getting started
+
+## First launch
+
+1. Start the app. On Linux it may ask for your password to install the USB rule (see [Installation](installation.md#usb-access-on-linux)).
+2. Pick your language and units in **Settings**: English or Spanish, kilograms or pounds, kilometres or miles.
+3. A profile named after your system user is created and used. You can rename it or add more later in **Profiles**.
+
+## Import your activities
+
+Choose any of these; you can combine them.
+
+- **USB**: plug in the watch. New activities are imported and pending workouts are sent to it while it is connected.
+- **Garmin Connect**: sign in from **Settings** to import activities and weigh-ins, and enable *Sync on startup* to do it every time the app starts.
+- **FIT files**: import activity files you already have.
+
+See [Watch and Garmin Connect](sync.md) for the details.
+
+## Set up your training
+
+1. In [Exercises](exercises.md), give each exercise you train a rep range and a weight increment, and enable progression.
+2. In [Equipment](equipment.md), enter your bars, plates, bands and ballast, and assign them to the exercises.
+3. Build your [workouts](workouts.md) and plan them in the calendar. They reach the watch over USB or Garmin Connect.
+
+## The training loop
+
+1. Train with the workout on the watch
+2. Import the activity
+3. Review sets, effort and feeling
+4. Accept the suggested progression
+5. The updated workout goes back to the watch
+
+---
+
+[Home](../README.md) · [← Installation](installation.md) · [Home and training load →](home.md)

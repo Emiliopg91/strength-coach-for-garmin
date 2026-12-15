@@ -21,116 +21,40 @@ Plug in your watch and your activities are imported, analyzed and turned into yo
 
 Locations, routes and maps in the screenshots are fictitious.
 
-## Features
+## What it does
 
-### Strength
+- **[Progression](wiki/exercises.md)**: Double progression per exercise, with suggested raises and deloads after a stall, loads as a percentage of your 1RM and personal records.
+- **[Workouts](wiki/workouts.md)**: An editor with estimated duration, supersets and notes, a planning calendar and delivery to the watch over USB or Garmin Connect.
+- **[Equipment](wiki/equipment.md)**: Your bars, plates, bands and ballast, turned into notes that tell what to load for every set.
+- **[Analysis](wiki/home.md)**: Training load as Garmin computes it, muscle body maps, heatmaps, activity comparison and a printable progression report.
+- **[Sync](wiki/sync.md)**: USB import when the watch is plugged in, optional Garmin Connect sync, and FIT import and export.
+- **[Your data](wiki/profiles.md)**: Several profiles, each with its own local SQLite database, backups to a file and restore from them.
 
-- **Double progression**: set a rep range and a weight increment per exercise, and accept or dismiss the suggested next target.
-- **Loads as a percentage of your 1RM**, updated as it changes.
-- **Personal records**, estimated 1RM and full history per exercise.
-- **Body maps** of the muscles worked, with weekly sets per muscle.
-- **Training load** heatmap and workload chart.
-- **Activity editing**: sets, notes, perceived effort and feeling.
-- **Activity comparison** and printable progression report.
-- **Equipment** catalog (barbells, dumbbells, plates, elastic bands and ballast), assigned to each exercise.
+## Where to start
 
-### Workouts
+1. [Install the app](wiki/installation.md) for your system.
+2. Follow [Getting started](wiki/getting-started.md) to import your first activities.
+3. Set up your [exercises](wiki/exercises.md) and [equipment](wiki/equipment.md), then build your [workouts](wiki/workouts.md).
 
-- **Editor** with estimated duration and per-exercise notes.
-- **Automatic notes** for each exercise, generated from its equipment.
-- **Planning calendar**, sent to the watch and Garmin Connect.
-- **Print** or save as PDF.
+## Documentation
 
-### Cardio and body
+**Using the app**
 
-- **Heart rate** zones, speed, laps and GPS map.
-- **Body measurements**, entered by hand or imported from Garmin Connect.
+- [Installation](wiki/installation.md)
+- [Getting started](wiki/getting-started.md)
+- [Home and training load](wiki/home.md)
+- [Activities](wiki/activities.md)
+- [Exercises and progression](wiki/exercises.md)
+- [Workouts and planning](wiki/workouts.md)
+- [Equipment and plate notes](wiki/equipment.md)
+- [Body metrics](wiki/body-metrics.md)
+- [Watch and Garmin Connect](wiki/sync.md)
+- [Profiles, settings and backups](wiki/profiles.md)
+- [Troubleshooting](wiki/troubleshooting.md)
 
-### Sync
+**Contributing**
 
-- **USB**: imports new activities and uploads pending workouts when the watch is plugged in.
-- **Garmin Connect** (optional): imports activities and weigh-ins (on startup, if enabled), syncs activity edits and workouts, and sends workouts to the watch wirelessly.
-- **Manual import** of activities and workouts from `.FIT` files, and export of both to them.
-
-### Desktop
-
-- Starts on boot.
-- Several profiles, each with its own data and Garmin Connect session.
-- Backup of each profile to a file, and restore from it.
-- Notifications for imports, records and new releases.
-- English and Spanish, metric and imperial units.
-- Data in a local SQLite database; Garmin Connect session in the system keyring.
-
-## Installation
-
-On Linux, Garmin Connect sign-in needs a Secret Service provider, such as GNOME Keyring or KWallet.
-
-### Arch Linux
-
-Install `strength-coach-for-garmin` from the AUR.
-
-### Debian 12+ / Ubuntu 22.04+
-
-Download the `.deb` from the [releases page](https://github.com/Emiliopg91/strength-coach-for-garmin/releases) and run:
-
-```bash
-sudo apt install ./strength-coach-for-garmin_<version>_amd64.deb
-```
-
-### Fedora / openSUSE
-
-Download the `.rpm` from the [releases page](https://github.com/Emiliopg91/strength-coach-for-garmin/releases) and run:
-
-```bash
-sudo dnf install ./strength-coach-for-garmin-<version>-1.x86_64.rpm                           # Fedora
-sudo zypper install --allow-unsigned-rpm ./strength-coach-for-garmin-<version>-1.x86_64.rpm   # openSUSE
-```
-
-### Other distributions
-
-Download the `.AppImage` from the [releases page](https://github.com/Emiliopg91/strength-coach-for-garmin/releases) and run:
-
-```bash
-chmod +x Strength_Coach_for_Garmin.AppImage
-./Strength_Coach_for_Garmin.AppImage
-```
-
-Requires `sudo`, `udev`, `notify-send` and `xdg-open`. Starting on boot must be enabled again if you move the file.
-
-Tools such as [AppImageUpdate](https://github.com/AppImageCommunity/AppImageUpdate) or [Gear Lever](https://github.com/mijorus/gearlever) can update it, downloading only what changed.
-
-### Windows 10 / 11 (64-bit)
-
-Download the `-setup.exe` from the [releases page](https://github.com/Emiliopg91/strength-coach-for-garmin/releases) and run it. It installs for the current user, without administrator rights.
-
-The installer is not signed, so Windows may warn that it comes from an unknown publisher: choose **More info** and then **Run anyway**.
-
-### From source
-
-Requires [Rust](https://www.rust-lang.org/tools/install), [pnpm](https://pnpm.io/) and the [Tauri prerequisites](https://tauri.app/start/prerequisites/).
-
-```bash
-git clone https://github.com/Emiliopg91/strength-coach-for-garmin.git
-cd strength-coach-for-garmin
-pnpm install
-pnpm tauri build
-```
-
-## Development
-
-Built with [Tauri](https://tauri.app/): a Rust backend with a React + TypeScript frontend.
-
-```bash
-pnpm install
-just run          # runs the app in dev mode
-just test         # frontend and backend tests
-just pgo          # PGO profile of an instrumented release run, gathered by `just publish`
-just lint         # eslint, tsc and clippy
-```
-
-On Windows, use `pnpm tauri dev` and `cargo test --lib` (in `src-tauri`) instead. The TypeScript bindings and the PGO profile are only generated on Linux.
-
-The `justfile` ([`just`](https://github.com/casey/just)) uses [`mold`](https://github.com/rui314/mold) and [`sccache`](https://github.com/mozilla/sccache).
+- [Development](wiki/development.md)
 
 ## Acknowledgements
 
