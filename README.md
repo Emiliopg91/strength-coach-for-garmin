@@ -12,10 +12,14 @@ Plug in your watch and your activities are imported, analyzed and turned into yo
 ## Screenshots
 
 | ![Home: training status, last activity and next planned workout](resources/screenshots/screenshot1.png) | ![Activities list](resources/screenshots/screenshot2.png) |
-| :----------------------------------------------------: | :----------------------------------------------------: |
-| ![Strength activity: worked muscles, heart rate and sets](resources/screenshots/screenshot3.png) | ![Running activity with map and heart rate zones](resources/screenshots/screenshot4.png) |
-| ![Workouts and planning calendar](resources/screenshots/screenshot5.png) | ![Exercises with personal records and 1RM](resources/screenshots/screenshot6.png) |
-| ![Exercise detail with progression suggestion](resources/screenshots/screenshot7.png) | ![Body metrics](resources/screenshots/screenshot8.png) |
+| :---: | :---: |
+| ![Strength activity: worked muscles, heart rate and sets](resources/screenshots/screenshot3.png) | ![Outdoor activity with map and heart rate zones](resources/screenshots/screenshot4.png) |
+| ![Comparison of two activities](resources/screenshots/screenshot10.png) | ![Workouts and planning calendar](resources/screenshots/screenshot5.png) |
+| ![Workout detail: muscles, structure and loads](resources/screenshots/screenshot9.png) | ![Exercises with personal records and 1RM](resources/screenshots/screenshot6.png) |
+| ![Exercise detail with progression, 1RM and history](resources/screenshots/screenshot7.png) | ![Equipment: barbells, dumbbells, plates, bands and ballast](resources/screenshots/screenshot11.png) |
+| ![Body metrics](resources/screenshots/screenshot8.png) | |
+
+Locations, routes and maps in the screenshots are fictitious.
 
 ## Features
 
@@ -28,10 +32,12 @@ Plug in your watch and your activities are imported, analyzed and turned into yo
 - **Training load** heatmap and workload chart.
 - **Activity editing**: sets, notes, perceived effort and feeling.
 - **Activity comparison** and printable progression report.
+- **Equipment** catalog (barbells, dumbbells, plates, elastic bands and ballast), assigned to each exercise.
 
 ### Workouts
 
 - **Editor** with estimated duration and per-exercise notes.
+- **Automatic notes** for each exercise, generated from its equipment.
 - **Planning calendar**, sent to the watch and Garmin Connect.
 - **Print** or save as PDF.
 
@@ -49,6 +55,7 @@ Plug in your watch and your activities are imported, analyzed and turned into yo
 ### Desktop
 
 - Starts on boot.
+- Several profiles, each with its own data and Garmin Connect session.
 - Notifications for imports, records and new releases.
 - English and Spanish, metric and imperial units.
 - Data in a local SQLite database; Garmin Connect session in the system keyring.
