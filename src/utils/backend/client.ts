@@ -434,6 +434,12 @@ export class BackendClient {
 	}
 	
 
+	// From src-tauri/src/logic/exercises/commands.rs
+	public static setProgressionStatus(category: number, id: number, weight: number, reps: number): Promise<void> {
+	  return BackendClient.inner_invoke("set_progression_status", { category, id, weight, reps }); 
+	}
+	
+
 	// From src-tauri/src/logic/workouts/commands.rs
 	public static setWorkoutProgression(workout: number, value: boolean): Promise<void> {
 	  return BackendClient.inner_invoke("set_workout_progression", { workout, value }); 

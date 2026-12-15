@@ -1096,3 +1096,12 @@ backup_too_new:
 restore:
   en: Restore
   es: Restaurar
+progression_not_programmed:
+  en: No enabled workout with progression programs this exercise with a fixed weight
+  es: Ningún entrenamiento activo con progresión programa este ejercicio con un peso fijo
+progression_reps_invalid:
+  en: The repetitions must be at least 1
+  es: Las repeticiones deben ser al menos 1
+edit_progression_hint:
+  en: Updates the workouts that program the exercise
+  es: Actualiza los entrenamientos que programan el ejercicio

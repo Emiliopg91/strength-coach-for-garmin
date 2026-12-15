@@ -14,6 +14,7 @@ import { Modal } from "@/components/Dialogs/Modal";
 import { ExerciseEquipmentButton } from "./equipment/ExerciseEquipmentButton";
 import { useProgression } from "./progression/useProgression";
 import { ProgressionParametersRow } from "./progression/ProgressionParametersRow";
+import { ProgressionStatusCell } from "./progression/ProgressionStatusCell";
 import { ProgressionSuggestionBox } from "./progression/ProgressionSuggestionBox";
 
 type Props = {
@@ -227,28 +228,6 @@ export function ExerciseModal({
                                             />
                                         </td>
                                     </tr>
-                                    {progression && progressionStatus && (
-                                        <tr>
-                                            <td>
-                                                {translate(
-                                                    "current_progression",
-                                                )}
-                                                :
-                                            </td>
-                                            <td>
-                                                {(exercise.unilateral
-                                                    ? "2x" +
-                                                      progressionStatus.reps / 2
-                                                    : progressionStatus.reps) +
-                                                    "x" +
-                                                    fromKg(
-                                                        progressionStatus.weight,
-                                                    ) +
-                                                    " " +
-                                                    getWeightUnit()}
-                                            </td>
-                                        </tr>
-                                    )}
                                 </tbody>
                             </table>
                         </div>
@@ -275,6 +254,17 @@ export function ExerciseModal({
                                 <ProgressionParametersRow
                                     progression={progressionState}
                                 />
+                            )}
+                            {progression && progressionStatus && (
+                                <tr>
+                                    <td>{translate("current_progression")}:</td>
+                                    <td>
+                                        <ProgressionStatusCell
+                                            progression={progressionState}
+                                            unilateral={unilateral}
+                                        />
+                                    </td>
+                                </tr>
                             )}
                             <tr>
                                 <td colSpan={2}>

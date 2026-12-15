@@ -120,6 +120,40 @@ export function useProgression(
             .then(setProgressionStatus);
     };
 
+    /**
+     * Sets the current progression to `weight` (in the display unit) x `reps` (of each side for a
+     * unilateral exercise), updating the workouts, then refetches the status and the suggestion.
+     */
+    const setStatus = (weight: number, reps: number) =>
+        loadingTask(
+            BackendClient.setProgressionStatus(
+                exercise.category,
+                exercise.id,
+                toKg(weight),
+                unilateral ? reps * 2 : reps,
+            ),
+        )
+            .then(() => {
+                onProgressionApplied();
+                return loadingTask(
+                    Promise.all([
+                        BackendClient.getProgressionStatus(
+                            exercise.category,
+                            exercise.id,
+                        ),
+                        BackendClient.getProgressionSuggestion(
+                            exercise.category,
+                            exercise.id,
+                        ),
+                    ]),
+                );
+            })
+            .then(([status, sug]) => {
+                setProgressionStatus(status);
+                setSuggestion(sug);
+                onSuggestionChange(sug);
+            });
+
     const dismissSuggestion = () => {
         loadingTask(
             BackendClient.dismissProgressionSuggestion(
@@ -185,6 +219,7 @@ export function useProgression(
         toggleProgression,
         applySuggestion,
         dismissSuggestion,
+        setStatus,
         onRangeChange,
         updateProgressionParameters,
     };

@@ -829,6 +829,107 @@ async fn applied_progression_skips_workouts_without_progression() {
     assert_eq!(workout_steps(&app, "Fixed").await[0].weight, Some(1000));
 }
 
+async fn set_status(app: &TestApp, weight: f32, reps: u16) -> Result<(), String> {
+    exercises::set_progression_status(
+        &app.pool,
+        &app.settings,
+        &app.connect,
+        &app.mtp,
+        BENCH.0,
+        BENCH.1,
+        from_kg(weight),
+        reps,
+    )
+    .await
+}
+
+async fn bench_load(app: &TestApp, name: &str) -> (Option<u16>, Option<u16>) {
+    let step = workout_steps(app, name).await.remove(0);
+    (step.weight, step.reps.flatten())
+}
+
+#[tokio::test]
+async fn setting_a_heavier_progression_raises_the_lighter_steps() {
+    let app = test_app().await;
+    save_workout(
+        &app,
+        false,
+        workout("Heavy", vec![step(0, Intensity::ACTIVE, 100.0, 8)]),
+    )
+    .await;
+    save_workout(
+        &app,
+        false,
+        workout("Light", vec![step(0, Intensity::ACTIVE, 80.0, 12)]),
+    )
+    .await;
+
+    set_status(&app, 105.0, 6).await.unwrap();
+
+    assert_eq!(bench_load(&app, "Heavy").await, (Some(1050), Some(6)));
+    assert_eq!(bench_load(&app, "Light").await, (Some(1050), Some(6)));
+}
+
+#[tokio::test]
+async fn setting_a_lighter_progression_lowers_the_heavier_steps_only() {
+    let app = test_app().await;
+    save_workout(
+        &app,
+        false,
+        workout("Heavy", vec![step(0, Intensity::ACTIVE, 100.0, 8)]),
+    )
+    .await;
+    save_workout(
+        &app,
+        false,
+        workout("Light", vec![step(0, Intensity::ACTIVE, 80.0, 12)]),
+    )
+    .await;
+
+    set_status(&app, 90.0, 10).await.unwrap();
+
+    assert_eq!(bench_load(&app, "Heavy").await, (Some(900), Some(10)));
+    assert_eq!(bench_load(&app, "Light").await, (Some(800), Some(12)));
+    let status = exercises::get_progression_status(&app.pool, BENCH.0, BENCH.1)
+        .await
+        .unwrap();
+    assert_eq!(
+        status,
+        Some(ProgressionSuggestion {
+            weight: 900,
+            reps: 10,
+            stall: false
+        })
+    );
+}
+
+#[tokio::test]
+async fn setting_the_progression_of_an_unprogrammed_exercise_fails() {
+    let app = test_app().await;
+
+    assert!(set_status(&app, 100.0, 8).await.is_err());
+    assert!(
+        exercises::get_progression_status(&app.pool, BENCH.0, BENCH.1)
+            .await
+            .unwrap()
+            .is_none()
+    );
+}
+
+#[tokio::test]
+async fn setting_the_progression_without_reps_fails() {
+    let app = test_app().await;
+    save_workout(
+        &app,
+        false,
+        workout("Push", vec![step(0, Intensity::ACTIVE, 100.0, 8)]),
+    )
+    .await;
+
+    assert!(set_status(&app, 100.0, 0).await.is_err());
+    assert_eq!(bench_load(&app, "Push").await, (Some(1000), Some(8)));
+}
+
 #[tokio::test]
 async fn progression_status_ignores_workouts_without_progression() {
     let app = test_app().await;

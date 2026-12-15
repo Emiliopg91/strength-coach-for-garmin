@@ -193,6 +193,28 @@ pub async fn apply_progression_suggestion(
     .await
 }
 
+/// Sets the current progression of the exercise `category`/`id`, the highest load programmed for it,
+/// to `weight` x `reps` (reps of both sides for a unilateral exercise): a heavier load raises the
+/// steps programmed below it, a lighter one lowers those above it. Then re-uploads in the background
+/// the affected workouts to Connect and pushes them to the connected USB devices. On failure, shows a
+/// persistent error notification and rejects with the message.
+#[traced_command]
+#[tauri::command]
+#[allow(clippy::too_many_arguments)]
+pub async fn set_progression_status(
+    pool: State<'_, DatabasePool>,
+    settings: State<'_, SettingsLock>,
+    connect: State<'_, ConnectHandle>,
+    mtp: State<'_, MtpLock>,
+    category: u16,
+    id: u16,
+    weight: u16,
+    reps: u16,
+) -> Result<(), String> {
+    exercises::set_progression_status(&pool, &settings, &connect, &mtp, category, id, weight, reps)
+        .await
+}
+
 /// Dismisses the progression suggestion of the exercise `category`/`id`: it stays hidden until a
 /// newer activity of the exercise suggests a progression again. On failure, shows a persistent
 /// error notification and rejects with the message.

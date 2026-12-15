@@ -65,6 +65,7 @@ use crate::{
             get_exercises_catalog, get_progression_status, get_progression_suggestion,
             get_suggestion_loading_issues, save_exercise_notes, set_exercise_auto_notes,
             set_exercise_progression, set_exercise_progression_parameters, set_exercise_unilateral,
+            set_progression_status,
         },
         garmin::commands::{
             connect_logged_user, connect_login, connect_logout, get_registered_devices,
@@ -361,6 +362,7 @@ pub fn run(log_level: LevelFilter) {
             get_progression_suggestion,
             get_suggestion_loading_issues,
             apply_progression_suggestion,
+            set_progression_status,
             dismiss_progression_suggestion,
             save_exercise_notes,
             set_exercise_progression_parameters,

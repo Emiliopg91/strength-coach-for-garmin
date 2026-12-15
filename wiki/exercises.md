@@ -15,6 +15,8 @@ Give an exercise a **rep range**, as steps such as `10-12-15`, and a **weight in
 
 A suggestion can be accepted, which updates the workouts that program the exercise, or dismissed until a newer activity.
 
+The **current progression**, the highest load programmed for the exercise, can also be edited by hand from the exercise detail. A heavier load raises the steps programmed below it and a lighter one lowers those above it, as accepting a suggestion or a deload would, and the workouts are updated and sent again.
+
 > [!TIP]
 > **Example** with range `10-12-15` and 2.5 kg increment: 3×12 at 40 kg → suggests 3×15 at 40 kg. 3×15 at 40 kg → suggests 3×10 at 42.5 kg.
 

@@ -6,7 +6,7 @@ use std::collections::{HashMap, HashSet};
 use rusqlite_orm::{database::DatabasePool, errors::DatabaseError};
 use tauri_plugin_log::log::info;
 
-use crate::utils::weight::from_kg;
+use crate::utils::{translations::translate, weight::from_kg};
 use crate::{
     ConnectHandle, MtpLock, SettingsLock,
     dao::{
@@ -25,7 +25,7 @@ use crate::{
             },
             queries::{exercise_list, exercises_catalog, fetch_exercise_details},
         },
-        report_error,
+        report_error, settings_language,
         workouts::helpers::{
             loading_issues::suggestion_loading_issues,
             plate_notes::{refresh_loads, refresh_plate_notes},
@@ -275,6 +275,63 @@ pub async fn apply_progression_suggestion(
             "Error applying progression",
         )),
     }
+}
+
+/// Sets the current progression of the exercise, the highest load programmed for it, to `weight` x
+/// `reps`, as accepting a suggestion would: a heavier load raises the steps programmed below it, and
+/// a lighter one lowers those above it, as a deload. The affected workouts get their notes
+/// refreshed and are synced in the background. Fails if no enabled workout with progression
+/// programs the exercise.
+#[allow(clippy::too_many_arguments)]
+pub async fn set_progression_status(
+    pool: &DatabasePool,
+    settings: &SettingsLock,
+    connect: &ConnectHandle,
+    mtp: &MtpLock,
+    category: u16,
+    id: u16,
+    weight: u16,
+    reps: u16,
+) -> Result<(), String> {
+    let error = |e: String| {
+        report_error(
+            e,
+            settings,
+            "error_applying_progression",
+            "Error setting progression",
+        )
+    };
+    let lang = settings_language(settings);
+    if reps == 0 {
+        return Err(error(translate("progression_reps_invalid", lang)));
+    }
+
+    let res = pool
+        .run_in_transaction(async move |tx| {
+            let Some(current) = WorkoutStep::get_highest_load(tx, category, id).await? else {
+                return Ok(None);
+            };
+            if current == (weight, reps) {
+                return Ok(Some((false, Vec::new())));
+            }
+            let deload = (weight, reps) < current;
+            let (modified, workouts) =
+                WorkoutStep::apply_progression(tx, category, id, weight, reps, deload).await?;
+            // Committed with the change, so the upload is retried if the background one never runs
+            WorkoutDevice::set_connect_pending(tx, &workouts, true).await?;
+            Ok(Some((modified, refresh_plate_notes(tx, workouts).await?)))
+        })
+        .await
+        .map_err(|e| error(e.to_string()))?;
+
+    let Some((modified, workouts)) = res else {
+        return Err(error(translate("progression_not_programmed", lang)));
+    };
+    info!("Set the progression of exercise {category} - {id} to {reps} x {weight}");
+    if !workouts.is_empty() {
+        spawn_workout_sync(pool, settings, connect, mtp, workouts, modified);
+    }
+    Ok(())
 }
 
 pub async fn dismiss_progression_suggestion(
