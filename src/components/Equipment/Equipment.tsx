@@ -74,7 +74,7 @@ export function Equipment({ onClose }: Props) {
         setAdding(false);
     };
 
-    const { kind, hint, weight, count } = SECTIONS[tab];
+    const { kind, weight, count } = SECTIONS[tab];
     const items = equipment.filter((item) => item.kind == kind);
     const isBallast = kind == EquipmentKind.Ballast;
     const named = hasName(kind);
@@ -95,11 +95,6 @@ export function Equipment({ onClose }: Props) {
                         rightItems={[]}
                     />
                     <div className="equipment-panel">
-                        {hint && (
-                            <div className="equipment-hint">
-                                {translate(hint)}
-                            </div>
-                        )}
                         {items.length == 0 && !adding ? (
                             <div className="equipment-empty">
                                 {translate("equipment_empty")}
