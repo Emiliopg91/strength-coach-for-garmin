@@ -114,7 +114,7 @@ fn initialize(events: &EventSink, prompts: &Prompts) -> (DatabasePool, Settings,
         // The app runs far more distinct statements than the default 16 a connection caches
         .statement_cache_capacity(128)
         // The whole database fits, instead of the default 2 MiB
-        .cache_size_kib(8 * 1024);
+        .cache_size_kib(16 * 1024);
     // Warns in the logs of the statements and commits worth a look, while developing
     #[cfg(debug_assertions)]
     let builder = builder.slow_statement_threshold(Duration::from_millis(50));
