@@ -179,7 +179,7 @@ fn replace_process(mut cmd: Command) -> std::io::Error {
 
 /// Replaces this process with a new instance of the app on `profile`, with the same arguments.
 /// Exits if that fails: the database is closed by then.
-fn restart(profile: &str) -> ! {
+pub(in crate::logic::app) fn restart(profile: &str) -> ! {
     info!("Restarting application on profile '{profile}'...");
     let err = match env::current_exe() {
         Ok(exe) => {

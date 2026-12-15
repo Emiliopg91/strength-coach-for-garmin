@@ -3,6 +3,7 @@ mod activity_queue;
 mod additional_data;
 #[cfg(target_os = "linux")]
 mod appimage;
+mod backup;
 mod batch_queries;
 // On Windows the generator names the sources with backslashes
 #[cfg(not(windows))]

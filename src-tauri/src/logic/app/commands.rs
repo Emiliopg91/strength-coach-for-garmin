@@ -10,10 +10,15 @@ use crate::{
     ConnectHandle, MtpLock, SettingsLock, constants,
     dto::app::{AppEnvironment, Settings},
     logic::{
-        app::{self, helpers::profiles},
+        app::{
+            self,
+            helpers::{backup, profiles},
+        },
         prompts::helpers::requests::Prompts,
-        ui::{event_sink, show_main_window},
+        settings_language,
+        ui::{ask_open_path, ask_save_path, event_sink, show_main_window},
     },
+    utils::translations::translate,
 };
 
 /// Current in-memory settings (units, language and startup behaviour).
@@ -151,4 +156,42 @@ pub async fn rename_profile(
     name: &str,
 ) -> Result<(), String> {
     profiles::rename_profile(&pool, &settings, &connect, &mtp, name).await
+}
+
+/// Asks where to save a backup of the current profile (defaulting to the home dir) and writes it
+/// there, notifying the path. Resolves without doing anything if the dialog is cancelled. On
+/// failure, shows a persistent error notification and rejects with the message.
+#[traced_command]
+#[tauri::command]
+pub async fn backup_profile(
+    app: AppHandle,
+    pool: State<'_, DatabasePool>,
+    settings: State<'_, SettingsLock>,
+) -> Result<(), String> {
+    let default_file = backup::default_backup_file(&settings);
+    let title = translate("select_file_save_backup", settings_language(&settings));
+    let ext = backup::BACKUP_EXTENSION;
+    let Some(file) = ask_save_path(&app, &default_file, "SQLite", ext, &title).await? else {
+        return Ok(());
+    };
+    backup::backup_profile(&pool, &settings, file).await
+}
+
+/// Asks for a backup and replaces the data of the current profile with it, restarting the app.
+/// Resolves without doing anything if the dialog is cancelled; otherwise only returns on an error
+/// that left the current data untouched, after showing a persistent error notification.
+#[traced_command]
+#[tauri::command]
+pub async fn restore_profile(
+    app: AppHandle,
+    pool: State<'_, DatabasePool>,
+    settings: State<'_, SettingsLock>,
+    mtp: State<'_, MtpLock>,
+) -> Result<(), String> {
+    let title = translate("select_file_open_backup", settings_language(&settings));
+    let ext = backup::BACKUP_EXTENSION;
+    let Some(file) = ask_open_path(&app, "SQLite", ext, &title).await? else {
+        return Ok(());
+    };
+    backup::restore_profile(&pool, &settings, &mtp, file).await
 }

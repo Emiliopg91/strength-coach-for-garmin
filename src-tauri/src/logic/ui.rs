@@ -153,6 +153,28 @@ pub(crate) async fn ask_save_path<R: Runtime>(
     }
 }
 
+/// Asks for one existing file with `extension`. Returns `None` if the user cancels.
+pub(crate) async fn ask_open_path<R: Runtime>(
+    app: &AppHandle<R>,
+    filter_name: &str,
+    extension: &str,
+    title: &str,
+) -> Result<Option<PathBuf>, String> {
+    let (tx, rx) = oneshot::channel();
+    app.dialog()
+        .file()
+        .set_title(title)
+        .add_filter(filter_name, &[extension])
+        .pick_file(move |path| {
+            let _ = tx.send(path);
+        });
+
+    rx.await
+        .map_err(|e| e.to_string())?
+        .map(|path| path.into_path().map_err(|e| e.to_string()))
+        .transpose()
+}
+
 /// Asks for one or more existing files with `extension`. Empty if the user cancels.
 pub(crate) async fn ask_open_paths<R: Runtime>(
     app: &AppHandle<R>,

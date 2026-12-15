@@ -1060,3 +1060,39 @@ loading_issue_bars:
 loading_issue_plates:
   en: "{}: there aren't enough plates to load them at once"
   es: "{}: no hay discos suficientes para montarlos a la vez"
+backup:
+  en: Backup
+  es: Copia de seguridad
+backup_save:
+  en: Save backup
+  es: Guardar copia
+backup_restore:
+  en: Restore backup
+  es: Restaurar copia
+confirm_backup_restore:
+  en: The data of this profile will be replaced with the backup you pick, and the app will restart. The current data is kept next to the database as database.db.before-restore.
+  es: Los datos de este perfil se sustituirán por la copia que elijas y la aplicación se reiniciará. Los datos actuales se guardan junto a la base de datos como database.db.before-restore.
+select_file_save_backup:
+  en: Save backup
+  es: Guardar copia de seguridad
+select_file_open_backup:
+  en: Select a backup to restore
+  es: Seleccione la copia a restaurar
+ok_backup:
+  en: Backup saved successfully
+  es: Copia de seguridad guardada correctamente
+error_backup:
+  en: Error saving backup
+  es: Error guardando la copia de seguridad
+error_backup_restore:
+  en: Error restoring backup
+  es: Error restaurando la copia de seguridad
+backup_not_valid:
+  en: The file is not a backup of the app, or it is damaged
+  es: El archivo no es una copia de seguridad de la aplicación o está dañado
+backup_too_new:
+  en: The backup comes from a newer version of the app; update it to restore the backup
+  es: La copia es de una versión más nueva de la aplicación; actualízala para restaurarla
+restore:
+  en: Restore
+  es: Restaurar

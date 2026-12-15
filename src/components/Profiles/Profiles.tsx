@@ -9,6 +9,7 @@ import {
     Select,
     TextField,
 } from "@mui/material";
+import { ConfirmDialog } from "@/components/Dialogs/ConfirmDialog";
 import { Modal } from "@/components/Dialogs/Modal";
 
 type Props = {
@@ -29,6 +30,8 @@ export function Profiles({ onClose }: Props) {
     const [switchError, setSwitchError] = useState<string | null>(null);
     const [newName, setNewName] = useState("");
     const [createError, setCreateError] = useState<string | null>(null);
+    const [backupError, setBackupError] = useState<string | null>(null);
+    const [confirmingRestore, setConfirmingRestore] = useState(false);
 
     useEffect(() => {
         void BackendClient.getProfileName().then((profile) => {
@@ -60,6 +63,22 @@ export function Profiles({ onClose }: Props) {
         // On success the app restarts on that profile, so only a failure resolves here
         withLoading(BackendClient.switchProfile(profile)).catch((e) =>
             setSwitchError(String(e)),
+        );
+    };
+
+    const backup = () => {
+        setBackupError(null);
+        withLoading(BackendClient.backupProfile()).catch((e) =>
+            setBackupError(String(e)),
+        );
+    };
+
+    const restore = () => {
+        setConfirmingRestore(false);
+        setBackupError(null);
+        // On success the app restarts on the restored data, so only a cancel or a failure resolves
+        withLoading(BackendClient.restoreProfile()).catch((e) =>
+            setBackupError(String(e)),
         );
     };
 
@@ -246,6 +265,61 @@ export function Profiles({ onClose }: Props) {
                             </tbody>
                         </table>
                     </fieldset>
+                    <br />
+                    <fieldset>
+                        <legend>{translate("backup")}</legend>
+                        <table>
+                            <colgroup>
+                                <col className="col-250"></col>
+                                <col className="col-200"></col>
+                            </colgroup>
+                            <tbody>
+                                <tr>
+                                    <td>{translate("backup_save")}</td>
+                                    <td>
+                                        <Button
+                                            variant="contained"
+                                            className="full-width-button"
+                                            onClick={backup}
+                                        >
+                                            {translate("save")}
+                                        </Button>
+                                    </td>
+                                </tr>
+                                <tr>
+                                    <td style={{ verticalAlign: "top" }}>
+                                        {translate("backup_restore")}
+                                    </td>
+                                    <td>
+                                        <Button
+                                            variant="contained"
+                                            color="error"
+                                            className="full-width-button"
+                                            onClick={() =>
+                                                setConfirmingRestore(true)
+                                            }
+                                        >
+                                            {translate("restore")}
+                                        </Button>
+                                        {backupError && (
+                                            <FormHelperText error>
+                                                {backupError}
+                                            </FormHelperText>
+                                        )}
+                                    </td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </fieldset>
+                    {confirmingRestore && (
+                        <ConfirmDialog
+                            title="backup_restore"
+                            message="confirm_backup_restore"
+                            confirmLabel="restore"
+                            onConfirm={restore}
+                            onCancel={() => setConfirmingRestore(false)}
+                        />
+                    )}
                 </>
             }
         />

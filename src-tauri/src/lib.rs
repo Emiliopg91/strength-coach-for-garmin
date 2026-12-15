@@ -50,9 +50,9 @@ use crate::{
             set_activity_hide_stats, set_activity_rpe,
         },
         app::commands::{
-            create_profile, get_environment, get_profile_name, get_profiles, get_settings,
-            get_translations, notify_frontend_ready, rename_profile, switch_profile,
-            update_settings_value,
+            backup_profile, create_profile, get_environment, get_profile_name, get_profiles,
+            get_settings, get_translations, notify_frontend_ready, rename_profile, restore_profile,
+            switch_profile, update_settings_value,
         },
         body_metrics::commands::{add_body_measures, delete_body_metric, get_body_measures},
         equipment::commands::{
@@ -406,6 +406,8 @@ pub fn run(log_level: LevelFilter) {
             create_profile,
             rename_profile,
             switch_profile,
+            backup_profile,
+            restore_profile,
             //Body Metrics
             get_body_measures,
             add_body_measures,

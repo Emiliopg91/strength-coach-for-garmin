@@ -56,6 +56,7 @@ Locations, routes and maps in the screenshots are fictitious.
 
 - Starts on boot.
 - Several profiles, each with its own data and Garmin Connect session.
+- Backup of each profile to a file, and restore from it.
 - Notifications for imports, records and new releases.
 - English and Spanish, metric and imperial units.
 - Data in a local SQLite database; Garmin Connect session in the system keyring.

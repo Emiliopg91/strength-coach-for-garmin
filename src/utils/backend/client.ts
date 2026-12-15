@@ -38,6 +38,12 @@ export class BackendClient {
 	}
 	
 
+	// From src-tauri/src/logic/app/commands.rs
+	public static backupProfile(): Promise<void> {
+	  return BackendClient.inner_invoke("backup_profile"); 
+	}
+	
+
 	// From src-tauri/src/logic/garmin/commands.rs
 	public static connectLoggedUser(): Promise<string | null> {
 	  return BackendClient.inner_invoke("connect_logged_user"); 
@@ -323,6 +329,12 @@ export class BackendClient {
 	// From src-tauri/src/logic/report/commands.rs
 	public static reportReady(): Promise<void> {
 	  return BackendClient.inner_invoke("report_ready"); 
+	}
+	
+
+	// From src-tauri/src/logic/app/commands.rs
+	public static restoreProfile(): Promise<void> {
+	  return BackendClient.inner_invoke("restore_profile"); 
 	}
 	
 
