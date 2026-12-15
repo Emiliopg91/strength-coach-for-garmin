@@ -11,10 +11,15 @@ type Props = {
     snap?: (value: number) => number;
     inputMode: "numeric" | "decimal";
     step: number;
+    // Fixed text between the value of the field and the reference
+    separator?: string;
+    // Fixed text after the reference, such as its unit
+    suffix?: string;
     onChange: (value: number | null) => void;
 };
 
-/** Editable "/reference" after the value of a field, which clears to null. */
+/** Editable "/reference" after the value of a field, which clears to null. The separator can be
+ * another fixed text, such as the "x" between reps and weight. */
 export function ReferenceInput({
     value,
     format,
@@ -22,6 +27,8 @@ export function ReferenceInput({
     snap,
     inputMode,
     step,
+    separator = "/",
+    suffix,
     onChange,
 }: Props): JSX.Element {
     // Raw text while editing, so the parent value does not overwrite partial input
@@ -60,7 +67,7 @@ export function ReferenceInput({
 
     return (
         <InputAdornment position="end" sx={{ ml: 0 }}>
-            /
+            {separator}
             <input
                 className="no-spinner reference-input"
                 type="number"
@@ -75,6 +82,7 @@ export function ReferenceInput({
                 onChange={onInputChange}
                 onBlur={onBlur}
             />
+            {suffix && <span style={{ marginLeft: "0.3ch" }}>{suffix}</span>}
         </InputAdornment>
     );
 }
