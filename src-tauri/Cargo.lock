@@ -3757,9 +3757,9 @@ dependencies = [
 
 [[package]]
 name = "rusqlite_orm"
-version = "3.6.0"
+version = "3.6.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "db0deea72a5e71ec537e37e39ec892e68c8af1136dc27060f57e07dd42092d12"
+checksum = "e9b0db1efec34048a470fe243781d531127149c990db5eb81e16d440bcfa9bbc"
 dependencies = [
  "blocking",
  "futures-lite",
@@ -3774,9 +3774,9 @@ dependencies = [
 
 [[package]]
 name = "rusqlite_orm_macros"
-version = "3.6.0"
+version = "3.6.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "0812f1edb7f3f042a09c9c6fea138f463f0937259e062ca3729e4360dd0e0b73"
+checksum = "f5d1c29dc70573c3277d9ae616a3c548ebcb080ce46c88e039b8f959ebfea8eb"
 dependencies = [
  "proc-macro2",
  "quote",
