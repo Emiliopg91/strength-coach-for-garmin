@@ -2,12 +2,18 @@ import { JSX, useContext } from "react";
 import PageContent from "../layout/PageContent";
 import { I18nSettingsContext } from "@/context/I18nSettingsContext";
 import { BodyMetricListItem } from "@/utils/backend/models";
+import { BodyMetricsUtils } from "@/utils/BodyMetricsUtils";
 
 type Props = {
     bodyMetrics: BodyMetricListItem[];
+    /** Of the user, in cm, for the FFMI */
+    height: number | null;
 };
 
-export default function BodySection({ bodyMetrics }: Props): JSX.Element {
+export default function BodySection({
+    bodyMetrics,
+    height,
+}: Props): JSX.Element {
     const {
         translate,
         formatDate,
@@ -16,6 +22,15 @@ export default function BodySection({ bodyMetrics }: Props): JSX.Element {
         formatPercent,
         getWeightUnit,
     } = useContext(I18nSettingsContext);
+
+    const ffmiText = (measure: BodyMetricListItem) => {
+        const ffmi = BodyMetricsUtils.ffmi(
+            measure.weight,
+            measure.fatRatio,
+            height,
+        );
+        return ffmi == undefined ? "-" : formatNumber(ffmi, 1);
+    };
 
     return (
         <>
@@ -47,6 +62,9 @@ export default function BodySection({ bodyMetrics }: Props): JSX.Element {
                                         </th>
                                         <th className="text-center">
                                             {translate("water_mass")}
+                                        </th>
+                                        <th className="text-center">
+                                            {translate("ffmi")}
                                         </th>
                                     </tr>
                                 </thead>
@@ -102,6 +120,7 @@ export default function BodySection({ bodyMetrics }: Props): JSX.Element {
                                                 )}{" "}
                                                 {getWeightUnit()}
                                             </td>
+                                            <td>{ffmiText(measure)}</td>
                                         </tr>
                                     ))}
                                 </tbody>

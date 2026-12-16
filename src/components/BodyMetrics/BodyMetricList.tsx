@@ -87,6 +87,7 @@ export function BodyMetricList() {
                             <th className="text-center">
                                 {translate("water_mass")}
                             </th>
+                            <th className="text-center">{translate("ffmi")}</th>
                         </tr>
                     </thead>
                     <tbody>

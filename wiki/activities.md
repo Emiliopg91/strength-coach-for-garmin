@@ -19,7 +19,7 @@ Heart rate zones, speed, laps and the GPS track on a map (street or satellite vi
 ## Compare and report
 
 - **Compare**: select two activities to see them side by side.
-- **Progression report**: a printable report of a period, also saved as PDF.
+- **Progression report**: a printable report of a period, also saved as PDF. Its cover names the profile with its user data, and its body composition includes the FFMI.
 
 ## Keeping an activity out
 

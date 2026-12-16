@@ -2,6 +2,7 @@ import { useLoadingTask } from "@/hooks/useLoadingTask";
 import { I18nSettingsContext } from "@/context/I18nSettingsContext";
 import { BackendClient } from "@/utils/backend/client";
 import { BodyMetricListItem } from "@/utils/backend/models";
+import { BodyMetricsUtils } from "@/utils/BodyMetricsUtils";
 import { useContext, useState } from "react";
 import { Button } from "@mui/material";
 import { Modal } from "@/components/Dialogs/Modal";
@@ -20,6 +21,7 @@ export function BodyMetricsDetailsModal({
 }: Props) {
     const withLoading = useLoadingTask();
     const {
+        settings,
         translate,
         fromKg,
         getWeightUnit,
@@ -29,6 +31,11 @@ export function BodyMetricsDetailsModal({
     } = useContext(I18nSettingsContext);
 
     const [confirmDelete, setConfirmDelete] = useState(false);
+    const ffmi = BodyMetricsUtils.ffmi(
+        measures.weight,
+        measures.fatRatio,
+        settings.height,
+    );
 
     const deleteEntry = () => {
         setConfirmDelete(false);
@@ -107,6 +114,14 @@ export function BodyMetricsDetailsModal({
                                         1,
                                     )}{" "}
                                     {getWeightUnit()}
+                                </td>
+                            </tr>
+                            <tr>
+                                <td>{translate("ffmi")}:</td>
+                                <td>
+                                    {ffmi == undefined
+                                        ? "-"
+                                        : formatNumber(ffmi, 1)}
                                 </td>
                             </tr>
                         </tbody>

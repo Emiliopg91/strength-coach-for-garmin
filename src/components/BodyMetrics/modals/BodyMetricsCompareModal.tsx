@@ -1,5 +1,6 @@
 import { I18nSettingsContext } from "@/context/I18nSettingsContext";
 import { BodyMetricListItem } from "@/utils/backend/models";
+import { BodyMetricsUtils } from "@/utils/BodyMetricsUtils";
 import { useContext } from "react";
 import { MetricCompareRow } from "../rows/MetricCompareRow";
 import { Modal } from "@/components/Dialogs/Modal";
@@ -11,6 +12,7 @@ type Props = {
 
 export function BodyMetricsCompareModal({ measures, onClose }: Props) {
     const {
+        settings,
         translate,
         fromKg,
         getWeightUnit,
@@ -110,6 +112,20 @@ export function BodyMetricsCompareModal({ measures, onClose }: Props) {
                                     {getWeightUnit()}
                                 </>
                             )}
+                        />
+                        <MetricCompareRow
+                            label={translate("ffmi")}
+                            measures={measures}
+                            render={(entry) => {
+                                const ffmi = BodyMetricsUtils.ffmi(
+                                    entry.weight,
+                                    entry.fatRatio,
+                                    settings.height,
+                                );
+                                return ffmi == undefined
+                                    ? "-"
+                                    : formatNumber(ffmi, 1);
+                            }}
                         />
                     </tbody>
                 </table>

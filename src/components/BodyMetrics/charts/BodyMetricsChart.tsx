@@ -1,5 +1,6 @@
 import { I18nSettingsContext } from "@/context/I18nSettingsContext";
 import { BodyMetricListItem } from "@/utils/backend/models";
+import { BodyMetricsUtils } from "@/utils/BodyMetricsUtils";
 import { useContext } from "react";
 import {
     CartesianGrid,
@@ -18,6 +19,8 @@ type ChartDataType = {
     fatAvg7: number;
     muscleAvg7: number;
     weightAvg7: number;
+    /** Of the averages, without the height of the user */
+    ffmiAvg7?: number;
 }[];
 
 function ChartTooltip({ active, payload, label }: TooltipContentProps) {
@@ -50,6 +53,11 @@ function ChartTooltip({ active, payload, label }: TooltipContentProps) {
                 {translate("muscle_mass")}:{" "}
                 {formatNumber(fromKg(data.muscleAvg7), 1)} {getWeightUnit()}
             </div>
+            {data.ffmiAvg7 != undefined && (
+                <div>
+                    {translate("ffmi")}: {formatNumber(data.ffmiAvg7, 1)}
+                </div>
+            )}
         </div>
     );
 }
@@ -73,6 +81,8 @@ type ChartModel = {
     maxMuscle: number;
     minFat: number;
     maxFat: number;
+    minFfmi: number;
+    maxFfmi: number;
 };
 
 const EMPTY_CHART: ChartModel = {
@@ -85,9 +95,14 @@ const EMPTY_CHART: ChartModel = {
     maxMuscle: 99999,
     minFat: 0,
     maxFat: 100,
+    minFfmi: 0,
+    maxFfmi: 100,
 };
 
-function buildChartModel(metrics: BodyMetricListItem[]): ChartModel {
+function buildChartModel(
+    metrics: BodyMetricListItem[],
+    height: number | null,
+): ChartModel {
     const data_c = [...metrics];
     data_c.reverse();
 
@@ -190,15 +205,21 @@ function buildChartModel(metrics: BodyMetricListItem[]): ChartModel {
             weightSum += daily[j].weight;
         }
 
+        const fatAvg7 = fatSum / windowSize;
+        const weightAvg7 = weightSum / windowSize;
         newChartData.push({
             date: entry.day,
-            fatAvg7: fatSum / windowSize,
+            fatAvg7,
             muscleAvg7: muscleSum / windowSize,
-            weightAvg7: weightSum / windowSize,
+            weightAvg7,
+            ffmiAvg7: BodyMetricsUtils.ffmi(weightAvg7, fatAvg7, height),
         });
     }
 
     const dates = newChartData.map(({ date }) => date);
+    const ffmis = newChartData
+        .map(({ ffmiAvg7 }) => ffmiAvg7)
+        .filter((ffmi) => ffmi != undefined);
     return {
         chartData: newChartData,
         minDate: Math.min(...dates),
@@ -209,6 +230,8 @@ function buildChartModel(metrics: BodyMetricListItem[]): ChartModel {
         maxMuscle: lMaxMuscle,
         minFat: lMinFat,
         maxFat: lMaxFat,
+        minFfmi: ffmis.length > 0 ? Math.min(...ffmis) : 0,
+        maxFfmi: ffmis.length > 0 ? Math.max(...ffmis) : 100,
     };
 }
 
@@ -217,7 +240,7 @@ type Props = {
 };
 
 export function BodyMetricsChart({ metrics }: Props) {
-    const { translate } = useContext(I18nSettingsContext);
+    const { translate, settings } = useContext(I18nSettingsContext);
 
     const {
         chartData,
@@ -229,7 +252,11 @@ export function BodyMetricsChart({ metrics }: Props) {
         maxMuscle,
         minFat,
         maxFat,
-    } = buildChartModel(metrics);
+        minFfmi,
+        maxFfmi,
+    } = buildChartModel(metrics, settings.height);
+    // Only with the height of the user
+    const showFfmi = chartData.some((d) => d.ffmiAvg7 != undefined);
 
     return (
         <>
@@ -278,6 +305,15 @@ export function BodyMetricsChart({ metrics }: Props) {
                             domain={[minMuscle, maxMuscle]}
                             tick={false}
                         />
+                        {showFfmi && (
+                            <YAxis
+                                yAxisId="ffmi"
+                                stroke="#fff"
+                                width={0}
+                                domain={[minFfmi, maxFfmi]}
+                                tick={false}
+                            />
+                        )}
                         <Line
                             yAxisId="weight"
                             name={translate("weight")}
@@ -308,6 +344,18 @@ export function BodyMetricsChart({ metrics }: Props) {
                             activeDot={false}
                             isAnimationActive={false}
                         />
+                        {showFfmi && (
+                            <Line
+                                yAxisId="ffmi"
+                                name={translate("ffmi")}
+                                type="monotone"
+                                dataKey="ffmiAvg7"
+                                stroke="orange"
+                                dot={false}
+                                activeDot={false}
+                                isAnimationActive={false}
+                            />
+                        )}
                         <Tooltip
                             isAnimationActive={false}
                             content={(props) => <ChartTooltip {...props} />}
