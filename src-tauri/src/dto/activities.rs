@@ -209,7 +209,6 @@ impl From<(&Activity, &[Exercise], &[ActivityStep], &[ActivityLap])> for Activit
 pub struct ActivityUpdate {
     pub timestamp: u32,
     pub sets: Vec<ActivityStepDto>,
-    pub notes: Option<String>,
 }
 
 /// Exercise sets that worked a muscle over a period, by the role the muscle had in each exercise,

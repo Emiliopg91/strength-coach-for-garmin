@@ -2,7 +2,7 @@ import { useLoadingTask } from "@/hooks/useLoadingTask";
 import { I18nSettingsContext } from "@/context/I18nSettingsContext";
 import { BackendClient } from "@/utils/backend/client";
 import { lazy, Suspense, useContext, useState } from "react";
-import { Button, IconButton, TextareaAutosize, Tooltip } from "@mui/material";
+import { Button, IconButton, TextField, Tooltip } from "@mui/material";
 import DeleteIcon from "@mui/icons-material/Delete";
 import DownloadIcon from "@mui/icons-material/Download";
 import { ActivityFrontDetails } from "@/utils/ActivityUtils";
@@ -41,15 +41,16 @@ export function ActivityModal({ activity, onClose, onUpdate }: Props) {
     const { translate, toKg } = useContext(I18nSettingsContext);
     const { connectUser } = useContext(AppContext);
     const [confirmDelete, setConfirmDelete] = useState(false);
-    const [originalActivity] = useState(activity);
+    // What is stored, updated as the sets or the notes are saved
+    const [originalActivity, setOriginalActivity] = useState(activity);
     const [localActivity, setLocalActivity] = useState({ ...activity });
     const [notes, setNotes] = useState(activity.notes);
 
-    const changed =
-        notes != originalActivity.notes ||
-        localActivity.steps.some((step, idx) =>
-            stepChanged(originalActivity.steps[idx], step),
-        );
+    const notesChanged = notes != originalActivity.notes;
+    const setsChanged = localActivity.steps.some((step, idx) =>
+        stepChanged(originalActivity.steps[idx], step),
+    );
+    const changed = notesChanged || setsChanged;
 
     const updateSerieExercise = (
         idx: number,
@@ -86,11 +87,10 @@ export function ActivityModal({ activity, onClose, onUpdate }: Props) {
         setLocalActivity((prev) => ({ ...prev, notes }));
     };
 
-    const saveChanges = () => {
+    const saveSets = () => {
         const update: ActivityUpdate = {
             timestamp: localActivity.timestamp,
             sets: [],
-            notes: notes.length > 0 ? notes : null,
         };
         localActivity.steps.forEach((steps, serIdx) => {
             if (stepChanged(originalActivity.steps[serIdx], steps)) {
@@ -102,9 +102,28 @@ export function ActivityModal({ activity, onClose, onUpdate }: Props) {
                 });
             }
         });
-        withLoading(BackendClient.saveActivityChanges(update)).then(() => {
+        withLoading(BackendClient.saveActivitySets(update)).then(() => {
             onUpdate();
-            onClose();
+            // Kept open while the notes are unsaved, or they would be lost
+            if (notesChanged) {
+                setOriginalActivity((prev) => ({
+                    ...prev,
+                    steps: localActivity.steps,
+                }));
+            } else {
+                onClose();
+            }
+        });
+    };
+
+    const saveNotes = () => {
+        withLoading(
+            BackendClient.saveActivityNotes(
+                localActivity.timestamp,
+                notes.length > 0 ? notes : null,
+            ),
+        ).then(() => {
+            setOriginalActivity((prev) => ({ ...prev, notes }));
         });
     };
 
@@ -199,6 +218,31 @@ export function ActivityModal({ activity, onClose, onUpdate }: Props) {
                             </div>
                         )}
                     </div>
+                    <div
+                        style={{
+                            display: "flex",
+                            gap: 8,
+                            // Room for the label, which sits over the border
+                            paddingTop: 8,
+                        }}
+                    >
+                        <TextField
+                            label={translate("notes")}
+                            type="text"
+                            size="small"
+                            fullWidth
+                            value={notes}
+                            onChange={(e) => updateNote(e.target.value)}
+                        />
+                        <Button
+                            variant="contained"
+                            disabled={!notesChanged}
+                            onClick={saveNotes}
+                            sx={{ flexShrink: 0, height: 40 }}
+                        >
+                            {translate("save")}
+                        </Button>
+                    </div>
                     {localActivity.hrBreathData.length > 0 && (
                         <>
                             <hr />
@@ -219,31 +263,15 @@ export function ActivityModal({ activity, onClose, onUpdate }: Props) {
                                 onUpdateSerieExercise={updateSerieExercise}
                             />
                         )}
-                    <div>
-                        <TextareaAutosize
-                            minRows={4}
-                            placeholder={translate("activity_notes")}
-                            value={notes}
-                            style={{
-                                width: "100%",
-                                backgroundColor: "#202020",
-                                color: "white",
-                                resize: "none",
-                            }}
-                            onChange={(e) => {
-                                updateNote(e.target.value);
-                            }}
-                        />
-                    </div>
                     <div className="activity-sets-actions">
                         <Button
                             id="import-button"
                             variant="contained"
-                            disabled={!changed}
+                            disabled={!setsChanged}
                             className="full-width-button"
-                            onClick={saveChanges}
+                            onClick={saveSets}
                         >
-                            {translate("update_activity")}
+                            {translate("update_sets")}
                         </Button>
                     </div>
                     {confirmDelete && (

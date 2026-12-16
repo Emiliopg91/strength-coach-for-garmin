@@ -473,7 +473,7 @@ async fn edit_activities(app: &App<'_>, listed: &[ActivityListItem]) {
             activities::get_activity_details(app.pool, &app.settings, &app.connect, item.timestamp)
                 .await
                 .unwrap();
-        activities::save_activity_changes(
+        activities::save_activity_sets(
             app.pool,
             &app.settings,
             &app.connect,
@@ -482,8 +482,17 @@ async fn edit_activities(app: &App<'_>, listed: &[ActivityListItem]) {
             received(ActivityUpdate {
                 timestamp: item.timestamp,
                 sets: details.steps,
-                notes: Some(details.notes),
             }),
+        )
+        .await
+        .unwrap();
+        activities::save_activity_notes(
+            app.pool,
+            &app.settings,
+            &app.connect,
+            &app.mtp,
+            item.timestamp,
+            received(Some(details.notes)),
         )
         .await
         .unwrap();

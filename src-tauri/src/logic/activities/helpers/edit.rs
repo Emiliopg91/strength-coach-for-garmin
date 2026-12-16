@@ -150,7 +150,7 @@ pub(crate) async fn apply_activity_effort(
     Ok(updated > 0 && send)
 }
 
-/// Outcome of `apply_activity_changes`.
+/// Outcome of `apply_activity_sets`.
 pub(crate) struct AppliedActivityChanges {
     /// Whether the edited activity now holds a new personal record.
     pub new_prs: bool,
@@ -245,15 +245,25 @@ pub(crate) async fn update_activity_notes(
     Ok(updated.then(|| notes.map(str::to_string)))
 }
 
-/// Stores the edited notes and sets of an activity and recomputes the records of the exercises
-/// involved.
-pub(in crate::logic::activities) async fn apply_activity_changes(
+/// Stores the edited notes of the activity at `timestamp`, queueing it for their destinations if
+/// they changed. Returns whether they did.
+pub(in crate::logic::activities) async fn apply_activity_notes(
+    tx: &Transaction<'_>,
+    timestamp: u32,
+    notes: Option<&str>,
+) -> rusqlite_orm::errors::Result<bool> {
+    let changed = update_activity_notes(tx, timestamp, notes).await?.is_some();
+    if changed {
+        queue_activity_edit(tx, timestamp).await?;
+    }
+    Ok(changed)
+}
+
+/// Stores the edited sets of an activity and recomputes the records of the exercises involved.
+pub(in crate::logic::activities) async fn apply_activity_sets(
     tx: &Transaction<'_>,
     details: &ActivityUpdate,
 ) -> rusqlite_orm::errors::Result<AppliedActivityChanges> {
-    let changed_notes =
-        update_activity_notes(tx, details.timestamp, details.notes.as_deref()).await?;
-
     let idxs: Vec<u8> = details.sets.iter().map(|s| s.idx).collect();
     let mut exercises = ActivityStep::get_step_exercises(tx, details.timestamp, &idxs).await?;
     exercises.extend(details.sets.iter().filter_map(|s| s.ex_cat.zip(s.ex_id)));
@@ -275,7 +285,7 @@ pub(in crate::logic::activities) async fn apply_activity_changes(
         .await?;
     }
 
-    let queued = !details.sets.is_empty() || changed_notes.is_some();
+    let queued = !details.sets.is_empty();
     if queued {
         queue_activity_edit(tx, details.timestamp).await?;
     }

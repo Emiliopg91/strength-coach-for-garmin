@@ -1156,7 +1156,12 @@ async fn activity_changes_are_saved_and_records_recomputed() {
     sets[0].reps_ref = Some(12);
     sets[0].weight_ref = Some(72.5);
 
-    activities::save_activity_changes(
+    let notes = Some("Felt strong".to_string());
+    activities::save_activity_notes(&app.pool, settings, &app.connect, &app.mtp, date, notes)
+        .await
+        .unwrap();
+    // Saving the sets leaves the notes as they are
+    activities::save_activity_sets(
         &app.pool,
         settings,
         &app.connect,
@@ -1165,7 +1170,6 @@ async fn activity_changes_are_saved_and_records_recomputed() {
         ActivityUpdate {
             timestamp: date,
             sets,
-            notes: Some("Felt strong".to_string()),
         },
     )
     .await

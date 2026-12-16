@@ -211,9 +211,9 @@ active_calories:
 exercise:
   en: Exercise
   es: Ejercicio
-update_activity:
-  en: Update activity
-  es: Actualizar actividad
+update_sets:
+  en: Update sets
+  es: Actualizar series
 latest_activity:
   en: Latest activity
   es: Última actividad
@@ -460,9 +460,6 @@ rest_recommended:
 user_settings:
   en: User settings
   es: Ajustes de usuario
-activity_notes:
-  en: Activity notes
-  es: Notas de actividad
 month_1:
   en: January
   es: Enero

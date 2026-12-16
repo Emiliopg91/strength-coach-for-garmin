@@ -339,8 +339,14 @@ export class BackendClient {
 	
 
 	// From src-tauri/src/logic/activities/commands.rs
-	public static saveActivityChanges(details: ActivityUpdate): Promise<void> {
-	  return BackendClient.inner_invoke("save_activity_changes", { details }); 
+	public static saveActivityNotes(timestamp: number, notes: string | null): Promise<void> {
+	  return BackendClient.inner_invoke("save_activity_notes", { timestamp, notes }); 
+	}
+	
+
+	// From src-tauri/src/logic/activities/commands.rs
+	public static saveActivitySets(details: ActivityUpdate): Promise<void> {
+	  return BackendClient.inner_invoke("save_activity_sets", { details }); 
 	}
 	
 

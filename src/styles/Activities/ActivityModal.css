@@ -68,7 +68,7 @@
 
 .activity-sets-container {
   position: relative;
-  top: -20px;
+  margin-top: -20px;
 }
 
 /* !important needed: MUI's InputBase sets width:100% at runtime,

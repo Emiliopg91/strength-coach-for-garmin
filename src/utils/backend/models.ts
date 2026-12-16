@@ -73,7 +73,6 @@ export interface ActivityStepDto {
 
 // From src-tauri/src/dto/activities.rs
 export interface ActivityUpdate {
-  notes: string | null;
   sets: ActivityStepDto[];
   timestamp: number;
 }

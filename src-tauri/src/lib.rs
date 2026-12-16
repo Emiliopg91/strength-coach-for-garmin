@@ -46,8 +46,8 @@ use crate::{
         activities::commands::{
             delete_activity, download_activity, get_activities, get_activity_details,
             get_heatmap_data, get_muscle_sets, import_dropped_files, import_from_files,
-            save_activity_changes, set_activity_feeling, set_activity_hide_report,
-            set_activity_hide_stats, set_activity_rpe,
+            save_activity_notes, save_activity_sets, set_activity_feeling,
+            set_activity_hide_report, set_activity_hide_stats, set_activity_rpe,
         },
         app::commands::{
             backup_profile, create_profile, get_environment, get_profile_name, get_profiles,
@@ -344,7 +344,8 @@ pub fn run(log_level: LevelFilter) {
             get_activity_details,
             download_activity,
             delete_activity,
-            save_activity_changes,
+            save_activity_notes,
+            save_activity_sets,
             set_activity_rpe,
             set_activity_feeling,
             set_activity_hide_stats,

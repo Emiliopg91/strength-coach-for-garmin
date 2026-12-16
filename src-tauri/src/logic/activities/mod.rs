@@ -21,9 +21,9 @@ use crate::{
     logic::{
         activities::helpers::{
             edit::{
-                activity_file_name, apply_activity_changes, apply_activity_effort,
-                apply_delete_activity, apply_hide_stats, retrieve_activity_connect_id,
-                write_activity_fit,
+                activity_file_name, apply_activity_effort, apply_activity_notes,
+                apply_activity_sets, apply_delete_activity, apply_hide_stats,
+                retrieve_activity_connect_id, write_activity_fit,
             },
             import::{import_file_paths, notify_new_prs, notify_progression_available},
             queries::{fetch_activities, fetch_activity_details, heatmap_data, muscle_sets},
@@ -153,11 +153,11 @@ pub async fn download_activity(
     }
 }
 
-/// Applies user edits (activity notes and reps/weight/exercise of its series) and recomputes personal
-/// records. The edited activity is queued for Connect (its sets and notes, if linked) and for the USB
-/// device that recorded it (a regenerated `.fit` file), and sent right away to those reachable; the
-/// rest get it on the next login or plug.
-pub async fn save_activity_changes(
+/// Applies user edits to the reps/weight/exercise of the series of an activity and recomputes
+/// personal records. The edited activity is queued for Connect (if linked) and for the USB device
+/// that recorded it (a regenerated `.fit` file), and sent right away to those reachable; the rest
+/// get it on the next login or plug.
+pub async fn save_activity_sets(
     pool: &DatabasePool,
     settings: &SettingsLock,
     connect: &ConnectHandle,
@@ -166,7 +166,7 @@ pub async fn save_activity_changes(
     details: ActivityUpdate,
 ) -> Result<(), String> {
     info!(
-        "Saving changes on activity {}...",
+        "Saving sets of activity {}...",
         Local
             .timestamp_opt(details.timestamp as i64, 0)
             .unwrap()
@@ -176,7 +176,7 @@ pub async fn save_activity_changes(
     let timestamp = details.timestamp;
 
     let res = pool
-        .run_in_transaction(async move |tx| Ok(apply_activity_changes(tx, &details).await?))
+        .run_in_transaction(async move |tx| Ok(apply_activity_sets(tx, &details).await?))
         .await;
 
     match res {
@@ -224,6 +224,48 @@ pub async fn save_activity_changes(
             "Error updating activity",
         )),
     }
+}
+
+/// Stores the notes of the activity at `timestamp` (blank ones clear them). When they change, the
+/// activity is queued and sent like an edit of its sets.
+pub async fn save_activity_notes(
+    pool: &DatabasePool,
+    settings: &SettingsLock,
+    connect: &ConnectHandle,
+    mtp: &MtpLock,
+    timestamp: u32,
+    notes: Option<String>,
+) -> Result<(), String> {
+    info!("Saving notes of activity {timestamp}...");
+    let changed = pool
+        .run_in_transaction(async move |tx| {
+            Ok(apply_activity_notes(tx, timestamp, notes.as_deref()).await?)
+        })
+        .await
+        .map_err(|e| {
+            report_error(
+                e,
+                settings,
+                "error_update_activity",
+                "Error updating activity notes",
+            )
+        })?;
+
+    show_notification(NotificationDefinition {
+        title: translate("ok_update_activity", settings_language(settings)),
+        body: String::new(),
+        kind: NotificationKind::Temporal,
+    });
+
+    if changed {
+        let (pool, settings, connect, mtp) =
+            (pool.clone(), settings.clone(), connect.clone(), mtp.clone());
+        tauri::async_runtime::spawn(async move {
+            sync_activity_edits_connect(&pool, &connect, timestamp).await;
+            push_pending_to_usb(&pool, &settings, &mtp).await;
+        });
+    }
+    Ok(())
 }
 
 /// Stores the perceived effort (1-10, `None` clears it) of the activity at `timestamp`.

@@ -80,13 +80,13 @@ pub async fn delete_activity(
     activities::delete_activity(&pool, &settings, &connect, &mtp, &events, timestamp).await
 }
 
-/// Stores the edited notes and sets (reps, weight, exercise) of an activity and recomputes the
-/// records of the exercises involved. Notifies the update, new records and new progression
-/// suggestions, emits `progressions_available`, and syncs the sets to Connect in the background. On
-/// failure, shows a persistent error notification and rejects with the message.
+/// Stores the edited sets (reps, weight, exercise) of an activity and recomputes the records of the
+/// exercises involved. Notifies the update, new records and new progression suggestions, emits
+/// `progressions_available`, and syncs the sets to Connect in the background. On failure, shows a
+/// persistent error notification and rejects with the message.
 #[traced_command]
 #[tauri::command]
-pub async fn save_activity_changes(
+pub async fn save_activity_sets(
     app: AppHandle,
     pool: State<'_, DatabasePool>,
     settings: State<'_, SettingsLock>,
@@ -95,7 +95,23 @@ pub async fn save_activity_changes(
     details: ActivityUpdate,
 ) -> Result<(), String> {
     let events = event_sink(&app);
-    activities::save_activity_changes(&pool, &settings, &connect, &mtp, &events, details).await
+    activities::save_activity_sets(&pool, &settings, &connect, &mtp, &events, details).await
+}
+
+/// Stores the notes of the activity at `timestamp` (blank ones clear them) and syncs them in the
+/// background. Notifies the update. On failure, shows a persistent error notification and rejects
+/// with the message.
+#[traced_command]
+#[tauri::command]
+pub async fn save_activity_notes(
+    pool: State<'_, DatabasePool>,
+    settings: State<'_, SettingsLock>,
+    connect: State<'_, ConnectHandle>,
+    mtp: State<'_, MtpLock>,
+    timestamp: u32,
+    notes: Option<String>,
+) -> Result<(), String> {
+    activities::save_activity_notes(&pool, &settings, &connect, &mtp, timestamp, notes).await
 }
 
 /// Stores the perceived effort (1-10, `null` clears it) of the activity at `timestamp`, leaving
