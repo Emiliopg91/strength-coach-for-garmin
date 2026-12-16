@@ -476,6 +476,12 @@ export class BackendClient {
 	}
 	
 
+	// From src-tauri/src/logic/app/commands.rs
+	public static takeFirstRun(): Promise<boolean> {
+	  return BackendClient.inner_invoke("take_first_run"); 
+	}
+	
+
 	// From src-tauri/src/logic/settings/commands.rs
 	public static updateSettingsValue(key: SettingKey, value: string): Promise<void> {
 	  return BackendClient.inner_invoke("update_settings_value", { key, value }); 

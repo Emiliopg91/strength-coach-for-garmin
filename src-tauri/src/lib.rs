@@ -15,7 +15,7 @@ mod tests;
 
 use std::{
     process::exit,
-    sync::{Arc, RwLock},
+    sync::{Arc, RwLock, atomic::AtomicBool},
     time::Duration,
 };
 
@@ -52,7 +52,7 @@ use crate::{
         app::commands::{
             backup_profile, create_profile, get_environment, get_profile_name, get_profiles,
             get_translations, notify_frontend_ready, rename_profile, restore_profile,
-            switch_profile,
+            switch_profile, take_first_run,
         },
         body_metrics::commands::{add_body_measures, delete_body_metric, get_body_measures},
         equipment::commands::{
@@ -99,6 +99,8 @@ pub type SettingsLock = Arc<RwLock<Settings>>;
 /// Not behind a lock: the client only locks its session, never for the length of a request.
 pub type ConnectHandle = Arc<ConnectClient>;
 pub type MtpLock = Arc<tokio::sync::Mutex<MtpClient>>;
+/// Whether this is the first start of the profile and nobody has asked about it yet.
+pub type FirstRun = AtomicBool;
 
 /// Opens and migrates the database and loads the settings and the Connect session. Connect sends
 /// its prompts and login changes to the frontend through `events`.
@@ -302,6 +304,8 @@ pub fn run(log_level: LevelFilter) {
 
             let events = event_sink(app.handle());
             let prompts = Prompts::default();
+            // Opening the database creates it, so it is only missing on the first start
+            app.manage(FirstRun::new(!constants::DB_FILE.exists()));
             let (database, settings, connect) = initialize(&events, &prompts);
 
             listen_for_signals(app.handle());
@@ -412,6 +416,7 @@ pub fn run(log_level: LevelFilter) {
             get_profile_name,
             get_profiles,
             create_profile,
+            take_first_run,
             rename_profile,
             switch_profile,
             backup_profile,

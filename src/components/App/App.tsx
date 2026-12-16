@@ -7,8 +7,10 @@ import {
     Suspense,
     useContext,
     useEffect,
+    useEffectEvent,
     useState,
 } from "react";
+import { BackendClient } from "@/utils/backend/client";
 import { NavBar, NavBarItem } from "../NavBar/NavBar";
 import "@/styles/app.css";
 import { Tabs } from "@/models/tabs";
@@ -116,6 +118,17 @@ export function App(): JSX.Element {
     const closeProfiles = () => {
         setProfilesOpened(false);
     };
+
+    // A new profile starts by asking for its data
+    const openProfilesOnFirstRun = useEffectEvent(() => {
+        void BackendClient.takeFirstRun().then((firstRun) => {
+            if (firstRun) showProfiles();
+        });
+    });
+
+    useEffect(() => {
+        if (appReady) openProfilesOnFirstRun();
+    }, [appReady]);
 
     const leftNavBarItems: NavBarItem[] = [
         {

@@ -1,3 +1,5 @@
+use std::sync::atomic::Ordering;
+
 use std::collections::HashMap;
 
 use rusqlite_orm::database::DatabasePool;
@@ -6,7 +8,7 @@ use tauri::{AppHandle, State};
 use tauri_plugin_log::log::{error, info};
 
 use crate::{
-    ConnectHandle, MtpLock, SettingsLock, constants,
+    ConnectHandle, FirstRun, MtpLock, SettingsLock, constants,
     dto::app::AppEnvironment,
     logic::{
         app::{
@@ -97,6 +99,14 @@ pub async fn get_profiles() -> Result<Vec<String>, String> {
 #[tauri::command]
 pub async fn create_profile(settings: State<'_, SettingsLock>, name: &str) -> Result<(), String> {
     profiles::create_profile(&settings, name).await
+}
+
+/// Whether this is the first start of the profile. Only true once, so a reload of the window
+/// doesn't count as another.
+#[traced_command]
+#[tauri::command]
+pub fn take_first_run(first_run: State<'_, FirstRun>) -> bool {
+    first_run.swap(false, Ordering::Relaxed)
 }
 
 /// Restarts the app on the existing profile `name`. Only returns on an error found before leaving
