@@ -7,8 +7,12 @@ use rusqlite_orm::database::DatabasePool;
 
 use crate::{
     ConnectHandle, MtpLock, SettingsLock,
-    dao::settings::settings_keys::{
-        DISTANCE_UNIT, LANGUAGE, START_ON_BOOT, SYNC_ON_START, WEIGHT_UNIT,
+    dao::settings::{
+        UserData, parse_birth_date, parse_height,
+        settings_keys::{
+            BIRTH_DATE, DISTANCE_UNIT, GENDER, HEIGHT, LANGUAGE, START_ON_BOOT, SYNC_ON_START,
+            WEIGHT_UNIT,
+        },
     },
     dto::{
         app::{AppEnvironment, Settings},
@@ -146,6 +150,9 @@ pub async fn update_settings_value(
         match name.as_str() {
             DISTANCE_UNIT => updated.distance_unit = value.as_str().try_into()?,
             WEIGHT_UNIT => updated.weight_unit = value.as_str().try_into()?,
+            GENDER => updated.gender = Some(value.as_str().try_into()?),
+            BIRTH_DATE => updated.birth_date = parse_birth_date(&value)?,
+            HEIGHT => updated.height = parse_height(&value)?,
             LANGUAGE => updated.language = Languages::from_name(&value),
             START_ON_BOOT => updated.start_boot = flag,
             SYNC_ON_START => updated.sync_on_start = flag,
@@ -189,4 +196,17 @@ pub async fn get_translations(settings: &SettingsLock) -> Result<HashMap<String,
         .keys()
         .map(|k| (k.to_string(), translate(k, lang)))
         .collect())
+}
+
+/// Takes into the loaded settings what was stored of the profile from the activities or Connect,
+/// as the user hadn't set it, and lets the frontend know.
+pub(crate) fn take_filled_user_data(settings: &SettingsLock, events: &EventSink, data: UserData) {
+    let updated = {
+        let mut settings = settings.write().unwrap();
+        settings.gender = settings.gender.or(data.gender);
+        settings.height = settings.height.or(data.height);
+        settings.birth_date = settings.birth_date.take().or(data.birth_date);
+        settings.clone()
+    };
+    events.emit(BackendEvent::SettingsChanged(updated));
 }

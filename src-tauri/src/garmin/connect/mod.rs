@@ -4,6 +4,7 @@ pub mod errors;
 
 pub mod activities;
 pub(crate) mod credentials;
+mod profile;
 mod session;
 mod weight;
 pub mod workouts;

@@ -12,7 +12,7 @@ use crate::{
         activity::Activity,
         device::{Device, DeviceRepository},
         settings::settings_keys::{DISTANCE_UNIT, START_ON_BOOT},
-        settings::{DistanceUnit, WeightUnit},
+        settings::{DistanceUnit, Gender, WeightUnit},
         workout::Workout,
         workout_device::WorkoutDeviceRepository,
         workout_planning::{WorkoutPlanning, WorkoutPlanningRepository},
@@ -1075,6 +1075,25 @@ async fn report_of_an_empty_range_is_empty() {
     assert!(data.activities.is_empty());
     assert!(data.exercises.is_empty());
     assert!(data.body_metrics.is_empty());
+}
+
+#[tokio::test]
+async fn report_carries_the_user_data_of_the_profile() {
+    let app = test_app().await;
+    {
+        let mut settings = app.settings.write().unwrap();
+        settings.gender = Some(Gender::Female);
+        settings.height = Some(165);
+    }
+
+    let data = report::get_report_data(&app.pool, &app.settings, 1, 2)
+        .await
+        .unwrap();
+
+    assert_eq!(data.user.name, *constants::PROFILE_NAME);
+    assert_eq!(data.user.gender, Some(Gender::Female));
+    assert_eq!(data.user.height, Some(165));
+    assert_eq!(data.user.birth_date, None);
 }
 
 #[tokio::test]

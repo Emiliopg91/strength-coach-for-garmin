@@ -1,14 +1,19 @@
 import { I18nSettingsContext } from "@/context/I18nSettingsContext";
 import { useLoadingTask } from "@/hooks/useLoadingTask";
+import { Gender } from "@/utils/backend/models";
 import { BackendClient } from "@/utils/backend/client";
 import { KeyboardEvent, useContext, useEffect, useState } from "react";
 import {
+    Box,
     Button,
     FormHelperText,
+    InputAdornment,
     MenuItem,
     Select,
     TextField,
 } from "@mui/material";
+import { DatePicker } from "@mui/x-date-pickers/DatePicker";
+import { format, isValid, parseISO } from "date-fns";
 import { ConfirmDialog } from "@/components/Dialogs/ConfirmDialog";
 import { Modal } from "@/components/Dialogs/Modal";
 
@@ -16,12 +21,67 @@ type Props = {
     onClose: () => void;
 };
 
+// Same range the backend accepts, in meters
+const MIN_HEIGHT = 0.5;
+const MAX_HEIGHT = 2.5;
+
 // Same rule the backend checks: the name is used as a folder and keyring key
 const PROFILE_NAME_PATTERN = /^[A-Za-z0-9_-][A-Za-z0-9._-]*$/;
 
 export function Profiles({ onClose }: Props) {
-    const { translate } = useContext(I18nSettingsContext);
+    const { translate, settings, updateSettings } =
+        useContext(I18nSettingsContext);
     const withLoading = useLoadingTask();
+
+    const [birthDate, setBirthDate] = useState<Date | null>(() =>
+        settings.birthDate ? parseISO(settings.birthDate) : null,
+    );
+
+    // A whole date not in the future, or nothing
+    const birthDateValid =
+        birthDate == null || (isValid(birthDate) && birthDate <= new Date());
+    const birthDateValue =
+        birthDate != null && birthDateValid
+            ? format(birthDate, "yyyy-MM-dd")
+            : null;
+    const birthDateChanged = birthDateValue != settings.birthDate;
+
+    const saveBirthDate = () => {
+        withLoading(
+            BackendClient.updateSettingsValue(
+                "birth_date",
+                birthDateValue ?? "",
+            ),
+        ).then(() => updateSettings({ birthDate: birthDateValue }));
+    };
+
+    // Shown in meters, stored in centimeters
+    const [height, setHeight] = useState(
+        settings.height == null ? "" : (settings.height / 100).toString(),
+    );
+    const heightMeters = height.trim() == "" ? null : Number(height);
+    const heightValid =
+        heightMeters == null ||
+        (heightMeters >= MIN_HEIGHT && heightMeters <= MAX_HEIGHT);
+
+    const heightValue =
+        heightMeters == null ? null : Math.round(heightMeters * 100);
+    const heightChanged = heightValue != settings.height;
+
+    const saveHeight = () => {
+        withLoading(
+            BackendClient.updateSettingsValue(
+                "height",
+                heightValue?.toString() ?? "",
+            ),
+        ).then(() => updateSettings({ height: heightValue }));
+    };
+
+    const updateGender = (gender: Gender) => {
+        withLoading(BackendClient.updateSettingsValue("gender", gender)).then(
+            () => updateSettings({ gender }),
+        );
+    };
 
     const [currentName, setCurrentName] = useState("");
     const [name, setName] = useState("");
@@ -98,14 +158,14 @@ export function Profiles({ onClose }: Props) {
     const createHelperText = () => {
         if (createError) return createError;
         if (!newValid && newTrimmed) return translate("profile_name_invalid");
-        return " ";
+        return undefined;
     };
 
     const helperText = () => {
         if (error) return error;
         if (!valid && trimmed) return translate("profile_name_invalid");
         if (changed && valid) return translate("profile_rename_restart");
-        return " ";
+        return undefined;
     };
 
     return (
@@ -119,7 +179,7 @@ export function Profiles({ onClose }: Props) {
                         <table>
                             <colgroup>
                                 <col className="col-250"></col>
-                                <col className="col-200"></col>
+                                <col className="col-280"></col>
                             </colgroup>
                             <tbody>
                                 <tr>
@@ -158,49 +218,56 @@ export function Profiles({ onClose }: Props) {
                                 </tr>
                                 <tr>
                                     <td style={{ verticalAlign: "top" }}>
-                                        {translate("name")}
+                                        {translate("new_profile")}
                                     </td>
                                     <td>
-                                        <TextField
-                                            size="small"
-                                            fullWidth
-                                            value={name}
-                                            error={
-                                                !!error || (!valid && !!trimmed)
-                                            }
-                                            helperText={helperText()}
-                                            onChange={(e) => {
-                                                setName(e.target.value);
-                                                setError(null);
+                                        <Box
+                                            sx={{
+                                                display: "flex",
+                                                gap: 1,
+                                                alignItems: "flex-start",
                                             }}
-                                            slotProps={{
-                                                htmlInput: {
-                                                    onKeyDown: (
-                                                        e: KeyboardEvent,
-                                                    ) => {
-                                                        if (
-                                                            e.key == "Enter" &&
-                                                            valid &&
-                                                            changed
-                                                        )
-                                                            rename();
-                                                    },
-                                                },
-                                            }}
-                                        />
-                                    </td>
-                                </tr>
-                                <tr>
-                                    <td></td>
-                                    <td>
-                                        <Button
-                                            variant="contained"
-                                            className="full-width-button"
-                                            disabled={!valid || !changed}
-                                            onClick={rename}
                                         >
-                                            {translate("apply")}
-                                        </Button>
+                                            <TextField
+                                                size="small"
+                                                fullWidth
+                                                value={newName}
+                                                error={
+                                                    !!createError ||
+                                                    (!newValid && !!newTrimmed)
+                                                }
+                                                helperText={createHelperText()}
+                                                onChange={(e) => {
+                                                    setNewName(e.target.value);
+                                                    setCreateError(null);
+                                                }}
+                                                slotProps={{
+                                                    htmlInput: {
+                                                        onKeyDown: (
+                                                            e: KeyboardEvent,
+                                                        ) => {
+                                                            if (
+                                                                e.key ==
+                                                                    "Enter" &&
+                                                                newValid
+                                                            )
+                                                                create();
+                                                        },
+                                                    },
+                                                }}
+                                            />
+                                            <Button
+                                                variant="contained"
+                                                disabled={!newValid}
+                                                onClick={create}
+                                                sx={{
+                                                    flexShrink: 0,
+                                                    height: 40,
+                                                }}
+                                            >
+                                                {translate("create")}
+                                            </Button>
+                                        </Box>
                                     </td>
                                 </tr>
                             </tbody>
@@ -208,11 +275,11 @@ export function Profiles({ onClose }: Props) {
                     </fieldset>
                     <br />
                     <fieldset>
-                        <legend>{translate("new_profile")}</legend>
+                        <legend>{translate("user_data")}</legend>
                         <table>
                             <colgroup>
                                 <col className="col-250"></col>
-                                <col className="col-200"></col>
+                                <col className="col-280"></col>
                             </colgroup>
                             <tbody>
                                 <tr>
@@ -220,46 +287,179 @@ export function Profiles({ onClose }: Props) {
                                         {translate("name")}
                                     </td>
                                     <td>
-                                        <TextField
-                                            size="small"
-                                            fullWidth
-                                            value={newName}
-                                            error={
-                                                !!createError ||
-                                                (!newValid && !!newTrimmed)
-                                            }
-                                            helperText={createHelperText()}
-                                            onChange={(e) => {
-                                                setNewName(e.target.value);
-                                                setCreateError(null);
+                                        <Box
+                                            sx={{
+                                                display: "flex",
+                                                gap: 1,
+                                                alignItems: "flex-start",
                                             }}
-                                            slotProps={{
-                                                htmlInput: {
-                                                    onKeyDown: (
-                                                        e: KeyboardEvent,
-                                                    ) => {
-                                                        if (
-                                                            e.key == "Enter" &&
-                                                            newValid
-                                                        )
-                                                            create();
+                                        >
+                                            <TextField
+                                                size="small"
+                                                fullWidth
+                                                value={name}
+                                                error={
+                                                    !!error ||
+                                                    (!valid && !!trimmed)
+                                                }
+                                                helperText={helperText()}
+                                                onChange={(e) => {
+                                                    setName(e.target.value);
+                                                    setError(null);
+                                                }}
+                                                slotProps={{
+                                                    htmlInput: {
+                                                        onKeyDown: (
+                                                            e: KeyboardEvent,
+                                                        ) => {
+                                                            if (
+                                                                e.key ==
+                                                                    "Enter" &&
+                                                                valid &&
+                                                                changed
+                                                            )
+                                                                rename();
+                                                        },
                                                     },
-                                                },
-                                            }}
-                                        />
+                                                }}
+                                            />
+                                            <Button
+                                                variant="contained"
+                                                disabled={!valid || !changed}
+                                                onClick={rename}
+                                                sx={{
+                                                    flexShrink: 0,
+                                                    height: 40,
+                                                }}
+                                            >
+                                                {translate("apply")}
+                                            </Button>
+                                        </Box>
                                     </td>
                                 </tr>
                                 <tr>
-                                    <td></td>
+                                    <td>{translate("gender")}</td>
                                     <td>
-                                        <Button
-                                            variant="contained"
-                                            className="full-width-button"
-                                            disabled={!newValid}
-                                            onClick={create}
+                                        <Select
+                                            size="small"
+                                            fullWidth
+                                            value={settings.gender ?? ""}
+                                            onChange={(e) =>
+                                                updateGender(
+                                                    e.target.value as Gender,
+                                                )
+                                            }
                                         >
-                                            {translate("create")}
-                                        </Button>
+                                            <MenuItem value={Gender.Male}>
+                                                {translate("gender_male")}
+                                            </MenuItem>
+                                            <MenuItem value={Gender.Female}>
+                                                {translate("gender_female")}
+                                            </MenuItem>
+                                        </Select>
+                                    </td>
+                                </tr>
+                                <tr>
+                                    <td>{translate("birth_date")}</td>
+                                    <td>
+                                        <Box
+                                            sx={{
+                                                display: "flex",
+                                                gap: 1,
+                                                alignItems: "flex-start",
+                                            }}
+                                        >
+                                            <DatePicker
+                                                value={birthDate}
+                                                maxDate={new Date()}
+                                                onChange={setBirthDate}
+                                                slotProps={{
+                                                    field: { clearable: true },
+                                                    textField: {
+                                                        size: "small",
+                                                        fullWidth: true,
+                                                    },
+                                                }}
+                                            />
+                                            <Button
+                                                variant="contained"
+                                                disabled={
+                                                    !birthDateValid ||
+                                                    !birthDateChanged
+                                                }
+                                                onClick={saveBirthDate}
+                                                sx={{
+                                                    flexShrink: 0,
+                                                    height: 40,
+                                                }}
+                                            >
+                                                {translate("apply")}
+                                            </Button>
+                                        </Box>
+                                    </td>
+                                </tr>
+                                <tr>
+                                    <td>{translate("height")}</td>
+                                    <td>
+                                        <Box
+                                            sx={{
+                                                display: "flex",
+                                                gap: 1,
+                                                alignItems: "flex-start",
+                                            }}
+                                        >
+                                            <TextField
+                                                type="number"
+                                                size="small"
+                                                fullWidth
+                                                value={height}
+                                                error={!heightValid}
+                                                onChange={(e) =>
+                                                    setHeight(e.target.value)
+                                                }
+                                                slotProps={{
+                                                    htmlInput: {
+                                                        onKeyDown: (
+                                                            e: KeyboardEvent,
+                                                        ) => {
+                                                            if (
+                                                                e.key ==
+                                                                    "Enter" &&
+                                                                heightValid &&
+                                                                heightChanged
+                                                            )
+                                                                saveHeight();
+                                                        },
+                                                        className: "no-spinner",
+                                                        inputMode: "decimal",
+                                                        min: MIN_HEIGHT,
+                                                        max: MAX_HEIGHT,
+                                                        step: 0.01,
+                                                    },
+                                                    input: {
+                                                        endAdornment: (
+                                                            <InputAdornment position="end">
+                                                                m
+                                                            </InputAdornment>
+                                                        ),
+                                                    },
+                                                }}
+                                            />
+                                            <Button
+                                                variant="contained"
+                                                disabled={
+                                                    !heightValid ||
+                                                    !heightChanged
+                                                }
+                                                onClick={saveHeight}
+                                                sx={{
+                                                    flexShrink: 0,
+                                                    height: 40,
+                                                }}
+                                            >
+                                                {translate("apply")}
+                                            </Button>
+                                        </Box>
                                     </td>
                                 </tr>
                             </tbody>
@@ -268,48 +468,26 @@ export function Profiles({ onClose }: Props) {
                     <br />
                     <fieldset>
                         <legend>{translate("backup")}</legend>
-                        <table>
-                            <colgroup>
-                                <col className="col-250"></col>
-                                <col className="col-200"></col>
-                            </colgroup>
-                            <tbody>
-                                <tr>
-                                    <td>{translate("backup_save")}</td>
-                                    <td>
-                                        <Button
-                                            variant="contained"
-                                            className="full-width-button"
-                                            onClick={backup}
-                                        >
-                                            {translate("save")}
-                                        </Button>
-                                    </td>
-                                </tr>
-                                <tr>
-                                    <td style={{ verticalAlign: "top" }}>
-                                        {translate("backup_restore")}
-                                    </td>
-                                    <td>
-                                        <Button
-                                            variant="contained"
-                                            color="error"
-                                            className="full-width-button"
-                                            onClick={() =>
-                                                setConfirmingRestore(true)
-                                            }
-                                        >
-                                            {translate("restore")}
-                                        </Button>
-                                        {backupError && (
-                                            <FormHelperText error>
-                                                {backupError}
-                                            </FormHelperText>
-                                        )}
-                                    </td>
-                                </tr>
-                            </tbody>
-                        </table>
+                        <Box sx={{ display: "flex", gap: 1 }}>
+                            <Button
+                                variant="contained"
+                                fullWidth
+                                onClick={backup}
+                            >
+                                {translate("save")}
+                            </Button>
+                            <Button
+                                variant="contained"
+                                color="error"
+                                fullWidth
+                                onClick={() => setConfirmingRestore(true)}
+                            >
+                                {translate("restore")}
+                            </Button>
+                        </Box>
+                        {backupError && (
+                            <FormHelperText error>{backupError}</FormHelperText>
+                        )}
                     </fieldset>
                     {confirmingRestore && (
                         <ConfirmDialog

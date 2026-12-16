@@ -13,7 +13,8 @@ use super::error::{GarminError, Result};
 use super::http::{self, Response};
 use super::models::{
     ActivityDescriptionUpdate, ActivityDetails, ActivityEffortUpdate, ActivitySummary,
-    DeviceSummary, ExerciseSets, WorkoutSchedule, WorkoutScheduleExport, WorkoutScheduleRequest,
+    DeviceSummary, ExerciseSets, UserSettings, WorkoutSchedule, WorkoutScheduleExport,
+    WorkoutScheduleRequest,
 };
 use super::tokens::OAuth2Token;
 
@@ -118,6 +119,12 @@ impl GarminClient {
     /// Replace every set of the strength activity `sets.activity_id` with `sets`.
     pub async fn update_exercise_sets(&self, sets: &ExerciseSets) -> Result<()> {
         self.put_json(&exercise_sets_path(sets.activity_id), sets)
+            .await
+    }
+
+    /// Settings of the user, their personal data among them.
+    pub async fn get_user_settings(&self) -> Result<UserSettings> {
+        self.get_json("/userprofile-service/userprofile/user-settings")
             .await
     }
 

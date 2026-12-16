@@ -42,7 +42,7 @@ export default function Report({ beginDate, endDate }: Props): JSX.Element {
 
     return (
         <>
-            <Cover beginDate={beginDate} endDate={endDate} />
+            <Cover beginDate={beginDate} endDate={endDate} user={data.user} />
             <ContentTable data={data} />
             <NotesSection />
             <BodySection bodyMetrics={data.bodyMetrics} />

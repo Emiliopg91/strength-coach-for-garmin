@@ -2,7 +2,7 @@ use rustyfit::{
     DecoderEvent, StreamingIterator,
     profile::{
         mesgdef,
-        typedef::{DeviceIndex, ExerciseCategory, MesgNum, SetType},
+        typedef::{self, DeviceIndex, ExerciseCategory, MesgNum, SetType},
     },
 };
 
@@ -15,6 +15,7 @@ use crate::{
         activity_step::ActivityStep,
         device::Device,
         exercise::{Exercise, GENERIC_EXERCISE_ID},
+        settings::{Gender, UserData},
         sport::Sport,
         sub_sport::SubSport,
         workout::Workout,
@@ -42,6 +43,7 @@ impl TryFrom<FitParser> for Activity {
         let mut device = None;
         let mut rpe = None;
         let mut feeling = None;
+        let mut user_data = UserData::default();
 
         let path_string = value.borrow_name().clone();
 
@@ -99,6 +101,9 @@ impl TryFrom<FitParser> for Activity {
                         MesgNum::LAP => {
                             let lap_obj = mesgdef::Lap::from(msg);
                             handle_lap_message(lap_obj, &mut laps);
+                        }
+                        MesgNum::USER_PROFILE => {
+                            user_data = user_profile_data(&mesgdef::UserProfile::from(msg));
                         }
                         MesgNum::TIME_IN_ZONE => {
                             let zones_obj = mesgdef::TimeInZone::from(msg);
@@ -272,6 +277,7 @@ impl TryFrom<FitParser> for Activity {
             notes: None,
             hide_stats: false,
             hide_report: false,
+            user_data,
         })
     }
 }
@@ -547,5 +553,24 @@ impl From<RecordAccumulator> for Option<ActivityData> {
         } else {
             None
         }
+    }
+}
+
+/// The gender and height of the user profile of the device that recorded the activity.
+fn user_profile_data(profile: &mesgdef::UserProfile) -> UserData {
+    let gender = match profile.gender {
+        typedef::Gender::MALE => Some(Gender::Male),
+        typedef::Gender::FEMALE => Some(Gender::Female),
+        _ => None,
+    };
+    // In centimeters
+    let height = Some(profile.height)
+        .filter(|&cm| cm != u8::MAX && cm > 0)
+        .map(u16::from);
+    // FIT has no field for it
+    UserData {
+        gender,
+        height,
+        birth_date: None,
     }
 }

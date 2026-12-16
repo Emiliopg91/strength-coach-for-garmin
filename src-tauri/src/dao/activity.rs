@@ -14,6 +14,7 @@ use crate::{
         activity_lap::{self, ActivityLap, ActivityLapRepository},
         activity_step::{self, ActivityStep, ActivityStepRepository},
         device::{self, Device},
+        settings::UserData,
         sub_sport::{self, SubSport},
         workout::{self, Workout, WorkoutRepository, entity::columns as workout_cols},
         workout_planning::{WorkoutPlanningRepository, entity::columns as workout_planning_cols},
@@ -72,6 +73,11 @@ pub struct Activity {
 
     #[relationship((workout, workout::entity::columns::ID))]
     pub workout_obj: Option<Workout>,
+
+    /// What its file tells of the user, to fill the profile with. Not stored
+    #[transient]
+    #[serde(skip)]
+    pub user_data: UserData,
 }
 
 /// What tells the stored activities apart from new ones.

@@ -18,6 +18,7 @@ use crate::{
             connect::{
                 activities::activities_to_download,
                 pending::up_to_date_connect,
+                profile::{fetch_user_data, store_user_data},
                 weight::{fetch_weight, store_weight},
                 workouts::queue_workout_on_connect,
             },
@@ -108,8 +109,12 @@ pub async fn import_from_connect(
     mtp: &MtpLock,
     events: &EventSink,
 ) -> Result<usize, String> {
-    let fetched = fetch_activities(pool, connect).await;
-    store_activities(pool, settings, connect, mtp, events, fetched).await
+    let (fetched, user_data) =
+        futures_util::join!(fetch_activities(pool, connect), fetch_user_data(connect));
+    let imported = store_activities(pool, settings, connect, mtp, events, fetched).await;
+    // After the activities, which may have filled some of it already
+    store_user_data(pool, settings, events, user_data).await;
+    imported
 }
 
 /// Activities downloaded from Connect, with the Connect pseudo-device they are imported as.
@@ -182,11 +187,12 @@ pub fn imports_on_start(settings: &SettingsLock, connect: &ConnectHandle) -> boo
     settings.read().unwrap().sync_on_start && connect.logged_user().is_some()
 }
 
-/// Syncs the Connect devices and imports the activities and body metrics, letting the frontend know
-/// what was added. Everything is downloaded at once, but stored in order: the devices first, as the
-/// import drops those it doesn't know from the activities, and the body metrics last, as SQLite
-/// fails a transaction that writes after reading if another one committed in between. Each import
-/// notifies its own errors, except when both fail, like being offline, which is only reported once.
+/// Syncs the Connect devices and imports the activities, the user data the profile lacks and the
+/// body metrics, letting the frontend know what was added. Everything is downloaded at once, but
+/// stored in order: the devices first, as the import drops those it doesn't know from the
+/// activities, and the body metrics last, as SQLite fails a transaction that writes after reading if
+/// another one committed in between. Each import notifies its own errors, except when both fail,
+/// like being offline, which is only reported once.
 pub async fn import_on_start(
     pool: &DatabasePool,
     settings: &SettingsLock,
@@ -195,12 +201,14 @@ pub async fn import_on_start(
     events: &EventSink,
 ) {
     info!("Importing from Connect on start...");
-    let ((), activities, weight) = futures_util::join!(
+    let ((), activities, weight, user_data) = futures_util::join!(
         get_devices_from_connect(pool, connect, events),
         fetch_activities(pool, connect),
-        fetch_weight(pool, connect)
+        fetch_weight(pool, connect),
+        fetch_user_data(connect)
     );
     let activities = store_activities(pool, settings, connect, mtp, events, activities).await;
+    store_user_data(pool, settings, events, user_data).await;
     if let Ok(1..) = activities {
         events.emit(BackendEvent::ActivitiesAdded);
     }

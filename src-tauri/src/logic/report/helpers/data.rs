@@ -6,7 +6,7 @@ use crate::{
         activities::ActivityDetails,
         body_metrics::BodyMetricListItem,
         exercises::{ExerciseActivity, ExerciseDetails},
-        report::ReportData,
+        report::{ReportData, ReportUser},
     },
     logic::activities::helpers::queries::fetch_activities_details,
     utils::weight::to_kg,
@@ -57,6 +57,8 @@ pub(in crate::logic::report) async fn report_data(
         activities: activity_details,
         exercises,
         body_metrics,
+        // Filled by the caller, from the settings
+        user: ReportUser::default(),
     })
 }
 

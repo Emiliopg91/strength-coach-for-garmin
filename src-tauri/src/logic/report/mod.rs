@@ -6,9 +6,9 @@ use tauri_plugin_log::log::info;
 
 use crate::{
     SettingsLock,
-    dto::report::ReportData,
+    dto::report::{ReportData, ReportUser},
     logic::{report::helpers::data::report_data, report_error, settings_language},
-    utils::translations::translate,
+    utils::{constants, translations::translate},
 };
 
 /// Gathers everything the report needs for the `[from, to]` range, reusing the commands' DB logic on one connection.
@@ -25,6 +25,13 @@ pub async fn get_report_data(
         .run_in_connection(async move |conn| Ok(report_data(conn, from, to).await?))
         .await
         .map(|mut data| {
+            let settings = settings.read().unwrap();
+            data.user = ReportUser {
+                name: constants::PROFILE_NAME.clone(),
+                gender: settings.gender,
+                birth_date: settings.birth_date.clone(),
+                height: settings.height,
+            };
             // Listed by name, which depends on the language
             data.exercises
                 .sort_by_key(|e| translate(&format!("exercise_{}_{}", e.category, e.id), lang));

@@ -940,6 +940,24 @@ profiles:
 profile:
   en: Profile
   es: Perfil
+user_data:
+  en: User data
+  es: Datos del usuario
+birth_date:
+  en: Date of birth
+  es: Fecha de nacimiento
+height:
+  en: Height
+  es: Altura
+gender:
+  en: Gender
+  es: Género
+gender_male:
+  en: Male
+  es: Hombre
+gender_female:
+  en: Female
+  es: Mujer
 profile_name_invalid:
   en: Use only letters, numbers, dots, dashes and underscores, without a leading dot
   es: Usa solo letras, números, puntos, guiones y guiones bajos, sin un punto al principio
@@ -1063,9 +1081,6 @@ loading_issue_plates:
 backup:
   en: Backup
   es: Copia de seguridad
-backup_save:
-  en: Save backup
-  es: Guardar copia
 backup_restore:
   en: Restore backup
   es: Restaurar copia

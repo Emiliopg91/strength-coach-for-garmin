@@ -9,7 +9,7 @@ use crate::{
         activity::{Activity, StoredActivities},
         exercise::{Exercise, GENERIC_EXERCISE_ID},
         exercise_category::ExerciseCategory,
-        settings::WeightUnit,
+        settings::{Gender, UserData, WeightUnit},
         workout::Workout,
         workout_step::{StepType, WorkoutStep},
     },
@@ -19,8 +19,8 @@ use crate::{
             ActivityEffort, activity_search_range, effort_summary, take_activity_locations,
         },
         client::{
-            ActivitySummary, ExerciseSetType, ExerciseSets, ScheduledWorkout, WorkoutSchedule,
-            WorkoutScheduleExport, WorkoutScheduleRequest,
+            ActivitySummary, ExerciseSetType, ExerciseSets, ScheduledWorkout, UserSettings,
+            WorkoutSchedule, WorkoutScheduleExport, WorkoutScheduleRequest,
             api::workout_schedule_path,
             models::{ActivityDescriptionUpdate, ActivityEffortSummary, ActivityEffortUpdate},
         },
@@ -808,4 +808,33 @@ async fn stored_activities_are_known_by_start_and_connect_id() {
 
     assert_eq!(stored.dates, [1_000, 2_000].into());
     assert_eq!(stored.connect_ids, [123].into());
+}
+
+#[test]
+fn the_user_settings_tell_the_gender_height_and_birth_date() {
+    let settings: UserSettings = serde_json::from_value(json!({
+        "userData": {
+            "gender": "FEMALE",
+            "weight": 61200.0,
+            "height": 164.6,
+            "birthDate": "1991-08-27"
+        },
+        "userSleep": {}
+    }))
+    .unwrap();
+    assert_eq!(
+        UserData::from(settings.user_data),
+        UserData {
+            gender: Some(Gender::Female),
+            height: Some(165),
+            birth_date: Some("1991-08-27".to_string()),
+        }
+    );
+
+    // Not given
+    let settings: UserSettings = serde_json::from_value(json!({
+        "userData": { "gender": null, "height": null, "birthDate": null }
+    }))
+    .unwrap();
+    assert!(UserData::from(settings.user_data).is_empty());
 }

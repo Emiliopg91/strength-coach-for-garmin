@@ -1,4 +1,6 @@
-import { JSX, MouseEvent } from "react";
+import { JSX, MouseEvent, useContext } from "react";
+import { I18nSettingsContext } from "@/context/I18nSettingsContext";
+import { Gender } from "@/utils/backend/models";
 import Body, { ExtendedBodyPart, Slug } from "@mjcdev/react-body-highlighter";
 
 /// Muscles are named after the regions of the model. Painted red the primary muscles and yellow the secondary ones, or the muscles of each of
@@ -27,6 +29,7 @@ export function MuscleModel({
     scale = SCALE,
     onHover,
 }: Props): JSX.Element {
+    const { settings } = useContext(I18nSettingsContext);
     // Muscles of each intensity, lowest first
     const byIntensity = levels ?? [secondary, primary];
     // A muscle in several intensities takes the highest one, so one both primary and secondary shows
@@ -71,6 +74,9 @@ export function MuscleModel({
                         colors={colors}
                         scale={scale}
                         side={side}
+                        gender={
+                            settings.gender == Gender.Female ? "female" : "male"
+                        }
                     />
                 </div>
             ))}

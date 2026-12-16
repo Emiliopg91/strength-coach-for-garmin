@@ -7,6 +7,8 @@ import {
 } from "@/utils/backend/models";
 import { useEffect, useEffectEvent, useState } from "react";
 import { useLoadingTask } from "@/hooks/useLoadingTask";
+import { useBackendEvent } from "@/hooks/useBackendEvent";
+import { BackendListener } from "@/utils/backend/listener";
 import { JSX } from "react/jsx-runtime";
 import {
     DEFAULT_SETTINGS,
@@ -210,6 +212,9 @@ export function I18nSettingsProvider({
             setTranslations(Object.freeze(translations));
         });
     };
+
+    // An import may fill the profile with what the activities tell of the user
+    useBackendEvent(BackendListener.onSettingsChanged, setSettings);
 
     const loadSettings = useEffectEvent(() => {
         // Translations are resolved with the backend's language, so both are fetched at once

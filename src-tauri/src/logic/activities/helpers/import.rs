@@ -11,13 +11,17 @@ use tauri_plugin_log::log::{error, info, warn};
 use crate::{
     ConnectHandle, MtpLock, SettingsLock,
     dao::{
-        activity::Activity, activity_pending::ActivityPending, activity_step::ActivityStep,
+        activity::Activity,
+        activity_pending::ActivityPending,
+        activity_step::ActivityStep,
         device::Device,
+        settings::{Settings, UserData},
     },
     dto::notifications::{NotificationDefinition, NotificationKind},
     fit::{FitFile, parser::FitParser},
     garmin::DownloadedFiles,
     logic::{
+        app::take_filled_user_data,
         events::{BackendEvent, EventSink},
         exercises::helpers::progressions::progression_suggestions,
         notifications::show_notification,
@@ -144,6 +148,9 @@ pub(crate) fn finish_activity_import<E: std::fmt::Display>(
     match res {
         Ok(imported) => {
             notify_import(events, &imported, settings_language(settings));
+            if !imported.user_data.is_empty() {
+                take_filled_user_data(settings, events, imported.user_data);
+            }
             spawn_workout_sync(
                 pool,
                 settings,
@@ -258,6 +265,8 @@ pub(crate) struct ImportedFiles {
     pub refreshed_workouts: Vec<u16>,
     /// Start of the latest inserted activity of each registered device that recorded one.
     pub latest_by_device: HashMap<String, u32>,
+    /// What the inserted activities filled of the profile, as the user hadn't set it.
+    pub user_data: UserData,
 }
 
 /// Outcome of `parse_files`.
@@ -339,6 +348,8 @@ pub(crate) async fn import_file_list(
     };
     let mut handled_workouts = HashMap::new();
     let mut latest_by_device: HashMap<String, u32> = HashMap::new();
+    // From the latest activity that tells each
+    let mut user_data = UserData::default();
 
     // Newest first, as `insert_full` stores each workout only with its latest activity
     for activity in activities.iter_mut().rev() {
@@ -374,11 +385,19 @@ pub(crate) async fn import_file_list(
             let latest = latest_by_device.entry(serial.clone()).or_default();
             *latest = (*latest).max(activity.date);
         }
+        user_data.gender = user_data.gender.or(activity.user_data.gender);
+        user_data.height = user_data.height.or(activity.user_data.height);
         existing_activities.insert(activity.date);
         success.push(activity.date);
     }
     // Back to chronological order
     success.reverse();
+
+    let user_data = if user_data.is_empty() {
+        UserData::default()
+    } else {
+        Settings::fill_user_data(tx, &user_data).await?
+    };
 
     let (new_prs, imported_progression, any_progression, refreshed_workouts) = if success.is_empty()
     {
@@ -407,6 +426,7 @@ pub(crate) async fn import_file_list(
         any_progression,
         refreshed_workouts,
         latest_by_device,
+        user_data,
     })
 }
 

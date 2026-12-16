@@ -78,7 +78,8 @@ pub async fn get_environment() -> AppEnvironment {
 }
 
 /// Stores the setting `name` (a `settings_keys` constant) as `value`, given as text (`"true"` /
-/// `"false"` for flags, the enum name for units and language), and applies its side effect:
+/// `"false"` for flags, the enum name for units, language and gender, `YYYY-MM-DD` or empty for
+/// the birth date, centimeters or empty for the height), and applies its side effect:
 /// autostart for `START_ON_BOOT`. Notifies on success. On failure, shows a persistent error
 /// notification and rejects with the message.
 #[traced_command]

@@ -4,6 +4,7 @@ use crate::{
     dao::{
         activity::{Activity, ActivityRepository},
         device::{Device, DeviceRepository},
+        settings::{Gender, Settings, UserData, settings_keys},
         workout::{Workout, WorkoutRepository},
     },
     fit::{FitFile, parser::FitParser},
@@ -276,4 +277,42 @@ async fn usb_import_moves_the_mark_without_undoing_changes_made_meanwhile() {
         .unwrap();
     assert_eq!(stored.name, "Gym watch");
     assert_eq!(stored.last_activity_sync, Some(1234));
+}
+
+#[test]
+fn the_activity_carries_the_gender_and_height_of_its_file() {
+    assert_eq!(
+        parse_fixture("strength_1").user_data,
+        UserData {
+            gender: Some(Gender::Male),
+            height: Some(175),
+            birth_date: None,
+        }
+    );
+}
+
+#[tokio::test]
+async fn an_import_fills_the_gender_and_height_the_profile_lacks() {
+    let db = common::test_db().await;
+    Settings::set(&db, settings_keys::GENDER, Gender::Female)
+        .await
+        .unwrap();
+
+    let files = [FitFile::read(fixture_path("strength_1")).unwrap()];
+    let imported = db
+        .run_in_transaction(async move |tx| Ok(import_file_list(tx, parse_files(&files)).await?))
+        .await
+        .unwrap();
+
+    // The gender was set already, so only the height is taken
+    assert_eq!(
+        imported.user_data,
+        UserData {
+            gender: None,
+            height: Some(175),
+            birth_date: None,
+        }
+    );
+    assert_eq!(Settings::get_gender(&db).await, Some(Gender::Female));
+    assert_eq!(Settings::get_height(&db).await, Some(175));
 }

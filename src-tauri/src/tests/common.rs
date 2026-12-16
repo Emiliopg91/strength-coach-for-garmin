@@ -96,6 +96,7 @@ pub fn activity(date: u32) -> Activity {
         notes: None,
         hide_stats: false,
         hide_report: false,
+        user_data: Default::default(),
     }
 }
 

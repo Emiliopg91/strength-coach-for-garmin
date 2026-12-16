@@ -220,6 +220,12 @@ export interface ExerciseLoading {
   plates: boolean;
 }
 
+// From src-tauri/src/dao/settings.rs
+export enum Gender {
+	Male = "Male",
+	Female = "Female",
+}
+
 // From src-tauri/src/dao/activity_data.rs
 export interface HrZones {
   boundaries: number[];
@@ -319,11 +325,23 @@ export interface ReportData {
   activities: ActivityDetails[];
   bodyMetrics: BodyMetricListItem[];
   exercises: ExerciseDetails[];
+  user: ReportUser;
+}
+
+// From src-tauri/src/dto/report.rs
+export interface ReportUser {
+  birthDate: string | null;
+  gender: Gender | null;
+  height: number | null;
+  name: string;
 }
 
 // From src-tauri/src/dto/app.rs
 export interface Settings {
+  birthDate: string | null;
   distanceUnit: DistanceUnit;
+  gender: Gender | null;
+  height: number | null;
   language: Languages;
   startBoot: boolean;
   syncOnStart: boolean;

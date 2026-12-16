@@ -9,6 +9,14 @@ Several people can share an install. Each profile has its own database, files an
 - Names use letters, numbers, dots, dashes and underscores, without a leading dot.
 - The app starts on the profile last used. The `ST4G_PROFILE` environment variable picks one for a single run without changing that.
 
+## User data
+
+- **Name**: the name of the profile; renaming it restarts the app.
+- **Gender**: male or female, the body the muscle maps are drawn on.
+- **Date of birth**: optional, it can be left empty, saved with its **Apply** button.
+- **Height**: in meters, optional too, saved with its **Apply** button.
+- Gender and height left unset are taken from the next activity imported, from the user profile of the watch that recorded it. With a Garmin Connect session, gender, height and date of birth left unset are also taken from the Connect profile when syncing. None of them is changed once set.
+
 ## Backups
 
 - **Save backup** writes a copy of the database of the current profile to a `.db` file of your choice. It is consistent even while the app is writing.

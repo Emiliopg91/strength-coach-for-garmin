@@ -327,3 +327,22 @@ pub struct DeviceMessage<'a> {
     pub file_type: &'a str,
     pub meta_data_id: u64,
 }
+
+/// Settings of the user, from the user profile endpoint. Only what the app uses
+#[derive(Debug, Clone, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct UserSettings {
+    pub user_data: UserSettingsData,
+}
+
+/// Personal data of the user, each `None` if not given
+#[derive(Debug, Clone, Default, Deserialize)]
+#[serde(rename_all = "camelCase", default)]
+pub struct UserSettingsData {
+    /// `MALE` or `FEMALE`
+    pub gender: Option<String>,
+    /// In centimeters
+    pub height: Option<f64>,
+    /// As `YYYY-MM-DD`
+    pub birth_date: Option<String>,
+}

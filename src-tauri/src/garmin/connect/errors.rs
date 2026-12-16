@@ -22,6 +22,8 @@ pub enum ConnectError {
     FetchActivities(#[source] GarminError),
     #[error("Error fetching weight: {0}")]
     FetchWeight(#[source] GarminError),
+    #[error("Error fetching the user settings: {0}")]
+    FetchUserSettings(#[source] GarminError),
     #[error("Error downloading activity '{0}': {1}")]
     DownloadActivity(u64, #[source] GarminError),
     #[error("Error unzipping activity '{0}': {1}")]
