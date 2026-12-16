@@ -194,7 +194,7 @@ pub async fn apply_progression_suggestion(
 }
 
 /// Sets the current progression of the exercise `category`/`id`, the highest load programmed for it,
-/// to `weight` x `reps` (reps of both sides for a unilateral exercise): a heavier load raises the
+/// to `weight` (in kg) x `reps` (reps of both sides for a unilateral exercise): a heavier load raises the
 /// steps programmed below it, a lighter one lowers those above it. Then re-uploads in the background
 /// the affected workouts to Connect and pushes them to the connected USB devices. On failure, shows a
 /// persistent error notification and rejects with the message.
@@ -208,7 +208,7 @@ pub async fn set_progression_status(
     mtp: State<'_, MtpLock>,
     category: u16,
     id: u16,
-    weight: u16,
+    weight: f32,
     reps: u16,
 ) -> Result<(), String> {
     exercises::set_progression_status(&pool, &settings, &connect, &mtp, category, id, weight, reps)

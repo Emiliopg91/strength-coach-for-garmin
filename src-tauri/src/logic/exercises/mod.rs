@@ -277,8 +277,8 @@ pub async fn apply_progression_suggestion(
     }
 }
 
-/// Sets the current progression of the exercise, the highest load programmed for it, to `weight` x
-/// `reps`, as accepting a suggestion would: a heavier load raises the steps programmed below it, and
+/// Sets the current progression of the exercise, the highest load programmed for it, to `weight` (in
+/// kg) x `reps`, as accepting a suggestion would: a heavier load raises the steps programmed below it, and
 /// a lighter one lowers those above it, as a deload. The affected workouts get their notes
 /// refreshed and are synced in the background. Fails if no enabled workout with progression
 /// programs the exercise.
@@ -290,7 +290,7 @@ pub async fn set_progression_status(
     mtp: &MtpLock,
     category: u16,
     id: u16,
-    weight: u16,
+    weight: f32,
     reps: u16,
 ) -> Result<(), String> {
     let error = |e: String| {
@@ -305,6 +305,8 @@ pub async fn set_progression_status(
     if reps == 0 {
         return Err(error(translate("progression_reps_invalid", lang)));
     }
+    // Crosses the IPC in kg, as the status it edits
+    let weight = from_kg(weight);
 
     let res = pool
         .run_in_transaction(async move |tx| {

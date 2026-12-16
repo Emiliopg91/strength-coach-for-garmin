@@ -837,7 +837,7 @@ async fn set_status(app: &TestApp, weight: f32, reps: u16) -> Result<(), String>
         &app.mtp,
         BENCH.0,
         BENCH.1,
-        from_kg(weight),
+        weight,
         reps,
     )
     .await
