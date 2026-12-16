@@ -2,7 +2,7 @@
 
 import { invoke, InvokeArgs } from "@tauri-apps/api/core";
 
-import { ActivityDetails, ActivityListItem, ActivityUpdate, AppEnvironment, BodyMetricListItem, CatalogExercise, DeviceListItem, EquipmentItem, EquipmentUpdate, ExerciseDetails, ExerciseListItem, ExerciseLoading, LoadingIssue, MuscleSets, PercentLoadBase, ProgressionSuggestion, ReportData, Settings, Workout, WorkoutDetails, WorkoutListItem, WorkoutLoadingIssues, WorkoutPlanListItem, WorkoutStep } from "./models";
+import { ActivityDetails, ActivityListItem, ActivityUpdate, AppEnvironment, BodyMetricListItem, CatalogExercise, DeviceListItem, EquipmentItem, EquipmentUpdate, ExerciseDetails, ExerciseListItem, ExerciseLoading, LoadingIssue, MuscleSets, PercentLoadBase, ProgressionSuggestion, ReportData, SettingKey, Settings, UserKey, Workout, WorkoutDetails, WorkoutListItem, WorkoutLoadingIssues, WorkoutPlanListItem, WorkoutStep } from "./models";
 
 export class BackendClient {
 
@@ -242,7 +242,7 @@ export class BackendClient {
 	}
 	
 
-	// From src-tauri/src/logic/app/commands.rs
+	// From src-tauri/src/logic/settings/commands.rs
 	public static getSettings(): Promise<Settings> {
 	  return BackendClient.inner_invoke("get_settings"); 
 	}
@@ -470,9 +470,15 @@ export class BackendClient {
 	}
 	
 
-	// From src-tauri/src/logic/app/commands.rs
-	public static updateSettingsValue(name: string, value: string): Promise<void> {
-	  return BackendClient.inner_invoke("update_settings_value", { name, value }); 
+	// From src-tauri/src/logic/settings/commands.rs
+	public static updateSettingsValue(key: SettingKey, value: string): Promise<void> {
+	  return BackendClient.inner_invoke("update_settings_value", { key, value }); 
+	}
+	
+
+	// From src-tauri/src/logic/user/commands.rs
+	public static updateUserValue(key: UserKey, value: string): Promise<void> {
+	  return BackendClient.inner_invoke("update_user_value", { key, value }); 
 	}
 	
 

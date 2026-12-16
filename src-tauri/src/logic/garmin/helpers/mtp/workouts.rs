@@ -7,7 +7,6 @@ use crate::{
     dto::notifications::{NotificationDefinition, NotificationKind},
     fit::{FitFile, parser::FitParser},
     logic::{
-        events::{BackendEvent, EventSink},
         fit_settings,
         garmin::helpers::{
             deliveries::{PUSH_LOCK, clear_workout_pending, finish_push},
@@ -15,10 +14,11 @@ use crate::{
                 delete_workouts_from_device, forget_previous_name, send_workouts_to_device,
             },
         },
-        notifications::show_notification,
         settings_language, store_pending_files,
         workouts::helpers::plate_notes::refresh_plate_notes,
     },
+    utils::events::{BackendEvent, EventSink},
+    utils::notifications::show_notification,
     utils::{constants, translations::translate},
 };
 

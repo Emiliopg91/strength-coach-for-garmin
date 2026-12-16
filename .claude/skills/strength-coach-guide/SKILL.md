@@ -57,8 +57,8 @@ Extra entry points: `workout.html`/`src/workout.tsx` (printable workout) and
    generated TS), then register it in `tauri::generate_handler![...]` in `lib.rs`. The command
    extracts the `State`s and passes them down; anything needing the `AppHandle` (file dialogs,
    opening/printing windows, autostart, `app.exit`) is done here, using the helpers in
-   `logic/ui.rs`, and the logic gets the result (a path) or a callback.
-5. **Events** (backend → frontend) — the logic gets an `&EventSink` (`logic/events.rs`) and calls
+   `utils/ui.rs`, and the logic gets the result (a path) or a callback.
+5. **Events** (backend → frontend) — the logic gets an `&EventSink` (`utils/events.rs`) and calls
    `events.emit(BackendEvent::X(payload))`; the command builds it with `ui::event_sink(&app)`. A
    new event is a new `BackendEvent` variant plus its arm in `event_sink`, the only place calling
    `app.emit`: there the payload is bound to a typed local
@@ -91,12 +91,12 @@ Extra entry points: `workout.html`/`src/workout.tsx` (printable workout) and
   run in parallel: keep them independent of each other (unique temp file names, no shared
   state). Frontend tests (vitest) cover `src/utils/` and
   the backend client/listener only — no React component tests.
-- **Notifications** go through `notify-send` (`logic/notifications.rs`) on purpose on Linux, and as toasts on Windows;
+- **Notifications** go through `notify-send` (`utils/notifications.rs`) on purpose on Linux, and as toasts on Windows;
   tauri-plugin-notification doesn't offer the needed control.
 - **Platforms**: Linux is the main one, where it is developed; Windows is built by the release
   workflow. What differs is behind `#[cfg(target_os = "linux")]` / `#[cfg(windows)]` in the module
   that needs it, with the same function on both sides: `utils/constants.rs` (folders, locale),
-  `utils/single_instance.rs`, `logic/{pdf,notifications}.rs`, `logic/app/helpers/profiles.rs`
+  `utils/single_instance.rs`, `utils/{pdf,notifications}.rs`, `logic/app/helpers/profiles.rs`
   (restart) and `garmin/connect/credentials.rs` (the Windows keyring limits each entry to 2560
   bytes, so values are split). udev and the AppImage only exist on Linux. Dependencies of one
   platform go in its `[target.…]` table of `Cargo.toml`, and the Windows bundle in

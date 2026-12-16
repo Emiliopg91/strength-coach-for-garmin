@@ -14,7 +14,6 @@ use crate::{
     },
     garmin::mtp::errors::MtpError,
     logic::{
-        events::{BackendEvent, EventSink},
         garmin::{
             helpers::{
                 devices::enrol_usb_device,
@@ -28,9 +27,10 @@ use crate::{
             },
             import_from_device,
         },
-        notifications::show_notification,
         settings_language,
     },
+    utils::events::{BackendEvent, EventSink},
+    utils::notifications::show_notification,
     utils::{
         constants,
         translations::{translate, translate_and_replace},

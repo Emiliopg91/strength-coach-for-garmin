@@ -31,16 +31,16 @@ use crate::{
                 muscle_sets,
             },
         },
-        events::{BackendEvent, EventSink},
         fit_settings,
         garmin::helpers::{
             connect::activities::{sync_activity_edits_connect, sync_activity_effort},
             mtp::pending::push_pending_to_usb,
         },
-        notifications::show_notification,
         report_error, settings_language,
         workouts::helpers::sync::spawn_workout_sync,
     },
+    utils::events::{BackendEvent, EventSink},
+    utils::notifications::show_notification,
     utils::{
         constants,
         translations::{translate, translate_and_replace},

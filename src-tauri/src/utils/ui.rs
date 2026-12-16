@@ -13,11 +13,9 @@ use crate::{
         activities::ActivityLocation, app::Settings, devices::DeviceListItem,
         prompts::PromptRequest,
     },
-    logic::{
-        ensure_extension,
-        events::{BackendEvent, EventSink},
-        pdf, safe_file_name, settings_language,
-    },
+    logic::{ensure_extension, safe_file_name, settings_language},
+    utils::events::{BackendEvent, EventSink},
+    utils::pdf,
     utils::{constants, translations::translate},
 };
 

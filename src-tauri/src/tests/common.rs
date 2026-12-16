@@ -18,11 +18,9 @@ use crate::{
         workout_step::StepType,
     },
     garmin::connect::ConnectClient,
-    logic::{
-        events::EventSink,
-        prompts::helpers::requests::{AppPrompter, Prompts},
-    },
+    logic::prompts::helpers::requests::{AppPrompter, Prompts},
     schema_ddls,
+    utils::events::EventSink,
     utils::weight::from_kg,
 };
 

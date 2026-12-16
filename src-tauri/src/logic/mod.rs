@@ -2,14 +2,12 @@ pub mod activities;
 pub mod app;
 pub mod body_metrics;
 pub mod equipment;
-pub mod events;
 pub mod exercises;
 pub mod garmin;
-pub mod notifications;
-mod pdf;
 pub mod prompts;
 pub mod report;
-pub mod ui;
+pub mod settings;
+pub mod user;
 pub mod workouts;
 
 use std::path::{Path, PathBuf};
@@ -21,7 +19,7 @@ use crate::{
     dao::settings::WeightUnit,
     dto::notifications::{NotificationDefinition, NotificationKind},
     fit::FitFile,
-    logic::notifications::show_notification,
+    utils::notifications::show_notification,
     utils::translations::{Languages, translate},
 };
 

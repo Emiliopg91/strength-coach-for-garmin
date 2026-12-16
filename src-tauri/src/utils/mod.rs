@@ -1,10 +1,14 @@
 #[cfg(target_os = "linux")]
 pub mod appimage;
 pub mod constants;
+pub mod events;
 pub mod http;
 pub mod isolation;
+pub mod notifications;
+mod pdf;
 pub mod single_instance;
 pub mod strength;
 pub mod time;
 pub mod translations;
+pub mod ui;
 pub mod weight;

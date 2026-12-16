@@ -7,6 +7,7 @@ import {
     DistanceUnit,
     Languages,
     WeightUnit,
+    SettingKey,
 } from "@/utils/backend/models";
 import { useContext, useState } from "react";
 import { Button, MenuItem, Select, Switch } from "@mui/material";
@@ -30,7 +31,7 @@ export function Settings({ onClose }: Props) {
 
     const updateWeightUnit = (value: WeightUnit) => {
         withLoading(
-            BackendClient.updateSettingsValue("weight_unit", value),
+            BackendClient.updateSettingsValue(SettingKey.WeightUnit, value),
         ).then(() => {
             setWeightUnit(value);
             updateSettings({ weightUnit: value });
@@ -39,7 +40,7 @@ export function Settings({ onClose }: Props) {
 
     const updateDistanceUnit = (value: DistanceUnit) => {
         withLoading(
-            BackendClient.updateSettingsValue("distance_unit", value),
+            BackendClient.updateSettingsValue(SettingKey.DistanceUnit, value),
         ).then(() => {
             setDistanceUnit(value);
             updateSettings({ distanceUnit: value });
@@ -49,7 +50,7 @@ export function Settings({ onClose }: Props) {
     const updateStartOnBoot = (value: boolean) => {
         withLoading(
             BackendClient.updateSettingsValue(
-                "start_boot",
+                SettingKey.StartOnBoot,
                 value ? "true" : "false",
             ),
         ).then(() => {
@@ -61,7 +62,7 @@ export function Settings({ onClose }: Props) {
     const updateSyncOnStart = (value: boolean) => {
         withLoading(
             BackendClient.updateSettingsValue(
-                "sync_on_start",
+                SettingKey.SyncOnStart,
                 value ? "true" : "false",
             ),
         ).then(() => {
@@ -71,13 +72,13 @@ export function Settings({ onClose }: Props) {
     };
 
     const updateLanguage = (value: Languages) => {
-        withLoading(BackendClient.updateSettingsValue("language", value)).then(
-            () => {
-                setLanguage(value);
-                updateSettings({ language: value });
-                refreshTranslations();
-            },
-        );
+        withLoading(
+            BackendClient.updateSettingsValue(SettingKey.Language, value),
+        ).then(() => {
+            setLanguage(value);
+            updateSettings({ language: value });
+            refreshTranslations();
+        });
     };
 
     const connectLogin = () => {

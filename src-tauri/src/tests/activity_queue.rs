@@ -11,7 +11,6 @@ use crate::{
     garmin::connect::{ActivityEffort, ConnectClient},
     logic::{
         activities::helpers::edit::{apply_activity_effort, queue_activity_edit},
-        events::EventSink,
         garmin::helpers::{
             connect::activities::sync_activity_effort, mtp::activities::device_activity_file_name,
         },
@@ -19,6 +18,7 @@ use crate::{
     },
     tests::common,
     utils::constants,
+    utils::events::EventSink,
 };
 
 const WATCH: &str = "watch";

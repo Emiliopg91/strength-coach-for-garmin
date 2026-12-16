@@ -15,6 +15,7 @@ pub mod muscle_exercise;
 pub mod settings;
 pub mod sport;
 pub mod sub_sport;
+pub mod user;
 pub mod workout;
 pub mod workout_device;
 pub mod workout_planning;

@@ -29,7 +29,6 @@ use crate::{
     },
     fit::writer::{FitWriter, ToFitMessages},
     logic::{
-        events::{BackendEvent, EventSink},
         exercises::helpers::progressions::progression_suggestions,
         fit_settings,
         garmin::helpers::{
@@ -42,7 +41,6 @@ use crate::{
                 schedule::send_schedule_to_connected,
             },
         },
-        notifications::show_notification,
         report_error, safe_file_name, settings_language,
         workouts::helpers::{
             import::{notify_workout_import, parse_workout_files, store_imported_workouts},
@@ -52,6 +50,8 @@ use crate::{
             sync::spawn_workout_sync,
         },
     },
+    utils::events::{BackendEvent, EventSink},
+    utils::notifications::show_notification,
     utils::{
         constants,
         time::{now, today_local_midnight},

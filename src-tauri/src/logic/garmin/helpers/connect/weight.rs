@@ -7,7 +7,8 @@ use crate::{
     ConnectHandle, SettingsLock,
     dao::body_metric::BodyMetric,
     dto::notifications::{NotificationDefinition, NotificationKind},
-    logic::{notifications::show_notification, report_error, settings_language},
+    logic::{report_error, settings_language},
+    utils::notifications::show_notification,
     utils::translations::{translate, translate_and_replace},
 };
 

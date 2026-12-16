@@ -7,7 +7,8 @@ use tauri_plugin_log::log::{debug, info};
 use crate::{
     SettingsLock, constants,
     dto::notifications::{NotificationDefinition, NotificationKind},
-    logic::{notifications::show_notification, settings_language},
+    logic::settings_language,
+    utils::notifications::show_notification,
     utils::{
         http,
         translations::{translate, translate_and_replace},

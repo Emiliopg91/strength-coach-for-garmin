@@ -4,7 +4,7 @@ use tauri_plugin_log::log::{error, info};
 use crate::{
     dao::{workout::Workout, workout_device::WorkoutDevice},
     dto::notifications::{NotificationDefinition, NotificationKind},
-    logic::notifications::show_notification,
+    utils::notifications::show_notification,
     utils::translations::{Languages, translate},
 };
 

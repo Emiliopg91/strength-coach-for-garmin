@@ -32,12 +32,12 @@ use crate::{
     garmin::{DownloadedFiles, connect::ConnectClient, mtp::MtpClient},
     logic::{
         activities::helpers::import::import_pending_activities,
-        events::EventSink,
         garmin,
         prompts::helpers::requests::{AppPrompter, Prompts},
         workouts,
     },
     tests::common,
+    utils::events::EventSink,
     utils::{constants, translations::Languages, weight::from_kg},
 };
 

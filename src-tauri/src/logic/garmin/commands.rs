@@ -3,9 +3,8 @@ use strength_coach_for_garmin_macros::traced_command;
 use tauri::{AppHandle, State};
 
 use crate::{
-    ConnectHandle, MtpLock, SettingsLock,
-    dto::devices::DeviceListItem,
-    logic::{garmin, ui::event_sink},
+    ConnectHandle, MtpLock, SettingsLock, dto::devices::DeviceListItem, logic::garmin,
+    utils::ui::event_sink,
 };
 
 /// Email of the user logged into Connect, `null` if none.

@@ -1,0 +1,214 @@
+use std::fmt;
+
+use chrono::NaiveDate;
+use rusqlite_orm::{
+    Entity,
+    dao::Repository,
+    database::DatabasePool,
+    rusqlite::{
+        Connection, ToSql,
+        types::{FromSql, FromSqlError, FromSqlResult, ToSqlOutput, ValueRef},
+    },
+    types::value::Value,
+};
+use serde::{Deserialize, Serialize};
+
+/// Name of a value of the data of the user.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub enum UserKey {
+    BirthDate,
+    Gender,
+    Height,
+}
+
+impl UserKey {
+    /// Text the key is stored as.
+    pub fn as_str(&self) -> &'static str {
+        match self {
+            UserKey::BirthDate => "BirthDate",
+            UserKey::Gender => "Gender",
+            UserKey::Height => "Height",
+        }
+    }
+}
+
+impl TryFrom<&str> for UserKey {
+    type Error = String;
+
+    fn try_from(value: &str) -> Result<Self, Self::Error> {
+        match value {
+            "BirthDate" => Ok(UserKey::BirthDate),
+            "Gender" => Ok(UserKey::Gender),
+            "Height" => Ok(UserKey::Height),
+            other => Err(format!("Invalid UserKey '{other}'")),
+        }
+    }
+}
+
+impl ToSql for UserKey {
+    fn to_sql(&self) -> rusqlite_orm::rusqlite::Result<ToSqlOutput<'_>> {
+        Ok(ToSqlOutput::from(self.as_str()))
+    }
+}
+
+impl FromSql for UserKey {
+    fn column_result(value: ValueRef<'_>) -> FromSqlResult<Self> {
+        UserKey::try_from(value.as_str()?).map_err(|e| FromSqlError::Other(e.into()))
+    }
+}
+
+impl From<UserKey> for Value {
+    fn from(value: UserKey) -> Self {
+        value.as_str().into()
+    }
+}
+
+/// Data of the user of the profile, stored like the settings: one row per value, empty or missing
+/// while not given.
+#[derive(Entity, Serialize, Deserialize)]
+#[primary_key(name)]
+pub struct User {
+    pub name: UserKey,
+    pub value: String,
+}
+
+impl User {
+    /// The stored data of the user, unset what is missing, invalid or unreadable.
+    pub async fn get(db: &DatabasePool) -> UserData {
+        UserRepository::select()
+            .fetch(db)
+            .await
+            .map(UserData::from)
+            .unwrap_or_default()
+    }
+
+    /// Persists `value` as the value `key` of the data of the user, empty if not given, in `conn`.
+    pub async fn set(
+        conn: &Connection,
+        key: UserKey,
+        value: String,
+    ) -> rusqlite_orm::errors::Result<()> {
+        UserRepository::insert()
+            .or_replace()
+            .item(&mut User { name: key, value })
+            .execute_in(conn)
+            .await
+            .map(|_| ())
+    }
+
+    /// Stores what of `data` the user hasn't set yet, in `conn`. Returns what was stored.
+    pub async fn fill(
+        conn: &Connection,
+        data: &UserData,
+    ) -> rusqlite_orm::errors::Result<UserData> {
+        let stored = UserData::from(UserRepository::select().fetch_in(conn).await?);
+        let filled = UserData {
+            gender: data.gender.filter(|_| stored.gender.is_none()),
+            height: data.height.filter(|_| stored.height.is_none()),
+            birth_date: data
+                .birth_date
+                .clone()
+                .filter(|_| stored.birth_date.is_none()),
+        };
+        for key in [UserKey::Gender, UserKey::BirthDate, UserKey::Height] {
+            if let Some(value) = filled.value(key) {
+                Self::set(conn, key, value).await?;
+            }
+        }
+        Ok(filled)
+    }
+}
+
+impl From<Vec<User>> for UserData {
+    fn from(rows: Vec<User>) -> Self {
+        let mut data = Self::default();
+        for User { name, value } in rows {
+            match name {
+                UserKey::Gender => data.gender = Gender::try_from(value.as_str()).ok(),
+                UserKey::BirthDate => data.birth_date = parse_birth_date(&value).ok().flatten(),
+                UserKey::Height => data.height = parse_height(&value).ok().flatten(),
+            }
+        }
+        data
+    }
+}
+
+/// Gender of the user, for the body the muscles are drawn on.
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+pub enum Gender {
+    Male,
+    Female,
+}
+
+impl TryFrom<&str> for Gender {
+    type Error = String;
+
+    fn try_from(value: &str) -> Result<Self, Self::Error> {
+        match value {
+            "Male" => Ok(Gender::Male),
+            "Female" => Ok(Gender::Female),
+            other => Err(format!("Invalid Gender '{other}'")),
+        }
+    }
+}
+
+impl fmt::Display for Gender {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        let s = match self {
+            Gender::Male => "Male",
+            Gender::Female => "Female",
+        };
+        write!(f, "{s}")
+    }
+}
+
+/// A birth date as `YYYY-MM-DD`, normalized, or `None` if empty.
+pub fn parse_birth_date(value: &str) -> Result<Option<String>, String> {
+    if value.is_empty() {
+        return Ok(None);
+    }
+    NaiveDate::parse_from_str(value, "%Y-%m-%d")
+        .map(|date| Some(date.format("%Y-%m-%d").to_string()))
+        .map_err(|_| format!("Invalid birth date '{value}'"))
+}
+
+/// Shortest and tallest height accepted, in centimeters.
+const HEIGHTS: std::ops::RangeInclusive<u16> = 50..=250;
+
+/// A height in centimeters, or `None` if empty.
+pub fn parse_height(value: &str) -> Result<Option<u16>, String> {
+    if value.is_empty() {
+        return Ok(None);
+    }
+    value
+        .parse::<u16>()
+        .ok()
+        .filter(|cm| HEIGHTS.contains(cm))
+        .map(Some)
+        .ok_or_else(|| format!("Invalid height '{value}'"))
+}
+
+/// Gender, height and birth date of a user, as stored or as told by the activities or Connect.
+#[derive(Debug, Default, Clone, PartialEq)]
+pub struct UserData {
+    pub gender: Option<Gender>,
+    /// In centimeters
+    pub height: Option<u16>,
+    /// As `YYYY-MM-DD`
+    pub birth_date: Option<String>,
+}
+
+impl UserData {
+    /// The value `key` as it is stored, `None` if not given.
+    pub fn value(&self, key: UserKey) -> Option<String> {
+        match key {
+            UserKey::Gender => self.gender.map(|g| g.to_string()),
+            UserKey::BirthDate => self.birth_date.clone(),
+            UserKey::Height => self.height.map(|h| h.to_string()),
+        }
+    }
+
+    pub fn is_empty(&self) -> bool {
+        self.gender.is_none() && self.height.is_none() && self.birth_date.is_none()
+    }
+}

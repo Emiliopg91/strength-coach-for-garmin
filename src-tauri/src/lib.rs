@@ -36,7 +36,7 @@ use tokio::signal::unix::{SignalKind, signal};
 
 use crate::{
     dao::{
-        settings::{self, settings_keys},
+        settings::{self, SettingKey},
         workout_step::WorkoutStep,
     },
     dto::app::Settings,
@@ -51,14 +51,13 @@ use crate::{
         },
         app::commands::{
             backup_profile, create_profile, get_environment, get_profile_name, get_profiles,
-            get_settings, get_translations, notify_frontend_ready, rename_profile, restore_profile,
-            switch_profile, update_settings_value,
+            get_translations, notify_frontend_ready, rename_profile, restore_profile,
+            switch_profile,
         },
         body_metrics::commands::{add_body_measures, delete_body_metric, get_body_measures},
         equipment::commands::{
             delete_equipment, get_equipment, save_equipment, set_exercise_loading,
         },
-        events::{BackendEvent, EventSink},
         exercises::commands::{
             apply_progression_suggestion, available_any_progression_suggestions,
             dismiss_progression_suggestion, get_exercise_details, get_exercises,
@@ -77,7 +76,8 @@ use crate::{
             helpers::requests::{AppPrompter, Prompts},
         },
         report::commands::{get_report_data, load_report, report_ready},
-        ui::event_sink,
+        settings::commands::{get_settings, update_settings_value},
+        user::commands::update_user_value,
         workouts::commands::{
             add_planned_workout, delete_planned_workout, export_planning, export_workout,
             get_loading_issues, get_next_planned_workout, get_percent_load_bases,
@@ -86,6 +86,8 @@ use crate::{
             set_workout_status, workout_print_ready,
         },
     },
+    utils::events::{BackendEvent, EventSink},
+    utils::ui::event_sink,
     utils::{constants, single_instance::SingleInstance},
 };
 
@@ -140,7 +142,7 @@ fn initialize(events: &EventSink, prompts: &Prompts) -> (DatabasePool, Settings,
 
                 settings::Settings::set(
                     &database,
-                    settings_keys::VERSION,
+                    SettingKey::Version,
                     &*constants::APP_SEM_VERSION,
                 )
                 .await
@@ -404,6 +406,7 @@ pub fn run(log_level: LevelFilter) {
             get_environment,
             get_settings,
             update_settings_value,
+            update_user_value,
             get_translations,
             get_profile_name,
             get_profiles,

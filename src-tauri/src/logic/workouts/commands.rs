@@ -10,12 +10,9 @@ use crate::{
         equipment::LoadingIssue,
         workouts::{PercentLoadBase, WorkoutDetails, WorkoutListItem, WorkoutPlanListItem},
     },
-    logic::{
-        settings_language,
-        ui::{ask_open_paths, ask_save_path, event_sink, open_window, print_to_pdf},
-        workouts,
-    },
+    logic::{settings_language, workouts},
     utils::translations::translate,
+    utils::ui::{ask_open_paths, ask_save_path, event_sink, open_window, print_to_pdf},
 };
 
 /// Every workout with its activity stats (count, average time and load, latest date), by name. On

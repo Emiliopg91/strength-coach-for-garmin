@@ -6,6 +6,8 @@ use crate::{
         activity_data::ActivityDataRepository,
         activity_lap::ActivityLapRepository,
         activity_step::ActivityStepRepository,
+        settings::{Settings, WeightUnit},
+        user::{Gender, User, UserData},
         workout::{Workout, WorkoutRepository},
     },
     schema_ddls,
@@ -230,4 +232,51 @@ async fn catalogs_in_use_cannot_be_deleted() {
             .await
             .is_err()
     );
+}
+
+#[tokio::test]
+async fn the_user_data_moves_from_the_settings_to_its_table() {
+    let db = rusqlite_orm::database::builder::DatabaseConnectionBuilder::default()
+        .enable_foreign_keys()
+        .build("user_migration")
+        .unwrap();
+    let ddls = schema_ddls();
+    db.create_schema(&ddls[..7]).await.unwrap();
+    db.run_in_connection(async move |conn| {
+        conn.execute_batch(
+            "INSERT OR REPLACE INTO SETTINGS (name, value) VALUES
+                 ('gender', 'Female'), ('birth_date', ''), ('height', '175'),
+                 ('weight_unit', 'Pounds'), ('start_boot', 'true');",
+        )?;
+        Ok(())
+    })
+    .await
+    .unwrap();
+
+    db.create_schema(&ddls).await.unwrap();
+
+    assert_eq!(
+        User::get(&db).await,
+        UserData {
+            gender: Some(Gender::Female),
+            birth_date: None,
+            height: Some(175),
+        }
+    );
+    let left: u32 = db
+        .run_in_connection(async move |conn| {
+            Ok(conn.query_row(
+                "SELECT COUNT(*) FROM SETTINGS WHERE name IN ('gender', 'birth_date', 'height')",
+                [],
+                |r| r.get(0),
+            )?)
+        })
+        .await
+        .unwrap();
+    assert_eq!(left, 0);
+    assert!(matches!(
+        Settings::get_weight_unit(&db).await,
+        WeightUnit::Pounds
+    ));
+    assert!(Settings::get_start_on_boot(&db).await);
 }

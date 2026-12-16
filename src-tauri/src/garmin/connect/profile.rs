@@ -2,7 +2,7 @@ use tauri_plugin_log::log::info;
 
 use super::{ConnectClient, log_error, with_retry};
 use crate::{
-    dao::settings::{Gender, UserData, parse_birth_date},
+    dao::user::{Gender, UserData, parse_birth_date},
     garmin::connect::{
         client::UserSettingsData,
         errors::{ConnectError, Result},

@@ -8,11 +8,9 @@ use tokio::{fs, io::AsyncReadExt};
 use crate::{
     MtpLock, SettingsLock,
     dto::notifications::{NotificationDefinition, NotificationKind},
-    logic::{
-        app::helpers::profiles::restart, notifications::show_notification, report_error,
-        settings_language,
-    },
+    logic::{app::helpers::profiles::restart, report_error, settings_language},
     schema_ddls,
+    utils::notifications::show_notification,
     utils::{
         constants,
         translations::{Languages, translate, translate_and_replace},

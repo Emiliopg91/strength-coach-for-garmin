@@ -4,7 +4,7 @@ use crate::{
     dao::{
         activity::{Activity, ActivityRepository},
         device::{Device, DeviceRepository},
-        settings::{Gender, Settings, UserData, settings_keys},
+        user::{Gender, User, UserData, UserKey},
         workout::{Workout, WorkoutRepository},
     },
     fit::{FitFile, parser::FitParser},
@@ -294,9 +294,11 @@ fn the_activity_carries_the_gender_and_height_of_its_file() {
 #[tokio::test]
 async fn an_import_fills_the_gender_and_height_the_profile_lacks() {
     let db = common::test_db().await;
-    Settings::set(&db, settings_keys::GENDER, Gender::Female)
-        .await
-        .unwrap();
+    db.run_in_transaction(async move |tx| {
+        Ok(User::set(tx, UserKey::Gender, Gender::Female.to_string()).await?)
+    })
+    .await
+    .unwrap();
 
     let files = [FitFile::read(fixture_path("strength_1")).unwrap()];
     let imported = db
@@ -313,6 +315,7 @@ async fn an_import_fills_the_gender_and_height_the_profile_lacks() {
             birth_date: None,
         }
     );
-    assert_eq!(Settings::get_gender(&db).await, Some(Gender::Female));
-    assert_eq!(Settings::get_height(&db).await, Some(175));
+    let stored = User::get(&db).await;
+    assert_eq!(stored.gender, Some(Gender::Female));
+    assert_eq!(stored.height, Some(175));
 }

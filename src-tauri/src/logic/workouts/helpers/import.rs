@@ -10,7 +10,7 @@ use crate::{
     dao::{exercise::Exercise, workout::Workout, workout_device::WorkoutDevice},
     dto::notifications::{NotificationDefinition, NotificationKind},
     fit::{FitFile, parser::FitParser},
-    logic::notifications::show_notification,
+    utils::notifications::show_notification,
     utils::translations::{Languages, translate, translate_and_replace},
 };
 

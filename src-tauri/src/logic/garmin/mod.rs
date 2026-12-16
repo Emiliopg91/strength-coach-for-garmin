@@ -12,7 +12,6 @@ use crate::{
     garmin::DownloadedFiles,
     logic::{
         activities::helpers::import::{finish_activity_import, import_pending_activities},
-        events::{BackendEvent, EventSink},
         fit_settings,
         garmin::helpers::{
             connect::{
@@ -32,6 +31,7 @@ use crate::{
         report_error, settings_language,
     },
     utils::constants,
+    utils::events::{BackendEvent, EventSink},
 };
 
 pub async fn connect_logged_user(connect: &ConnectHandle) -> Result<Option<String>, String> {

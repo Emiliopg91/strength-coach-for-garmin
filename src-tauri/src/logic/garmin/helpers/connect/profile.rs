@@ -2,9 +2,8 @@ use rusqlite_orm::database::DatabasePool;
 use tauri_plugin_log::log::{error, warn};
 
 use crate::{
-    ConnectHandle, SettingsLock,
-    dao::settings::Settings,
-    logic::{app::take_filled_user_data, events::EventSink},
+    ConnectHandle, SettingsLock, dao::user::User, logic::user::take_filled_user_data,
+    utils::events::EventSink,
 };
 
 /// Whether the profile lacks some of what Connect can tell of the user.
@@ -34,7 +33,7 @@ pub(in crate::logic::garmin) async fn fill_user_data_from_connect(
         }
     };
     match pool
-        .run_in_transaction(async move |tx| Ok(Settings::fill_user_data(tx, &data).await?))
+        .run_in_transaction(async move |tx| Ok(User::fill(tx, &data).await?))
         .await
     {
         Ok(filled) if !filled.is_empty() => take_filled_user_data(settings, events, filled),

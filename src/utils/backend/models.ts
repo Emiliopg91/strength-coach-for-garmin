@@ -219,7 +219,7 @@ export interface ExerciseLoading {
   plates: boolean;
 }
 
-// From src-tauri/src/dao/settings.rs
+// From src-tauri/src/dao/user.rs
 export enum Gender {
 	Male = "Male",
 	Female = "Female",
@@ -335,6 +335,16 @@ export interface ReportUser {
   name: string;
 }
 
+// From src-tauri/src/dao/settings.rs
+export enum SettingKey {
+	DistanceUnit = "DistanceUnit",
+	Language = "Language",
+	StartOnBoot = "StartOnBoot",
+	SyncOnStart = "SyncOnStart",
+	WeightUnit = "WeightUnit",
+	Version = "Version",
+}
+
 // From src-tauri/src/dto/app.rs
 export interface Settings {
   birthDate: string | null;
@@ -356,6 +366,13 @@ export enum StepType {
 	Rest = "Rest",
 	Other = "Other",
 	Repeat = "Repeat",
+}
+
+// From src-tauri/src/dao/user.rs
+export enum UserKey {
+	BirthDate = "BirthDate",
+	Gender = "Gender",
+	Height = "Height",
 }
 
 // From src-tauri/src/dao/settings.rs

@@ -7,7 +7,7 @@ use crate::dto::{
 };
 
 /// Events the logic sends to the frontend. The command layer turns each one into its Tauri event
-/// (see `logic::ui::event_sink`), named after the variant in snake case.
+/// (see `utils::ui::event_sink`), named after the variant in snake case.
 #[derive(Clone)]
 pub enum BackendEvent {
     /// The Connect session changed: the logged user, `None` once logged out.

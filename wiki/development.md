@@ -51,7 +51,7 @@ On Windows, use `pnpm tauri dev` and `cargo test --lib` instead. The bindings an
 - **DAO**: rusqlite_orm query builder only, no raw SQL. If it can't express a query, extend the ORM.
 - **Logic** never sees Tauri: it takes the state it uses as parameters, runs database work through `run_in_connection` / `run_in_transaction` and reports errors with `report_error`.
 - **Commands** extract the state, handle dialogs and windows, and call the logic.
-- **Events** go through `EventSink`; `event_sink` in `logic/ui.rs` is the only place calling `app.emit`.
+- **Events** go through `EventSink`; `event_sink` in `utils/ui.rs` is the only place calling `app.emit`.
 - **Bindings**: run `just bindings` and commit `src/utils/backend/*.ts`; `tests::bindings` fails while they are stale.
 - **Strings**: every user-visible string is a key in `translations.yaml` with `en` and `es`.
 

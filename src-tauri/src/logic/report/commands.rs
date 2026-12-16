@@ -6,11 +6,9 @@ use tauri_plugin_log::log::info;
 use crate::{
     SettingsLock,
     dto::report::ReportData,
-    logic::{
-        report, settings_language,
-        ui::{open_window, print_to_pdf},
-    },
+    logic::{report, settings_language},
     utils::translations::translate,
+    utils::ui::{open_window, print_to_pdf},
 };
 
 /// Opens the hidden report window for the range `from`..`to` (Unix seconds). It prints itself to

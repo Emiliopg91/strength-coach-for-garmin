@@ -2,9 +2,9 @@ use rusqlite_orm::dao::Repository;
 use semver::Version;
 
 use crate::{
-    dao::settings::{
-        DistanceUnit, Gender, Settings, SettingsRepository, UserData, WeightUnit, parse_birth_date,
-        parse_height, settings_keys,
+    dao::{
+        settings::{DistanceUnit, SettingKey, Settings, SettingsRepository, WeightUnit},
+        user::{Gender, User, UserData, UserKey, UserRepository, parse_birth_date, parse_height},
     },
     dto::app,
     tests::common,
@@ -57,9 +57,7 @@ async fn seeded_defaults() {
         Settings::get_distance_unit(&db).await,
         DistanceUnit::Kilometers
     ));
-    assert_eq!(Settings::get_gender(&db).await, None);
-    assert_eq!(Settings::get_birth_date(&db).await, None);
-    assert_eq!(Settings::get_height(&db).await, None);
+    assert_eq!(User::get(&db).await, UserData::default());
     assert_eq!(Settings::get_version(&db).await, Version::new(0, 1, 0));
 }
 
@@ -68,17 +66,11 @@ async fn setters_roundtrip() {
     let db = common::test_db().await;
 
     for (name, value) in [
-        (settings_keys::START_ON_BOOT, "true".to_string()),
-        (settings_keys::WEIGHT_UNIT, WeightUnit::Pounds.to_string()),
-        (
-            settings_keys::DISTANCE_UNIT,
-            DistanceUnit::Miles.to_string(),
-        ),
-        (settings_keys::LANGUAGE, Languages::Spanish.to_string()),
-        (settings_keys::GENDER, Gender::Female.to_string()),
-        (settings_keys::BIRTH_DATE, "1990-05-07".to_string()),
-        (settings_keys::HEIGHT, "175".to_string()),
-        (settings_keys::VERSION, Version::new(2, 5, 0).to_string()),
+        (SettingKey::StartOnBoot, "true".to_string()),
+        (SettingKey::WeightUnit, WeightUnit::Pounds.to_string()),
+        (SettingKey::DistanceUnit, DistanceUnit::Miles.to_string()),
+        (SettingKey::Language, Languages::Spanish.to_string()),
+        (SettingKey::Version, Version::new(2, 5, 0).to_string()),
     ] {
         Settings::set(&db, name, value).await.unwrap();
     }
@@ -103,9 +95,6 @@ async fn setters_roundtrip() {
     assert!(matches!(settings.weight_unit, WeightUnit::Pounds));
     assert!(matches!(settings.distance_unit, DistanceUnit::Miles));
     assert!(matches!(settings.language, Languages::Spanish));
-    assert_eq!(settings.gender, Some(Gender::Female));
-    assert_eq!(settings.birth_date.as_deref(), Some("1990-05-07"));
-    assert_eq!(settings.height, Some(175));
 }
 
 #[tokio::test]
@@ -113,17 +102,14 @@ async fn invalid_stored_values_fall_back_to_defaults() {
     let db = common::test_db().await;
 
     for (name, value) in [
-        (settings_keys::WEIGHT_UNIT, "Stones"),
-        (settings_keys::DISTANCE_UNIT, "Leagues"),
-        (settings_keys::GENDER, "Other"),
-        (settings_keys::BIRTH_DATE, "yesterday"),
-        (settings_keys::HEIGHT, "3"),
-        (settings_keys::VERSION, "not-a-version"),
+        (SettingKey::WeightUnit, "Stones"),
+        (SettingKey::DistanceUnit, "Leagues"),
+        (SettingKey::Version, "not-a-version"),
     ] {
         SettingsRepository::insert()
             .or_replace()
             .item(&mut Settings {
-                name: name.to_string(),
+                name,
                 value: value.to_string(),
             })
             .execute(&db)
@@ -139,47 +125,41 @@ async fn invalid_stored_values_fall_back_to_defaults() {
         Settings::get_distance_unit(&db).await,
         DistanceUnit::Kilometers
     ));
-    assert_eq!(Settings::get_gender(&db).await, None);
-    assert_eq!(Settings::get_birth_date(&db).await, None);
-    assert_eq!(Settings::get_height(&db).await, None);
+    assert_eq!(User::get(&db).await, UserData::default());
     assert_eq!(Settings::get_version(&db).await, Version::new(0, 1, 0));
 }
 
 #[tokio::test]
-async fn save_persists_every_setting() {
+async fn saving_a_key_persists_that_one_alone() {
     let db = common::test_db().await;
 
     let mut settings = app::Settings::load(&db).await;
-    settings.start_boot = true;
-    settings.sync_on_start = true;
     settings.weight_unit = WeightUnit::Pounds;
     settings.distance_unit = DistanceUnit::Miles;
-    settings.language = Languages::Spanish;
     settings.gender = Some(Gender::Female);
-    settings.birth_date = Some("1990-05-07".to_string());
     settings.height = Some(175);
-    settings.save(&db).await.unwrap();
+    settings
+        .save_setting(&db, SettingKey::WeightUnit)
+        .await
+        .unwrap();
+    settings
+        .save_user_value(&db, UserKey::Height)
+        .await
+        .unwrap();
 
     let loaded = app::Settings::load(&db).await;
-    assert!(loaded.start_boot);
-    assert!(loaded.sync_on_start);
     assert!(matches!(loaded.weight_unit, WeightUnit::Pounds));
-    assert!(matches!(loaded.distance_unit, DistanceUnit::Miles));
-    assert!(matches!(loaded.language, Languages::Spanish));
-    assert_eq!(loaded.gender, Some(Gender::Female));
-    assert_eq!(loaded.birth_date.as_deref(), Some("1990-05-07"));
+    assert!(matches!(loaded.distance_unit, DistanceUnit::Kilometers));
     assert_eq!(loaded.height, Some(175));
+    assert_eq!(loaded.gender, None);
 
     // And cleared again
-    let mut cleared = loaded;
-    cleared.birth_date = None;
-    cleared.gender = None;
-    cleared.height = None;
-    cleared.save(&db).await.unwrap();
-    let cleared = app::Settings::load(&db).await;
-    assert_eq!(cleared.birth_date, None);
-    assert_eq!(cleared.gender, None);
-    assert_eq!(cleared.height, None);
+    settings.height = None;
+    settings
+        .save_user_value(&db, UserKey::Height)
+        .await
+        .unwrap();
+    assert_eq!(app::Settings::load(&db).await.height, None);
 }
 
 #[tokio::test]
@@ -187,8 +167,10 @@ async fn the_user_data_fills_only_what_is_unset() {
     let db = common::test_db().await;
     let mut settings = app::Settings::load(&db).await;
     settings.height = Some(170);
-    // Saving stores the unset ones empty, which still count as unset
-    settings.save(&db).await.unwrap();
+    settings
+        .save_user_value(&db, UserKey::Height)
+        .await
+        .unwrap();
 
     let data = UserData {
         gender: Some(Gender::Male),
@@ -196,7 +178,7 @@ async fn the_user_data_fills_only_what_is_unset() {
         birth_date: Some("1991-08-27".to_string()),
     };
     let filled = db
-        .run_in_transaction(async move |tx| Ok(Settings::fill_user_data(tx, &data).await?))
+        .run_in_transaction(async move |tx| Ok(User::fill(tx, &data).await?))
         .await
         .unwrap();
 
@@ -212,4 +194,27 @@ async fn the_user_data_fills_only_what_is_unset() {
     assert_eq!(loaded.gender, Some(Gender::Male));
     assert_eq!(loaded.height, Some(170));
     assert_eq!(loaded.birth_date.as_deref(), Some("1991-08-27"));
+}
+
+#[tokio::test]
+async fn invalid_stored_user_data_counts_as_unset() {
+    let db = common::test_db().await;
+
+    for (name, value) in [
+        (UserKey::Gender, "Other"),
+        (UserKey::BirthDate, "yesterday"),
+        (UserKey::Height, "3"),
+    ] {
+        UserRepository::insert()
+            .or_replace()
+            .item(&mut User {
+                name,
+                value: value.to_string(),
+            })
+            .execute(&db)
+            .await
+            .unwrap();
+    }
+
+    assert_eq!(User::get(&db).await, UserData::default());
 }

@@ -36,13 +36,12 @@ use crate::{
     garmin::{connect::ConnectClient, mtp::MtpClient},
     logic::{
         activities::{self, helpers::import::import_file_list, helpers::import::parse_files},
-        body_metrics, equipment,
-        events::EventSink,
-        exercises,
+        body_metrics, equipment, exercises,
         prompts::helpers::requests::{AppPrompter, Prompts},
         report, workouts,
     },
     schema_ddls,
+    utils::events::EventSink,
     utils::isolation::isolate,
 };
 

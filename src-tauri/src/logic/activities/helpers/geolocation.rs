@@ -11,7 +11,7 @@ use crate::{
     ConnectHandle,
     dao::{activity::Activity, activity_data::ActivityData},
     dto::activities::ActivityLocation,
-    logic::events::{BackendEvent, EventSink},
+    utils::events::{BackendEvent, EventSink},
     utils::http,
 };
 

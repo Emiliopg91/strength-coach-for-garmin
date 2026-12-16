@@ -1,7 +1,7 @@
 use serde::Serialize;
 
 use crate::{
-    dao::settings::Gender,
+    dao::user::Gender,
     dto::{
         activities::ActivityDetails, body_metrics::BodyMetricListItem, exercises::ExerciseDetails,
     },

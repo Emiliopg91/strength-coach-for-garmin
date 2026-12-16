@@ -7,11 +7,9 @@ use tauri::{AppHandle, Manager, State};
 use crate::{
     ConnectHandle, MtpLock, SettingsLock,
     dto::activities::{ActivityDetails, ActivityListItem, ActivityUpdate, MuscleSets},
-    logic::{
-        activities, settings_language,
-        ui::{ask_open_paths, ask_save_path, event_sink},
-    },
+    logic::{activities, settings_language},
     utils::translations::translate,
+    utils::ui::{ask_open_paths, ask_save_path, event_sink},
 };
 
 // Tauri commands: thin entry points over the logic of each module, which is what tests call

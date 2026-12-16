@@ -15,19 +15,19 @@ use crate::{
         activity_pending::ActivityPending,
         activity_step::ActivityStep,
         device::Device,
-        settings::{Settings, UserData},
+        user::{User, UserData},
     },
     dto::notifications::{NotificationDefinition, NotificationKind},
     fit::{FitFile, parser::FitParser},
     garmin::DownloadedFiles,
     logic::{
-        app::take_filled_user_data,
-        events::{BackendEvent, EventSink},
         exercises::helpers::progressions::progression_suggestions,
-        notifications::show_notification,
         report_error, settings_language, store_pending_files,
+        user::take_filled_user_data,
         workouts::helpers::{plate_notes::refresh_loads, sync::spawn_workout_sync},
     },
+    utils::events::{BackendEvent, EventSink},
+    utils::notifications::show_notification,
     utils::{
         constants,
         translations::{Languages, translate, translate_and_replace},
@@ -396,7 +396,7 @@ pub(crate) async fn import_file_list(
     let user_data = if user_data.is_empty() {
         UserData::default()
     } else {
-        Settings::fill_user_data(tx, &user_data).await?
+        User::fill(tx, &user_data).await?
     };
 
     let (new_prs, imported_progression, any_progression, refreshed_workouts) = if success.is_empty()

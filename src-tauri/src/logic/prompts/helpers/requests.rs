@@ -13,7 +13,7 @@ use tokio::sync::oneshot;
 use crate::{
     dto::prompts::{PromptKind, PromptRequest},
     garmin::connect::ConnectPrompter,
-    logic::events::{BackendEvent, EventSink},
+    utils::events::{BackendEvent, EventSink},
 };
 
 pub(in crate::logic::prompts) type Answer = Option<Vec<String>>;

@@ -2,11 +2,9 @@ use tauri_plugin_log::log::{info, warn};
 
 use crate::{
     dto::prompts::PromptKind,
-    logic::{
-        events::EventSink,
-        prompts::helpers::requests::{Prompts, request_prompt},
-    },
+    logic::prompts::helpers::requests::{Prompts, request_prompt},
     udev::{UdevManager, errors::UdevError},
+    utils::events::EventSink,
 };
 
 /// Writes the udev rules, asking for the sudo password through the frontend unless already root.

@@ -10,7 +10,8 @@ use crate::{
         body_metrics::BodyMetricListItem,
         notifications::{NotificationDefinition, NotificationKind},
     },
-    logic::{notifications::show_notification, report_error, settings_language},
+    logic::{report_error, settings_language},
+    utils::notifications::show_notification,
     utils::translations::translate,
 };
 

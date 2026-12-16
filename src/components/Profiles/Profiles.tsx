@@ -1,6 +1,6 @@
 import { I18nSettingsContext } from "@/context/I18nSettingsContext";
 import { useLoadingTask } from "@/hooks/useLoadingTask";
-import { Gender } from "@/utils/backend/models";
+import { Gender, UserKey } from "@/utils/backend/models";
 import { BackendClient } from "@/utils/backend/client";
 import { KeyboardEvent, useContext, useEffect, useState } from "react";
 import {
@@ -48,8 +48,8 @@ export function Profiles({ onClose }: Props) {
 
     const saveBirthDate = () => {
         withLoading(
-            BackendClient.updateSettingsValue(
-                "birth_date",
+            BackendClient.updateUserValue(
+                UserKey.BirthDate,
                 birthDateValue ?? "",
             ),
         ).then(() => updateSettings({ birthDate: birthDateValue }));
@@ -70,15 +70,15 @@ export function Profiles({ onClose }: Props) {
 
     const saveHeight = () => {
         withLoading(
-            BackendClient.updateSettingsValue(
-                "height",
+            BackendClient.updateUserValue(
+                UserKey.Height,
                 heightValue?.toString() ?? "",
             ),
         ).then(() => updateSettings({ height: heightValue }));
     };
 
     const updateGender = (gender: Gender) => {
-        withLoading(BackendClient.updateSettingsValue("gender", gender)).then(
+        withLoading(BackendClient.updateUserValue(UserKey.Gender, gender)).then(
             () => updateSettings({ gender }),
         );
     };

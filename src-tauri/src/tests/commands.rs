@@ -11,8 +11,9 @@ use crate::{
     dao::{
         activity::Activity,
         device::{Device, DeviceRepository},
-        settings::settings_keys::{DISTANCE_UNIT, START_ON_BOOT},
-        settings::{DistanceUnit, Gender, WeightUnit},
+        settings::SettingKey,
+        settings::{DistanceUnit, WeightUnit},
+        user::Gender,
         workout::Workout,
         workout_device::WorkoutDeviceRepository,
         workout_planning::{WorkoutPlanning, WorkoutPlanningRepository},
@@ -29,10 +30,9 @@ use crate::{
     fit::{parser::FitParser, writer::FitWriter},
     garmin::{connect::ConnectClient, mtp::MtpClient},
     logic::garmin::helpers::connect::profile::lacks_user_data,
+    logic::settings,
     logic::{
-        activities, app, body_metrics,
-        events::{BackendEvent, EventSink},
-        exercises, garmin,
+        activities, app, body_metrics, exercises, garmin,
         prompts::{
             self,
             helpers::requests::{AppPrompter, Prompts},
@@ -40,6 +40,7 @@ use crate::{
         report, workouts,
     },
     tests::common,
+    utils::events::{BackendEvent, EventSink},
     utils::{constants, time::today_local_midnight, translations::Languages, weight::from_kg},
 };
 
@@ -156,11 +157,17 @@ async fn insert_activity(app: &TestApp, date: u32, reps: u16, weight: f32) {
 #[tokio::test]
 async fn settings_are_read_and_updated_in_memory_and_database() {
     let app = test_app().await;
-    app::update_settings_value(&app.pool, &app.settings, DISTANCE_UNIT, "Miles", |_| Ok(()))
-        .await
-        .unwrap();
+    settings::update_settings_value(
+        &app.pool,
+        &app.settings,
+        SettingKey::DistanceUnit,
+        "Miles",
+        |_| Ok(()),
+    )
+    .await
+    .unwrap();
 
-    let settings = app::get_settings(&app.settings).await.unwrap();
+    let settings = settings::get_settings(&app.settings).await.unwrap();
     assert!(matches!(settings.distance_unit, DistanceUnit::Miles));
     assert!(matches!(
         Settings::load(&app.pool).await.distance_unit,
@@ -171,19 +178,22 @@ async fn settings_are_read_and_updated_in_memory_and_database() {
 #[tokio::test]
 async fn start_on_boot_is_kept_when_the_system_rejects_it() {
     let app = test_app().await;
-    let before = app::get_settings(&app.settings).await.unwrap().start_boot;
+    let before = settings::get_settings(&app.settings)
+        .await
+        .unwrap()
+        .start_boot;
 
-    let res = app::update_settings_value(
+    let res = settings::update_settings_value(
         &app.pool,
         &app.settings,
-        START_ON_BOOT,
+        SettingKey::StartOnBoot,
         &(!before).to_string(),
         |_| Err("rejected".to_string()),
     )
     .await;
 
     assert!(res.is_err());
-    let settings = app::get_settings(&app.settings).await.unwrap();
+    let settings = settings::get_settings(&app.settings).await.unwrap();
     assert_eq!(settings.start_boot, before);
     assert_eq!(Settings::load(&app.pool).await.start_boot, before);
 }

@@ -5,7 +5,7 @@ use crate::{
     ConnectHandle,
     dao::device::Device,
     dto::devices::DeviceListItem,
-    logic::events::{BackendEvent, EventSink},
+    utils::events::{BackendEvent, EventSink},
 };
 
 /// Serializes the registration of devices plugged by USB and listed by Connect, which read whether a
