@@ -2,7 +2,7 @@
   "name": "strength-coach-for-garmin",
   "private": true,
   "license": "GPL-3.0-or-later",
-  "version": "6.1.1",
+  "version": "6.2.0",
   "type": "module",
   "scripts": {
     "dev": "vite",
