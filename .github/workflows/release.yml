@@ -49,15 +49,15 @@ jobs:
           git fetch --tags
           TAG=$(git describe --tags --abbrev=0 2>/dev/null || echo "none")
           TAG=${TAG#v}
-          echo "tag=$TAG" >> $GITHUB_OUTPUT
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
 
       - name: Check version vs tag
         id: check_version
         run: |
           if [ "${{ steps.version.outputs.version }}" != "${{ steps.git_tag.outputs.tag }}" ]; then
-            echo "different=true" >> $GITHUB_OUTPUT
+            echo "different=true" >> "$GITHUB_OUTPUT"
           else
-            echo "different=false" >> $GITHUB_OUTPUT
+            echo "different=false" >> "$GITHUB_OUTPUT"
           fi
 
       - name: Generate release artifacts
