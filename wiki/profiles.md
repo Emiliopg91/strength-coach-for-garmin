@@ -4,7 +4,7 @@
 
 Several people can share an install. Each profile has its own database, files and Garmin Connect session.
 
-- **Create** a profile, then **switch** to it: the app restarts on it.
+- **Create** a profile, then **switch** to it: the app restarts on it. The first start of a profile opens this dialog, to fill in its user data.
 - **Rename** the current one; its data and Connect session move with it.
 - Names use letters, numbers, dots, dashes and underscores, without a leading dot.
 - The app starts on the profile last used. The `ST4G_PROFILE` environment variable picks one for a single run without changing that.
@@ -15,6 +15,8 @@ Several people can share an install. Each profile has its own database, files an
 - **Gender**: male or female, the body the muscle maps are drawn on.
 - **Date of birth**: optional, it can be left empty, saved with its **Apply** button.
 - **Height**: in meters, optional too, saved with its **Apply** button.
+- **Target weight**: optional, in the weight unit of the settings, for the [target calories](body-metrics.md#calories); saved with its **Apply** button.
+- **Daily activity**: how much you move through the day, training aside, for the [maintenance calories](body-metrics.md#calories): sitting most of the day (1.2), on foot at times (1.35, the default), on foot most of the day (1.5) or a physical job (1.7).
 - Gender and height left unset are taken from the next activity imported, from the user profile of the watch that recorded it. With a Garmin Connect session, gender, height and date of birth left unset are also taken from the Connect profile when syncing. None of them is changed once set.
 
 ## Backups
