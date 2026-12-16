@@ -10,6 +10,7 @@ import { useContext, useEffect, useEffectEvent, useState } from "react";
 import { WorkoutUtils } from "@/utils/WorkoutUtils";
 import { WorkoutSetGroup } from "../steps/WorkoutSetGroup";
 import { WorkoutSetLeaf } from "../steps/WorkoutSetLeaf";
+import { StepScroll } from "@/utils/StepScroll";
 import { LoadingIssues } from "../views/LoadingIssues";
 import { StepTypeMenu } from "../menus/StepTypeMenu";
 import { I18nSettingsContext } from "@/context/I18nSettingsContext";
@@ -120,15 +121,17 @@ export function WorkoutStepsModal({ workout, isEdit, onClose }: Props) {
         JSON.stringify(steps) != originalSteps;
     const canSave = valid && (!isEdit || changed);
 
+    // Added at the end, out of sight of the buttons at the top: scrolled to, as a moved step
     const addGroup = () => {
-        setSteps([...steps, structuredClone(WorkoutUtils.DEFAULT_GROUP)]);
+        const group = structuredClone(WorkoutUtils.DEFAULT_GROUP);
+        setSteps([...steps, group]);
+        StepScroll.revealAfterMove(group);
     };
 
     const addStep = (kind: StepType) => {
-        setSteps([
-            ...steps,
-            structuredClone(WorkoutUtils.getDefaultLeaf(kind)),
-        ]);
+        const leaf = structuredClone(WorkoutUtils.getDefaultLeaf(kind));
+        setSteps([...steps, leaf]);
+        StepScroll.revealAfterMove(leaf);
     };
 
     const saveWorkout = () => {
@@ -213,23 +216,63 @@ export function WorkoutStepsModal({ workout, isEdit, onClose }: Props) {
                                             setNotes(e.target.value)
                                         }
                                     />
-                                    {translate("estimated_time") +
-                                        ": " +
-                                        formatDuration(
-                                            WorkoutUtils.calculateTime(
-                                                steps,
-                                                fullCatalog,
-                                            ),
-                                        )}
-                                    <br />
-                                    {translate("estimated_weight") +
-                                        ": " +
-                                        formatNumber(
-                                            WorkoutUtils.calculateWeight(steps),
-                                            1,
-                                        ) +
-                                        " " +
-                                        getWeightUnit()}
+                                    {/* The actions sit right of the estimates, so they stay at hand
+                                        while the steps scroll under the pinned bar */}
+                                    <Box
+                                        sx={{
+                                            display: "flex",
+                                            alignItems: "center",
+                                            gap: 1,
+                                        }}
+                                    >
+                                        <Box sx={{ flex: 1, minWidth: 0 }}>
+                                            {translate("estimated_time") +
+                                                ": " +
+                                                formatDuration(
+                                                    WorkoutUtils.calculateTime(
+                                                        steps,
+                                                        fullCatalog,
+                                                    ),
+                                                )}
+                                            <br />
+                                            {translate("estimated_weight") +
+                                                ": " +
+                                                formatNumber(
+                                                    WorkoutUtils.calculateWeight(
+                                                        steps,
+                                                    ),
+                                                    1,
+                                                ) +
+                                                " " +
+                                                getWeightUnit()}
+                                        </Box>
+                                        <Button
+                                            variant="contained"
+                                            onClick={(e) =>
+                                                setAddMenuAnchor(
+                                                    e.currentTarget,
+                                                )
+                                            }
+                                        >
+                                            {translate("add")}
+                                        </Button>
+                                        <StepTypeMenu
+                                            anchor={addMenuAnchor}
+                                            onClose={() =>
+                                                setAddMenuAnchor(null)
+                                            }
+                                            onSelect={addStep}
+                                            onSelectGroup={addGroup}
+                                        />
+                                        <Button
+                                            color="success"
+                                            variant="contained"
+                                            onClick={saveWorkout}
+                                            disabled={!canSave}
+                                        >
+                                            {translate("save_workout")}
+                                        </Button>
+                                    </Box>
                                 </Box>
                                 <ExercisesMuscleModel
                                     exercises={WorkoutUtils.stepExercises(
@@ -271,38 +314,6 @@ export function WorkoutStepsModal({ workout, isEdit, onClose }: Props) {
                                 ),
                             )}
                             <LoadingIssues issues={loadingIssues} />
-                            <div
-                                style={{
-                                    display: "flex",
-                                    flexDirection: "row",
-                                    justifyContent: "flex-end",
-                                    alignItems: "center",
-                                    gap: "8px",
-                                }}
-                            >
-                                <Button
-                                    variant="contained"
-                                    onClick={(e) =>
-                                        setAddMenuAnchor(e.currentTarget)
-                                    }
-                                >
-                                    {translate("add")}
-                                </Button>
-                                <StepTypeMenu
-                                    anchor={addMenuAnchor}
-                                    onClose={() => setAddMenuAnchor(null)}
-                                    onSelect={addStep}
-                                    onSelectGroup={addGroup}
-                                />
-                                <Button
-                                    color="success"
-                                    variant="contained"
-                                    onClick={saveWorkout}
-                                    disabled={!canSave}
-                                >
-                                    {translate("save_workout")}
-                                </Button>
-                            </div>
                         </>
                     }
                 />
