@@ -154,7 +154,7 @@ export function App(): JSX.Element {
             selected: tab == Tabs.EXERCISES,
         },
         {
-            label: <span>{translate("body_metrics")}</span>,
+            label: <span>{translate("body_weight")}</span>,
             onSelected: () => {
                 setTab(Tabs.BODY_METRICS);
             },
