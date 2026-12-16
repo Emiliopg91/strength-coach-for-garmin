@@ -1,3 +1,4 @@
+import { AppContext } from "@/context/AppContext";
 import { I18nSettingsContext } from "@/context/I18nSettingsContext";
 import { useLoadingTask } from "@/hooks/useLoadingTask";
 import { Gender, UserKey } from "@/utils/backend/models";
@@ -29,12 +30,12 @@ const MAX_HEIGHT = 2.5;
 const PROFILE_NAME_PATTERN = /^[A-Za-z0-9_-][A-Za-z0-9._-]*$/;
 
 export function Profiles({ onClose }: Props) {
-    const { translate, settings, updateSettings } =
-        useContext(I18nSettingsContext);
+    const { translate } = useContext(I18nSettingsContext);
+    const { user, updateUser } = useContext(AppContext);
     const withLoading = useLoadingTask();
 
     const [birthDate, setBirthDate] = useState<Date | null>(() =>
-        settings.birthDate ? parseISO(settings.birthDate) : null,
+        user.birthDate ? parseISO(user.birthDate) : null,
     );
 
     // A whole date not in the future, or nothing
@@ -44,7 +45,7 @@ export function Profiles({ onClose }: Props) {
         birthDate != null && birthDateValid
             ? format(birthDate, "yyyy-MM-dd")
             : null;
-    const birthDateChanged = birthDateValue != settings.birthDate;
+    const birthDateChanged = birthDateValue != user.birthDate;
 
     const saveBirthDate = () => {
         withLoading(
@@ -52,12 +53,12 @@ export function Profiles({ onClose }: Props) {
                 UserKey.BirthDate,
                 birthDateValue ?? "",
             ),
-        ).then(() => updateSettings({ birthDate: birthDateValue }));
+        ).then(() => updateUser({ birthDate: birthDateValue }));
     };
 
     // Shown in meters, stored in centimeters
     const [height, setHeight] = useState(
-        settings.height == null ? "" : (settings.height / 100).toString(),
+        user.height == null ? "" : (user.height / 100).toString(),
     );
     const heightMeters = height.trim() == "" ? null : Number(height);
     const heightValid =
@@ -66,7 +67,7 @@ export function Profiles({ onClose }: Props) {
 
     const heightValue =
         heightMeters == null ? null : Math.round(heightMeters * 100);
-    const heightChanged = heightValue != settings.height;
+    const heightChanged = heightValue != user.height;
 
     const saveHeight = () => {
         withLoading(
@@ -74,12 +75,12 @@ export function Profiles({ onClose }: Props) {
                 UserKey.Height,
                 heightValue?.toString() ?? "",
             ),
-        ).then(() => updateSettings({ height: heightValue }));
+        ).then(() => updateUser({ height: heightValue }));
     };
 
     const updateGender = (gender: Gender) => {
         withLoading(BackendClient.updateUserValue(UserKey.Gender, gender)).then(
-            () => updateSettings({ gender }),
+            () => updateUser({ gender }),
         );
     };
 
@@ -343,7 +344,7 @@ export function Profiles({ onClose }: Props) {
                                         <Select
                                             size="small"
                                             fullWidth
-                                            value={settings.gender ?? ""}
+                                            value={user.gender ?? ""}
                                             onChange={(e) =>
                                                 updateGender(
                                                     e.target.value as Gender,

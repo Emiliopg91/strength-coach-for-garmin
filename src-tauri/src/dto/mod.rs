@@ -8,6 +8,7 @@ pub mod exercises;
 pub mod notifications;
 pub mod prompts;
 pub mod report;
+pub mod user;
 pub mod workouts;
 
 use std::collections::HashSet;

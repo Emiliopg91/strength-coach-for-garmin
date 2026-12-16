@@ -4,9 +4,10 @@ use crate::{
     dao::{
         activity::{Activity, ActivityRepository},
         device::{Device, DeviceRepository},
-        user::{Gender, User, UserData, UserKey},
+        user::{Gender, User, UserKey},
         workout::{Workout, WorkoutRepository},
     },
+    dto::user::UserData,
     fit::{FitFile, parser::FitParser},
     logic::activities::helpers::import::{
         ParsedFiles, import_device_files, import_file_list, parse_files,

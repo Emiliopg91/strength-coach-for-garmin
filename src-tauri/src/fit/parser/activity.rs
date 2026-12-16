@@ -17,10 +17,11 @@ use crate::{
         exercise::{Exercise, GENERIC_EXERCISE_ID},
         sport::Sport,
         sub_sport::SubSport,
-        user::{Gender, UserData},
+        user::Gender,
         workout::Workout,
         workout_step::{StepType, WorkoutStep},
     },
+    dto::user::UserData,
     fit::parser::{
         FitParser,
         errors::{self, ParseFitFileError},

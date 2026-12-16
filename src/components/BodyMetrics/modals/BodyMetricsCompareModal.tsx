@@ -1,3 +1,4 @@
+import { AppContext } from "@/context/AppContext";
 import { I18nSettingsContext } from "@/context/I18nSettingsContext";
 import { BodyMetricListItem } from "@/utils/backend/models";
 import { BodyMetricsUtils } from "@/utils/BodyMetricsUtils";
@@ -12,7 +13,6 @@ type Props = {
 
 export function BodyMetricsCompareModal({ measures, onClose }: Props) {
     const {
-        settings,
         translate,
         fromKg,
         getWeightUnit,
@@ -20,6 +20,7 @@ export function BodyMetricsCompareModal({ measures, onClose }: Props) {
         formatNumber,
         formatPercent,
     } = useContext(I18nSettingsContext);
+    const { user } = useContext(AppContext);
 
     return (
         <Modal
@@ -120,7 +121,7 @@ export function BodyMetricsCompareModal({ measures, onClose }: Props) {
                                 const ffmi = BodyMetricsUtils.ffmi(
                                     entry.weight,
                                     entry.fatRatio,
-                                    settings.height,
+                                    user.height,
                                 );
                                 return ffmi == undefined
                                     ? "-"

@@ -347,10 +347,7 @@ export enum SettingKey {
 
 // From src-tauri/src/dto/app.rs
 export interface Settings {
-  birthDate: string | null;
   distanceUnit: DistanceUnit;
-  gender: Gender | null;
-  height: number | null;
   language: Languages;
   startBoot: boolean;
   syncOnStart: boolean;
@@ -366,6 +363,13 @@ export enum StepType {
 	Rest = "Rest",
 	Other = "Other",
 	Repeat = "Repeat",
+}
+
+// From src-tauri/src/dto/user.rs
+export interface UserData {
+  birthDate: string | null;
+  gender: Gender | null;
+  height: number | null;
 }
 
 // From src-tauri/src/dao/user.rs

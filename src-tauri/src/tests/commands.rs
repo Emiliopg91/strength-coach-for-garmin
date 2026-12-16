@@ -13,7 +13,7 @@ use crate::{
         device::{Device, DeviceRepository},
         settings::SettingKey,
         settings::{DistanceUnit, WeightUnit},
-        user::Gender,
+        user::{Gender, User, UserKey},
         workout::Workout,
         workout_device::WorkoutDeviceRepository,
         workout_planning::{WorkoutPlanning, WorkoutPlanningRepository},
@@ -1088,14 +1088,18 @@ async fn report_of_an_empty_range_is_empty() {
     assert!(data.body_metrics.is_empty());
 }
 
+async fn set_user_value(pool: &DatabasePool, key: UserKey, value: &str) {
+    let value = value.to_string();
+    pool.run_in_transaction(async move |tx| Ok(User::set(tx, key, value).await?))
+        .await
+        .unwrap();
+}
+
 #[tokio::test]
 async fn report_carries_the_user_data_of_the_profile() {
     let app = test_app().await;
-    {
-        let mut settings = app.settings.write().unwrap();
-        settings.gender = Some(Gender::Female);
-        settings.height = Some(165);
-    }
+    set_user_value(&app.pool, UserKey::Gender, "Female").await;
+    set_user_value(&app.pool, UserKey::Height, "165").await;
 
     let data = report::get_report_data(&app.pool, &app.settings, 1, 2)
         .await
@@ -1574,15 +1578,12 @@ async fn activities_to_compare_come_in_order_with_their_sets() {
 #[tokio::test]
 async fn connect_is_only_asked_for_the_user_data_while_some_is_missing() {
     let app = test_app().await;
-    assert!(lacks_user_data(&app.settings));
+    assert!(lacks_user_data(&app.pool).await);
 
-    {
-        let mut settings = app.settings.write().unwrap();
-        settings.gender = Some(Gender::Male);
-        settings.height = Some(178);
-    }
-    assert!(lacks_user_data(&app.settings));
+    set_user_value(&app.pool, UserKey::Gender, "Male").await;
+    set_user_value(&app.pool, UserKey::Height, "178").await;
+    assert!(lacks_user_data(&app.pool).await);
 
-    app.settings.write().unwrap().birth_date = Some("1990-05-07".to_string());
-    assert!(!lacks_user_data(&app.settings));
+    set_user_value(&app.pool, UserKey::BirthDate, "1990-05-07").await;
+    assert!(!lacks_user_data(&app.pool).await);
 }

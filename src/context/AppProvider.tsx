@@ -1,6 +1,10 @@
 import { BackendClient } from "@/utils/backend/client";
 import { BackendListener } from "@/utils/backend/listener";
-import { AppEnvironment, CatalogExercise } from "@/utils/backend/models";
+import {
+    AppEnvironment,
+    CatalogExercise,
+    UserData,
+} from "@/utils/backend/models";
 import { useContext, useEffect, useEffectEvent, useState } from "react";
 import { JSX } from "react/jsx-runtime";
 import { AppContext, ExerciseOption } from "./AppContext";
@@ -16,6 +20,12 @@ export function AppProvider({
 }): JSX.Element {
     const { i18nReady, translate } = useContext(I18nSettingsContext);
     const [connectUser, setConnectUser] = useState<string | null>(null);
+    const [user, setUser] = useState<UserData>({
+        gender: null,
+        birthDate: null,
+        height: null,
+    });
+    const [userLoaded, setUserLoaded] = useState(false);
     const [environment, setEnvironment] = useState(AppEnvironment.Release);
     const [backendNotified, setBackendNotified] = useState(false);
     const [activitiesVersion, setActivitiesVersion] = useState(0);
@@ -51,6 +61,17 @@ export function AppProvider({
         });
     };
 
+    const updateUser = (changes: Partial<UserData>) => {
+        setUser((previous) => ({ ...previous, ...changes }));
+    };
+
+    const loadUser = useEffectEvent(() => {
+        BackendClient.getUser()
+            .then(setUser)
+            .catch(() => console.warn("Could not load user data"))
+            .finally(() => setUserLoaded(true));
+    });
+
     const reloadCatalog = () => {
         BackendClient.getExercisesCatalog()
             .then(setRawCatalog)
@@ -62,6 +83,7 @@ export function AppProvider({
     const loadBackendData = useEffectEvent(() => {
         // Nothing here is needed to use the app; it fills in without the overlay
         loadCatalog();
+        loadUser();
 
         BackendClient.getEnvironment().then((env) => {
             setEnvironment(env);
@@ -110,6 +132,8 @@ export function AppProvider({
                 // Sent whenever the recorded sets change, and the time per rep with them
                 loadCatalog();
             });
+        // An import or Connect may fill what the user hadn't set
+        const unregisterUserChanged = BackendListener.onUserChanged(loadUser);
         const unregisterConnectLogged =
             BackendListener.onConnectLogged(setConnectUser);
 
@@ -118,6 +142,7 @@ export function AppProvider({
         return () => {
             unregisterActivitiesAdded();
             unregisterConnectLogged();
+            unregisterUserChanged();
             unregisterProgressionAvailable();
         };
     }, []);
@@ -176,10 +201,17 @@ export function AppProvider({
         exerciseName,
         categoryName,
         connectUser,
+        user,
+        updateUser,
         progressionsAvailable,
         unsetProgressionsAvailable,
         setProgressionsAvailable,
     };
 
-    return <AppContext.Provider value={value}>{children}</AppContext.Provider>;
+    // Children wait for the user, as the printable windows draw their body right away
+    return (
+        <AppContext.Provider value={value}>
+            {userLoaded && children}
+        </AppContext.Provider>
+    );
 }

@@ -2,7 +2,7 @@
 
 import { listen } from "@tauri-apps/api/event";
 
-import { ActivityLocation, DeviceListItem, PromptRequest, Settings } from "./models";
+import { ActivityLocation, DeviceListItem, PromptRequest } from "./models";
 
 export class BackendListener {
 	public static onActivitiesAdded(callback: () => void): () => void {
@@ -49,12 +49,12 @@ export class BackendListener {
 	  return BackendListener.inner_listen<PromptRequest>("prompt_requested", callback);
 	}
 
-	public static onSettingsChanged(callback: (payload: Settings) => void): () => void {
-	  return BackendListener.inner_listen<Settings>("settings_changed", callback);
-	}
-
 	public static onStartLoading(callback: () => void): () => void {
 	  return BackendListener.inner_listen<undefined>("start_loading", callback);
+	}
+
+	public static onUserChanged(callback: () => void): () => void {
+	  return BackendListener.inner_listen<undefined>("user_changed", callback);
 	}
 
 

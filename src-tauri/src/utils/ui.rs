@@ -9,10 +9,7 @@ use tokio::sync::oneshot;
 
 use crate::{
     SettingsLock,
-    dto::{
-        activities::ActivityLocation, app::Settings, devices::DeviceListItem,
-        prompts::PromptRequest,
-    },
+    dto::{activities::ActivityLocation, devices::DeviceListItem, prompts::PromptRequest},
     logic::{ensure_extension, safe_file_name, settings_language},
     utils::events::{BackendEvent, EventSink},
     utils::pdf,
@@ -58,10 +55,7 @@ pub(crate) fn event_sink<R: Runtime>(app: &AppHandle<R>) -> EventSink {
                 let activity_location: ActivityLocation = location;
                 app.emit("activity_location_update", activity_location)
             }
-            BackendEvent::SettingsChanged(settings) => {
-                let changed_settings: Settings = settings;
-                app.emit("settings_changed", changed_settings)
-            }
+            BackendEvent::UserChanged => app.emit("user_changed", ()),
             BackendEvent::PromptRequested(request) => {
                 // The dialog lives in the main window, which may be minimized. A recreated window
                 // would not be listening yet, so only an existing one is shown

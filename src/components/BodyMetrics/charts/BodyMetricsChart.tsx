@@ -1,3 +1,4 @@
+import { AppContext } from "@/context/AppContext";
 import { I18nSettingsContext } from "@/context/I18nSettingsContext";
 import { BodyMetricListItem } from "@/utils/backend/models";
 import { BodyMetricsUtils } from "@/utils/BodyMetricsUtils";
@@ -240,7 +241,8 @@ type Props = {
 };
 
 export function BodyMetricsChart({ metrics }: Props) {
-    const { translate, settings } = useContext(I18nSettingsContext);
+    const { translate } = useContext(I18nSettingsContext);
+    const { user } = useContext(AppContext);
 
     const {
         chartData,
@@ -254,7 +256,7 @@ export function BodyMetricsChart({ metrics }: Props) {
         maxFat,
         minFfmi,
         maxFfmi,
-    } = buildChartModel(metrics, settings.height);
+    } = buildChartModel(metrics, user.height);
     // Only with the height of the user
     const showFfmi = chartData.some((d) => d.ffmiAvg7 != undefined);
 

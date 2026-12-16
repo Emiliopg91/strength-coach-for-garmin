@@ -2,9 +2,7 @@ use std::sync::Arc;
 
 use tauri_plugin_log::log::error;
 
-use crate::dto::{
-    activities::ActivityLocation, app::Settings, devices::DeviceListItem, prompts::PromptRequest,
-};
+use crate::dto::{activities::ActivityLocation, devices::DeviceListItem, prompts::PromptRequest};
 
 /// Events the logic sends to the frontend. The command layer turns each one into its Tauri event
 /// (see `utils::ui::event_sink`), named after the variant in snake case.
@@ -32,8 +30,8 @@ pub enum BackendEvent {
     ProgressionsAvailable(bool),
     /// An activity was named after the place where it started.
     ActivityLocationUpdate(ActivityLocation),
-    /// The settings changed without the user editing them, as an import filled the profile.
-    SettingsChanged(Settings),
+    /// The data of the user changed without them editing it, as an import or Connect filled it.
+    UserChanged,
     /// The logic waits for the input described by the request (see `answer_prompt`).
     PromptRequested(PromptRequest),
 }

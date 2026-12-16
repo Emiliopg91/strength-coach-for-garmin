@@ -1,3 +1,4 @@
+import { AppContext } from "@/context/AppContext";
 import { I18nSettingsContext } from "@/context/I18nSettingsContext";
 import { BodyMetricListItem } from "@/utils/backend/models";
 import { BodyMetricsUtils } from "@/utils/BodyMetricsUtils";
@@ -16,18 +17,13 @@ export function BodyMetricRow({
     onSelect,
     onToggleCompare,
 }: Props) {
-    const {
-        settings,
-        fromKg,
-        getWeightUnit,
-        formatDate,
-        formatNumber,
-        formatPercent,
-    } = useContext(I18nSettingsContext);
+    const { fromKg, getWeightUnit, formatDate, formatNumber, formatPercent } =
+        useContext(I18nSettingsContext);
+    const { user } = useContext(AppContext);
     const ffmi = BodyMetricsUtils.ffmi(
         measure.weight,
         measure.fatRatio,
-        settings.height,
+        user.height,
     );
 
     return (

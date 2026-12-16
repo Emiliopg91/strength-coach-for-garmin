@@ -2,7 +2,7 @@
 
 import { invoke, InvokeArgs } from "@tauri-apps/api/core";
 
-import { ActivityDetails, ActivityListItem, ActivityUpdate, AppEnvironment, BodyMetricListItem, CatalogExercise, DeviceListItem, EquipmentItem, EquipmentUpdate, ExerciseDetails, ExerciseListItem, ExerciseLoading, LoadingIssue, MuscleSets, PercentLoadBase, ProgressionSuggestion, ReportData, SettingKey, Settings, UserKey, Workout, WorkoutDetails, WorkoutListItem, WorkoutLoadingIssues, WorkoutPlanListItem, WorkoutStep } from "./models";
+import { ActivityDetails, ActivityListItem, ActivityUpdate, AppEnvironment, BodyMetricListItem, CatalogExercise, DeviceListItem, EquipmentItem, EquipmentUpdate, ExerciseDetails, ExerciseListItem, ExerciseLoading, LoadingIssue, MuscleSets, PercentLoadBase, ProgressionSuggestion, ReportData, SettingKey, Settings, UserData, UserKey, Workout, WorkoutDetails, WorkoutListItem, WorkoutLoadingIssues, WorkoutPlanListItem, WorkoutStep } from "./models";
 
 export class BackendClient {
 
@@ -257,6 +257,12 @@ export class BackendClient {
 	// From src-tauri/src/logic/app/commands.rs
 	public static getTranslations(): Promise<Record<string, string>> {
 	  return BackendClient.inner_invoke("get_translations"); 
+	}
+	
+
+	// From src-tauri/src/logic/user/commands.rs
+	public static getUser(): Promise<UserData> {
+	  return BackendClient.inner_invoke("get_user"); 
 	}
 	
 

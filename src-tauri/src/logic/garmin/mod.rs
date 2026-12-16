@@ -112,14 +112,9 @@ pub async fn import_from_connect(
     let fetched = fetch_activities(pool, connect).await;
     let imported = store_activities(pool, settings, connect, mtp, events, fetched).await;
     // After the activities, which may have filled some of it already
-    let (pool, settings, connect, events) = (
-        pool.clone(),
-        settings.clone(),
-        connect.clone(),
-        events.clone(),
-    );
+    let (pool, connect, events) = (pool.clone(), connect.clone(), events.clone());
     tauri::async_runtime::spawn(async move {
-        fill_user_data_from_connect(&pool, &settings, &connect, &events).await;
+        fill_user_data_from_connect(&pool, &connect, &events).await;
     });
     imported
 }
@@ -225,7 +220,7 @@ pub async fn import_on_start(
     if let Ok(1..) = store_weight(pool, settings, weight).await {
         events.emit(BackendEvent::BodyMetricsAdded);
     }
-    fill_user_data_from_connect(pool, settings, connect, events).await;
+    fill_user_data_from_connect(pool, connect, events).await;
 }
 
 /// Downloads the activity files of the given device newer than its last sync, or left pending by a

@@ -15,9 +15,6 @@ export const DEFAULT_SETTINGS: Settings = {
     startBoot: false,
     syncOnStart: false,
     language: Languages.English,
-    gender: null,
-    birthDate: null,
-    height: null,
 };
 
 interface I18nSettingsContextType {

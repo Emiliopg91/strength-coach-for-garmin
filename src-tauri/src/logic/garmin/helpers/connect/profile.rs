@@ -2,14 +2,15 @@ use rusqlite_orm::database::DatabasePool;
 use tauri_plugin_log::log::{error, warn};
 
 use crate::{
-    ConnectHandle, SettingsLock, dao::user::User, logic::user::take_filled_user_data,
-    utils::events::EventSink,
+    ConnectHandle,
+    dao::user::User,
+    utils::events::{BackendEvent, EventSink},
 };
 
 /// Whether the profile lacks some of what Connect can tell of the user.
-pub(crate) fn lacks_user_data(settings: &SettingsLock) -> bool {
-    let settings = settings.read().unwrap();
-    settings.gender.is_none() || settings.height.is_none() || settings.birth_date.is_none()
+pub(crate) async fn lacks_user_data(pool: &DatabasePool) -> bool {
+    let user = User::get(pool).await;
+    user.gender.is_none() || user.height.is_none() || user.birth_date.is_none()
 }
 
 /// Fills the gender, height and birth date the user hasn't set with those of their Connect
@@ -17,11 +18,10 @@ pub(crate) fn lacks_user_data(settings: &SettingsLock) -> bool {
 /// for, as the request can be slow. Not worth telling the user about, so a failure is only logged.
 pub(in crate::logic::garmin) async fn fill_user_data_from_connect(
     pool: &DatabasePool,
-    settings: &SettingsLock,
     connect: &ConnectHandle,
     events: &EventSink,
 ) {
-    if !lacks_user_data(settings) {
+    if !lacks_user_data(pool).await {
         return;
     }
     let data = match connect.user_data().await {
@@ -36,7 +36,7 @@ pub(in crate::logic::garmin) async fn fill_user_data_from_connect(
         .run_in_transaction(async move |tx| Ok(User::fill(tx, &data).await?))
         .await
     {
-        Ok(filled) if !filled.is_empty() => take_filled_user_data(settings, events, filled),
+        Ok(filled) if !filled.is_empty() => events.emit(BackendEvent::UserChanged),
         Ok(_) => {}
         Err(e) => error!("Error storing the user data from Connect: {e}"),
     }

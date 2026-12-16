@@ -7,9 +7,10 @@ use crate::{
         activity_lap::ActivityLapRepository,
         activity_step::ActivityStepRepository,
         settings::{Settings, WeightUnit},
-        user::{Gender, User, UserData},
+        user::{Gender, User},
         workout::{Workout, WorkoutRepository},
     },
+    dto::user::UserData,
     schema_ddls,
     tests::common,
 };

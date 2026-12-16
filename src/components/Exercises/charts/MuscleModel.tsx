@@ -1,5 +1,5 @@
 import { JSX, MouseEvent, useContext } from "react";
-import { I18nSettingsContext } from "@/context/I18nSettingsContext";
+import { AppContext } from "@/context/AppContext";
 import { Gender } from "@/utils/backend/models";
 import Body, { ExtendedBodyPart, Slug } from "@mjcdev/react-body-highlighter";
 
@@ -29,7 +29,7 @@ export function MuscleModel({
     scale = SCALE,
     onHover,
 }: Props): JSX.Element {
-    const { settings } = useContext(I18nSettingsContext);
+    const { user } = useContext(AppContext);
     // Muscles of each intensity, lowest first
     const byIntensity = levels ?? [secondary, primary];
     // A muscle in several intensities takes the highest one, so one both primary and secondary shows
@@ -75,7 +75,7 @@ export function MuscleModel({
                         scale={scale}
                         side={side}
                         gender={
-                            settings.gender == Gender.Female ? "female" : "male"
+                            user.gender == Gender.Female ? "female" : "male"
                         }
                     />
                 </div>

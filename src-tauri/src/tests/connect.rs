@@ -10,11 +10,12 @@ use crate::{
         exercise::{Exercise, GENERIC_EXERCISE_ID},
         exercise_category::ExerciseCategory,
         settings::WeightUnit,
-        user::{Gender, UserData},
+        user::Gender,
         workout::Workout,
         workout_step::{StepType, WorkoutStep},
     },
     dto::connect::{self, ConnectWorkout},
+    dto::user::UserData,
     garmin::connect::{
         activities::{
             ActivityEffort, activity_search_range, effort_summary, take_activity_locations,

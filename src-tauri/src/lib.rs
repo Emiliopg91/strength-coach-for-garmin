@@ -77,7 +77,7 @@ use crate::{
         },
         report::commands::{get_report_data, load_report, report_ready},
         settings::commands::{get_settings, update_settings_value},
-        user::commands::update_user_value,
+        user::commands::{get_user, update_user_value},
         workouts::commands::{
             add_planned_workout, delete_planned_workout, export_planning, export_workout,
             get_loading_issues, get_next_planned_workout, get_percent_load_bases,
@@ -405,6 +405,7 @@ pub fn run(log_level: LevelFilter) {
             get_report_data,
             get_environment,
             get_settings,
+            get_user,
             update_settings_value,
             update_user_value,
             get_translations,

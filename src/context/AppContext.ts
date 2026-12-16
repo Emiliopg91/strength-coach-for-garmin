@@ -1,4 +1,4 @@
-import { AppEnvironment } from "@/utils/backend/models";
+import { AppEnvironment, UserData } from "@/utils/backend/models";
 import { createContext } from "react";
 
 export type ExerciseOption = {
@@ -31,6 +31,8 @@ interface AppContexType {
     exerciseName: (exCat: number | null, exId: number | null) => string;
     categoryName: (exCat: number) => string;
     connectUser: string | null;
+    user: UserData;
+    updateUser: (changes: Partial<UserData>) => void;
     progressionsAvailable: boolean;
     setProgressionsAvailable: () => void;
     unsetProgressionsAvailable: () => void;
@@ -51,6 +53,10 @@ const defaultValue: AppContexType = {
         exCat == null || exId == null ? "" : `${exCat}/${exId}`,
     categoryName: (exCat) => `${exCat}`,
     connectUser: null,
+    user: { gender: null, birthDate: null, height: null },
+    updateUser: () => {
+        /** */
+    },
     progressionsAvailable: false,
     setProgressionsAvailable: () => {
         /** */

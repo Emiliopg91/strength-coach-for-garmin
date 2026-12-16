@@ -4,7 +4,7 @@ use rusqlite_orm::database::DatabasePool;
 
 use crate::{
     SettingsLock,
-    dao::{settings::SettingKey, user::UserKey},
+    dao::settings::SettingKey,
     dto::{
         app::Settings,
         notifications::{NotificationDefinition, NotificationKind},
@@ -28,7 +28,7 @@ pub async fn update_settings_value(
     value: &str,
     set_autostart: impl FnOnce(bool) -> Result<(), String>,
 ) -> Result<(), String> {
-    update_settings(pool, settings, Key::Setting(key), |updated| {
+    update_settings(pool, settings, key, |updated| {
         let flag = value == "true";
         match key {
             SettingKey::DistanceUnit => updated.distance_unit = value.try_into()?,
@@ -47,28 +47,21 @@ pub async fn update_settings_value(
     .await
 }
 
-/// A value of the loaded settings, by the table it is stored in.
-pub(in crate::logic) enum Key {
-    Setting(SettingKey),
-    User(UserKey),
-}
-
 /// Persists `key` as `change` leaves it and takes the settings as the loaded ones, notifying how
 /// it went.
-pub(in crate::logic) async fn update_settings(
+async fn update_settings(
     pool: &DatabasePool,
     settings: &SettingsLock,
-    key: Key,
+    key: SettingKey,
     change: impl FnOnce(&mut Settings) -> Result<(), String>,
 ) -> Result<(), String> {
     let res: Result<Languages, String> = async {
         let mut updated = settings.read().unwrap().clone();
         change(&mut updated)?;
-        match key {
-            Key::Setting(key) => updated.save_setting(pool, key).await,
-            Key::User(key) => updated.save_user_value(pool, key).await,
-        }
-        .map_err(|e| e.to_string())?;
+        updated
+            .save_setting(pool, key)
+            .await
+            .map_err(|e| e.to_string())?;
 
         let lang = updated.language;
         *settings.write().unwrap() = updated;

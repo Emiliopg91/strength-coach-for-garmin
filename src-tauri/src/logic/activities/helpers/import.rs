@@ -11,19 +11,16 @@ use tauri_plugin_log::log::{error, info, warn};
 use crate::{
     ConnectHandle, MtpLock, SettingsLock,
     dao::{
-        activity::Activity,
-        activity_pending::ActivityPending,
-        activity_step::ActivityStep,
-        device::Device,
-        user::{User, UserData},
+        activity::Activity, activity_pending::ActivityPending, activity_step::ActivityStep,
+        device::Device, user::User,
     },
     dto::notifications::{NotificationDefinition, NotificationKind},
+    dto::user::UserData,
     fit::{FitFile, parser::FitParser},
     garmin::DownloadedFiles,
     logic::{
         exercises::helpers::progressions::progression_suggestions,
         report_error, settings_language, store_pending_files,
-        user::take_filled_user_data,
         workouts::helpers::{plate_notes::refresh_loads, sync::spawn_workout_sync},
     },
     utils::events::{BackendEvent, EventSink},
@@ -149,7 +146,7 @@ pub(crate) fn finish_activity_import<E: std::fmt::Display>(
         Ok(imported) => {
             notify_import(events, &imported, settings_language(settings));
             if !imported.user_data.is_empty() {
-                take_filled_user_data(settings, events, imported.user_data);
+                events.emit(BackendEvent::UserChanged);
             }
             spawn_workout_sync(
                 pool,

@@ -1,12 +1,14 @@
 use rusqlite_orm::dao::Repository;
+use rusqlite_orm::database::DatabasePool;
 use semver::Version;
 
 use crate::{
     dao::{
         settings::{DistanceUnit, SettingKey, Settings, SettingsRepository, WeightUnit},
-        user::{Gender, User, UserData, UserKey, UserRepository, parse_birth_date, parse_height},
+        user::{Gender, User, UserKey, UserRepository, parse_birth_date, parse_height},
     },
     dto::app,
+    dto::user::UserData,
     tests::common,
     utils::translations::Languages,
 };
@@ -130,47 +132,46 @@ async fn invalid_stored_values_fall_back_to_defaults() {
 }
 
 #[tokio::test]
-async fn saving_a_key_persists_that_one_alone() {
+async fn saving_a_setting_persists_that_one_alone() {
     let db = common::test_db().await;
 
     let mut settings = app::Settings::load(&db).await;
     settings.weight_unit = WeightUnit::Pounds;
     settings.distance_unit = DistanceUnit::Miles;
-    settings.gender = Some(Gender::Female);
-    settings.height = Some(175);
     settings
         .save_setting(&db, SettingKey::WeightUnit)
-        .await
-        .unwrap();
-    settings
-        .save_user_value(&db, UserKey::Height)
         .await
         .unwrap();
 
     let loaded = app::Settings::load(&db).await;
     assert!(matches!(loaded.weight_unit, WeightUnit::Pounds));
     assert!(matches!(loaded.distance_unit, DistanceUnit::Kilometers));
-    assert_eq!(loaded.height, Some(175));
-    assert_eq!(loaded.gender, None);
+}
 
-    // And cleared again
-    settings.height = None;
-    settings
-        .save_user_value(&db, UserKey::Height)
+async fn set_user_value(db: &DatabasePool, key: UserKey, value: &str) {
+    let value = value.to_string();
+    db.run_in_transaction(async move |tx| Ok(User::set(tx, key, value).await?))
         .await
         .unwrap();
-    assert_eq!(app::Settings::load(&db).await.height, None);
+}
+
+#[tokio::test]
+async fn a_user_value_is_stored_alone_and_cleared_with_an_empty_one() {
+    let db = common::test_db().await;
+
+    set_user_value(&db, UserKey::Height, "175").await;
+    let stored = User::get(&db).await;
+    assert_eq!(stored.height, Some(175));
+    assert_eq!(stored.gender, None);
+
+    set_user_value(&db, UserKey::Height, "").await;
+    assert_eq!(User::get(&db).await.height, None);
 }
 
 #[tokio::test]
 async fn the_user_data_fills_only_what_is_unset() {
     let db = common::test_db().await;
-    let mut settings = app::Settings::load(&db).await;
-    settings.height = Some(170);
-    settings
-        .save_user_value(&db, UserKey::Height)
-        .await
-        .unwrap();
+    set_user_value(&db, UserKey::Height, "170").await;
 
     let data = UserData {
         gender: Some(Gender::Male),
@@ -190,7 +191,7 @@ async fn the_user_data_fills_only_what_is_unset() {
             birth_date: Some("1991-08-27".to_string()),
         }
     );
-    let loaded = app::Settings::load(&db).await;
+    let loaded = User::get(&db).await;
     assert_eq!(loaded.gender, Some(Gender::Male));
     assert_eq!(loaded.height, Some(170));
     assert_eq!(loaded.birth_date.as_deref(), Some("1991-08-27"));

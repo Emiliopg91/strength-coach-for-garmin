@@ -4,39 +4,55 @@ use rusqlite_orm::database::DatabasePool;
 
 use crate::{
     SettingsLock,
-    dao::user::{UserData, UserKey, parse_birth_date, parse_height},
-    logic::settings::{Key, update_settings},
-    utils::events::{BackendEvent, EventSink},
+    dao::user::{User, UserKey, parse_birth_date, parse_height},
+    dto::{
+        notifications::{NotificationDefinition, NotificationKind},
+        user::UserData,
+    },
+    logic::{report_error, settings_language},
+    utils::{notifications::show_notification, translations::translate},
 };
 
-/// Updates the value `key` of the data of the user: persists it to the DB and refreshes the
-/// in-memory settings.
+/// Returns the data of the user of the profile.
+pub async fn get_user(pool: &DatabasePool) -> UserData {
+    User::get(pool).await
+}
+
+/// Persists `value` as the value `key` of the data of the user, notifying how it went.
 pub async fn update_user_value(
     pool: &DatabasePool,
     settings: &SettingsLock,
     key: UserKey,
     value: &str,
 ) -> Result<(), String> {
-    update_settings(pool, settings, Key::User(key), |updated| {
+    let res: Result<(), String> = async {
+        let mut data = UserData::default();
         match key {
-            UserKey::Gender => updated.gender = Some(value.try_into()?),
-            UserKey::BirthDate => updated.birth_date = parse_birth_date(value)?,
-            UserKey::Height => updated.height = parse_height(value)?,
+            UserKey::Gender => data.gender = Some(value.try_into()?),
+            UserKey::BirthDate => data.birth_date = parse_birth_date(value)?,
+            UserKey::Height => data.height = parse_height(value)?,
         }
-        Ok(())
-    })
-    .await
-}
+        let value = data.value(key).unwrap_or_default();
+        pool.run_in_transaction(async move |tx| Ok(User::set(tx, key, value).await?))
+            .await
+            .map_err(|e| e.to_string())
+    }
+    .await;
 
-/// Takes into the loaded settings what was stored of the profile from the activities or Connect,
-/// as the user hadn't set it, and lets the frontend know.
-pub(crate) fn take_filled_user_data(settings: &SettingsLock, events: &EventSink, data: UserData) {
-    let updated = {
-        let mut settings = settings.write().unwrap();
-        settings.gender = settings.gender.or(data.gender);
-        settings.height = settings.height.or(data.height);
-        settings.birth_date = settings.birth_date.take().or(data.birth_date);
-        settings.clone()
-    };
-    events.emit(BackendEvent::SettingsChanged(updated));
+    match res {
+        Ok(()) => {
+            show_notification(NotificationDefinition {
+                title: translate("ok_update_settings", settings_language(settings)),
+                body: String::new(),
+                kind: NotificationKind::Temporal,
+            });
+            Ok(())
+        }
+        Err(e) => Err(report_error(
+            e,
+            settings,
+            "error_update_settings",
+            "Error updating the user data",
+        )),
+    }
 }

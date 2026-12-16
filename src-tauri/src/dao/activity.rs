@@ -15,11 +15,11 @@ use crate::{
         activity_step::{self, ActivityStep, ActivityStepRepository},
         device::{self, Device},
         sub_sport::{self, SubSport},
-        user::UserData,
         workout::{self, Workout, WorkoutRepository, entity::columns as workout_cols},
         workout_planning::{WorkoutPlanningRepository, entity::columns as workout_planning_cols},
         workout_step::{WorkoutStep, WorkoutStepRepository},
     },
+    dto::user::UserData,
     utils::time::local_midnight,
 };
 

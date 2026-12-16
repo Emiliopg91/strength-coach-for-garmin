@@ -1,3 +1,4 @@
+import { AppContext } from "@/context/AppContext";
 import { useLoadingTask } from "@/hooks/useLoadingTask";
 import { I18nSettingsContext } from "@/context/I18nSettingsContext";
 import { BackendClient } from "@/utils/backend/client";
@@ -21,7 +22,6 @@ export function BodyMetricsDetailsModal({
 }: Props) {
     const withLoading = useLoadingTask();
     const {
-        settings,
         translate,
         fromKg,
         getWeightUnit,
@@ -29,12 +29,13 @@ export function BodyMetricsDetailsModal({
         formatNumber,
         formatPercent,
     } = useContext(I18nSettingsContext);
+    const { user } = useContext(AppContext);
 
     const [confirmDelete, setConfirmDelete] = useState(false);
     const ffmi = BodyMetricsUtils.ffmi(
         measures.weight,
         measures.fatRatio,
-        settings.height,
+        user.height,
     );
 
     const deleteEntry = () => {
