@@ -10,7 +10,7 @@ import { ActivityDetailsTable } from "../tables/ActivityDetailsTable";
 import { ActivityHeartRateChart } from "../charts/ActivityHeartRateChart";
 import { ActivitySetsTable } from "../tables/ActivitySetsTable";
 import "@/styles/Activities/ActivityModal.css";
-import { MuscleModel } from "../../Exercises/charts/MuscleModel";
+import { ExercisesMuscleModel } from "../../Exercises/charts/ExercisesMuscleModel";
 import { ActivityStepDto, ActivityUpdate } from "@/utils/backend/models";
 import { Modal } from "@/components/Dialogs/Modal";
 import { AppContext } from "@/context/AppContext";
@@ -46,6 +46,16 @@ export function ActivityModal({ activity, onClose, onUpdate }: Props) {
     const [localActivity, setLocalActivity] = useState({ ...activity });
     const [notes, setNotes] = useState(activity.notes);
 
+    // Each once, for the muscles they work
+    const exercises = [
+        ...new Map(
+            localActivity.steps.flatMap(({ exCat, exId }) =>
+                exCat == null || exId == null
+                    ? []
+                    : [[`${exCat}-${exId}`, { exCat, exId }] as const],
+            ),
+        ).values(),
+    ];
     const notesChanged = notes != originalActivity.notes;
     const setsChanged = localActivity.steps.some((step, idx) =>
         stepChanged(originalActivity.steps[idx], step),
@@ -211,10 +221,7 @@ export function ActivityModal({ activity, onClose, onUpdate }: Props) {
                         {(localActivity.primaryMuscles.length > 0 ||
                             localActivity.secondaryMuscles.length > 0) && (
                             <div className="activity-muscle-model">
-                                <MuscleModel
-                                    primary={localActivity.primaryMuscles}
-                                    secondary={localActivity.secondaryMuscles}
-                                />
+                                <ExercisesMuscleModel exercises={exercises} />
                             </div>
                         )}
                     </div>
