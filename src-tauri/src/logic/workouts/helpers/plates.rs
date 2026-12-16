@@ -131,6 +131,24 @@ struct Superset {
     uses: Vec<Vec<usize>>,
 }
 
+impl Superset {
+    /// For each load, the earlier one it should be mounted the same as: the bars an exercise holds
+    /// at once, such as a pair of dumbbells, are loaded alike when the plates allow it.
+    fn twins(&self) -> Vec<Option<usize>> {
+        let mut twins = vec![None; self.loads.len()];
+        for used in &self.uses {
+            if let Some((&first, rest)) = used.split_first() {
+                for &load in rest {
+                    if twins[load].is_none() && load != first {
+                        twins[load] = Some(first);
+                    }
+                }
+            }
+        }
+        twins
+    }
+}
+
 /// Plate notes of the exercises of each superset, in order, or why that superset can't be loaded,
 /// which doesn't affect the others. Supersets come in the order they are done.
 pub fn plate_notes(
@@ -157,7 +175,13 @@ pub fn plate_notes(
             if options.iter().any(|mounts| mounts.is_empty()) {
                 return Err(PlateError::UnreachableWeight);
             }
-            let setups = lightest_setups(&superset.loads, &options, &plates);
+            // Alike if the plates allow it, even with more of them; otherwise as they fit
+            let twins = superset.twins();
+            let mut setups = lightest_setups(&superset.loads, &options, &plates, &twins);
+            if setups.is_empty() && twins.iter().any(Option::is_some) {
+                let free = vec![None; superset.loads.len()];
+                setups = lightest_setups(&superset.loads, &options, &plates, &free);
+            }
             if setups.is_empty() {
                 return Err(PlateError::NotEnoughPlates);
             }
@@ -424,9 +448,14 @@ fn collect_sides(
     }
 }
 
-/// Setups that mount every load at once with the fewest plates, up to [`MAX_TIES`]. Empty if none
-/// fits in `plates`.
-fn lightest_setups(loads: &[Load], options: &[&[Mount]], plates: &[Plate]) -> Vec<Setup> {
+/// Setups that mount every load at once with the fewest plates, up to [`MAX_TIES`], each load with a
+/// twin in `twins` mounted the same as it. Empty if none fits in `plates`.
+fn lightest_setups(
+    loads: &[Load],
+    options: &[&[Mount]],
+    plates: &[Plate],
+    twins: &[Option<usize>],
+) -> Vec<Setup> {
     // Fewest plates the loads from each position on may take
     let mut remaining = vec![0; options.len() + 1];
     for (idx, mounts) in options.iter().enumerate().rev() {
@@ -436,6 +465,7 @@ fn lightest_setups(loads: &[Load], options: &[&[Mount]], plates: &[Plate]) -> Ve
     let mut search = SetupSearch {
         loads,
         options,
+        twins,
         remaining,
         free: plates.iter().map(|p| p.count).collect(),
         picked: Vec::with_capacity(loads.len()),
@@ -461,6 +491,8 @@ fn lightest_setups(loads: &[Load], options: &[&[Mount]], plates: &[Plate]) -> Ve
 struct SetupSearch<'a> {
     loads: &'a [Load],
     options: &'a [&'a [Mount]],
+    /// Earlier load each one must be mounted the same as, if any
+    twins: &'a [Option<usize>],
     remaining: Vec<u32>,
     free: Vec<u8>,
     /// Option picked for each load so far
@@ -490,7 +522,12 @@ impl SetupSearch<'_> {
             _ => 0,
         };
         let mounts = self.options[idx];
+        // A twin takes the very option of its load, which has the same options as it is the same
+        let only = self.twins[idx].map(|twin| self.picked[twin]);
         for (option, mount) in mounts.iter().enumerate().skip(first) {
+            if only.is_some_and(|only| only != option) {
+                continue;
+            }
             // Options go from fewer to more plates, so the next ones are no better
             if used + mount.plates + self.remaining[idx + 1] > self.fewest
                 || self.steps >= MAX_SEARCH_STEPS

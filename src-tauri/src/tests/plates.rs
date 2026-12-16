@@ -98,7 +98,7 @@ fn full_body_a() {
                 "vest + (1+10+20)---(20+10+1)"
             ],
             ["(2+10+20)---(20+10+2)", "(2+2+10)---(10+5)"],
-            ["(10)---(10) (5+5)---(5+5)", "vest + (1+10+20)---(20+10+1)"],
+            ["(10)---(5+5) (10)---(5+5)", "vest + (1+10+20)---(20+10+1)"],
             ["(1+2+5)---(5+2+1)", "(2+5)---(5+2+1)"],
         ]
     );
@@ -309,4 +309,51 @@ fn large_inventories_are_solved_quickly_and_always_alike() {
     assert_eq!(result, plate_notes(&gym, &supersets));
     // Generous, as the tests run unoptimized and in parallel
     assert!(elapsed < Duration::from_secs(5), "took {elapsed:?}");
+}
+
+/// Mounts of the two dumbbells in the notes of a pair.
+fn pair_mounts(notes: &str) -> (String, String) {
+    let (a, b) = notes.split_once(' ').expect("two mounts");
+    (a.to_string(), b.to_string())
+}
+
+#[test]
+fn a_pair_of_dumbbells_is_loaded_alike_even_with_more_plates() {
+    // The barbell takes two plates of 2 kg, so there are no longer enough of them for two
+    // (2+2)---(2+2) dumbbells, which the fewest plates alone would split
+    let notes = notes(&[vec![barbell(STRAIGHT, 60.0), pair(20.0)]]);
+
+    let (first, second) = pair_mounts(&notes[0][1]);
+    assert_eq!(first, second);
+}
+
+#[test]
+fn a_pair_of_dumbbells_is_loaded_alike_on_its_own() {
+    for weight in (8..=80).step_by(2) {
+        let notes = notes(&[vec![pair(weight as f32)]]);
+        let (first, second) = pair_mounts(&notes[0][0]);
+        assert_eq!(first, second, "{weight} kg");
+    }
+}
+
+#[test]
+fn a_pair_of_dumbbells_that_cant_be_loaded_alike_is_loaded_as_it_fits() {
+    // A single plate of 6 kg, so only one dumbbell can hold it
+    let inventory = Inventory {
+        bars: vec![Bar {
+            kind: BarKind::Dumbbell,
+            weight: hundredths(2.0),
+            count: 2,
+        }],
+        plates: plates(&[(6.0, 1), (3.0, 4), (2.0, 3)]),
+    };
+    let pair = Loading {
+        bar: 0,
+        ..pair(28.0)
+    };
+
+    let notes = plate_notes(&inventory, &[vec![pair]]).remove(0).unwrap();
+
+    let (first, second) = pair_mounts(&notes[0]);
+    assert_ne!(first, second);
 }
