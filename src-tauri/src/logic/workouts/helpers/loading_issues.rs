@@ -15,7 +15,10 @@ use crate::{
     },
     logic::workouts::helpers::{
         plate_notes::{Gym, ballast_weight},
-        plates::{BarKind, Loading, PlateError, plate_notes, stack_weights},
+        plates::{
+            BarKind, Loading, PlateError, gcd, plate_notes, plates_per_bar, sorted_plates,
+            stack_weights,
+        },
     },
     utils::weight::to_kg,
 };
@@ -178,12 +181,23 @@ impl Gym {
 
     /// Closest weights below and above the one of `loading` it could have on its own, in kg.
     fn nearest_weights(&self, loading: &Loading) -> Vec<f32> {
+        // Plates only add up to multiples of their common divisor, twice that on a barbell, which
+        // takes the same on both sides. Ruling the rest out first spares solving most weights
+        let bar = &self.inventory.bars[loading.bar];
+        let unit = sorted_plates(&self.inventory.plates)
+            .iter()
+            .fold(0, |unit, p| gcd(unit, p.weight));
+        let step = u32::from(unit) * if bar.kind == BarKind::Barbell { 2 } else { 1 };
         let loadable = |&weight: &u16| {
             let loading = Loading {
                 weight,
                 ..loading.clone()
             };
-            self.solve(vec![loading]).is_ok()
+            let adds_up = plates_per_bar(&loading, bar).is_some_and(|plates| match step {
+                0 => plates == 0,
+                step => u32::from(plates).is_multiple_of(step),
+            });
+            adds_up && self.solve(vec![loading]).is_ok()
         };
         // With every plate on, in hundredths of a kg
         let bars = u32::from(self.inventory.bars[loading.bar].weight) * u32::from(loading.bars);

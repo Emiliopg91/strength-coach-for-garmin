@@ -18,7 +18,7 @@ use crate::{
             connect::{
                 activities::activities_to_download,
                 pending::up_to_date_connect,
-                profile::{fetch_user_data, store_user_data},
+                profile::fill_user_data_from_connect,
                 weight::{fetch_weight, store_weight},
                 workouts::queue_workout_on_connect,
             },
@@ -109,11 +109,18 @@ pub async fn import_from_connect(
     mtp: &MtpLock,
     events: &EventSink,
 ) -> Result<usize, String> {
-    let (fetched, user_data) =
-        futures_util::join!(fetch_activities(pool, connect), fetch_user_data(connect));
+    let fetched = fetch_activities(pool, connect).await;
     let imported = store_activities(pool, settings, connect, mtp, events, fetched).await;
     // After the activities, which may have filled some of it already
-    store_user_data(pool, settings, events, user_data).await;
+    let (pool, settings, connect, events) = (
+        pool.clone(),
+        settings.clone(),
+        connect.clone(),
+        events.clone(),
+    );
+    tauri::async_runtime::spawn(async move {
+        fill_user_data_from_connect(&pool, &settings, &connect, &events).await;
+    });
     imported
 }
 
@@ -201,14 +208,12 @@ pub async fn import_on_start(
     events: &EventSink,
 ) {
     info!("Importing from Connect on start...");
-    let ((), activities, weight, user_data) = futures_util::join!(
+    let ((), activities, weight) = futures_util::join!(
         get_devices_from_connect(pool, connect, events),
         fetch_activities(pool, connect),
-        fetch_weight(pool, connect),
-        fetch_user_data(connect)
+        fetch_weight(pool, connect)
     );
     let activities = store_activities(pool, settings, connect, mtp, events, activities).await;
-    store_user_data(pool, settings, events, user_data).await;
     if let Ok(1..) = activities {
         events.emit(BackendEvent::ActivitiesAdded);
     }
@@ -220,6 +225,7 @@ pub async fn import_on_start(
     if let Ok(1..) = store_weight(pool, settings, weight).await {
         events.emit(BackendEvent::BodyMetricsAdded);
     }
+    fill_user_data_from_connect(pool, settings, connect, events).await;
 }
 
 /// Downloads the activity files of the given device newer than its last sync, or left pending by a

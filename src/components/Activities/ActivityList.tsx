@@ -79,10 +79,8 @@ export function ActivitiesList() {
 
     const goToCompare = () => {
         withLoading(
-            Promise.all(
-                toCompare
-                    .toSorted((a, b) => a - b)
-                    .map((d) => BackendClient.getActivityDetails(d)),
+            BackendClient.getActivitiesToCompare(
+                toCompare.toSorted((a, b) => a - b),
             ),
         ).then(([first, second]) => {
             setComparingActivities([

@@ -276,7 +276,7 @@ fn superset_loads(inventory: &Inventory, exercises: &[Loading]) -> Result<Supers
 
 /// Weight in plates each bar of the exercise carries, in hundredths of a kg, `None` if it weighs less than what is
 /// already there without plates or can't be split evenly among the bars.
-fn plates_per_bar(exercise: &Loading, bar: &Bar) -> Option<u16> {
+pub(super) fn plates_per_bar(exercise: &Loading, bar: &Bar) -> Option<u16> {
     let ballast = exercise.ballast.as_ref().map_or(0, |b| b.weight);
     let weight = exercise.weight.checked_mul(10)?.checked_sub(ballast)?;
     let bars = u16::from(exercise.bars);
@@ -391,7 +391,7 @@ fn sides_for(weight: u16, plates: &[Plate]) -> Vec<Side> {
 }
 
 /// Greatest common divisor, 0 being a multiple of everything.
-fn gcd(a: u16, b: u16) -> u16 {
+pub(super) fn gcd(a: u16, b: u16) -> u16 {
     if b == 0 { a } else { gcd(b, a % b) }
 }
 

@@ -3,26 +3,29 @@ use tauri_plugin_log::log::{error, warn};
 
 use crate::{
     ConnectHandle, SettingsLock,
-    dao::settings::{Settings, UserData},
+    dao::settings::Settings,
     logic::{app::take_filled_user_data, events::EventSink},
 };
 
-/// Downloads what the Connect profile tells of the user: gender, height and birth date.
-pub(in crate::logic::garmin) async fn fetch_user_data(
-    connect: &ConnectHandle,
-) -> Result<UserData, String> {
-    connect.user_data().await.map_err(|e| e.to_string())
+/// Whether the profile lacks some of what Connect can tell of the user.
+pub(crate) fn lacks_user_data(settings: &SettingsLock) -> bool {
+    let settings = settings.read().unwrap();
+    settings.gender.is_none() || settings.height.is_none() || settings.birth_date.is_none()
 }
 
-/// Stores what of `fetched` the user hadn't set. Not worth telling the user about, so a failure
-/// is only logged.
-pub(in crate::logic::garmin) async fn store_user_data(
+/// Fills the gender, height and birth date the user hasn't set with those of their Connect
+/// profile, without asking Connect if they set them all. Meant to run after what the user waits
+/// for, as the request can be slow. Not worth telling the user about, so a failure is only logged.
+pub(in crate::logic::garmin) async fn fill_user_data_from_connect(
     pool: &DatabasePool,
     settings: &SettingsLock,
+    connect: &ConnectHandle,
     events: &EventSink,
-    fetched: Result<UserData, String>,
 ) {
-    let data = match fetched {
+    if !lacks_user_data(settings) {
+        return;
+    }
+    let data = match connect.user_data().await {
         Ok(data) if !data.is_empty() => data,
         Ok(_) => return,
         Err(e) => {

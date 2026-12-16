@@ -71,6 +71,7 @@ fn build_exercise_details(
 
     let mut last_activity = None;
     let mut ex_str = String::new();
+    let mut body_weight = None;
     for serie in series {
         // Activities outside the range aren't in `workouts`: their sets are skipped
         let Some(workout) = workouts.get(&serie.activity) else {
@@ -80,12 +81,13 @@ fn build_exercise_details(
             ex_str = format!("{}\n{}", workout, serie.activity);
             res.workouts.push(ex_str.clone());
             last_activity = Some(serie.activity);
+            body_weight = body_metrics
+                .iter()
+                .find_map(|b| (b.date < serie.activity).then_some(to_kg(b.weight)));
         }
 
         let entry = res.activities.entry(ex_str.clone()).or_default();
-        entry.weight = body_metrics
-            .iter()
-            .find_map(|b| (b.date < serie.activity).then_some(to_kg(b.weight)));
+        entry.weight = body_weight;
         entry.series.push(ActivityStepDto::from(&serie));
     }
     res
@@ -103,8 +105,8 @@ pub(crate) async fn exercises_catalog(
         .map(|c| (c.id, c.name))
         .collect();
     let mut exercises = Exercise::get_all(conn).await?;
-    Exercise::fill_muscles(conn, &mut exercises).await?;
-    let rep_times = ActivityStep::get_rep_times(conn).await?;
+    Exercise::fill_all_muscles(conn, &mut exercises).await?;
+    let rep_times = ActivityStep::get_rep_times(conn, None).await?;
     let equipped: HashSet<(u16, u16)> = ExerciseEquipment::get_all(conn)
         .await?
         .into_iter()

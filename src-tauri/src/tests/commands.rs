@@ -28,6 +28,7 @@ use crate::{
     },
     fit::{parser::FitParser, writer::FitWriter},
     garmin::{connect::ConnectClient, mtp::MtpClient},
+    logic::garmin::helpers::connect::profile::lacks_user_data,
     logic::{
         activities, app, body_metrics,
         events::{BackendEvent, EventSink},
@@ -1536,4 +1537,42 @@ async fn prompt_resolves_to_none_when_cancelled() {
 async fn answering_an_unknown_prompt_fails() {
     let app = test_app().await;
     assert!(prompts::answer_prompt(&app.prompts, 42, None).is_err());
+}
+
+#[tokio::test]
+async fn activities_to_compare_come_in_order_with_their_sets() {
+    let app = test_app().await;
+    let (older, newer) = (1_700_000_000, 1_700_100_000);
+    insert_activity(&app, older, 10, 60.0).await;
+    insert_activity(&app, newer, 5, 80.0).await;
+
+    let compared =
+        activities::get_activities_to_compare(&app.pool, &app.settings, vec![newer, older])
+            .await
+            .unwrap();
+
+    let dates: Vec<u32> = compared.iter().map(|a| a.timestamp).collect();
+    assert_eq!(dates, [newer, older]);
+    assert!(compared.iter().all(|a| !a.steps.is_empty()));
+    assert!(
+        compared
+            .iter()
+            .all(|a| a.laps.is_empty() && a.coordinates.is_empty())
+    );
+}
+
+#[tokio::test]
+async fn connect_is_only_asked_for_the_user_data_while_some_is_missing() {
+    let app = test_app().await;
+    assert!(lacks_user_data(&app.settings));
+
+    {
+        let mut settings = app.settings.write().unwrap();
+        settings.gender = Some(Gender::Male);
+        settings.height = Some(178);
+    }
+    assert!(lacks_user_data(&app.settings));
+
+    app.settings.write().unwrap().birth_date = Some("1990-05-07".to_string());
+    assert!(!lacks_user_data(&app.settings));
 }

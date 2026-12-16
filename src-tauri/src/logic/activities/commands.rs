@@ -42,6 +42,19 @@ pub async fn get_activity_details(
     activities::get_activity_details(&pool, &settings, &connect, timestamp).await
 }
 
+/// The activities at `timestamps`, in that order, to compare them: with their sets, but without
+/// heart rate, GPS, speeds nor laps. On failure, shows a persistent error notification and rejects
+/// with the message.
+#[traced_command]
+#[tauri::command]
+pub async fn get_activities_to_compare(
+    pool: State<'_, DatabasePool>,
+    settings: State<'_, SettingsLock>,
+    timestamps: Vec<u32>,
+) -> Result<Vec<ActivityDetails>, String> {
+    activities::get_activities_to_compare(&pool, &settings, timestamps).await
+}
+
 /// Asks where to save the activity at `timestamp` as a FIT file (defaulting to `<date> <name>.fit`
 /// in the home dir) and writes it there, notifying the path. Resolves without doing anything if the
 /// dialog is cancelled. On failure, shows a persistent error notification and rejects with the

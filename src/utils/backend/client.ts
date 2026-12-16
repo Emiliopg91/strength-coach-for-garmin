@@ -123,6 +123,12 @@ export class BackendClient {
 	
 
 	// From src-tauri/src/logic/activities/commands.rs
+	public static getActivitiesToCompare(timestamps: number[]): Promise<ActivityDetails[]> {
+	  return BackendClient.inner_invoke("get_activities_to_compare", { timestamps }); 
+	}
+	
+
+	// From src-tauri/src/logic/activities/commands.rs
 	public static getActivityDetails(timestamp: number): Promise<ActivityDetails> {
 	  return BackendClient.inner_invoke("get_activity_details", { timestamp }); 
 	}

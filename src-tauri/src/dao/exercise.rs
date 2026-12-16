@@ -208,15 +208,31 @@ impl Exercise {
             return Ok(());
         }
 
-        let mut by_exercise: HashMap<(u16, u16), Vec<MuscleExercise>> = HashMap::new();
-        for muscle in MuscleExerciseRepository::select()
+        let muscles = MuscleExerciseRepository::select()
             .where_(Where::InMultiple(
                 vec![muscle_exercise_cols::EX_CAT, muscle_exercise_cols::EX_ID],
                 exercise_key_values(exercises.iter().map(|e| (e.category, e.id))),
             ))
             .fetch_in(conn)
-            .await?
-        {
+            .await?;
+        Self::assign_muscles(exercises, muscles);
+        Ok(())
+    }
+
+    /// Like `fill_muscles`, reading the muscles of every exercise: for the whole catalog, that is
+    /// far cheaper than filtering by all of its keys.
+    pub async fn fill_all_muscles(
+        conn: &Connection,
+        exercises: &mut [Exercise],
+    ) -> rusqlite_orm::errors::Result<()> {
+        let muscles = MuscleExerciseRepository::select().fetch_in(conn).await?;
+        Self::assign_muscles(exercises, muscles);
+        Ok(())
+    }
+
+    fn assign_muscles(exercises: &mut [Exercise], muscles: Vec<MuscleExercise>) {
+        let mut by_exercise: HashMap<(u16, u16), Vec<MuscleExercise>> = HashMap::new();
+        for muscle in muscles {
             by_exercise
                 .entry((muscle.ex_cat, muscle.ex_id))
                 .or_default()
@@ -228,7 +244,6 @@ impl Exercise {
                 .remove(&(exercise.category, exercise.id))
                 .unwrap_or_default();
         }
-        Ok(())
     }
 
     /// Exercises with progression enabled that could have a suggestion: performed at least once

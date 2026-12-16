@@ -44,9 +44,9 @@ use crate::{
     garmin::mtp::MtpClient,
     logic::{
         activities::commands::{
-            delete_activity, download_activity, get_activities, get_activity_details,
-            get_heatmap_data, get_muscle_sets, import_dropped_files, import_from_files,
-            save_activity_notes, save_activity_sets, set_activity_feeling,
+            delete_activity, download_activity, get_activities, get_activities_to_compare,
+            get_activity_details, get_heatmap_data, get_muscle_sets, import_dropped_files,
+            import_from_files, save_activity_notes, save_activity_sets, set_activity_feeling,
             set_activity_hide_report, set_activity_hide_stats, set_activity_rpe,
         },
         app::commands::{
@@ -341,6 +341,7 @@ pub fn run(log_level: LevelFilter) {
             answer_prompt,
             //Activities
             get_activities,
+            get_activities_to_compare,
             get_activity_details,
             download_activity,
             delete_activity,

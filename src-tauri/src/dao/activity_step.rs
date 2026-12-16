@@ -481,9 +481,30 @@ impl ActivityStep {
             .collect())
     }
 
-    /// Pace of every exercise over time, from its timed sets in the activities counted for the stats.
-    pub async fn get_rep_times(conn: &Connection) -> rusqlite_orm::errors::Result<RepTimes> {
+    /// Pace over time of `exercises`, or of every exercise without them, from their timed sets in
+    /// the activities counted for the stats.
+    pub async fn get_rep_times(
+        conn: &Connection,
+        exercises: Option<&HashSet<(u16, u16)>>,
+    ) -> rusqlite_orm::errors::Result<RepTimes> {
         let mut rep_times = RepTimes::default();
+        if exercises.is_some_and(HashSet::is_empty) {
+            return Ok(rep_times);
+        }
+        let mut conditions = vec![
+            Where::Eq(entity::columns::KIND, StepType::Exercise.into()),
+            Where::NotNull(entity::columns::EX_CAT),
+            Where::NotNull(entity::columns::EX_ID),
+            Where::Gt(entity::columns::REPS, 0_u16.into()),
+            Where::Gt(entity::columns::DURATION, 0_u32.into()),
+            in_counted_activities(),
+        ];
+        if let Some(exercises) = exercises {
+            conditions.push(Where::InMultiple(
+                vec![entity::columns::EX_CAT, entity::columns::EX_ID],
+                exercise_key_values(exercises),
+            ));
+        }
         for row in ActivityStepRepository::select()
             .columns(&[
                 entity::columns::ACTIVITY,
@@ -492,14 +513,7 @@ impl ActivityStep {
                 entity::columns::REPS,
                 entity::columns::DURATION,
             ])
-            .where_(Where::And(vec![
-                Where::Eq(entity::columns::KIND, StepType::Exercise.into()),
-                Where::NotNull(entity::columns::EX_CAT),
-                Where::NotNull(entity::columns::EX_ID),
-                Where::Gt(entity::columns::REPS, 0_u16.into()),
-                Where::Gt(entity::columns::DURATION, 0_u32.into()),
-                in_counted_activities(),
-            ]))
+            .where_(Where::And(conditions))
             .order_by(OrderBy::Asc(entity::columns::ACTIVITY))
             .fetch_in(conn)
             .await?
@@ -519,12 +533,10 @@ impl ActivityStep {
 
     /// Volume (reps by weight) and reps, done and planned, in every activity of the workout
     /// `workout` that has sets, with its estimated time: the planned times, and the planned reps at
-    /// the pace their exercise had in `rep_times` before the activity. What wasn't planned counts
-    /// as it was done.
+    /// the pace their exercise had before the activity. What wasn't planned counts as it was done.
     pub async fn get_totals_by_activity(
         conn: &Connection,
         workout: u16,
-        rep_times: &RepTimes,
     ) -> rusqlite_orm::errors::Result<HashMap<u32, ActivityTotals>> {
         let series = ActivityStepRepository::select()
             .columns(&[
@@ -548,6 +560,17 @@ impl ActivityStep {
             ))
             .fetch_in(conn)
             .await?;
+
+        // Only the history of the exercises done in them is needed
+        let exercises: HashSet<(u16, u16)> = series
+            .iter()
+            .filter_map(|serie| {
+                serie
+                    .get_u16_nullable(entity::columns::EX_CAT.as_ref())
+                    .zip(serie.get_u16_nullable(entity::columns::EX_ID.as_ref()))
+            })
+            .collect();
+        let rep_times = Self::get_rep_times(conn, Some(&exercises)).await?;
 
         let mut totals_by_activity: HashMap<u32, ActivityTotals> = HashMap::new();
         for serie in &series {

@@ -26,7 +26,10 @@ use crate::{
                 retrieve_activity_connect_id, write_activity_fit,
             },
             import::{import_file_paths, notify_new_prs, notify_progression_available},
-            queries::{fetch_activities, fetch_activity_details, heatmap_data, muscle_sets},
+            queries::{
+                fetch_activities, fetch_activities_details, fetch_activity_details, heatmap_data,
+                muscle_sets,
+            },
         },
         events::{BackendEvent, EventSink},
         fit_settings,
@@ -107,6 +110,28 @@ pub async fn get_activity_details(
             "Error getting activity details",
         )),
     }
+}
+
+/// Returns the activities at `timestamps`, in that order, with their sets but without samples nor
+/// laps, which a comparison doesn't show.
+pub async fn get_activities_to_compare(
+    pool: &DatabasePool,
+    settings: &SettingsLock,
+    timestamps: Vec<u32>,
+) -> Result<Vec<ActivityDetails>, String> {
+    info!("Getting activities {timestamps:?} to compare");
+    pool.run_in_connection(async move |conn| {
+        Ok(fetch_activities_details(conn, &timestamps, false, false).await?)
+    })
+    .await
+    .map_err(|e| {
+        report_error(
+            e,
+            settings,
+            "error_activity_details",
+            "Error getting activities to compare",
+        )
+    })
 }
 
 /// Where the activity at `timestamp` is offered to be saved as a FIT file: `<date> <name>.fit` in
