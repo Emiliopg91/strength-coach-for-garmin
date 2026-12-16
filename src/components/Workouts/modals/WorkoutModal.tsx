@@ -48,7 +48,6 @@ export function WorkoutModal({
         formatDuration,
         formatTimeDate,
         formatNumber,
-        formatPercent,
     } = useContext(I18nSettingsContext);
     const { exercisesCatalog } = useContext(AppContext);
     const [workout, setWorkout] = useState(initialWorkout);
@@ -381,19 +380,6 @@ export function WorkoutModal({
                                 </thead>
                                 <tbody>
                                     {workout.activities.map((activity, idx) => {
-                                        // Hidden activities show their totals, but don't compare
-                                        const previous = activity.hideStats
-                                            ? undefined
-                                            : workout.activities
-                                                  .slice(idx + 1)
-                                                  .find((a) => !a.hideStats);
-                                        const change = (
-                                            value: number,
-                                            prev: number | undefined,
-                                        ) =>
-                                            prev
-                                                ? ` (${formatPercent((value - prev) / prev, 2, true)})`
-                                                : "";
                                         return (
                                             <tr
                                                 key={idx}
@@ -412,7 +398,7 @@ export function WorkoutModal({
                                                     {activity.timeRef > 0 &&
                                                         ` / ${formatDuration(activity.timeRef)}`}
                                                 </td>
-                                                {/* Done / planned, with the change from the previous activity */}
+                                                {/* Done / planned */}
                                                 {showVolume && (
                                                     <td className="text-center">
                                                         {formatNumber(
@@ -429,10 +415,6 @@ export function WorkoutModal({
                                                             1,
                                                         )}{" "}
                                                         {getWeightUnit()}
-                                                        {change(
-                                                            activity.volume,
-                                                            previous?.volume,
-                                                        )}
                                                     </td>
                                                 )}
                                                 {showReps && (
@@ -440,10 +422,6 @@ export function WorkoutModal({
                                                         {activity.reps}
                                                         {" / "}
                                                         {activity.repsRef}
-                                                        {change(
-                                                            activity.reps,
-                                                            previous?.reps,
-                                                        )}
                                                     </td>
                                                 )}
                                             </tr>
