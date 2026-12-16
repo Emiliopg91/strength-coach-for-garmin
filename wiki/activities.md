@@ -10,7 +10,7 @@
 - **Editing**: fix the exercise, weight or reps of any set, as the watch often gets them wrong. Edits are also sent to Garmin Connect when the activity came from there.
 - **Perceived effort** (1–10, from *Very light* to *Maximum*) and **feeling** (from *Very weak* to *Very strong*).
 - **Notes** for the whole activity.
-- **Worked muscles** on the body map, and heart rate.
+- **Worked muscles** on the body map, with the exercises that worked each one as a primary or secondary muscle when hovering it, and heart rate.
 
 ## Cardio activities
 

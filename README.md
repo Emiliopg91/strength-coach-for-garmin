@@ -60,7 +60,7 @@ Locations, routes and maps in the screenshots are fictitious.
 
 Strength Coach for Garmin builds on the work of these projects and services:
 
-- **[garmin-cli](https://github.com/vicentereig/garmin-cli) (`gccli`)** by Vicente Reig Rincon de Arellano (MIT): the Garmin Connect client in `src-tauri/src/connect/client/` was vendored from version 2.2.0 and adapted.
+- **[garmin-cli](https://github.com/vicentereig/garmin-cli) (`gccli`)** by Vicente Reig Rincon de Arellano (MIT): the Garmin Connect client in `src-tauri/src/garmin/connect/client/` was vendored from version 2.2.0 and adapted.
 - **[garth](https://github.com/matin/garth)** by Matin Tamizi (MIT): the Garmin SSO login flow follows its approach, including its published OAuth consumer credentials.
 - **[rustyfit](https://github.com/muktihari/rustyfit)** by Hikmatulloh Hari Mukti (BSD-3-Clause): FIT file decoding and encoding.
 - **[mtp-rs](https://github.com/vdavid/mtp-rs)** by David Veszelovszki (MIT or Apache-2.0): USB access to the watch over MTP.
@@ -77,6 +77,6 @@ It is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY; 
 
 Third-party code keeps its own license:
 
-- The Garmin Connect client vendored from garmin-cli (`src-tauri/src/connect/client/`) remains under the MIT license, with its copyright notice kept in the source.
+- The Garmin Connect client vendored from garmin-cli (`src-tauri/src/garmin/connect/client/`) remains under the MIT license, with its copyright notice kept in the source.
 - Dependencies are used under their own permissive or weak-copyleft licenses (MIT, Apache-2.0, BSD, ISC, MPL-2.0, Zlib, Unicode-3.0 and similar), all compatible with the GPL-3.0.
 - Map tiles, satellite imagery and geocoding results are subject to the terms of their providers (see [Acknowledgements](#acknowledgements)).

@@ -30,7 +30,7 @@ On Windows, use `pnpm tauri dev` and `cargo test --lib` instead. The bindings an
 | `src-tauri/src/dto/` | Types crossing the IPC boundary. |
 | `src-tauri/src/fit/` | FIT parser and writer. |
 | `src-tauri/src/mtp/`, `udev/` | USB access and udev rules. |
-| `src-tauri/src/connect/` | Garmin Connect client. |
+| `src-tauri/src/garmin/connect/` | Garmin Connect client. |
 | `src-tauri/src/tests/` | Backend tests. |
 | `src/components/<Area>/` | React UI per tab. |
 | `src/utils/backend/` | Generated client, listener and models: never edit by hand. |

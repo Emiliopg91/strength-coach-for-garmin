@@ -19,8 +19,8 @@ Several people can share an install. Each profile has its own database, files an
 
 ## Backups
 
-- **Save backup** writes a copy of the database of the current profile to a `.db` file of your choice. It is consistent even while the app is writing.
-- **Restore backup** replaces the data of the current profile with a backup, after asking, and restarts the app. The backup is checked first; one from an older version is migrated, and one from a newer version is rejected. The replaced data is kept next to the database as `database.db.before-restore`.
+- **Save** writes a copy of the database of the current profile to a `.db` file of your choice. It is consistent even while the app is writing.
+- **Restore** replaces the data of the current profile with a backup, after asking, and restarts the app. The backup is checked first; one from an older version is migrated, and one from a newer version is rejected. The replaced data is kept next to the database as `database.db.before-restore`.
 - The Garmin Connect session is not part of the backup: it lives in the system keyring.
 
 ## Settings

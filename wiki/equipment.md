@@ -25,7 +25,7 @@ In the exercise detail, choose how it is loaded:
 
 For the exercises with automatic notes enabled, saving a workout writes in each step what to load:
 
-- **Bars**: the plates of each side, such as `(1+5+10+20)---(20+10+5+1)`. Within a superset, plates in use by another exercise are not reused.
+- **Bars**: the plates of each side, such as `(1+5+10+20)---(20+10+5+1)`. Within a superset, plates in use by another exercise are not reused. The two dumbbells of an exercise are loaded alike whenever the plates allow it.
 - **Bands**: the fewest bands that add up to the weight, such as `18+9`.
 - **Ballast**: the number of ingots closest to the weight.
 
