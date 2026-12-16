@@ -31,6 +31,7 @@ fn weight_issue(
     weight: f32,
     dumbbells: Option<u8>,
     nearest: &[f32],
+    steps: &[u16],
 ) -> LoadingIssue {
     LoadingIssue {
         kind: LoadingIssueKind::Weight,
@@ -38,6 +39,7 @@ fn weight_issue(
         weight: Some(weight),
         dumbbells,
         nearest: nearest.to_vec(),
+        steps: steps.to_vec(),
     }
 }
 
@@ -53,7 +55,7 @@ async fn the_exercise_of_a_superset_that_cannot_be_loaded_is_told() {
         .await;
     assert_eq!(
         app.issues(workout).await,
-        [weight_issue(CRUNCH, 17.0, Some(2), &[16.0, 18.0])]
+        [weight_issue(CRUNCH, 17.0, Some(2), &[16.0, 18.0], &[2])]
     );
 
     app.load(CRUNCH, Some(app.dumbbell), None, Some(1)).await;
@@ -61,7 +63,7 @@ async fn the_exercise_of_a_superset_that_cannot_be_loaded_is_told() {
 }
 
 #[tokio::test]
-async fn weights_out_of_reach_tell_the_closest_one_once() {
+async fn weights_out_of_reach_tell_the_closest_one_once_with_every_step() {
     let app = App::new().await;
     app.load(DEADLIFT, Some(app.bar), None, None).await;
     app.load(AB_WHEEL, None, Some(app.vest), None).await;
@@ -80,12 +82,12 @@ async fn weights_out_of_reach_tell_the_closest_one_once() {
     assert_eq!(
         app.issues(workout).await,
         [
-            weight_issue(DEADLIFT, 47.0, None, &[46.0, 48.0]),
+            weight_issue(DEADLIFT, 47.0, None, &[46.0, 48.0], &[0, 3]),
             // The bar with every plate on
-            weight_issue(DEADLIFT, 500.0, None, &[132.0]),
-            weight_issue(DEADLIFT, 4.0, None, &[6.0]),
-            weight_issue(AB_WHEEL, 25.0, None, &[20.0]),
-            weight_issue(AB_WHEEL, 0.4, None, &[1.2]),
+            weight_issue(DEADLIFT, 500.0, None, &[132.0], &[6]),
+            weight_issue(DEADLIFT, 4.0, None, &[6.0], &[9]),
+            weight_issue(AB_WHEEL, 25.0, None, &[20.0], &[12]),
+            weight_issue(AB_WHEEL, 0.4, None, &[1.2], &[15]),
         ]
     );
 }
@@ -109,8 +111,12 @@ async fn supersets_short_of_bars_or_plates_are_told() {
     assert_eq!(
         app.issues(workout).await,
         [
-            LoadingIssue::of_superset(LoadingIssueKind::Bars, keys(&[SQUAT, DEADLIFT])),
-            LoadingIssue::of_superset(LoadingIssueKind::Plates, keys(&[DEADLIFT, INCLINE_PRESS])),
+            LoadingIssue::of_superset(LoadingIssueKind::Bars, keys(&[SQUAT, DEADLIFT]), vec![0, 1]),
+            LoadingIssue::of_superset(
+                LoadingIssueKind::Plates,
+                keys(&[DEADLIFT, INCLINE_PRESS]),
+                vec![4, 5]
+            ),
         ]
     );
 }
@@ -130,7 +136,7 @@ async fn steps_being_edited_are_checked_without_storing_them() {
         workouts::get_loading_issues(&app.pool, steps)
             .await
             .unwrap(),
-        [weight_issue(DEADLIFT, 47.0, None, &[46.0, 48.0])]
+        [weight_issue(DEADLIFT, 47.0, None, &[46.0, 48.0], &[0])]
     );
     assert_eq!(app.issues(workout).await, []);
 }
@@ -164,14 +170,14 @@ async fn suggestions_that_cannot_be_loaded_are_told_with_their_workout() {
     let nearest = [46.0, 48.0];
     assert_eq!(
         issues(47.0, false).await,
-        told(weight_issue(DEADLIFT, 47.0, None, &nearest))
+        told(weight_issue(DEADLIFT, 47.0, None, &nearest, &[0]))
     );
     assert_eq!(issues(48.0, false).await, []);
     // Already above it, so it wouldn't be changed
     assert_eq!(issues(45.0, false).await, []);
     assert_eq!(
         issues(45.0, true).await,
-        told(weight_issue(DEADLIFT, 45.0, None, &[44.0, 46.0]))
+        told(weight_issue(DEADLIFT, 45.0, None, &[44.0, 46.0], &[0]))
     );
 
     app.set_status(workout, false).await;
@@ -192,8 +198,8 @@ async fn bands_out_of_reach_tell_the_closest_totals() {
     assert_eq!(
         app.issues(workout).await,
         [
-            weight_issue(AB_WHEEL, 20.0, None, &[15.0, 25.0]),
-            weight_issue(AB_WHEEL, 50.0, None, &[40.0]),
+            weight_issue(AB_WHEEL, 20.0, None, &[15.0, 25.0], &[0]),
+            weight_issue(AB_WHEEL, 50.0, None, &[40.0], &[3]),
         ]
     );
 }
@@ -209,8 +215,8 @@ async fn plates_without_a_bar_out_of_reach_tell_the_closest_weights() {
         app.issues(workout).await,
         [
             // Every plate there is
-            weight_issue(AB_WHEEL, 250.0, None, &[126.0]),
-            weight_issue(AB_WHEEL, 0.5, None, &[1.0]),
+            weight_issue(AB_WHEEL, 250.0, None, &[126.0], &[0]),
+            weight_issue(AB_WHEEL, 0.5, None, &[1.0], &[3]),
         ]
     );
 }

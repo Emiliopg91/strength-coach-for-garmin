@@ -191,6 +191,18 @@ describe("WorkoutUtils", () => {
         expect(WorkoutUtils.validateSteps(parsed)).toBe(true);
 
         const written = WorkoutUtils.toWorkoutSteps(parsed, (kg) => kg);
+        expect(WorkoutUtils.stepOffsets(parsed)).toEqual([
+            0,
+            1,
+            written.length,
+        ]);
+        // A folded rest takes a step of its own
+        const folded = WorkoutUtils.foldRests(parsed);
+        expect(WorkoutUtils.stepOffsets(folded)).toEqual([
+            0,
+            1,
+            WorkoutUtils.toWorkoutSteps(folded, (kg) => kg).length,
+        ]);
         expect(
             written.map(({ idx, kind, beginIdx, reps }) => ({
                 idx,

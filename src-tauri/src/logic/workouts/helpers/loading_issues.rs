@@ -21,7 +21,7 @@ use crate::{
 };
 
 /// What can't be loaded in a workout with those `steps`, in order, whether its exercises have
-/// automatic notes or not. Each issue comes once, however many supersets have it.
+/// automatic notes or not. Each issue comes once, with the steps of every superset that has it.
 pub(in crate::logic) async fn loading_issues(
     conn: &Connection,
     steps: &[WorkoutStep],
@@ -106,9 +106,14 @@ impl Gym {
                     .filter_map(|step| self.ballast_issue(step).or_else(|| self.band_issue(step))),
             );
         for issue in found {
-            if !issues.contains(&issue) {
-                issues.push(issue);
+            match issues.iter_mut().find(|i| i.same_as(&issue)) {
+                Some(same) => same.steps.extend(issue.steps),
+                None => issues.push(issue),
             }
+        }
+        for issue in &mut issues {
+            issue.steps.sort_unstable();
+            issue.steps.dedup();
         }
         issues
     }
@@ -125,9 +130,11 @@ impl Gym {
             .filter_map(|(step, loading)| {
                 let exercises = vec![loaded_exercise(step)?];
                 match self.solve(vec![loading.clone()]).err()? {
-                    PlateError::NotEnoughBars => {
-                        Some(LoadingIssue::of_superset(LoadingIssueKind::Bars, exercises))
-                    }
+                    PlateError::NotEnoughBars => Some(LoadingIssue::of_superset(
+                        LoadingIssueKind::Bars,
+                        exercises,
+                        vec![step.idx],
+                    )),
                     PlateError::UnreachableWeight | PlateError::NotEnoughPlates => {
                         let dumbbell = self.inventory.bars[loading.bar].kind == BarKind::Dumbbell;
                         Some(LoadingIssue {
@@ -136,6 +143,7 @@ impl Gym {
                             weight: Some(to_kg(loading.weight)),
                             dumbbells: dumbbell.then_some(loading.bars),
                             nearest: self.nearest_weights(loading),
+                            steps: vec![step.idx],
                         })
                     }
                 }
@@ -158,7 +166,8 @@ impl Gym {
             PlateError::NotEnoughBars => LoadingIssueKind::Bars,
             PlateError::UnreachableWeight | PlateError::NotEnoughPlates => LoadingIssueKind::Plates,
         };
-        vec![LoadingIssue::of_superset(kind, exercises)]
+        let steps = superset.iter().map(|(step, _)| step.idx).collect();
+        vec![LoadingIssue::of_superset(kind, exercises, steps)]
     }
 
     fn solve(&self, superset: Vec<Loading>) -> Result<Vec<String>, PlateError> {
@@ -215,6 +224,7 @@ impl Gym {
             weight: Some(to_kg(weight)),
             dumbbells: None,
             nearest: below.into_iter().chain(above).map(to_kg).collect(),
+            steps: vec![step.idx],
         })
     }
 }
@@ -242,6 +252,7 @@ impl Gym {
             weight: Some(to_kg(weight)),
             dumbbells: None,
             nearest: below.into_iter().chain(above).copied().map(to_kg).collect(),
+            steps: vec![step.idx],
         })
     }
 }

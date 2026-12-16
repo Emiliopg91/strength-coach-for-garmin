@@ -170,6 +170,25 @@ export class WorkoutUtils {
         return weight;
     }
 
+    /**
+     * Position in the steps sent to the backend (`toWorkoutSteps`) where each of the editor steps
+     * begins, with one more for where the last ends.
+     */
+    public static stepOffsets(steps: WorkoutStepData[]): number[] {
+        const size = (step: WorkoutStepData): number =>
+            WorkoutUtils.isStepGroup(step)
+                ? step.wrapped.reduce((sum, s) => sum + size(s), 0) + 1
+                : // A folded rest becomes a step of its own
+                  step.rest != null && step.kind != StepType.Rest
+                  ? 2
+                  : 1;
+        const offsets = [0];
+        for (const step of steps) {
+            offsets.push(offsets[offsets.length - 1] + size(step));
+        }
+        return offsets;
+    }
+
     /** Exercises of the editor steps, nested ones included, each once in order of appearance. */
     public static stepExercises(steps: WorkoutStepData[]): ExerciseKey[] {
         const exercises = new Map<string, ExerciseKey>();

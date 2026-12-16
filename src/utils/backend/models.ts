@@ -244,6 +244,7 @@ export interface LoadingIssue {
   exercises: LoadedExercise[];
   kind: LoadingIssueKind;
   nearest: number[];
+  steps: number[];
   weight: number | null;
 }
 

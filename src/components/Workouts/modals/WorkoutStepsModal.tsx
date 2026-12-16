@@ -5,7 +5,7 @@ import {
     Workout,
     WorkoutDetails,
 } from "@/utils/backend/models";
-import { Box, Button, TextField } from "@mui/material";
+import { Box, Button, TextField, useTheme } from "@mui/material";
 import { useContext, useEffect, useEffectEvent, useState } from "react";
 import { WorkoutUtils } from "@/utils/WorkoutUtils";
 import { WorkoutSetGroup } from "../steps/WorkoutSetGroup";
@@ -110,6 +110,19 @@ export function WorkoutStepsModal({ workout, isEdit, onClose }: Props) {
             clearTimeout(timer);
         };
     }, [loadedSteps]);
+
+    const theme = useTheme();
+    // What can't be loaded, at the start of the step it is in. Only those with some, so the rest keep
+    // their props and don't re-render
+    const offsets = WorkoutUtils.stepOffsets(steps);
+    const stepIssues = steps.map((_, idx) => {
+        const issues = loadingIssues.filter((issue) =>
+            issue.steps.some(
+                (step) => step >= offsets[idx] && step < offsets[idx + 1],
+            ),
+        );
+        return issues.length > 0 ? issues : undefined;
+    });
 
     const [addMenuAnchor, setAddMenuAnchor] = useState<HTMLElement | null>(
         null,
@@ -290,6 +303,7 @@ export function WorkoutStepsModal({ workout, isEdit, onClose }: Props) {
                                         exercisesCatalog={exercisesCatalog}
                                         key={`group-${idx}`}
                                         updateSiblings={setSteps}
+                                        issues={stepIssues[idx]}
                                     />
                                 ) : (
                                     // Same frame as a group, without the repeat legend
@@ -301,8 +315,14 @@ export function WorkoutStepsModal({ workout, isEdit, onClose }: Props) {
                                             borderRadius: "10px",
                                             padding: "0 8px",
                                             marginBottom: "12px",
+                                            borderColor: stepIssues[idx]
+                                                ? theme.palette.warning.main
+                                                : undefined,
                                         }}
                                     >
+                                        <LoadingIssues
+                                            issues={stepIssues[idx] ?? []}
+                                        />
                                         <WorkoutSetLeaf
                                             leaf={step}
                                             index={idx}
@@ -313,7 +333,6 @@ export function WorkoutStepsModal({ workout, isEdit, onClose }: Props) {
                                     </fieldset>
                                 ),
                             )}
-                            <LoadingIssues issues={loadingIssues} />
                         </>
                     }
                 />

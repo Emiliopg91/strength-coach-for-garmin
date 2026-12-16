@@ -113,6 +113,9 @@ pub struct LoadingIssue {
     pub dumbbells: Option<u8>,
     /// Closest weights that can be loaded, below and above, in kg
     pub nearest: Vec<f32>,
+    /// Positions of the workout steps that have it, in order: those of the exercise, or every
+    /// exercise of the supersets
+    pub steps: Vec<u16>,
 }
 
 /// What can't be loaded in a workout.
@@ -124,13 +127,35 @@ pub struct WorkoutLoadingIssues {
 }
 
 impl LoadingIssue {
-    pub fn of_superset(kind: LoadingIssueKind, exercises: Vec<LoadedExercise>) -> Self {
+    pub fn of_superset(
+        kind: LoadingIssueKind,
+        exercises: Vec<LoadedExercise>,
+        steps: Vec<u16>,
+    ) -> Self {
         Self {
             kind,
             exercises,
             weight: None,
             dumbbells: None,
             nearest: Vec::new(),
+            steps,
         }
+    }
+
+    /// Whether it is the same issue as `other`, wherever each is.
+    pub fn same_as(&self, other: &Self) -> bool {
+        (
+            &self.kind,
+            &self.exercises,
+            self.weight,
+            self.dumbbells,
+            &self.nearest,
+        ) == (
+            &other.kind,
+            &other.exercises,
+            other.weight,
+            other.dumbbells,
+            &other.nearest,
+        )
     }
 }

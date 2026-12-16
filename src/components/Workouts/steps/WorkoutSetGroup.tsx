@@ -1,6 +1,7 @@
 import { StepGroup, UpdateSteps, WorkoutUtils } from "@/utils/WorkoutUtils";
 import { StepScroll } from "@/utils/StepScroll";
-import { StepType } from "@/utils/backend/models";
+import { LoadingIssue, StepType } from "@/utils/backend/models";
+import { LoadingIssues } from "../views/LoadingIssues";
 import { WorkoutSetLeaf } from "./WorkoutSetLeaf";
 import { StepTypeMenu } from "../menus/StepTypeMenu";
 import {
@@ -14,6 +15,7 @@ import {
     SelectChangeEvent,
     Stack,
     Tooltip,
+    useTheme,
 } from "@mui/material";
 import { memo, useContext, useId, useState } from "react";
 import { I18nSettingsContext } from "@/context/I18nSettingsContext";
@@ -30,6 +32,8 @@ type Props = {
     exercisesCatalog: ExerciseOption[];
     // Must be stable, or every step would re-render on each keystroke
     updateSiblings: UpdateSteps;
+    /** What can't be loaded in it, told at its start */
+    issues?: LoadingIssue[];
 };
 
 function SetGroup({
@@ -38,8 +42,10 @@ function SetGroup({
     sameLevel,
     exercisesCatalog,
     updateSiblings,
+    issues = [],
 }: Props) {
     const { translate } = useContext(I18nSettingsContext);
+    const theme = useTheme();
     const lapsLabelId = useId();
     const [addMenuAnchor, setAddMenuAnchor] = useState<HTMLElement | null>(
         null,
@@ -92,6 +98,11 @@ function SetGroup({
                     borderRadius: "10px",
                     padding: "0 8px 4px",
                     marginBottom: "12px",
+                    // In the tone of the warning about what can't be loaded in it
+                    borderColor:
+                        issues.length > 0
+                            ? theme.palette.warning.main
+                            : undefined,
                 }}
             >
                 <legend>
@@ -196,6 +207,7 @@ function SetGroup({
                         </Box>
                     </Box>
                 </legend>
+                <LoadingIssues issues={issues} />
                 <Stack
                     divider={
                         <Divider
