@@ -1,8 +1,10 @@
 import { BackendClient } from "@/utils/backend/client";
-import { useContext, useState } from "react";
+import { Fragment, useContext, useState } from "react";
 import { useBackendEvent } from "@/hooks/useBackendEvent";
 import { useBackendList } from "@/hooks/useBackendList";
+import { AppContext } from "@/context/AppContext";
 import { I18nSettingsContext } from "@/context/I18nSettingsContext";
+import { BodyMetricsUtils } from "@/utils/BodyMetricsUtils";
 import { BackendListener } from "@/utils/backend/listener";
 import { BodyMetricListItem } from "@/utils/backend/models";
 import { BodyMetricsDetailsModal } from "./modals/BodyMetricsDetailsModal";
@@ -15,13 +17,55 @@ import { AddBodyMetricMenu } from "./menus/AddBodyMetricMenu";
 import "@/styles/BodyMetrics/BodyMetrics.css";
 
 export function BodyMetricList() {
-    const { translate } = useContext(I18nSettingsContext);
+    const { translate, formatNumber } = useContext(I18nSettingsContext);
+    const { user, activitiesVersion } = useContext(AppContext);
 
     const [bodyMetrics, , refreshList] = useBackendList(
         BackendClient.getBodyMeasures,
         [],
     );
     useBackendEvent<void>(BackendListener.onBodyMetricsAdded, refreshList);
+    const showFfmi = bodyMetrics.some(
+        ({ weight, fatRatio }) =>
+            BodyMetricsUtils.ffmi(weight, fatRatio, user.height) != undefined,
+    );
+    // The list comes newest first
+    const latest = bodyMetrics.at(0);
+    const bmr =
+        latest &&
+        BodyMetricsUtils.bmr(latest.weight, latest.fatRatio, latest.date, user);
+    // A single value, or none until loaded
+    const [trainingCalories] = useBackendList(
+        () =>
+            BackendClient.getActivities(null).then((activities) => [
+                BodyMetricsUtils.dailyTrainingCalories(activities, Date.now()),
+            ]),
+        [activitiesVersion],
+    );
+    const caloriesOf = (bmr: number): [string, number][] => {
+        const maintenance = BodyMetricsUtils.maintenance(
+            bmr,
+            user.dailyActivity,
+            trainingCalories.at(0) ?? 0,
+        );
+        const values: [string, number][] = [
+            ["basal_metabolic_rate", bmr],
+            ["maintenance_calories", maintenance],
+        ];
+        if (user.targetWeight != null) {
+            values.push([
+                "target_calories",
+                BodyMetricsUtils.target(
+                    bmr,
+                    maintenance,
+                    bodyMetrics,
+                    user.targetWeight,
+                ),
+            ]);
+        }
+        return values;
+    };
+    const calories = bmr == undefined ? undefined : caloriesOf(bmr);
     const [addingNew, setAddingNew] = useState(false);
     const [measureDetails, setMeasureDetails] = useState<
         BodyMetricListItem | undefined
@@ -61,6 +105,18 @@ export function BodyMetricList() {
     return (
         <>
             <div className="list-layer">
+                {calories && (
+                    <p className="text-center" style={{ margin: "5px 0 0" }}>
+                        {calories.map(([key, kcal], idx) => (
+                            <Fragment key={key}>
+                                {idx > 0 && " · "}
+                                {translate(key)}:{" "}
+                                <strong>{formatNumber(kcal, 0)} kcal</strong>
+                            </Fragment>
+                        ))}
+                    </p>
+                )}
+
                 {bodyMetrics.length > 1 && (
                     <BodyMetricsChart metrics={bodyMetrics} />
                 )}
@@ -87,7 +143,11 @@ export function BodyMetricList() {
                             <th className="text-center">
                                 {translate("water_mass")}
                             </th>
-                            <th className="text-center">{translate("ffmi")}</th>
+                            {showFfmi && (
+                                <th className="text-center">
+                                    {translate("ffmi")}
+                                </th>
+                            )}
                         </tr>
                     </thead>
                     <tbody>
@@ -95,6 +155,7 @@ export function BodyMetricList() {
                             <BodyMetricRow
                                 key={idx}
                                 measure={measure}
+                                showFfmi={showFfmi}
                                 selectedForCompare={toCompare.includes(
                                     measure.date,
                                 )}

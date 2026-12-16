@@ -827,6 +827,8 @@ fn the_user_settings_tell_the_gender_height_and_birth_date() {
     assert_eq!(
         UserData::from(settings.user_data),
         UserData {
+            daily_activity: Default::default(),
+            target_weight: None,
             gender: Some(Gender::Female),
             height: Some(165),
             birth_date: Some("1991-08-27".to_string()),

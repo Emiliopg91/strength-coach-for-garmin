@@ -5,7 +5,9 @@ use semver::Version;
 use crate::{
     dao::{
         settings::{DistanceUnit, SettingKey, Settings, SettingsRepository, WeightUnit},
-        user::{Gender, User, UserKey, UserRepository, parse_birth_date, parse_height},
+        user::{
+            DailyActivity, Gender, User, UserKey, UserRepository, parse_birth_date, parse_height,
+        },
     },
     dto::app,
     dto::user::UserData,
@@ -132,6 +134,25 @@ async fn invalid_stored_values_fall_back_to_defaults() {
 }
 
 #[tokio::test]
+async fn the_daily_activity_is_light_until_chosen() {
+    let db = common::test_db().await;
+    assert_eq!(User::get(&db).await.daily_activity, DailyActivity::Light);
+
+    set_user_value(&db, UserKey::DailyActivity, "Active").await;
+    assert_eq!(User::get(&db).await.daily_activity, DailyActivity::Active);
+}
+
+#[tokio::test]
+async fn the_target_weight_is_stored_and_cleared() {
+    let db = common::test_db().await;
+    set_user_value(&db, UserKey::TargetWeight, "72.5").await;
+    assert_eq!(User::get(&db).await.target_weight, Some(72.5));
+
+    set_user_value(&db, UserKey::TargetWeight, "").await;
+    assert_eq!(User::get(&db).await.target_weight, None);
+}
+
+#[tokio::test]
 async fn saving_a_setting_persists_that_one_alone() {
     let db = common::test_db().await;
 
@@ -174,6 +195,8 @@ async fn the_user_data_fills_only_what_is_unset() {
     set_user_value(&db, UserKey::Height, "170").await;
 
     let data = UserData {
+        daily_activity: Default::default(),
+        target_weight: None,
         gender: Some(Gender::Male),
         height: Some(178),
         birth_date: Some("1991-08-27".to_string()),
@@ -186,6 +209,8 @@ async fn the_user_data_fills_only_what_is_unset() {
     assert_eq!(
         filled,
         UserData {
+            daily_activity: Default::default(),
+            target_weight: None,
             gender: Some(Gender::Male),
             height: None,
             birth_date: Some("1991-08-27".to_string()),

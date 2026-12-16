@@ -285,6 +285,8 @@ fn the_activity_carries_the_gender_and_height_of_its_file() {
     assert_eq!(
         parse_fixture("strength_1").user_data,
         UserData {
+            daily_activity: Default::default(),
+            target_weight: None,
             gender: Some(Gender::Male),
             height: Some(175),
             birth_date: None,
@@ -311,6 +313,8 @@ async fn an_import_fills_the_gender_and_height_the_profile_lacks() {
     assert_eq!(
         imported.user_data,
         UserData {
+            daily_activity: Default::default(),
+            target_weight: None,
             gender: None,
             height: Some(175),
             birth_date: None,

@@ -19,8 +19,10 @@ use crate::dto::user::UserData;
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub enum UserKey {
     BirthDate,
+    DailyActivity,
     Gender,
     Height,
+    TargetWeight,
 }
 
 impl UserKey {
@@ -28,8 +30,10 @@ impl UserKey {
     pub fn as_str(&self) -> &'static str {
         match self {
             UserKey::BirthDate => "BirthDate",
+            UserKey::DailyActivity => "DailyActivity",
             UserKey::Gender => "Gender",
             UserKey::Height => "Height",
+            UserKey::TargetWeight => "TargetWeight",
         }
     }
 }
@@ -40,8 +44,10 @@ impl TryFrom<&str> for UserKey {
     fn try_from(value: &str) -> Result<Self, Self::Error> {
         match value {
             "BirthDate" => Ok(UserKey::BirthDate),
+            "DailyActivity" => Ok(UserKey::DailyActivity),
             "Gender" => Ok(UserKey::Gender),
             "Height" => Ok(UserKey::Height),
+            "TargetWeight" => Ok(UserKey::TargetWeight),
             other => Err(format!("Invalid UserKey '{other}'")),
         }
     }
@@ -104,7 +110,10 @@ impl User {
         data: &UserData,
     ) -> rusqlite_orm::errors::Result<UserData> {
         let stored = UserData::from(UserRepository::select().fetch_in(conn).await?);
+        // The daily activity and the target weight are only ever chosen by the user
         let filled = UserData {
+            daily_activity: DailyActivity::default(),
+            target_weight: None,
             gender: data.gender.filter(|_| stored.gender.is_none()),
             height: data.height.filter(|_| stored.height.is_none()),
             birth_date: data
@@ -128,7 +137,14 @@ impl From<Vec<User>> for UserData {
             match name {
                 UserKey::Gender => data.gender = Gender::try_from(value.as_str()).ok(),
                 UserKey::BirthDate => data.birth_date = parse_birth_date(&value).ok().flatten(),
+                UserKey::DailyActivity => {
+                    data.daily_activity =
+                        DailyActivity::try_from(value.as_str()).unwrap_or_default()
+                }
                 UserKey::Height => data.height = parse_height(&value).ok().flatten(),
+                UserKey::TargetWeight => {
+                    data.target_weight = parse_target_weight(&value).ok().flatten()
+                }
             }
         }
         data
@@ -164,6 +180,46 @@ impl fmt::Display for Gender {
     }
 }
 
+/// How much the user moves through the day, training aside, for the maintenance calories.
+#[derive(Debug, Default, Clone, Copy, PartialEq, Serialize, Deserialize)]
+pub enum DailyActivity {
+    /// Sitting most of the day, factor 1.2
+    Sedentary,
+    /// On their feet or walking at times, factor 1.35
+    #[default]
+    Light,
+    /// On their feet most of the day, factor 1.5
+    Active,
+    /// Physical job, factor 1.7
+    Physical,
+}
+
+impl TryFrom<&str> for DailyActivity {
+    type Error = String;
+
+    fn try_from(value: &str) -> Result<Self, Self::Error> {
+        match value {
+            "Sedentary" => Ok(DailyActivity::Sedentary),
+            "Light" => Ok(DailyActivity::Light),
+            "Active" => Ok(DailyActivity::Active),
+            "Physical" => Ok(DailyActivity::Physical),
+            other => Err(format!("Invalid DailyActivity '{other}'")),
+        }
+    }
+}
+
+impl fmt::Display for DailyActivity {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        let s = match self {
+            DailyActivity::Sedentary => "Sedentary",
+            DailyActivity::Light => "Light",
+            DailyActivity::Active => "Active",
+            DailyActivity::Physical => "Physical",
+        };
+        write!(f, "{s}")
+    }
+}
+
 /// A birth date as `YYYY-MM-DD`, normalized, or `None` if empty.
 pub fn parse_birth_date(value: &str) -> Result<Option<String>, String> {
     if value.is_empty() {
@@ -188,4 +244,20 @@ pub fn parse_height(value: &str) -> Result<Option<u16>, String> {
         .filter(|cm| HEIGHTS.contains(cm))
         .map(Some)
         .ok_or_else(|| format!("Invalid height '{value}'"))
+}
+
+/// Lightest and heaviest target weight accepted, in kilograms.
+const TARGET_WEIGHTS: std::ops::RangeInclusive<f32> = 20.0..=400.0;
+
+/// A target weight in kilograms, or `None` if empty.
+pub fn parse_target_weight(value: &str) -> Result<Option<f32>, String> {
+    if value.is_empty() {
+        return Ok(None);
+    }
+    value
+        .parse::<f32>()
+        .ok()
+        .filter(|kg| TARGET_WEIGHTS.contains(kg))
+        .map(Some)
+        .ok_or_else(|| format!("Invalid target weight '{value}'"))
 }

@@ -102,6 +102,14 @@ export interface CatalogExercise {
   secondaryMuscles: string[];
 }
 
+// From src-tauri/src/dao/user.rs
+export enum DailyActivity {
+	Sedentary = "Sedentary",
+	Light = "Light",
+	Active = "Active",
+	Physical = "Physical",
+}
+
 // From src-tauri/src/dto/devices.rs
 export interface DeviceListItem {
   connectRegistered: boolean;
@@ -368,15 +376,19 @@ export enum StepType {
 // From src-tauri/src/dto/user.rs
 export interface UserData {
   birthDate: string | null;
+  dailyActivity: DailyActivity;
   gender: Gender | null;
   height: number | null;
+  targetWeight: number | null;
 }
 
 // From src-tauri/src/dao/user.rs
 export enum UserKey {
 	BirthDate = "BirthDate",
+	DailyActivity = "DailyActivity",
 	Gender = "Gender",
 	Height = "Height",
+	TargetWeight = "TargetWeight",
 }
 
 // From src-tauri/src/dao/settings.rs

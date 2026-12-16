@@ -1,6 +1,6 @@
 use serde::{Deserialize, Serialize};
 
-use crate::dao::user::{Gender, UserKey};
+use crate::dao::user::{DailyActivity, Gender, UserKey};
 
 /// Gender, height and birth date of a user, as stored or as told by the activities or Connect.
 #[derive(Debug, Default, Clone, PartialEq, Serialize, Deserialize)]
@@ -11,6 +11,9 @@ pub struct UserData {
     pub height: Option<u16>,
     /// As `YYYY-MM-DD`
     pub birth_date: Option<String>,
+    pub daily_activity: DailyActivity,
+    /// In kilograms
+    pub target_weight: Option<f32>,
 }
 
 impl UserData {
@@ -19,7 +22,9 @@ impl UserData {
         match key {
             UserKey::Gender => self.gender.map(|g| g.to_string()),
             UserKey::BirthDate => self.birth_date.clone(),
+            UserKey::DailyActivity => Some(self.daily_activity.to_string()),
             UserKey::Height => self.height.map(|h| h.to_string()),
+            UserKey::TargetWeight => self.target_weight.map(|kg| kg.to_string()),
         }
     }
 

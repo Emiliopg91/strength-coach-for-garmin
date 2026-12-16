@@ -1,4 +1,8 @@
-import { AppEnvironment, UserData } from "@/utils/backend/models";
+import {
+    AppEnvironment,
+    DailyActivity,
+    UserData,
+} from "@/utils/backend/models";
 import { createContext } from "react";
 
 export type ExerciseOption = {
@@ -53,7 +57,13 @@ const defaultValue: AppContexType = {
         exCat == null || exId == null ? "" : `${exCat}/${exId}`,
     categoryName: (exCat) => `${exCat}`,
     connectUser: null,
-    user: { gender: null, birthDate: null, height: null },
+    user: {
+        gender: null,
+        birthDate: null,
+        height: null,
+        dailyActivity: DailyActivity.Light,
+        targetWeight: null,
+    },
     updateUser: () => {
         /** */
     },

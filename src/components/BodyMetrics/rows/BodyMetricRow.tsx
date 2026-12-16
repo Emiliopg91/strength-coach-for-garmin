@@ -6,6 +6,7 @@ import { useContext } from "react";
 
 type Props = {
     measure: BodyMetricListItem;
+    showFfmi: boolean;
     selectedForCompare: boolean;
     onSelect: (measure: BodyMetricListItem) => void;
     onToggleCompare: (measure: BodyMetricListItem) => void;
@@ -13,6 +14,7 @@ type Props = {
 
 export function BodyMetricRow({
     measure,
+    showFfmi,
     selectedForCompare,
     onSelect,
     onToggleCompare,
@@ -58,7 +60,9 @@ export function BodyMetricRow({
                 )}{" "}
                 {getWeightUnit()}
             </td>
-            <td>{ffmi == undefined ? "-" : formatNumber(ffmi, 1)}</td>
+            {showFfmi && (
+                <td>{ffmi == undefined ? "-" : formatNumber(ffmi, 1)}</td>
+            )}
         </tr>
     );
 }

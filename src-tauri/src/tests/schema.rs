@@ -259,6 +259,8 @@ async fn the_user_data_moves_from_the_settings_to_its_table() {
     assert_eq!(
         User::get(&db).await,
         UserData {
+            daily_activity: Default::default(),
+            target_weight: None,
             gender: Some(Gender::Female),
             birth_date: None,
             height: Some(175),

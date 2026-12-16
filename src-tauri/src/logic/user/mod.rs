@@ -4,7 +4,7 @@ use rusqlite_orm::database::DatabasePool;
 
 use crate::{
     SettingsLock,
-    dao::user::{User, UserKey, parse_birth_date, parse_height},
+    dao::user::{User, UserKey, parse_birth_date, parse_height, parse_target_weight},
     dto::{
         notifications::{NotificationDefinition, NotificationKind},
         user::UserData,
@@ -30,7 +30,9 @@ pub async fn update_user_value(
         match key {
             UserKey::Gender => data.gender = Some(value.try_into()?),
             UserKey::BirthDate => data.birth_date = parse_birth_date(value)?,
+            UserKey::DailyActivity => data.daily_activity = value.try_into()?,
             UserKey::Height => data.height = parse_height(value)?,
+            UserKey::TargetWeight => data.target_weight = parse_target_weight(value)?,
         }
         let value = data.value(key).unwrap_or_default();
         pool.run_in_transaction(async move |tx| Ok(User::set(tx, key, value).await?))

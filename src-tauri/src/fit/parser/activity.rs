@@ -573,5 +573,6 @@ fn user_profile_data(profile: &mesgdef::UserProfile) -> UserData {
         gender,
         height,
         birth_date: None,
+        ..Default::default()
     }
 }

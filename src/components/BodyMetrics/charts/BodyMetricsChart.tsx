@@ -262,13 +262,7 @@ export function BodyMetricsChart({ metrics }: Props) {
 
     return (
         <>
-            <div style={{ textAlign: "center" }}>
-                <h4>{translate("7_days_avg")}</h4>
-            </div>
-            <div
-                className="chart-container"
-                style={{ position: "relative", top: "-40px" }}
-            >
+            <div className="chart-container">
                 <ResponsiveContainer width="100%" height="100%">
                     <LineChart
                         data={chartData}

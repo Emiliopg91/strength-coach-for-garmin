@@ -23,6 +23,11 @@ export default function BodySection({
         getWeightUnit,
     } = useContext(I18nSettingsContext);
 
+    const showFfmi = bodyMetrics.some(
+        ({ weight, fatRatio }) =>
+            BodyMetricsUtils.ffmi(weight, fatRatio, height) != undefined,
+    );
+
     const ffmiText = (measure: BodyMetricListItem) => {
         const ffmi = BodyMetricsUtils.ffmi(
             measure.weight,
@@ -63,9 +68,11 @@ export default function BodySection({
                                         <th className="text-center">
                                             {translate("water_mass")}
                                         </th>
-                                        <th className="text-center">
-                                            {translate("ffmi")}
-                                        </th>
+                                        {showFfmi && (
+                                            <th className="text-center">
+                                                {translate("ffmi")}
+                                            </th>
+                                        )}
                                     </tr>
                                 </thead>
                                 <tbody>
@@ -120,7 +127,9 @@ export default function BodySection({
                                                 )}{" "}
                                                 {getWeightUnit()}
                                             </td>
-                                            <td>{ffmiText(measure)}</td>
+                                            {showFfmi && (
+                                                <td>{ffmiText(measure)}</td>
+                                            )}
                                         </tr>
                                     ))}
                                 </tbody>

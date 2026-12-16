@@ -271,6 +271,15 @@ fat_ratio:
 ffmi:
   en: FFMI
   es: FFMI
+basal_metabolic_rate:
+  en: Basal metabolic rate
+  es: Metabolismo basal
+maintenance_calories:
+  en: Maintenance
+  es: Mantenimiento
+target_calories:
+  en: Target
+  es: Objetivo
 muscle_mass:
   en: Muscle mass
   es: Masa muscular
@@ -499,9 +508,6 @@ month_12:
 records:
   en: Records
   es: Records
-7_days_avg:
-  en: 7 days average
-  es: Media de 7 dias
 select_files_import:
   en: Select files to import
   es: Seleccione archivos a importar
@@ -958,6 +964,24 @@ gender_male:
 gender_female:
   en: Female
   es: Mujer
+target_weight:
+  en: Target weight
+  es: Peso objetivo
+daily_activity:
+  en: Daily activity
+  es: Actividad diaria
+daily_activity_sedentary:
+  en: Sitting most of the day (1.2)
+  es: Sentado casi todo el día (1,2)
+daily_activity_light:
+  en: On foot at times (1.35)
+  es: De pie o andando a ratos (1,35)
+daily_activity_active:
+  en: On foot most of the day (1.5)
+  es: De pie casi todo el día (1,5)
+daily_activity_physical:
+  en: Physical job (1.7)
+  es: Trabajo físico (1,7)
 profile_name_invalid:
   en: Use only letters, numbers, dots, dashes and underscores, without a leading dot
   es: Usa solo letras, números, puntos, guiones y guiones bajos, sin un punto al principio
