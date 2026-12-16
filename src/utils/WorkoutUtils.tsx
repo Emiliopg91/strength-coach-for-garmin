@@ -1,9 +1,4 @@
-import {
-    PercentLoadBase,
-    StepType,
-    WorkoutActivity,
-    WorkoutStep,
-} from "./backend/models";
+import { PercentLoadBase, StepType, WorkoutStep } from "./backend/models";
 
 /// Rest after an active step in the editor: seconds, the lap button or none
 export type RestOption = number | "lap" | null;
@@ -104,21 +99,6 @@ export class WorkoutUtils {
             catalog.map((e) => [`${e.exCat}-${e.exId}`, e.repTime]),
         );
         return WorkoutUtils.calculateTimeSteps(steps, repTimes);
-    }
-
-    /**
-     * Average deviation of the time of the sessions of a workout from their estimate, as a ratio
-     * (0.1 is 10% longer). Hidden sessions and those without estimate are left out; 0 without any.
-     */
-    public static timeDeviation(
-        activities: Pick<WorkoutActivity, "time" | "timeRef" | "hideStats">[],
-    ): number {
-        const deviations = activities
-            .filter((a) => !a.hideStats && a.time > 0 && a.timeRef > 0)
-            .map((a) => (a.time - a.timeRef) / a.timeRef);
-        return deviations.length > 0
-            ? deviations.reduce((sum, d) => sum + d, 0) / deviations.length
-            : 0;
     }
 
     private static calculateTimeSteps(

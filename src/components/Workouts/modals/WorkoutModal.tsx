@@ -105,10 +105,7 @@ export function WorkoutModal({
 
     const steps = WorkoutUtils.parseWorkoutSteps(workout.steps, fromKg);
 
-    // Corrected with how much the sessions already done deviated from their estimate
-    const estimatedTime =
-        WorkoutUtils.calculateTime(steps, exercisesCatalog) *
-        (1 + WorkoutUtils.timeDeviation(workout.activities));
+    const estimatedTime = WorkoutUtils.calculateTime(steps, exercisesCatalog);
 
     const showVolume = workout.avgVolume > 0;
     const showReps = workout.activities.some((a) => a.reps > 0);
