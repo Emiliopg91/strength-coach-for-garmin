@@ -26,7 +26,7 @@ export function WorkoutRow({
             }
             onClick={() => onSelect(workout.id)}
         >
-            <td className="text-left">
+            <td>
                 {workout.name.length > 0 && <span>{workout.name}</span>}
                 {workout.name.length == 0 && <span>{translate("other")}</span>}
             </td>
@@ -34,11 +34,15 @@ export function WorkoutRow({
                 {workout.latestActivity &&
                     formatTimeDate(workout.latestActivity)}
             </td>
-            <td>{formatNumber(workout.activities, 0)}</td>
-            <td>{workout.avgTime > 0 && formatDuration(workout.avgTime)}</td>
-            <td>{workout.avgLoad > 0 && formatNumber(workout.avgLoad, 0)}</td>
+            <td className="num">{formatNumber(workout.activities, 0)}</td>
+            <td className="num">
+                {workout.avgTime > 0 && formatDuration(workout.avgTime)}
+            </td>
+            <td className="num">
+                {workout.avgLoad > 0 && formatNumber(workout.avgLoad, 0)}
+            </td>
             {/* Menu is portaled but React events still bubble to the row */}
-            <td onClick={(e) => e.stopPropagation()}>
+            <td className="text-center" onClick={(e) => e.stopPropagation()}>
                 {workout.hasSteps && (
                     <WorkoutActionsMenu
                         workoutId={workout.id}

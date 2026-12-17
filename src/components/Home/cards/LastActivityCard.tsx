@@ -20,19 +20,13 @@ export function LastActivityCard({ activity, onOpen }: Props) {
                     <table>
                         <thead>
                             <tr>
-                                <th className="text-center">
-                                    {translate("date")}
-                                </th>
-                                <th className="text-center">
-                                    {translate("sport")}
-                                </th>
-                                <th className="text-center">
-                                    {translate("name")}
-                                </th>
-                                <th className="text-center">
+                                <th>{translate("date")}</th>
+                                <th>{translate("sport")}</th>
+                                <th>{translate("name")}</th>
+                                <th className="num">
                                     {translate("active_calories")}
                                 </th>
-                                <th className="text-center">
+                                <th className="num">
                                     {translate("workout_load")}
                                 </th>
                             </tr>
@@ -55,10 +49,10 @@ export function LastActivityCard({ activity, onOpen }: Props) {
                                         )}
                                 </td>
                                 <td>{activity.name}</td>
-                                <td>
+                                <td className="num">
                                     {formatNumber(activity.activeCalories, 0)}
                                 </td>
-                                <td>
+                                <td className="num">
                                     {formatNumber(activity.trainingLoad, 0)}
                                 </td>
                             </tr>

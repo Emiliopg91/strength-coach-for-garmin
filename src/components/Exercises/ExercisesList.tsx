@@ -128,14 +128,10 @@ export function ExercisesList() {
                     </colgroup>
                     <thead>
                         <tr>
-                            <th className="text-center">
-                                {translate("exercise")}
-                            </th>
-                            <th className="text-center">{translate("pr")}</th>
-                            <th className="text-center">{translate("rm")}</th>
-                            <th className="text-center">
-                                {translate("relative_rm")}
-                            </th>
+                            <th>{translate("exercise")}</th>
+                            <th className="num">{translate("pr")}</th>
+                            <th className="num">{translate("rm")}</th>
+                            <th className="num">{translate("relative_rm")}</th>
                         </tr>
                     </thead>
                     <tbody>

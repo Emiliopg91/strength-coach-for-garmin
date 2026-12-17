@@ -51,21 +51,13 @@ export function NextWorkoutCard({ workout, rest, onOpen, onOpenEdit }: Props) {
                         <table>
                             <thead>
                                 <tr>
-                                    {isPlanned && (
-                                        <th className="text-center">
-                                            {translate("date")}
-                                        </th>
-                                    )}
-                                    <th className="text-center">
-                                        {translate("workout")}
-                                    </th>
-                                    <th className="text-center">
-                                        {translate("latest_activity")}
-                                    </th>
-                                    <th className="text-center">
+                                    {isPlanned && <th>{translate("date")}</th>}
+                                    <th>{translate("workout")}</th>
+                                    <th>{translate("latest_activity")}</th>
+                                    <th className="num">
                                         {translate("average_duration")}
                                     </th>
-                                    <th className="text-center">
+                                    <th className="num">
                                         {translate("avg_workload")}
                                     </th>
                                     <th></th>
@@ -77,11 +69,11 @@ export function NextWorkoutCard({ workout, rest, onOpen, onOpenEdit }: Props) {
                                     onClick={() => onOpen(workout.details.id)}
                                 >
                                     {workout.date !== undefined && (
-                                        <td className="text-center">
+                                        <td>
                                             {formatPlannedDay(workout.date)}
                                         </td>
                                     )}
-                                    <td className="text-center">
+                                    <td>
                                         {workout.details.name.length > 0 && (
                                             <span>{workout.details.name}</span>
                                         )}
@@ -95,18 +87,21 @@ export function NextWorkoutCard({ workout, rest, onOpen, onOpenEdit }: Props) {
                                                 workout.details.latestActivity,
                                             )}
                                     </td>
-                                    <td>
+                                    <td className="num">
                                         {formatDuration(
                                             workout.details.avgTime,
                                         )}
                                     </td>
-                                    <td>
+                                    <td className="num">
                                         {formatNumber(
                                             workout.details.avgLoad,
                                             0,
                                         )}
                                     </td>
-                                    <td onClick={(e) => e.stopPropagation()}>
+                                    <td
+                                        className="text-center"
+                                        onClick={(e) => e.stopPropagation()}
+                                    >
                                         {workout.details.hasSteps && (
                                             <WorkoutActionsMenu
                                                 workoutId={workout.details.id}

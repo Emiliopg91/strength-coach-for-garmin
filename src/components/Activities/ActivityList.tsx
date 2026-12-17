@@ -114,17 +114,13 @@ export function ActivitiesList() {
                     <thead>
                         <tr>
                             <th></th>
-                            <th className="text-center">{translate("date")}</th>
-                            <th className="text-center">
-                                {translate("sport")}
-                            </th>
-                            <th className="text-center">{translate("name")}</th>
-                            <th className="text-center">
+                            <th>{translate("date")}</th>
+                            <th>{translate("sport")}</th>
+                            <th>{translate("name")}</th>
+                            <th className="num">
                                 {translate("active_calories")}
                             </th>
-                            <th className="text-center">
-                                {translate("workout_load")}
-                            </th>
+                            <th className="num">{translate("workout_load")}</th>
                         </tr>
                     </thead>
 

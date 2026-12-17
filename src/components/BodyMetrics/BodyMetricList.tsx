@@ -124,29 +124,15 @@ export function BodyMetricList() {
                 <table>
                     <thead>
                         <tr>
-                            <th className="text-center">{translate("date")}</th>
-                            <th className="text-center">
-                                {translate("weight")}
-                            </th>
-                            <th className="text-center">
-                                {translate("fat_ratio")}
-                            </th>
-                            <th className="text-center">
-                                {translate("fat_mass")}
-                            </th>
-                            <th className="text-center">
-                                {translate("muscle_mass")}
-                            </th>
-                            <th className="text-center">
-                                {translate("water_ratio")}
-                            </th>
-                            <th className="text-center">
-                                {translate("water_mass")}
-                            </th>
+                            <th>{translate("date")}</th>
+                            <th className="num">{translate("weight")}</th>
+                            <th className="num">{translate("fat_ratio")}</th>
+                            <th className="num">{translate("fat_mass")}</th>
+                            <th className="num">{translate("muscle_mass")}</th>
+                            <th className="num">{translate("water_ratio")}</th>
+                            <th className="num">{translate("water_mass")}</th>
                             {showFfmi && (
-                                <th className="text-center">
-                                    {translate("ffmi")}
-                                </th>
+                                <th className="num">{translate("ffmi")}</th>
                             )}
                         </tr>
                     </thead>

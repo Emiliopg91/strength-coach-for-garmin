@@ -28,7 +28,7 @@ export function ExerciseRow({ exercise, onSelect }: Props) {
             className={`clickable-row ${exercise.active ? "" : "unused-exercise"}`}
             onClick={() => onSelect(exercise.category, exercise.id)}
         >
-            <td className="text-left" style={{ paddingLeft: "5px" }}>
+            <td>
                 {exercise.progression && !exercise.stall && (
                     <Tooltip title={translate("progression_suggested")}>
                         <PriorityHighIcon className="warn-icon" />
@@ -41,7 +41,7 @@ export function ExerciseRow({ exercise, onSelect }: Props) {
                 )}
                 {exerciseName(exercise.category, exercise.id)}
             </td>
-            <td>
+            <td className="num">
                 {exercise.used &&
                     exercise.reps +
                         "x" +
@@ -49,12 +49,12 @@ export function ExerciseRow({ exercise, onSelect }: Props) {
                         " " +
                         getWeightUnit()}
             </td>
-            <td>
+            <td className="num">
                 {exercise.used && exercise.weight && exercise.reps
                     ? formatNumber(fromKg(e1rm), 1) + " " + getWeightUnit()
                     : null}
             </td>
-            <td>
+            <td className="num">
                 {exercise.used &&
                 exercise.bodyweight &&
                 exercise.weight &&

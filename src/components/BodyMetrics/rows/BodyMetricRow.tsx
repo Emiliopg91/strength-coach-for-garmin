@@ -38,22 +38,24 @@ export function BodyMetricRow({
             className={`clickable-row ${selectedForCompare ? "row-compare-selected" : ""}`}
         >
             <td>{formatDate(measure.date)}</td>
-            <td>
+            <td className="num">
                 {formatNumber(fromKg(measure.weight), 1)} {getWeightUnit()}
             </td>
-            <td>{formatPercent(measure.fatRatio / 100, 1)}</td>
-            <td>
+            <td className="num">{formatPercent(measure.fatRatio / 100, 1)}</td>
+            <td className="num">
                 {formatNumber(
                     fromKg((measure.fatRatio / 100) * measure.weight),
                     1,
                 )}{" "}
                 {getWeightUnit()}
             </td>
-            <td>
+            <td className="num">
                 {formatNumber(fromKg(measure.muscleMass), 1)} {getWeightUnit()}
             </td>
-            <td>{formatPercent(measure.waterRatio / 100, 1)}</td>
-            <td>
+            <td className="num">
+                {formatPercent(measure.waterRatio / 100, 1)}
+            </td>
+            <td className="num">
                 {formatNumber(
                     fromKg((measure.waterRatio / 100) * measure.weight),
                     1,
@@ -61,7 +63,9 @@ export function BodyMetricRow({
                 {getWeightUnit()}
             </td>
             {showFfmi && (
-                <td>{ffmi == undefined ? "-" : formatNumber(ffmi, 1)}</td>
+                <td className="num">
+                    {ffmi == undefined ? "-" : formatNumber(ffmi, 1)}
+                </td>
             )}
         </tr>
     );

@@ -216,21 +216,15 @@ export function WorkoutsList() {
                 <table>
                     <thead>
                         <tr>
-                            <th className="text-center">
-                                {translate("workout")}
-                            </th>
-                            <th className="text-center">
-                                {translate("latest_activity")}
-                            </th>
-                            <th className="text-center">
+                            <th>{translate("workout")}</th>
+                            <th>{translate("latest_activity")}</th>
+                            <th className="num">
                                 {translate("activity_count")}
                             </th>
-                            <th className="text-center">
+                            <th className="num">
                                 {translate("average_duration")}
                             </th>
-                            <th className="text-center">
-                                {translate("avg_workload")}
-                            </th>
+                            <th className="num">{translate("avg_workload")}</th>
                             <th></th>
                         </tr>
                     </thead>

@@ -65,21 +65,11 @@ export function Devices({ onClose }: Props) {
                             </colgroup>
                             <thead>
                                 <tr>
-                                    <th className="text-center">
-                                        {translate("name")}
-                                    </th>
-                                    <th className="text-center">
-                                        {translate("model")}
-                                    </th>
-                                    <th className="text-center">
-                                        {translate("serial_number")}
-                                    </th>
-                                    <th className="text-center">
-                                        {translate("connected_through")}
-                                    </th>
-                                    <th className="text-center">
-                                        {translate("last_import")}
-                                    </th>
+                                    <th>{translate("name")}</th>
+                                    <th>{translate("model")}</th>
+                                    <th>{translate("serial_number")}</th>
+                                    <th>{translate("connected_through")}</th>
+                                    <th>{translate("last_import")}</th>
                                 </tr>
                             </thead>
                             <tbody>
