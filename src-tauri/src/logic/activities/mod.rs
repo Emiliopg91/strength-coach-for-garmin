@@ -16,7 +16,7 @@ use crate::{
     ConnectHandle, MtpLock, SettingsLock,
     dao::activity::Activity,
     dto::{
-        activities::{ActivityDetails, ActivityListItem, ActivityUpdate, MuscleSets},
+        activities::{ActivityDetails, ActivityListItem, ActivityUpdate, HeatmapGrid, MuscleSets},
         notifications::{NotificationDefinition, NotificationKind},
     },
     garmin::connect::ActivityEffort,
@@ -514,7 +514,7 @@ pub async fn import_from_files<R: Runtime>(
     import_file_paths(pool, settings, connect, mtp, app, files).await
 }
 
-pub async fn get_heatmap_data(pool: &DatabasePool) -> Result<Vec<Vec<(f32, u16, u16)>>, String> {
+pub async fn get_heatmap_data(pool: &DatabasePool) -> Result<HeatmapGrid, String> {
     heatmap_data(pool).await
 }
 

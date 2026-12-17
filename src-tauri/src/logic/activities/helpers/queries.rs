@@ -8,7 +8,7 @@ use crate::{
         activity::Activity, activity_data::ActivityData, activity_lap::ActivityLap,
         activity_step::ActivityStep, device::Device, exercise::Exercise,
     },
-    dto::activities::{ActivityDetails, ActivityListItem, MuscleSets, MuscleWorkedBy},
+    dto::activities::{ActivityDetails, ActivityListItem, HeatmapGrid, MuscleSets, MuscleWorkedBy},
 };
 
 /// Lists activities newest first (within `[from, to]` and of the sport given, if any), flagged
@@ -165,9 +165,7 @@ pub(crate) async fn fetch_activities_details(
 }
 
 /// Training load, records and activities of every day of the last year, by month and day of month.
-pub(crate) async fn heatmap_data(
-    database: &DatabasePool,
-) -> Result<Vec<Vec<(f32, u16, u16)>>, String> {
+pub(crate) async fn heatmap_data(database: &DatabasePool) -> Result<HeatmapGrid, String> {
     let today = Local::now().date_naive();
     let a_year_ago = today
         .checked_sub_months(Months::new(12))

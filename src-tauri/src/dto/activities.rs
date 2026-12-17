@@ -214,6 +214,10 @@ pub struct ActivityUpdate {
     pub sets: Vec<ActivityStepDto>,
 }
 
+/// Daily activity of the last year by month and day of month (0-based): summed training load,
+/// number of records and number of activities of each day.
+pub type HeatmapGrid = Vec<Vec<(f32, u16, u16)>>;
+
 /// Exercise sets that worked a muscle over a period, by the role the muscle had in each exercise,
 /// the weeks of the period in which it was worked and the exercises that did it, unordered.
 #[tauri_rs_ts_ipc::model(serialize)]
