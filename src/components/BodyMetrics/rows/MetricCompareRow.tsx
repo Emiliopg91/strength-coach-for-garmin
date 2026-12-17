@@ -12,7 +12,9 @@ export function MetricCompareRow({ label, measures, render }: Props) {
         <tr>
             <td>{label}:</td>
             {measures.map((entry, idx) => (
-                <td key={"entry-" + idx}>{render(entry)}</td>
+                <td key={"entry-" + idx} className="num">
+                    {render(entry)}
+                </td>
             ))}
         </tr>
     );

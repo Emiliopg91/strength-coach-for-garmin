@@ -64,6 +64,12 @@
   text-align: left;
 }
 
+/* Numbers go right so their digits line up down the column */
+.num {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
 .divider-bottom {
   border-bottom: 1px solid #e4e4e430;
 }

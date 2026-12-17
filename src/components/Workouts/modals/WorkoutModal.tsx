@@ -368,13 +368,21 @@ export function WorkoutModal({
                                 </colgroup>
                                 <thead>
                                     <tr>
-                                        <th>{translate("date")}</th>
-                                        <th>{translate("time")}</th>
+                                        <th className="text-left">
+                                            {translate("date")}
+                                        </th>
+                                        <th className="num">
+                                            {translate("time")}
+                                        </th>
                                         {showVolume && (
-                                            <th>{translate("volume")}</th>
+                                            <th className="num">
+                                                {translate("volume")}
+                                            </th>
                                         )}
                                         {showReps && (
-                                            <th>{translate("repetitions")}</th>
+                                            <th className="num">
+                                                {translate("repetitions")}
+                                            </th>
                                         )}
                                     </tr>
                                 </thead>
@@ -385,12 +393,12 @@ export function WorkoutModal({
                                                 key={idx}
                                                 className={`divider-bottom ${activity.hideStats ? "hidden-stats-activity" : ""}`}
                                             >
-                                                <td className="text-center">
+                                                <td>
                                                     {formatTimeDate(
                                                         activity.date,
                                                     )}
                                                 </td>
-                                                <td className="text-center">
+                                                <td className="num">
                                                     {formatDuration(
                                                         activity.time,
                                                     )}
@@ -400,7 +408,7 @@ export function WorkoutModal({
                                                 </td>
                                                 {/* Done / planned */}
                                                 {showVolume && (
-                                                    <td className="text-center">
+                                                    <td className="num">
                                                         {formatNumber(
                                                             fromKg(
                                                                 activity.volume,
@@ -418,7 +426,7 @@ export function WorkoutModal({
                                                     </td>
                                                 )}
                                                 {showReps && (
-                                                    <td className="text-center">
+                                                    <td className="num">
                                                         {activity.reps}
                                                         {" / "}
                                                         {activity.repsRef}

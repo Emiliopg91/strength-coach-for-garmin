@@ -40,7 +40,7 @@ export function BodyMetricsCompareModal({ measures, onClose }: Props) {
                             {measures.map((entry, idx) => (
                                 <td
                                     key={"entry-" + idx}
-                                    className="divider-bottom-white"
+                                    className="divider-bottom-white num"
                                 >
                                     <b>{formatDate(entry.date)}</b>
                                 </td>

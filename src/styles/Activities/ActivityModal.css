@@ -133,3 +133,9 @@
   margin-top: 15px;
   margin-left: 2px;
 }
+
+/* The row labels read from the left; each activity's values go right so their digits line up */
+#activities-compare-table td + td {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}

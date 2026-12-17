@@ -325,9 +325,13 @@ export function ExerciseModal({
                                 </colgroup>
                                 <thead>
                                     <tr>
-                                        <th>{translate("workout")}</th>
+                                        <th className="text-left">
+                                            {translate("workout")}
+                                        </th>
                                         <th></th>
-                                        <th>{translate("series")}</th>
+                                        <th className="num">
+                                            {translate("series")}
+                                        </th>
                                     </tr>
                                 </thead>
                                 <tbody>
@@ -380,7 +384,7 @@ export function ExerciseModal({
                                                     )}
                                                 </td>
                                                 <td
-                                                    className={`text-center${
+                                                    className={`num${
                                                         idx ===
                                                         exercise.activities[
                                                             workout

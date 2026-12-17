@@ -165,10 +165,7 @@ export function ActivitiesCompareModal({ activities, onClose }: Props) {
                             </td>
                         </tr>
                         {exercises.map((exercise) => (
-                            <tr
-                                key={`exercise-${exercise}`}
-                                style={{ textAlign: "center" }}
-                            >
+                            <tr key={`exercise-${exercise}`}>
                                 <td className="divider-bottom-white">
                                     {exerciseName(
                                         ...(exercise.split("-").map(Number) as [
