@@ -15,6 +15,7 @@ use mtp_rs::virtual_device::{
 };
 use rusqlite_orm::{dao::Repository, database::DatabasePool};
 use rustyfit::profile::typedef::Intensity;
+use tauri::{AppHandle, test::MockRuntime};
 
 use crate::{
     ConnectHandle, MtpLock, SettingsLock,
@@ -37,7 +38,6 @@ use crate::{
         workouts,
     },
     tests::common,
-    utils::events::EventSink,
     utils::{constants, translations::Languages, weight::from_kg},
 };
 
@@ -437,7 +437,7 @@ struct App {
     settings: SettingsLock,
     connect: ConnectHandle,
     mtp: MtpLock,
-    events: EventSink,
+    handle: AppHandle<MockRuntime>,
 }
 
 async fn app(serial: &str) -> App {
@@ -463,14 +463,14 @@ async fn app(serial: &str) -> App {
     .unwrap();
 
     let settings = SettingsLock::new(RwLock::new(Settings::load(&pool).await));
-    let events = EventSink::new(|_| Ok(()));
-    let prompter = AppPrompter::new(Prompts::default(), events.clone());
+    let handle = common::mock_handle();
+    let prompter = AppPrompter::new(Prompts::default(), handle.clone());
     App {
         pool,
         settings,
         connect: ConnectHandle::new(ConnectClient::new(|_| {}, prompter)),
         mtp: mtp(),
-        events,
+        handle,
     }
 }
 
@@ -495,7 +495,7 @@ async fn activities_are_imported_from_the_device_once() {
             &app.settings,
             &app.connect,
             &app.mtp,
-            &app.events,
+            &app.handle,
             &watch.serial,
         )
         .await
@@ -517,7 +517,7 @@ async fn an_unreadable_device_fails_the_import_and_keeps_its_last_sync() {
         &app.settings,
         &app.connect,
         &app.mtp,
-        &app.events,
+        &app.handle,
         &watch.serial,
     )
     .await;
@@ -589,7 +589,7 @@ async fn activities_that_fail_to_download_are_asked_for_again() {
             &app.settings,
             &app.connect,
             &app.mtp,
-            &app.events,
+            &app.handle,
             &watch.serial,
         )
         .await

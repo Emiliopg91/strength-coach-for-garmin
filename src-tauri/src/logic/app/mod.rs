@@ -1,3 +1,5 @@
+use tauri::{AppHandle, Runtime};
+use tauri_rs_ts_ipc::TsEvent;
 pub mod commands;
 pub mod helpers;
 
@@ -21,7 +23,7 @@ use crate::{
         prompts::helpers::requests::Prompts,
         settings_language,
     },
-    utils::events::{BackendEvent, EventSink},
+    utils::events::{FinishLoading, StartLoading},
     utils::translations::{TRANSLATIONS, translate},
 };
 #[cfg(target_os = "linux")]
@@ -30,23 +32,23 @@ use crate::{logic::app::helpers::udev::install_udev_rules, udev::UdevManager};
 /// Startup work that needs the frontend: installs the udev rules if missing or outdated (the
 /// password dialog lives in the frontend) and starts the USB device watcher. Fails only if the udev
 /// rules could not be installed.
-pub async fn startup_sync(
+pub async fn startup_sync<R: Runtime>(
     pool: &DatabasePool,
     settings: &SettingsLock,
     connect: &ConnectHandle,
     mtp: &MtpLock,
     prompts: &Prompts,
-    events: &EventSink,
+    app: &AppHandle<R>,
 ) -> Result<(), String> {
     // Windows gives access to the devices without any setup
     #[cfg(target_os = "linux")]
     if !UdevManager::rules_up_to_date() {
-        install_udev_rules(prompts, events).await?;
+        install_udev_rules(prompts, app).await?;
     }
     #[cfg(not(target_os = "linux"))]
     let _ = prompts;
 
-    start_device_watcher(pool, settings, connect, mtp, events);
+    start_device_watcher(pool, settings, connect, mtp, app);
     Ok(())
 }
 
@@ -54,31 +56,31 @@ pub async fn startup_sync(
 /// the background. The uploads are retried again every time Connect is back after an outage.
 /// With an import, the loading overlay is requested before returning: the frontend is still showing
 /// its own for the startup, so it stays until the import ends.
-fn start_connect_sync(
+fn start_connect_sync<R: Runtime>(
     pool: &DatabasePool,
     settings: &SettingsLock,
     connect: &ConnectHandle,
     mtp: &MtpLock,
-    events: &EventSink,
+    app: &AppHandle<R>,
 ) {
     let import = imports_on_start(settings, connect);
     if import {
-        events.emit(BackendEvent::StartLoading);
+        let _ = StartLoading.emit(app);
     }
 
-    let (pool, settings, connect, mtp, events) = (
+    let (pool, settings, connect, mtp, app) = (
         pool.clone(),
         settings.clone(),
         connect.clone(),
         mtp.clone(),
-        events.clone(),
+        app.clone(),
     );
     tauri::async_runtime::spawn(async move {
         if import {
-            import_on_start(&pool, &settings, &connect, &mtp, &events).await;
-            events.emit(BackendEvent::FinishLoading);
+            import_on_start(&pool, &settings, &connect, &mtp, &app).await;
+            let _ = FinishLoading.emit(&app);
         } else {
-            get_devices_from_connect(&pool, &connect, &events).await;
+            get_devices_from_connect(&pool, &connect, &app).await;
         }
         // In the same task, so two rounds never upload the same at once
         loop {
@@ -90,15 +92,15 @@ fn start_connect_sync(
 
 /// Starts the rest of the startup work in the background: the Connect sync, geocoding the pending
 /// activities and the hourly update check.
-pub fn start_background_tasks(
+pub fn start_background_tasks<R: Runtime>(
     pool: &DatabasePool,
     settings: &SettingsLock,
     connect: &ConnectHandle,
     mtp: &MtpLock,
-    events: &EventSink,
+    app: &AppHandle<R>,
 ) {
-    start_connect_sync(pool, settings, connect, mtp, events);
-    spawn_geolocation_update(pool, connect, events);
+    start_connect_sync(pool, settings, connect, mtp, app);
+    spawn_geolocation_update(pool, connect, app);
 
     let settings = settings.clone();
     tauri::async_runtime::spawn(async move { check_for_update(&settings).await });

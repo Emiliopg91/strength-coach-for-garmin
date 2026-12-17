@@ -5,6 +5,8 @@ use std::{
 
 use rusqlite_orm::{dao::Repository, database::DatabasePool};
 use rustyfit::profile::typedef::{Intensity, MesgNum};
+use tauri::{AppHandle, Listener, test::MockRuntime};
+use tauri_rs_ts_ipc::TsEvent;
 
 use crate::{
     ConnectHandle, MtpLock, SettingsLock,
@@ -40,7 +42,11 @@ use crate::{
         report, workouts,
     },
     tests::common,
-    utils::events::{BackendEvent, EventSink},
+    utils::events::{
+        ActivitiesAdded, ActivityLocationUpdate, AddedWorkoutSteps, BodyMetricsAdded,
+        ConnectLogged, DeviceConnected, DeviceDisconnected, DeviceDiscovered, FinishLoading,
+        ProgressionsAvailable, PromptRequested, StartLoading, UserChanged,
+    },
     utils::{constants, time::today_local_midnight, translations::Languages, weight::from_kg},
 };
 
@@ -54,13 +60,15 @@ struct TestApp {
     connect: ConnectHandle,
     mtp: MtpLock,
     prompts: Prompts,
-    events: EventSink,
-    emitted: Arc<Mutex<Vec<BackendEvent>>>,
+    /// Of a mock app, which records the events it gets in `emitted`
+    handle: AppHandle<MockRuntime>,
+    /// Name and JSON payload of each event
+    emitted: Arc<Mutex<Vec<(String, String)>>>,
 }
 
 impl TestApp {
-    /// Events emitted so far, oldest first.
-    fn emitted(&self) -> Vec<BackendEvent> {
+    /// Events emitted so far, oldest first, with their JSON payload.
+    fn emitted(&self) -> Vec<(String, String)> {
         self.emitted.lock().unwrap().clone()
     }
 }
@@ -70,21 +78,36 @@ async fn test_app() -> TestApp {
     let settings = SettingsLock::new(RwLock::new(Settings::load(&pool).await));
     let prompts = Prompts::default();
     let emitted = Arc::new(Mutex::new(Vec::new()));
-    let events = {
+    let handle = common::mock_handle();
+    for name in [
+        ActivitiesAdded::NAME,
+        ActivityLocationUpdate::NAME,
+        AddedWorkoutSteps::NAME,
+        BodyMetricsAdded::NAME,
+        ConnectLogged::NAME,
+        DeviceConnected::NAME,
+        DeviceDisconnected::NAME,
+        DeviceDiscovered::NAME,
+        FinishLoading::NAME,
+        ProgressionsAvailable::NAME,
+        PromptRequested::NAME,
+        StartLoading::NAME,
+        UserChanged::NAME,
+    ] {
         let emitted = emitted.clone();
-        EventSink::new(move |event| {
-            emitted.lock().unwrap().push(event);
-            Ok(())
-        })
-    };
-    let prompter = AppPrompter::new(prompts.clone(), events.clone());
+        handle.listen_any(name, move |event| {
+            let payload = event.payload().to_string();
+            emitted.lock().unwrap().push((name.to_string(), payload));
+        });
+    }
+    let prompter = AppPrompter::new(prompts.clone(), handle.clone());
     TestApp {
         pool,
         settings,
         connect: ConnectHandle::new(ConnectClient::new(|_| {}, prompter)),
         mtp: MtpLock::new(tokio::sync::Mutex::new(MtpClient::default())),
         prompts,
-        events,
+        handle,
         emitted,
     }
 }
@@ -989,7 +1012,7 @@ async fn workout_progression_flag_is_stored_and_kept_on_edit() {
         &app.settings,
         &app.connect,
         &app.mtp,
-        &app.events,
+        &app.handle,
         id,
         false,
     )
@@ -997,10 +1020,10 @@ async fn workout_progression_flag_is_stored_and_kept_on_edit() {
     .unwrap();
     assert!(!details().await.progression);
     // Nothing was trained, so no exercise has a progression pending
-    assert!(matches!(
-        app.emitted().as_slice(),
-        [BackendEvent::ProgressionsAvailable(false)]
-    ));
+    assert_eq!(
+        app.emitted(),
+        [(ProgressionsAvailable::NAME.to_string(), "false".to_string())]
+    );
 
     let mut edited = workout("Push", vec![step(0, Intensity::ACTIVE, 105.0, 8)]);
     edited.id = id;
@@ -1181,7 +1204,7 @@ async fn activity_changes_are_saved_and_records_recomputed() {
         settings,
         &app.connect,
         &app.mtp,
-        &app.events,
+        &app.handle,
         ActivityUpdate {
             timestamp: date,
             sets,
@@ -1238,7 +1261,7 @@ async fn set_hide_stats(app: &TestApp, date: u32, hide: bool) {
         &app.settings,
         &app.connect,
         &app.mtp,
-        &app.events,
+        &app.handle,
         date,
         hide,
     )
@@ -1505,12 +1528,12 @@ fn activity_file_name_is_date_then_name() {
 #[tokio::test]
 async fn prompt_resolves_with_the_answer() {
     let app = test_app().await;
-    let (prompts, events) = (app.prompts.clone(), app.events.clone());
+    let (prompts, handle) = (app.prompts.clone(), app.handle.clone());
 
     let pending = tauri::async_runtime::spawn(async move {
         prompts::helpers::requests::request_prompt(
             &prompts,
-            &events,
+            &handle,
             PromptKind::ConnectMfa,
             None,
             None,
@@ -1528,12 +1551,12 @@ async fn prompt_resolves_with_the_answer() {
 #[tokio::test]
 async fn prompt_resolves_to_none_when_cancelled() {
     let app = test_app().await;
-    let (prompts, events) = (app.prompts.clone(), app.events.clone());
+    let (prompts, handle) = (app.prompts.clone(), app.handle.clone());
 
     let pending = tauri::async_runtime::spawn(async move {
         prompts::helpers::requests::request_prompt(
             &prompts,
-            &events,
+            &handle,
             PromptKind::SudoPassword,
             None,
             None,

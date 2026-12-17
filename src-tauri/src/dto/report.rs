@@ -1,5 +1,3 @@
-use serde::Serialize;
-
 use crate::{
     dao::user::Gender,
     dto::{
@@ -7,7 +5,7 @@ use crate::{
     },
 };
 
-#[derive(Serialize)]
+#[tauri_rs_ts_ipc::model(serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ReportData {
     pub activities: Vec<ActivityDetails>,
@@ -17,7 +15,8 @@ pub struct ReportData {
 }
 
 /// Who the report is of: the profile and its user data, each `None` if not given.
-#[derive(Serialize, Default)]
+#[tauri_rs_ts_ipc::model(serialize)]
+#[derive(Default)]
 #[serde(rename_all = "camelCase")]
 pub struct ReportUser {
     pub name: String,

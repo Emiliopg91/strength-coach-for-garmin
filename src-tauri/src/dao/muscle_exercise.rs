@@ -1,9 +1,9 @@
 use rusqlite_orm::Entity;
-use serde::{Deserialize, Serialize};
 
 use crate::dao::muscle::{self, Muscle};
 
-#[derive(Entity, Clone, Deserialize, Serialize)]
+#[tauri_rs_ts_ipc::model]
+#[derive(Entity, Clone)]
 #[entity("muscle_exercise")]
 #[index("exercise", (ex_cat, ex_id))]
 #[serde(rename_all = "camelCase")]

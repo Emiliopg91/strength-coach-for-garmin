@@ -1,13 +1,11 @@
 use rusqlite_orm::database::DatabasePool;
-use strength_coach_for_garmin_macros::traced_command;
 use tauri::{AppHandle, State};
 use tauri_plugin_autostart::ManagerExt;
 
 use crate::{SettingsLock, dao::settings::SettingKey, dto::app::Settings, logic::settings};
 
 /// Current in-memory settings (units, language and startup behaviour).
-#[traced_command]
-#[tauri::command]
+#[tauri_rs_ts_ipc::command]
 pub async fn get_settings(settings: State<'_, SettingsLock>) -> Result<Settings, String> {
     settings::get_settings(&settings).await
 }
@@ -16,8 +14,7 @@ pub async fn get_settings(settings: State<'_, SettingsLock>) -> Result<Settings,
 /// name for units and language), and applies its side effect: autostart for `StartOnBoot`.
 /// Notifies on success. On failure, shows a persistent error notification and rejects with the
 /// message.
-#[traced_command]
-#[tauri::command]
+#[tauri_rs_ts_ipc::command]
 pub async fn update_settings_value(
     app: AppHandle,
     pool: State<'_, DatabasePool>,

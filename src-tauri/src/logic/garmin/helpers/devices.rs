@@ -1,11 +1,11 @@
 use rusqlite_orm::{database::DatabasePool, errors::DatabaseError};
+use tauri::{AppHandle, Runtime};
 use tauri_plugin_log::log::error;
+use tauri_rs_ts_ipc::TsEvent;
 
 use crate::{
-    ConnectHandle,
-    dao::device::Device,
-    dto::devices::DeviceListItem,
-    utils::events::{BackendEvent, EventSink},
+    ConnectHandle, dao::device::Device, dto::devices::DeviceListItem,
+    utils::events::DeviceDiscovered,
 };
 
 /// Serializes the registration of devices plugged by USB and listed by Connect, which read whether a
@@ -30,10 +30,10 @@ pub(super) async fn enrol_usb_device(
 /// ones, refreshes the Connect-owned fields of known ones and clears the `connect` flag of those
 /// no longer listed. Emits `device_discovered` per added or changed device
 /// Does nothing if the device list cannot be fetched.
-pub(crate) async fn get_devices_from_connect(
+pub(crate) async fn get_devices_from_connect<R: Runtime>(
     pool: &DatabasePool,
     connect: &ConnectHandle,
-    events: &EventSink,
+    app: &AppHandle<R>,
 ) {
     if connect.logged_user().is_none() {
         return;
@@ -67,7 +67,7 @@ pub(crate) async fn get_devices_from_connect(
     match res {
         Ok(discovered) => {
             for device in discovered {
-                events.emit(BackendEvent::DeviceDiscovered(device));
+                let _ = DeviceDiscovered(device).emit(app);
             }
         }
         Err(e) => error!("Error syncing Connect devices: {e}"),

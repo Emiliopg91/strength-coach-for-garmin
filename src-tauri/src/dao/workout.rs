@@ -6,7 +6,6 @@ use rusqlite_orm::{
     rusqlite::{Connection, Transaction},
     types::where_clause::Where,
 };
-use serde::{Deserialize, Serialize};
 
 use crate::dao::{
     activity::{ActivityRepository, entity::columns as activity_cols},
@@ -19,7 +18,8 @@ use crate::dao::{
     },
 };
 
-#[derive(Entity, Clone, Serialize, Deserialize)]
+#[tauri_rs_ts_ipc::model]
+#[derive(Entity, Clone)]
 #[primary_key(id)]
 #[unique("name", (name))]
 #[serde(rename_all = "camelCase")]

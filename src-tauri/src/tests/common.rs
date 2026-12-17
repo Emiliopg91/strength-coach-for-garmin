@@ -7,6 +7,8 @@ use rusqlite_orm::{
 };
 use tokio::sync::OnceCell;
 
+use tauri::{AppHandle, test::MockRuntime};
+
 use crate::{
     ConnectHandle,
     dao::{
@@ -20,7 +22,6 @@ use crate::{
     garmin::connect::ConnectClient,
     logic::prompts::helpers::requests::{AppPrompter, Prompts},
     schema_ddls,
-    utils::events::EventSink,
     utils::weight::from_kg,
 };
 
@@ -59,9 +60,14 @@ pub async fn test_db() -> DatabasePool {
         .expect("in-memory database")
 }
 
+/// Handle of a mock app, whose events go nowhere unless listened to.
+pub fn mock_handle() -> AppHandle<MockRuntime> {
+    tauri::test::mock_app().handle().clone()
+}
+
 /// Connect client without a logged user, which never reaches the network.
 pub fn offline_connect() -> ConnectHandle {
-    let prompter = AppPrompter::new(Prompts::default(), EventSink::new(|_| Ok(())));
+    let prompter = AppPrompter::new(Prompts::default(), mock_handle());
     ConnectHandle::new(ConnectClient::new(|_| {}, prompter))
 }
 

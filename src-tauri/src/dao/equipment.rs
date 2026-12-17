@@ -7,7 +7,6 @@ use rusqlite_orm::{
     },
     types::{order_by::OrderBy, value::Value, where_clause::Where},
 };
-use serde::{Deserialize, Serialize};
 
 /// A piece of the gym equipment of the profile, or several equal ones.
 #[derive(Entity, Clone, Debug)]
@@ -80,7 +79,8 @@ impl Equipment {
     }
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[tauri_rs_ts_ipc::model]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum EquipmentKind {
     /// Bar with the same plates on both sides, straight or EZ
     Barbell,

@@ -1,11 +1,9 @@
-use serde::Serialize;
-
 use crate::{
     dao::{activity::Activity, workout_planning::WorkoutPlanning, workout_step::WorkoutStep},
     dto::equipment::LoadingIssue,
 };
 
-#[derive(Serialize)]
+#[tauri_rs_ts_ipc::model(serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct WorkoutListItem {
     pub id: u16,
@@ -18,7 +16,7 @@ pub struct WorkoutListItem {
     pub has_steps: bool,
 }
 
-#[derive(Serialize)]
+#[tauri_rs_ts_ipc::model(serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct WorkoutActivity {
     pub date: u32,
@@ -49,7 +47,7 @@ impl From<&Activity> for WorkoutActivity {
     }
 }
 
-#[derive(Serialize)]
+#[tauri_rs_ts_ipc::model(serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct WorkoutDetails {
     pub id: u16,
@@ -70,7 +68,7 @@ pub struct WorkoutDetails {
 }
 
 /// What a step loaded with a percentage of the 1RM resolves against for an exercise.
-#[derive(Serialize)]
+#[tauri_rs_ts_ipc::model(serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct PercentLoadBase {
     pub ex_cat: u16,
@@ -81,7 +79,7 @@ pub struct PercentLoadBase {
     pub increment: f32,
 }
 
-#[derive(Serialize)]
+#[tauri_rs_ts_ipc::model(serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct WorkoutPlanListItem {
     pub date: u32,

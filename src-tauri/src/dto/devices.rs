@@ -1,8 +1,7 @@
-use serde::Serialize;
-
 use crate::dao::device::Device;
 
-#[derive(Serialize, Clone)]
+#[tauri_rs_ts_ipc::model(serialize)]
+#[derive(Clone)]
 #[serde(rename_all = "camelCase")]
 pub struct DeviceListItem {
     pub model: String,

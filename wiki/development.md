@@ -43,15 +43,15 @@ On Windows, use `pnpm tauri dev` and `cargo test --lib` instead. The bindings an
 1. Migration in `resources/ddl`
 2. DAO with the ORM query builder
 3. Logic in `logic/<domain>`
-4. Command, registered in `lib.rs`
+4. Command, listed in the `ipc!` of `lib.rs`
 5. `just bindings`
 6. React UI and translations
 
 - **Schema**: add `resources/ddl/NNN_name.sql`. Unreleased changes are grouped into the first migration after the last release.
 - **DAO**: rusqlite_orm query builder only, no raw SQL. If it can't express a query, extend the ORM.
-- **Logic** never sees Tauri: it takes the state it uses as parameters, runs database work through `run_in_connection` / `run_in_transaction` and reports errors with `report_error`.
+- **Logic** only sees Tauri through the `AppHandle<R>` it emits events with: it takes the state it uses as parameters, runs database work through `run_in_connection` / `run_in_transaction` and reports errors with `report_error`.
 - **Commands** extract the state, handle dialogs and windows, and call the logic.
-- **Events** go through `EventSink`; `event_sink` in `utils/ui.rs` is the only place calling `app.emit`.
+- **Events** are one type each in `utils/events.rs`, deriving `TsEvent` and listed in the `ipc!` of `lib.rs`; they are sent with `Event(payload).emit(app)`.
 - **Bindings**: run `just bindings` and commit `src/utils/backend/*.ts`; `tests::bindings` fails while they are stale.
 - **Strings**: every user-visible string is a key in `translations.yaml` with `en` and `es`.
 

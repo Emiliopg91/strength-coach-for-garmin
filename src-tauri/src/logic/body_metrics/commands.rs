@@ -1,13 +1,11 @@
 use rusqlite_orm::database::DatabasePool;
-use strength_coach_for_garmin_macros::traced_command;
 use tauri::State;
 
 use crate::{SettingsLock, dto::body_metrics::BodyMetricListItem, logic::body_metrics};
 
 /// Every logged body measurement, newest first. On failure, shows a persistent error notification
 /// and rejects with the message.
-#[traced_command]
-#[tauri::command]
+#[tauri_rs_ts_ipc::command]
 pub async fn get_body_measures(
     pool: State<'_, DatabasePool>,
     settings: State<'_, SettingsLock>,
@@ -17,8 +15,7 @@ pub async fn get_body_measures(
 
 /// Stores a new body measurement entry. On failure, shows a persistent error notification and
 /// rejects with the message.
-#[traced_command]
-#[tauri::command]
+#[tauri_rs_ts_ipc::command]
 pub async fn add_body_measures(
     pool: State<'_, DatabasePool>,
     settings: State<'_, SettingsLock>,
@@ -29,8 +26,7 @@ pub async fn add_body_measures(
 
 /// Deletes the body measurement logged at `date` (Unix seconds), notifying on success. On failure,
 /// shows a persistent error notification and rejects with the message.
-#[traced_command]
-#[tauri::command]
+#[tauri_rs_ts_ipc::command]
 pub async fn delete_body_metric(
     pool: State<'_, DatabasePool>,
     settings: State<'_, SettingsLock>,

@@ -1,5 +1,7 @@
 use rusqlite_orm::database::DatabasePool;
+use tauri::{AppHandle, Runtime};
 use tauri_plugin_log::log::{error, info};
+use tauri_rs_ts_ipc::TsEvent;
 
 use crate::{
     MtpLock, SettingsLock,
@@ -17,7 +19,7 @@ use crate::{
         settings_language, store_pending_files,
         workouts::helpers::plate_notes::refresh_plate_notes,
     },
-    utils::events::{BackendEvent, EventSink},
+    utils::events::AddedWorkoutSteps,
     utils::notifications::show_notification,
     utils::{constants, translations::translate},
 };
@@ -143,10 +145,10 @@ pub(super) async fn delete_pending_workouts(
 }
 
 /// Downloads from `device` the step definitions of workouts that have activities recorded on it but no steps stored yet.
-pub(super) async fn download_pending_workouts(
+pub(super) async fn download_pending_workouts<R: Runtime>(
     pool: &DatabasePool,
     mtp: &MtpLock,
-    events: &EventSink,
+    app: &AppHandle<R>,
     serial: &str,
 ) {
     let serial_q = serial.to_string();
@@ -170,7 +172,7 @@ pub(super) async fn download_pending_workouts(
 
     match downloaded {
         Ok(files) => {
-            store_pending_workouts(pool, events, &files, serial, &pending_workouts).await;
+            store_pending_workouts(pool, app, &files, serial, &pending_workouts).await;
         }
         Err(e) => error!("Error downloading workouts from {}: {e}", serial),
     }
@@ -178,9 +180,9 @@ pub(super) async fn download_pending_workouts(
 
 /// Stores the steps of the `pending_workouts` found among the `.fit` files fetched from the
 /// device. Those that fail to parse or to be stored are kept as pending files.
-async fn store_pending_workouts(
+async fn store_pending_workouts<R: Runtime>(
     pool: &DatabasePool,
-    events: &EventSink,
+    app: &AppHandle<R>,
     files: &[FitFile],
     serial: &str,
     pending_workouts: &[String],
@@ -241,6 +243,6 @@ async fn store_pending_workouts(
     .await;
 
     if !workout_ids.is_empty() {
-        events.emit(BackendEvent::AddedWorkoutSteps(workout_ids));
+        let _ = AddedWorkoutSteps(workout_ids).emit(app);
     }
 }

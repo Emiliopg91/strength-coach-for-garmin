@@ -17,14 +17,13 @@ fit together and the conventions the code follows.
 
 | Path | What lives there |
 |---|---|
-| `src-tauri/src/logic/<domain>/` | Backend features. `commands.rs` holds thin `#[traced_command] #[tauri::command]` wrappers; `mod.rs` holds the logic each command calls; everything else lives in `helpers/`, one file per topic (e.g. `activities/helpers/{import,queries,geolocation,edit}.rs`, `workouts/helpers/{import,queries,sync}.rs`). `garmin` covers both ways to reach the watches: `helpers/connect/` (Garmin Connect) and `helpers/mtp/` (USB), with what they share in `helpers/{devices,deliveries}.rs`. Helper items the domain's `mod.rs` uses are `pub(in crate::logic::<domain>)`; `pub(super)` keeps one within `helpers/`. Domains: activities, app, body_metrics, exercises, garmin, prompts, report, workouts |
+| `src-tauri/src/logic/<domain>/` | Backend features. `commands.rs` holds thin `#[tauri_rs_ts_ipc::command]` wrappers (traced: debug logs of their params, result and time; `log_payload = false` logs only sizes); `mod.rs` holds the logic each command calls; everything else lives in `helpers/`, one file per topic (e.g. `activities/helpers/{import,queries,geolocation,edit}.rs`, `workouts/helpers/{import,queries,sync}.rs`). `garmin` covers both ways to reach the watches: `helpers/connect/` (Garmin Connect) and `helpers/mtp/` (USB), with what they share in `helpers/{devices,deliveries}.rs`. Helper items the domain's `mod.rs` uses are `pub(in crate::logic::<domain>)`; `pub(super)` keeps one within `helpers/`. Domains: activities, app, body_metrics, exercises, garmin, prompts, report, workouts |
 | `src-tauri/src/dao/` | One file per table: rusqlite_orm entities + repository queries |
 | `src-tauri/src/dto/` | Types that cross the IPC boundary (serde) |
 | `src-tauri/src/fit/` | FIT parser and writer (activities in, workouts/schedules out) |
 | `src-tauri/src/mtp/`, `udev/` | USB device access and udev rules |
 | `src-tauri/src/connect/` | Garmin Connect client — own code; HTTP through the shared reqwest client in `utils/http.rs` |
 | `src-tauri/src/tests/` | Backend tests (`#[cfg(test)] mod tests` in `lib.rs`) |
-| `src-tauri-macros/` | `traced_command`, translation macros |
 | `src/components/<Area>/` | React UI per tab: Home, Activities, Exercises, Workouts, BodyMetrics, Settings, Report |
 | `src/context/` | Providers: App, Device, I18nSettings, Loading |
 | `src/hooks/` | `useBackendList`, `useBackendEvent`, `useLoadingTask`, … |
@@ -46,30 +45,37 @@ Extra entry points: `workout.html`/`src/workout.tsx` (printable workout) and
 2. **DAO** — extend the entity/repository in `dao/`. Use the rusqlite_orm query builder only, no
    raw SQL strings. If the builder can't express a query, the fix belongs in the ORM (the
    maintainer has a local copy at `rusqlite_orm/`, gitignored; the crate is used from crates.io).
-3. **Logic** — implement in `logic/<domain>/mod.rs`. The logic never sees Tauri: no `AppHandle`,
-   `State`, windows or dialogs. It takes the state it uses as plain parameters (`&DatabasePool`,
-   `&SettingsLock`, `&ConnectHandle`, `&MtpLock`, `&Prompts`) and clones them (cheap `Arc`s) into the
+3. **Logic** — implement in `logic/<domain>/mod.rs`. The logic sees Tauri only through the
+   `&AppHandle<R>` (generic `R: Runtime`) it emits events with: no `State`, windows or dialogs. It
+   takes the state it uses as plain parameters (`&DatabasePool`, `&SettingsLock`,
+   `&ConnectHandle`, `&MtpLock`, `&Prompts`, `&AppHandle<R>`) and clones them (cheap) into the
    background tasks it spawns. Run DB work through `pool.run_in_connection(...)` /
    `run_in_transaction(...)`. On errors, use
    `report_error(e, settings, "<translation_key>", "<log message>")`: it shows a localized
    notification and returns the message the frontend promise rejects with.
 4. **Command** — add the thin wrapper in `commands.rs` with a doc comment (it ends up in the
-   generated TS), then register it in `tauri::generate_handler![...]` in `lib.rs`. The command
+   generated TS), annotated `#[tauri_rs_ts_ipc::command]` (it adds `#[tauri::command]` itself:
+   never add that one too), then list it in the `ipc!` of `lib.rs`. The command
    extracts the `State`s and passes them down; anything needing the `AppHandle` (file dialogs,
    opening/printing windows, autostart, `app.exit`) is done here, using the helpers in
    `utils/ui.rs`, and the logic gets the result (a path) or a callback.
-5. **Events** (backend → frontend) — the logic gets an `&EventSink` (`utils/events.rs`) and calls
-   `events.emit(BackendEvent::X(payload))`; the command builds it with `ui::event_sink(&app)`. A
-   new event is a new `BackendEvent` variant plus its arm in `event_sink`, the only place calling
-   `app.emit`: there the payload is bound to a typed local
-   (`let payload: T = ...; app.emit("x", payload)`), because the TS generator reads the type from
-   that binding and panics otherwise. Tests build an `EventSink` that records the events.
+5. **Events** (backend → frontend) — as with tauri-specta, each event is its own type in
+   `utils/events.rs`, `#[derive(TsEvent)]` (it implements `Serialize` too), named after the type
+   in snake case: a unit struct has no payload, a newtype sends its field (a payload with fields is
+   a `#[model]` type wrapped by the event). List it in the `events` of the `ipc!` in
+   `lib.rs`, and send it with `Event(payload).emit(app)` (with `tauri_rs_ts_ipc::TsEvent` in
+   scope; a failure is logged, so `let _ =` is enough). Tests and the PGO workload pass the handle
+   of `tauri::test::mock_app()` (`tests::common::mock_handle()`); `tests::commands` records the
+   events it gets.
 6. **Regenerate TS bindings** — `just bindings` writes them without starting the app (a debug run
    of `strength-coach-for-garmin` without `IN_DEBUG` set does too), and `tests::bindings` fails
    while they're stale. Commit the regenerated `src/utils/backend/*.ts` with the change. Only
-   commands listed in `generate_handler!` and the types they reach are generated. Every struct
-   crossing the IPC carries `#[serde(rename_all = "camelCase")]`, so the TypeScript side is
-   camelCase; the generator follows the serde attributes (`rename`, `skip`,
+   commands listed in `ipc!` and the types they reach are generated. Every type crossing the IPC
+   is annotated `#[tauri_rs_ts_ipc::model]` instead of deriving `Serialize`/`Deserialize` (it
+   derives both plus `TsType`; `model(serialize)` or `model(deserialize)` for one way), and a
+   field type without `TsType` is a compile error. Every struct crossing the IPC carries
+   `#[serde(rename_all = "camelCase")]`, so the TypeScript side is camelCase; `TsType` follows
+   the serde attributes (`rename`, `skip`,
    `skip_serializing_if`, `default`, `flatten`, enum tagging), and command arguments are sent in
    camelCase as Tauri expects.
 7. **Frontend** — call `BackendClient.xxx(...)` wrapped in `useLoadingTask()` (or `withLoading`)

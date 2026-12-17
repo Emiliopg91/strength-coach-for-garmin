@@ -1,7 +1,6 @@
-use serde::{Deserialize, Serialize};
-
 /// Input the backend asks the user for through a frontend dialog.
-#[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
+#[tauri_rs_ts_ipc::model]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum PromptKind {
     /// Garmin Connect email and password. Answered with `[email, password]`.
     ConnectCredentials,
@@ -15,7 +14,8 @@ pub enum PromptKind {
 
 /// Payload of the `prompt_requested` event. The frontend answers it through `answer_prompt` with
 /// the same `id`.
-#[derive(Serialize, Clone, Debug)]
+#[tauri_rs_ts_ipc::model(serialize)]
+#[derive(Clone, Debug)]
 #[serde(rename_all = "camelCase")]
 pub struct PromptRequest {
     pub id: u32,

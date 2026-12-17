@@ -1,3 +1,5 @@
+use tauri::{AppHandle, Runtime};
+use tauri_rs_ts_ipc::TsEvent;
 pub mod commands;
 pub mod helpers;
 
@@ -31,7 +33,7 @@ use crate::{
         report_error, settings_language,
     },
     utils::constants,
-    utils::events::{BackendEvent, EventSink},
+    utils::events::{ActivitiesAdded, BodyMetricsAdded},
 };
 
 pub async fn connect_logged_user(connect: &ConnectHandle) -> Result<Option<String>, String> {
@@ -40,17 +42,17 @@ pub async fn connect_logged_user(connect: &ConnectHandle) -> Result<Option<Strin
 
 /// Logs into Connect through the frontend prompts; once logged in, syncs the Connect devices and
 /// retries the pending uploads. Returns the logged user, `None` if cancelled.
-pub async fn connect_login(
+pub async fn connect_login<R: Runtime>(
     pool: &DatabasePool,
     settings: &SettingsLock,
     connect: &ConnectHandle,
-    events: &EventSink,
+    app: &AppHandle<R>,
 ) -> Result<Option<String>, String> {
     connect.prompt_login().await.map_err(|e| e.to_string())?;
     let user = connect.logged_user();
 
     if user.is_some() {
-        get_devices_from_connect(pool, connect, events).await;
+        get_devices_from_connect(pool, connect, app).await;
         up_to_date_connect(pool, settings, connect).await;
     }
 
@@ -102,19 +104,19 @@ pub async fn set_device_name(
         .ok_or_else(|| report(&format!("Unknown device {serial}")))
 }
 
-pub async fn import_from_connect(
+pub async fn import_from_connect<R: Runtime>(
     pool: &DatabasePool,
     settings: &SettingsLock,
     connect: &ConnectHandle,
     mtp: &MtpLock,
-    events: &EventSink,
+    app: &AppHandle<R>,
 ) -> Result<usize, String> {
     let fetched = fetch_activities(pool, connect).await;
-    let imported = store_activities(pool, settings, connect, mtp, events, fetched).await;
+    let imported = store_activities(pool, settings, connect, mtp, app, fetched).await;
     // After the activities, which may have filled some of it already
-    let (pool, connect, events) = (pool.clone(), connect.clone(), events.clone());
+    let (pool, connect, app) = (pool.clone(), connect.clone(), app.clone());
     tauri::async_runtime::spawn(async move {
-        fill_user_data_from_connect(&pool, &connect, &events).await;
+        fill_user_data_from_connect(&pool, &connect, &app).await;
     });
     imported
 }
@@ -153,12 +155,12 @@ async fn fetch_activities(
 }
 
 /// Imports the `fetched` activities and notifies how it went. Returns how many were imported.
-async fn store_activities(
+async fn store_activities<R: Runtime>(
     pool: &DatabasePool,
     settings: &SettingsLock,
     connect: &ConnectHandle,
     mtp: &MtpLock,
-    events: &EventSink,
+    app: &AppHandle<R>,
     fetched: Result<FetchedActivities, String>,
 ) -> Result<usize, String> {
     let res = match fetched {
@@ -172,7 +174,7 @@ async fn store_activities(
         Err(e) => Err(e),
     };
 
-    finish_activity_import(pool, settings, connect, mtp, events, res)
+    finish_activity_import(pool, settings, connect, mtp, app, res)
 }
 
 pub async fn import_weight_from_connect(
@@ -195,22 +197,22 @@ pub fn imports_on_start(settings: &SettingsLock, connect: &ConnectHandle) -> boo
 /// activities, and the body metrics last, as SQLite fails a transaction that writes after reading if
 /// another one committed in between. Each import notifies its own errors, except when both fail,
 /// like being offline, which is only reported once.
-pub async fn import_on_start(
+pub async fn import_on_start<R: Runtime>(
     pool: &DatabasePool,
     settings: &SettingsLock,
     connect: &ConnectHandle,
     mtp: &MtpLock,
-    events: &EventSink,
+    app: &AppHandle<R>,
 ) {
     info!("Importing from Connect on start...");
     let ((), activities, weight) = futures_util::join!(
-        get_devices_from_connect(pool, connect, events),
+        get_devices_from_connect(pool, connect, app),
         fetch_activities(pool, connect),
         fetch_weight(pool, connect)
     );
-    let activities = store_activities(pool, settings, connect, mtp, events, activities).await;
+    let activities = store_activities(pool, settings, connect, mtp, app, activities).await;
     if let Ok(1..) = activities {
-        events.emit(BackendEvent::ActivitiesAdded);
+        let _ = ActivitiesAdded.emit(app);
     }
 
     if let (Err(_), Err(e)) = (&activities, &weight) {
@@ -218,19 +220,19 @@ pub async fn import_on_start(
         return;
     }
     if let Ok(1..) = store_weight(pool, settings, weight).await {
-        events.emit(BackendEvent::BodyMetricsAdded);
+        let _ = BodyMetricsAdded.emit(app);
     }
-    fill_user_data_from_connect(pool, connect, events).await;
+    fill_user_data_from_connect(pool, connect, app).await;
 }
 
 /// Downloads the activity files of the given device newer than its last sync, or left pending by a
 /// failed download, and imports them.
-pub async fn import_from_device(
+pub async fn import_from_device<R: Runtime>(
     pool: &DatabasePool,
     settings: &SettingsLock,
     connect: &ConnectHandle,
     mtp: &MtpLock,
-    events: &EventSink,
+    app: &AppHandle<R>,
     serial: &str,
 ) -> Result<usize, String> {
     info!("Starting import from device with S/N {}", serial);
@@ -280,7 +282,7 @@ pub async fn import_from_device(
         Err(e) => Err(e.to_string()),
     };
 
-    finish_activity_import(pool, settings, connect, mtp, events, res)
+    finish_activity_import(pool, settings, connect, mtp, app, res)
 }
 
 pub async fn send_to_connect(

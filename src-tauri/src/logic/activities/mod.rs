@@ -1,3 +1,5 @@
+use tauri::{AppHandle, Runtime};
+use tauri_rs_ts_ipc::TsEvent;
 pub mod commands;
 pub mod helpers;
 
@@ -39,7 +41,7 @@ use crate::{
         report_error, settings_language,
         workouts::helpers::sync::spawn_workout_sync,
     },
-    utils::events::{BackendEvent, EventSink},
+    utils::events::ProgressionsAvailable,
     utils::notifications::show_notification,
     utils::{
         constants,
@@ -182,12 +184,12 @@ pub async fn download_activity(
 /// personal records. The edited activity is queued for Connect (if linked) and for the USB device
 /// that recorded it (a regenerated `.fit` file), and sent right away to those reachable; the rest
 /// get it on the next login or plug.
-pub async fn save_activity_sets(
+pub async fn save_activity_sets<R: Runtime>(
     pool: &DatabasePool,
     settings: &SettingsLock,
     connect: &ConnectHandle,
     mtp: &MtpLock,
-    events: &EventSink,
+    app: &AppHandle<R>,
     details: ActivityUpdate,
 ) -> Result<(), String> {
     info!(
@@ -220,7 +222,7 @@ pub async fn save_activity_sets(
             if changes.newly_suggested {
                 notify_progression_available(lang);
             }
-            events.emit(BackendEvent::ProgressionsAvailable(changes.any_progression));
+            let _ = ProgressionsAvailable(changes.any_progression).emit(app);
 
             spawn_workout_sync(
                 pool,
@@ -332,12 +334,12 @@ pub async fn set_activity_rpe(
 /// Sets whether the activity at `timestamp` is left out of the strength stats, recomputing the
 /// records, percentage loads and progression suggestions of its exercises. Emits
 /// `progressions_available` and syncs the workouts whose loads changed.
-pub async fn set_activity_hide_stats(
+pub async fn set_activity_hide_stats<R: Runtime>(
     pool: &DatabasePool,
     settings: &SettingsLock,
     connect: &ConnectHandle,
     mtp: &MtpLock,
-    events: &EventSink,
+    app: &AppHandle<R>,
     timestamp: u32,
     hide: bool,
 ) -> Result<(), String> {
@@ -355,7 +357,7 @@ pub async fn set_activity_hide_stats(
         })?;
 
     if let Some(applied) = applied {
-        events.emit(BackendEvent::ProgressionsAvailable(applied.any_progression));
+        let _ = ProgressionsAvailable(applied.any_progression).emit(app);
         spawn_workout_sync(
             pool,
             settings,
@@ -371,12 +373,12 @@ pub async fn set_activity_hide_stats(
 /// Deletes the activity at `timestamp`, first from Connect when a user is logged in, so a later
 /// Connect import doesn't bring it back, then from the database, recomputing records, percentage
 /// loads and progression suggestions of its exercises. Nothing is deleted if Connect fails.
-pub async fn delete_activity(
+pub async fn delete_activity<R: Runtime>(
     pool: &DatabasePool,
     settings: &SettingsLock,
     connect: &ConnectHandle,
     mtp: &MtpLock,
-    events: &EventSink,
+    app: &AppHandle<R>,
     timestamp: u32,
 ) -> Result<(), String> {
     info!("Deleting activity {timestamp}");
@@ -425,7 +427,7 @@ pub async fn delete_activity(
         kind: NotificationKind::Temporal,
     });
     if let Some(applied) = applied {
-        events.emit(BackendEvent::ProgressionsAvailable(applied.any_progression));
+        let _ = ProgressionsAvailable(applied.any_progression).emit(app);
         spawn_workout_sync(
             pool,
             settings,
@@ -498,18 +500,18 @@ pub async fn set_activity_feeling(
 }
 
 /// Imports the `.fit` files at `files` as activities; returns the number of activities imported.
-pub async fn import_from_files(
+pub async fn import_from_files<R: Runtime>(
     pool: &DatabasePool,
     settings: &SettingsLock,
     connect: &ConnectHandle,
     mtp: &MtpLock,
-    events: &EventSink,
+    app: &AppHandle<R>,
     files: Vec<PathBuf>,
 ) -> Result<usize, String> {
     if files.is_empty() {
         return Ok(0);
     }
-    import_file_paths(pool, settings, connect, mtp, events, files).await
+    import_file_paths(pool, settings, connect, mtp, app, files).await
 }
 
 pub async fn get_heatmap_data(pool: &DatabasePool) -> Result<Vec<Vec<(f32, u16)>>, String> {

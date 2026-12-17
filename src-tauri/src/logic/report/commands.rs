@@ -1,5 +1,4 @@
 use rusqlite_orm::database::DatabasePool;
-use strength_coach_for_garmin_macros::traced_command;
 use tauri::{AppHandle, Manager, State, WebviewWindow};
 use tauri_plugin_log::log::info;
 
@@ -13,8 +12,7 @@ use crate::{
 
 /// Opens the hidden report window for the range `from`..`to` (Unix seconds). It prints itself to
 /// PDF once it calls `report_ready`.
-#[traced_command]
-#[tauri::command]
+#[tauri_rs_ts_ipc::command]
 pub async fn load_report(app: AppHandle, from: u32, to: u32) -> Result<(), String> {
     open_window(&app, "report", Some(&format!("from={from}&to={to}")))
         .map(|_| ())
@@ -24,8 +22,7 @@ pub async fn load_report(app: AppHandle, from: u32, to: u32) -> Result<(), Strin
 /// Called by the report window once rendered: asks where to save the PDF (defaulting to the
 /// downloads dir), prints it there and opens it. The window is closed when done, on cancel or on
 /// error.
-#[traced_command]
-#[tauri::command]
+#[tauri_rs_ts_ipc::command]
 pub async fn report_ready(window: WebviewWindow) -> Result<(), String> {
     info!("Report ready, printing");
     let lang = settings_language(&window.state::<SettingsLock>());
@@ -35,8 +32,7 @@ pub async fn report_ready(window: WebviewWindow) -> Result<(), String> {
 /// Strength activities in `from`..`to` (Unix seconds), the history in that range of every exercise
 /// trained in them (sorted by translated name) and the body measurements of the period. On failure,
 /// shows a persistent error notification and rejects with the message.
-#[traced_command(log_payload = false)]
-#[tauri::command]
+#[tauri_rs_ts_ipc::command(log_payload = false)]
 pub async fn get_report_data(
     pool: State<'_, DatabasePool>,
     settings: State<'_, SettingsLock>,

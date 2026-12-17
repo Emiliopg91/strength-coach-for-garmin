@@ -1,15 +1,10 @@
 use rusqlite_orm::database::DatabasePool;
-use strength_coach_for_garmin_macros::traced_command;
 use tauri::{AppHandle, State};
 
-use crate::{
-    ConnectHandle, MtpLock, SettingsLock, dto::devices::DeviceListItem, logic::garmin,
-    utils::ui::event_sink,
-};
+use crate::{ConnectHandle, MtpLock, SettingsLock, dto::devices::DeviceListItem, logic::garmin};
 
 /// Email of the user logged into Connect, `null` if none.
-#[traced_command]
-#[tauri::command]
+#[tauri_rs_ts_ipc::command]
 pub async fn connect_logged_user(
     connect: State<'_, ConnectHandle>,
 ) -> Result<Option<String>, String> {
@@ -19,27 +14,24 @@ pub async fn connect_logged_user(
 /// Asks for the Connect credentials (and MFA code, if required) through the frontend prompts until
 /// the login succeeds or the user cancels. On success, syncs the Connect devices and sends them the
 /// pending workouts. Resolves to the logged user, `null` if cancelled.
-#[traced_command]
-#[tauri::command]
+#[tauri_rs_ts_ipc::command]
 pub async fn connect_login(
     app: AppHandle,
     pool: State<'_, DatabasePool>,
     settings: State<'_, SettingsLock>,
     connect: State<'_, ConnectHandle>,
 ) -> Result<Option<String>, String> {
-    garmin::connect_login(&pool, &settings, &connect, &event_sink(&app)).await
+    garmin::connect_login(&pool, &settings, &connect, &app).await
 }
 
 /// Logs out of Connect, discarding the stored session.
-#[traced_command]
-#[tauri::command]
+#[tauri_rs_ts_ipc::command]
 pub async fn connect_logout(connect: State<'_, ConnectHandle>) -> Result<(), String> {
     garmin::connect_logout(&connect).await
 }
 
 /// Every registered device, leaving out the Connect pseudo-device.
-#[traced_command]
-#[tauri::command]
+#[tauri_rs_ts_ipc::command]
 pub async fn get_registered_devices(
     pool: State<'_, DatabasePool>,
 ) -> Result<Vec<DeviceListItem>, String> {
@@ -48,8 +40,7 @@ pub async fn get_registered_devices(
 
 /// Renames the device `serial`; a blank `name` gives it back its model. Resolves to the stored
 /// name. On failure, shows a persistent error notification and rejects with the message.
-#[traced_command]
-#[tauri::command]
+#[tauri_rs_ts_ipc::command]
 pub async fn set_device_name(
     pool: State<'_, DatabasePool>,
     settings: State<'_, SettingsLock>,
@@ -63,8 +54,7 @@ pub async fn set_device_name(
 /// to parse are kept as pending; new activities are geocoded in the background. Resolves to the
 /// number of activities imported. On failure, shows a persistent error notification and rejects with
 /// the message.
-#[traced_command]
-#[tauri::command]
+#[tauri_rs_ts_ipc::command]
 pub async fn import_from_connect(
     app: AppHandle,
     pool: State<'_, DatabasePool>,
@@ -72,15 +62,13 @@ pub async fn import_from_connect(
     connect: State<'_, ConnectHandle>,
     mtp: State<'_, MtpLock>,
 ) -> Result<usize, String> {
-    let events = event_sink(&app);
-    garmin::import_from_connect(&pool, &settings, &connect, &mtp, &events).await
+    garmin::import_from_connect(&pool, &settings, &connect, &mtp, &app).await
 }
 
 /// Imports the Connect weight entries logged since the newest stored measurement, skipping dates
 /// already stored. Notifies how many were added, if any, and resolves to that number. On
 /// failure, shows a persistent error notification and rejects with the message.
-#[traced_command]
-#[tauri::command]
+#[tauri_rs_ts_ipc::command]
 pub async fn import_weight_from_connect(
     pool: State<'_, DatabasePool>,
     settings: State<'_, SettingsLock>,
@@ -93,8 +81,7 @@ pub async fn import_weight_from_connect(
 /// imports them, moving the sync mark. Files that fail to parse are kept as pending; new activities
 /// are geocoded in the background. Resolves to the number of activities imported. On failure, shows a
 /// persistent error notification and rejects with the message.
-#[traced_command]
-#[tauri::command]
+#[tauri_rs_ts_ipc::command]
 pub async fn import_from_device(
     app: AppHandle,
     pool: State<'_, DatabasePool>,
@@ -103,15 +90,13 @@ pub async fn import_from_device(
     mtp: State<'_, MtpLock>,
     serial: &str,
 ) -> Result<usize, String> {
-    let events = event_sink(&app);
-    garmin::import_from_device(&pool, &settings, &connect, &mtp, &events, serial).await
+    garmin::import_from_device(&pool, &settings, &connect, &mtp, &app, serial).await
 }
 
 /// Queues `workout` in Connect for delivery to the device `serial`, uploading it first if Connect
 /// doesn't have it yet, and registers the pair so later changes are re-sent. Notifies on success.
 /// On failure, shows a persistent error notification and rejects with the message.
-#[traced_command]
-#[tauri::command]
+#[tauri_rs_ts_ipc::command]
 pub async fn send_to_connect(
     pool: State<'_, DatabasePool>,
     settings: State<'_, SettingsLock>,
@@ -126,8 +111,7 @@ pub async fn send_to_connect(
 /// sent the next time it's plugged in. Either way the pair is registered so later changes are
 /// re-sent, and the outcome is notified. On failure, shows a persistent error notification and
 /// rejects with the message.
-#[traced_command]
-#[tauri::command]
+#[tauri_rs_ts_ipc::command]
 pub async fn send_to_device(
     pool: State<'_, DatabasePool>,
     settings: State<'_, SettingsLock>,

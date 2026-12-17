@@ -1,17 +1,17 @@
+use tauri::{AppHandle, Runtime};
 use tauri_plugin_log::log::{info, warn};
 
 use crate::{
     dto::prompts::PromptKind,
     logic::prompts::helpers::requests::{Prompts, request_prompt},
     udev::{UdevManager, errors::UdevError},
-    utils::events::EventSink,
 };
 
 /// Writes the udev rules, asking for the sudo password through the frontend unless already root.
 /// A rejected password is asked again; fails if the user cancels.
-pub(in crate::logic::app) async fn install_udev_rules(
+pub(in crate::logic::app) async fn install_udev_rules<R: Runtime>(
     prompts: &Prompts,
-    events: &EventSink,
+    app: &AppHandle<R>,
 ) -> Result<(), String> {
     info!("Installing udev rules...");
     if UdevManager::is_root() {
@@ -23,15 +23,11 @@ pub(in crate::logic::app) async fn install_udev_rules(
 
     let mut detail = None;
     loop {
-        let Some(password) = request_prompt(
-            prompts,
-            events,
-            PromptKind::SudoPassword,
-            None,
-            detail.take(),
-        )
-        .await
-        .and_then(|values| values.into_iter().next()) else {
+        let Some(password) =
+            request_prompt(prompts, app, PromptKind::SudoPassword, None, detail.take())
+                .await
+                .and_then(|values| values.into_iter().next())
+        else {
             return Err("Udev rules installation cancelled by the user".to_string());
         };
 

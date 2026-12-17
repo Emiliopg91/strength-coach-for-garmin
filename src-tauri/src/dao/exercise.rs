@@ -6,7 +6,6 @@ use rusqlite_orm::{
     rusqlite::{Connection, Transaction},
     types::where_clause::Where,
 };
-use serde::{Deserialize, Serialize};
 
 use crate::dao::{
     activity_step::{
@@ -24,7 +23,8 @@ use crate::dao::{
 /// Id of the generic exercise of each category: what FIT files carry as an invalid exercise name.
 pub const GENERIC_EXERCISE_ID: u16 = u16::MAX;
 
-#[derive(Clone, Entity, Serialize, Deserialize)]
+#[tauri_rs_ts_ipc::model]
+#[derive(Clone, Entity)]
 #[entity(hashable = true, comparable = true)]
 #[primary_key(category, id)]
 #[serde(rename_all = "camelCase")]

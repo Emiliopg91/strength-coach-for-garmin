@@ -2,6 +2,8 @@ use std::{
     collections::{HashMap, HashSet},
     path::{Path, PathBuf},
 };
+use tauri::{AppHandle, Runtime};
+use tauri_rs_ts_ipc::TsEvent;
 
 use chrono::{Local, TimeZone, offset::LocalResult};
 use rayon::{iter::Either, prelude::*};
@@ -23,7 +25,7 @@ use crate::{
         report_error, settings_language, store_pending_files,
         workouts::helpers::{plate_notes::refresh_loads, sync::spawn_workout_sync},
     },
-    utils::events::{BackendEvent, EventSink},
+    utils::events::{ProgressionsAvailable, UserChanged},
     utils::notifications::show_notification,
     utils::{
         constants,
@@ -40,12 +42,12 @@ use crate::{
 };
 
 /// Reads and imports the `.fit` files at `files` as activities; returns how many were imported.
-pub(crate) async fn import_file_paths(
+pub(crate) async fn import_file_paths<R: Runtime>(
     pool: &DatabasePool,
     settings: &SettingsLock,
     connect: &ConnectHandle,
     mtp: &MtpLock,
-    events: &EventSink,
+    app: &AppHandle<R>,
     files: Vec<PathBuf>,
 ) -> Result<usize, String> {
     let lang = settings_language(settings);
@@ -72,7 +74,7 @@ pub(crate) async fn import_file_paths(
         .await
         .map_err(|e| e.to_string());
 
-    finish_activity_import(pool, settings, connect, mtp, events, res)
+    finish_activity_import(pool, settings, connect, mtp, app, res)
 }
 
 /// Imports as activities of `device` the `.fit` files fetched from it. Those that fail to parse, or
@@ -134,19 +136,19 @@ pub(crate) async fn import_pending_activities(
 /// Ends an import of activities: notifies how it went, syncs in the background the workouts whose
 /// loads changed and looks up the place names of the imported activities, then returns how many
 /// there are. On failure, notifies the error.
-pub(crate) fn finish_activity_import<E: std::fmt::Display>(
+pub(crate) fn finish_activity_import<E: std::fmt::Display, R: Runtime>(
     pool: &DatabasePool,
     settings: &SettingsLock,
     connect: &ConnectHandle,
     mtp: &MtpLock,
-    events: &EventSink,
+    app: &AppHandle<R>,
     res: Result<ImportedFiles, E>,
 ) -> Result<usize, String> {
     match res {
         Ok(imported) => {
-            notify_import(events, &imported, settings_language(settings));
+            notify_import(app, &imported, settings_language(settings));
             if !imported.user_data.is_empty() {
-                events.emit(BackendEvent::UserChanged);
+                let _ = UserChanged.emit(app);
             }
             spawn_workout_sync(
                 pool,
@@ -157,7 +159,7 @@ pub(crate) fn finish_activity_import<E: std::fmt::Display>(
                 true,
             );
             if !imported.activities.is_empty() {
-                spawn_geolocation_update(pool, connect, events);
+                spawn_geolocation_update(pool, connect, app);
             }
             Ok(imported.activities.len())
         }
@@ -173,7 +175,7 @@ pub(crate) fn finish_activity_import<E: std::fmt::Display>(
 /// Tells the user, once the import is committed, how it went: files that failed to download or parse,
 /// activities imported, new records and progressions. Also lets the frontend know whether any
 /// progression is pending.
-fn notify_import(events: &EventSink, imported: &ImportedFiles, lang: Languages) {
+fn notify_import<R: Runtime>(app: &AppHandle<R>, imported: &ImportedFiles, lang: Languages) {
     for (file, e) in &imported.failed {
         notify_parse_error(&file.name, e, lang);
     }
@@ -208,7 +210,7 @@ fn notify_import(events: &EventSink, imported: &ImportedFiles, lang: Languages) 
     }
 
     if let Some(any_progression) = imported.any_progression {
-        events.emit(BackendEvent::ProgressionsAvailable(any_progression));
+        let _ = ProgressionsAvailable(any_progression).emit(app);
     }
 }
 

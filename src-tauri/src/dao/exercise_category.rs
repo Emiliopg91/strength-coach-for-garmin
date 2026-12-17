@@ -1,9 +1,9 @@
 use std::collections::BTreeSet;
 
 use rusqlite_orm::{Entity, dao::Repository, rusqlite::Connection, types::where_clause::Where};
-use serde::{Deserialize, Serialize};
 
-#[derive(Clone, Entity, Serialize, Deserialize)]
+#[tauri_rs_ts_ipc::model]
+#[derive(Clone, Entity)]
 #[entity("exercise_category")]
 #[primary_key(id)]
 #[serde(rename_all = "camelCase")]

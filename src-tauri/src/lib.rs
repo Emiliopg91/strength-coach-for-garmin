@@ -26,11 +26,12 @@ use rusqlite_orm::{
     },
     ddls,
 };
-use tauri::{AppHandle, Manager, RunEvent, WindowEvent};
+use tauri::{AppHandle, Manager, RunEvent, Runtime, WindowEvent};
 use tauri_plugin_log::{
     Target, TargetKind,
     log::{LevelFilter, debug, error, info, warn},
 };
+use tauri_rs_ts_ipc::TsEvent;
 #[cfg(target_os = "linux")]
 use tokio::signal::unix::{SignalKind, signal};
 
@@ -86,8 +87,11 @@ use crate::{
             set_workout_status, workout_print_ready,
         },
     },
-    utils::events::{BackendEvent, EventSink},
-    utils::ui::event_sink,
+    utils::events::{
+        ActivitiesAdded, ActivityLocationUpdate, AddedWorkoutSteps, BodyMetricsAdded,
+        ConnectLogged, DeviceConnected, DeviceDisconnected, DeviceDiscovered, FinishLoading,
+        ProgressionsAvailable, PromptRequested, StartLoading, UserChanged,
+    },
     utils::{constants, single_instance::SingleInstance},
 };
 
@@ -103,8 +107,11 @@ pub type MtpLock = Arc<tokio::sync::Mutex<MtpClient>>;
 pub type FirstRun = AtomicBool;
 
 /// Opens and migrates the database and loads the settings and the Connect session. Connect sends
-/// its prompts and login changes to the frontend through `events`.
-fn initialize(events: &EventSink, prompts: &Prompts) -> (DatabasePool, Settings, ConnectClient) {
+/// its prompts and login changes to the frontend of `app`.
+fn initialize<R: Runtime>(
+    app: &AppHandle<R>,
+    prompts: &Prompts,
+) -> (DatabasePool, Settings, ConnectClient) {
     debug!("Initializing database...");
     let builder = DatabaseConnectionBuilder::default()
         .location(constants::DB_FILE.clone())
@@ -171,10 +178,12 @@ fn initialize(events: &EventSink, prompts: &Prompts) -> (DatabasePool, Settings,
             });
 
             let connect = {
-                let prompter = AppPrompter::new(prompts.clone(), events.clone());
-                let events = events.clone();
+                let prompter = AppPrompter::new(prompts.clone(), app.clone());
+                let app = app.clone();
                 ConnectClient::new(
-                    move |user| events.emit(BackendEvent::ConnectLogged(user)),
+                    move |user| {
+                        let _ = ConnectLogged(user).emit(&app);
+                    },
                     prompter,
                 )
             };
@@ -242,6 +251,120 @@ fn listen_for_signals(app: &AppHandle) {
     }
 }
 
+// The commands the frontend invokes and the events it listens to: declares `invoke_handler()` and
+// `bindings()`, the TypeScript bindings in `src/utils/backend`
+tauri_rs_ts_ipc::ipc! {
+    commands: [
+        //Prompts
+        answer_prompt,
+        //Activities
+        get_activities,
+        get_activities_to_compare,
+        get_activity_details,
+        download_activity,
+        delete_activity,
+        save_activity_notes,
+        save_activity_sets,
+        set_activity_rpe,
+        set_activity_feeling,
+        set_activity_hide_stats,
+        set_activity_hide_report,
+        import_from_files,
+        get_heatmap_data,
+        get_muscle_sets,
+        //Exercises
+        get_exercises,
+        get_exercise_details,
+        get_exercises_catalog,
+        set_exercise_unilateral,
+        set_exercise_progression,
+        set_exercise_auto_notes,
+        get_progression_suggestion,
+        get_suggestion_loading_issues,
+        apply_progression_suggestion,
+        set_progression_status,
+        dismiss_progression_suggestion,
+        save_exercise_notes,
+        set_exercise_progression_parameters,
+        get_progression_status,
+        available_any_progression_suggestions,
+        //Equipment
+        get_equipment,
+        save_equipment,
+        delete_equipment,
+        set_exercise_loading,
+        //Workouts
+        get_workout_list,
+        get_workout_details,
+        get_loading_issues,
+        set_workout_status,
+        set_workout_progression,
+        recalculate_workout_notes,
+        export_planning,
+        export_workout,
+        import_workouts,
+        save_workout,
+        load_workout_page,
+        workout_print_ready,
+        get_planned_workouts,
+        get_percent_load_bases,
+        delete_planned_workout,
+        add_planned_workout,
+        get_next_planned_workout,
+        //Devices
+        import_from_device,
+        send_to_device,
+        get_registered_devices,
+        set_device_name,
+        //App
+        notify_frontend_ready,
+        get_report_data,
+        get_environment,
+        get_settings,
+        get_user,
+        update_settings_value,
+        update_user_value,
+        get_translations,
+        get_profile_name,
+        get_profiles,
+        create_profile,
+        take_first_run,
+        rename_profile,
+        switch_profile,
+        backup_profile,
+        restore_profile,
+        //Body Metrics
+        get_body_measures,
+        add_body_measures,
+        delete_body_metric,
+        //Report
+        report_ready,
+        load_report,
+        //Connect
+        import_from_connect,
+        import_weight_from_connect,
+        connect_logged_user,
+        connect_logout,
+        connect_login,
+        send_to_connect,
+    ],
+    events: [
+        ActivitiesAdded,
+        ActivityLocationUpdate,
+        AddedWorkoutSteps,
+        BodyMetricsAdded,
+        ConnectLogged,
+        DeviceConnected,
+        DeviceDisconnected,
+        DeviceDiscovered,
+        FinishLoading,
+        ProgressionsAvailable,
+        PromptRequested,
+        StartLoading,
+        UserChanged,
+    ],
+}
+
 /// Boots the Tauri app: acquires the single-instance lock, opens/migrates the DB, loads settings, and registers commands.
 pub fn run(log_level: LevelFilter) {
     SingleInstance::acquire();
@@ -302,11 +425,10 @@ pub fn run(log_level: LevelFilter) {
                 *constants::PID
             );
 
-            let events = event_sink(app.handle());
             let prompts = Prompts::default();
             // Opening the database creates it, so it is only missing on the first start
             app.manage(FirstRun::new(!constants::DB_FILE.exists()));
-            let (database, settings, connect) = initialize(&events, &prompts);
+            let (database, settings, connect) = initialize(app.handle(), &prompts);
 
             listen_for_signals(app.handle());
 
@@ -342,100 +464,7 @@ pub fn run(log_level: LevelFilter) {
             debug!("Setup finished");
             Ok(())
         })
-        .invoke_handler(tauri::generate_handler![
-            //Prompts
-            answer_prompt,
-            //Activities
-            get_activities,
-            get_activities_to_compare,
-            get_activity_details,
-            download_activity,
-            delete_activity,
-            save_activity_notes,
-            save_activity_sets,
-            set_activity_rpe,
-            set_activity_feeling,
-            set_activity_hide_stats,
-            set_activity_hide_report,
-            import_from_files,
-            get_heatmap_data,
-            get_muscle_sets,
-            //Exercises
-            get_exercises,
-            get_exercise_details,
-            get_exercises_catalog,
-            set_exercise_unilateral,
-            set_exercise_progression,
-            set_exercise_auto_notes,
-            get_progression_suggestion,
-            get_suggestion_loading_issues,
-            apply_progression_suggestion,
-            set_progression_status,
-            dismiss_progression_suggestion,
-            save_exercise_notes,
-            set_exercise_progression_parameters,
-            get_progression_status,
-            available_any_progression_suggestions,
-            //Equipment
-            get_equipment,
-            save_equipment,
-            delete_equipment,
-            set_exercise_loading,
-            //Workouts
-            get_workout_list,
-            get_workout_details,
-            get_loading_issues,
-            set_workout_status,
-            set_workout_progression,
-            recalculate_workout_notes,
-            export_planning,
-            export_workout,
-            import_workouts,
-            save_workout,
-            load_workout_page,
-            workout_print_ready,
-            get_planned_workouts,
-            get_percent_load_bases,
-            delete_planned_workout,
-            add_planned_workout,
-            get_next_planned_workout,
-            //Devices
-            import_from_device,
-            send_to_device,
-            get_registered_devices,
-            set_device_name,
-            //App
-            notify_frontend_ready,
-            get_report_data,
-            get_environment,
-            get_settings,
-            get_user,
-            update_settings_value,
-            update_user_value,
-            get_translations,
-            get_profile_name,
-            get_profiles,
-            create_profile,
-            take_first_run,
-            rename_profile,
-            switch_profile,
-            backup_profile,
-            restore_profile,
-            //Body Metrics
-            get_body_measures,
-            add_body_measures,
-            delete_body_metric,
-            //Report
-            report_ready,
-            load_report,
-            //Connect
-            import_from_connect,
-            import_weight_from_connect,
-            connect_logged_user,
-            connect_logout,
-            connect_login,
-            send_to_connect,
-        ])
+        .invoke_handler(invoke_handler())
         .build(tauri::generate_context!())
         .unwrap_or_else(|e| {
             eprintln!("Error while running tauri application {}", e);

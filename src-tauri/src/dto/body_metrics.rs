@@ -1,5 +1,3 @@
-use serde::{Deserialize, Serialize};
-
 use crate::{
     dao::body_metric::BodyMetric,
     utils::{
@@ -8,7 +6,7 @@ use crate::{
     },
 };
 
-#[derive(Serialize, Deserialize)]
+#[tauri_rs_ts_ipc::model]
 #[serde(rename_all = "camelCase")]
 pub struct BodyMetricListItem {
     pub date: u32,

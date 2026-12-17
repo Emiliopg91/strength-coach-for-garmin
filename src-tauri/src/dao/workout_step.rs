@@ -10,7 +10,6 @@ use rusqlite_orm::{
     types::{order_by::OrderBy, value::Value, where_clause::Where},
 };
 use rustyfit::profile::typedef::Intensity;
-use serde::{Deserialize, Serialize};
 
 use crate::{
     dao::{
@@ -30,7 +29,8 @@ use crate::{
 /// Weeks of sets the current estimated 1RM of an exercise is taken from.
 pub const ONE_RM_WINDOW_WEEKS: u32 = 8;
 
-#[derive(Clone, Serialize, Deserialize, Entity)]
+#[tauri_rs_ts_ipc::model]
+#[derive(Clone, Entity)]
 #[entity("workout_step")]
 #[primary_key(workout, idx)]
 #[index("workout",(workout))]
@@ -524,7 +524,8 @@ fn weight_equals(weight: u16) -> Where<WorkoutStep> {
     }
 }
 
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[tauri_rs_ts_ipc::model]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub enum StepType {
     Exercise,
     Warmup,

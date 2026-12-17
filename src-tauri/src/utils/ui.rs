@@ -1,74 +1,19 @@
-//! Tauri side of the command layer: events, windows and dialogs. Only the commands (and the app
-//! setup) use it; the logic gets what it needs from them as plain values and functions.
+//! Tauri side of the command layer: windows and dialogs. The commands (and the app setup) use it;
+//! the logic gets what it needs from them as plain values and functions, and only the
+//! `AppHandle` to emit events (see `utils::events`).
 
 use std::path::{Path, PathBuf};
 
-use tauri::{AppHandle, Emitter, Manager, Runtime, WebviewWindow, WebviewWindowBuilder};
+use tauri::{AppHandle, Manager, Runtime, WebviewWindow, WebviewWindowBuilder};
 use tauri_plugin_dialog::DialogExt;
 use tokio::sync::oneshot;
 
 use crate::{
     SettingsLock,
-    dto::{activities::ActivityLocation, devices::DeviceListItem, prompts::PromptRequest},
     logic::{ensure_extension, safe_file_name, settings_language},
-    utils::events::{BackendEvent, EventSink},
     utils::pdf,
     utils::{constants, translations::translate},
 };
-
-/// Sink that emits each [`BackendEvent`] to the frontend as its Tauri event. Every event is
-/// emitted only here, with its payload bound to a typed local: the TypeScript generator reads the
-/// payload type from that binding and generates one listener per event.
-pub(crate) fn event_sink<R: Runtime>(app: &AppHandle<R>) -> EventSink {
-    let app = app.clone();
-    EventSink::new(move |event| {
-        let res = match event {
-            BackendEvent::ConnectLogged(user) => {
-                let connect_user: Option<String> = user;
-                app.emit("connect_logged", connect_user)
-            }
-            BackendEvent::DeviceDiscovered(device) => {
-                let discovered: DeviceListItem = device;
-                app.emit("device_discovered", discovered)
-            }
-            BackendEvent::DeviceConnected(device) => {
-                let connected: DeviceListItem = device;
-                app.emit("device_connected", connected)
-            }
-            BackendEvent::DeviceDisconnected(device) => {
-                let disconnected: DeviceListItem = device;
-                app.emit("device_disconnected", disconnected)
-            }
-            BackendEvent::StartLoading => app.emit("start_loading", ()),
-            BackendEvent::FinishLoading => app.emit("finish_loading", ()),
-            BackendEvent::ActivitiesAdded => app.emit("activities_added", ()),
-            BackendEvent::BodyMetricsAdded => app.emit("body_metrics_added", ()),
-            BackendEvent::AddedWorkoutSteps(workouts) => {
-                let workout_ids: Vec<u16> = workouts;
-                app.emit("added_workout_steps", workout_ids)
-            }
-            BackendEvent::ProgressionsAvailable(any) => {
-                let any_progression: bool = any;
-                app.emit("progressions_available", any_progression)
-            }
-            BackendEvent::ActivityLocationUpdate(location) => {
-                let activity_location: ActivityLocation = location;
-                app.emit("activity_location_update", activity_location)
-            }
-            BackendEvent::UserChanged => app.emit("user_changed", ()),
-            BackendEvent::PromptRequested(request) => {
-                // The dialog lives in the main window, which may be minimized. A recreated window
-                // would not be listening yet, so only an existing one is shown
-                if app.get_webview_window("main").is_some() {
-                    let _ = show_main_window(&app);
-                }
-                let prompt_request: PromptRequest = request;
-                app.emit("prompt_requested", prompt_request)
-            }
-        };
-        res.map_err(|e| e.to_string())
-    })
-}
 
 /// Shows, unminimizes and focuses the main window, creating it if it was closed. Its title carries
 /// the name of the profile.

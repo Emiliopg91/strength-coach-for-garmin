@@ -16,7 +16,8 @@ use serde::{Deserialize, Serialize};
 use crate::dto::user::UserData;
 
 /// Name of a value of the data of the user.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[tauri_rs_ts_ipc::model]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum UserKey {
     BirthDate,
     DailyActivity,
@@ -152,7 +153,8 @@ impl From<Vec<User>> for UserData {
 }
 
 /// Gender of the user, for the body the muscles are drawn on.
-#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+#[tauri_rs_ts_ipc::model]
+#[derive(Debug, Clone, Copy, PartialEq)]
 pub enum Gender {
     Male,
     Female,
@@ -181,7 +183,8 @@ impl fmt::Display for Gender {
 }
 
 /// How much the user moves through the day, training aside, for the maintenance calories.
-#[derive(Debug, Default, Clone, Copy, PartialEq, Serialize, Deserialize)]
+#[tauri_rs_ts_ipc::model]
+#[derive(Debug, Default, Clone, Copy, PartialEq)]
 pub enum DailyActivity {
     /// Sitting most of the day, factor 1.2
     Sedentary,

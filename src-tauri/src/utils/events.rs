@@ -1,62 +1,59 @@
-use std::sync::Arc;
+//! Events the backend sends to the frontend, one type each: `Event(payload).emit(app)`, with
+//! `TsEvent` in scope. Each is named after its type in snake case and listed in the `ipc!` of
+//! `lib.rs`, which generates its listener.
 
-use tauri_plugin_log::log::error;
+use tauri_rs_ts_ipc::TsEvent;
 
 use crate::dto::{activities::ActivityLocation, devices::DeviceListItem, prompts::PromptRequest};
 
-/// Events the logic sends to the frontend. The command layer turns each one into its Tauri event
-/// (see `utils::ui::event_sink`), named after the variant in snake case.
-#[derive(Clone)]
-pub enum BackendEvent {
-    /// The Connect session changed: the logged user, `None` once logged out.
-    ConnectLogged(Option<String>),
-    /// A device of the Connect account was added or changed.
-    DeviceDiscovered(DeviceListItem),
-    /// A Garmin device was plugged in by USB.
-    DeviceConnected(DeviceListItem),
-    /// A Garmin device plugged in by USB was unplugged.
-    DeviceDisconnected(DeviceListItem),
-    /// A background sync started: the frontend shows the loading overlay.
-    StartLoading,
-    /// The background sync started by the last `StartLoading` ended.
-    FinishLoading,
-    /// A background sync imported new activities.
-    ActivitiesAdded,
-    /// A background sync imported new body metrics.
-    BodyMetricsAdded,
-    /// The steps of these workouts were downloaded from a device.
-    AddedWorkoutSteps(Vec<u16>),
-    /// Whether any exercise has a progression suggestion pending.
-    ProgressionsAvailable(bool),
-    /// An activity was named after the place where it started.
-    ActivityLocationUpdate(ActivityLocation),
-    /// The data of the user changed without them editing it, as an import or Connect filled it.
-    UserChanged,
-    /// The logic waits for the input described by the request (see `answer_prompt`).
-    PromptRequested(PromptRequest),
-}
+/// The Connect session changed: the logged user, `None` once logged out.
+#[derive(TsEvent)]
+pub struct ConnectLogged(pub Option<String>);
 
-type SendFn = dyn Fn(BackendEvent) -> Result<(), String> + Send + Sync;
+/// A device of the Connect account was added or changed.
+#[derive(TsEvent)]
+pub struct DeviceDiscovered(pub DeviceListItem);
 
-/// Sends [`BackendEvent`]s to the frontend through the function the command layer provides.
-/// Clones share that function, so it can be moved into background tasks.
-#[derive(Clone)]
-pub struct EventSink(Arc<SendFn>);
+/// A Garmin device was plugged in by USB.
+#[derive(TsEvent)]
+pub struct DeviceConnected(pub DeviceListItem);
 
-impl EventSink {
-    pub fn new(send: impl Fn(BackendEvent) -> Result<(), String> + Send + Sync + 'static) -> Self {
-        Self(Arc::new(send))
-    }
+/// A Garmin device plugged in by USB was unplugged.
+#[derive(TsEvent)]
+pub struct DeviceDisconnected(pub DeviceListItem);
 
-    /// Sends `event`, only logging a failure.
-    pub fn emit(&self, event: BackendEvent) {
-        if let Err(e) = self.try_emit(event) {
-            error!("Error emitting event: {e}");
-        }
-    }
+/// A background sync started: the frontend shows the loading overlay.
+#[derive(TsEvent)]
+pub struct StartLoading;
 
-    /// Sends `event`, failing if it could not be delivered.
-    pub fn try_emit(&self, event: BackendEvent) -> Result<(), String> {
-        (self.0)(event)
-    }
-}
+/// The background sync started by the last `StartLoading` ended.
+#[derive(TsEvent)]
+pub struct FinishLoading;
+
+/// A background sync imported new activities.
+#[derive(TsEvent)]
+pub struct ActivitiesAdded;
+
+/// A background sync imported new body metrics.
+#[derive(TsEvent)]
+pub struct BodyMetricsAdded;
+
+/// The steps of these workouts were downloaded from a device.
+#[derive(TsEvent)]
+pub struct AddedWorkoutSteps(pub Vec<u16>);
+
+/// Whether any exercise has a progression suggestion pending.
+#[derive(TsEvent)]
+pub struct ProgressionsAvailable(pub bool);
+
+/// An activity was named after the place where it started.
+#[derive(TsEvent)]
+pub struct ActivityLocationUpdate(pub ActivityLocation);
+
+/// The data of the user changed without them editing it, as an import or Connect filled it.
+#[derive(TsEvent)]
+pub struct UserChanged;
+
+/// The logic waits for the input described by the request (see `answer_prompt`).
+#[derive(TsEvent)]
+pub struct PromptRequested(pub PromptRequest);

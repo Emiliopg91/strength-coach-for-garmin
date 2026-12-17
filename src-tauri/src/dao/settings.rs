@@ -16,7 +16,8 @@ use serde::{Deserialize, Serialize};
 use crate::utils::{constants, translations::Languages};
 
 /// Name of a setting.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[tauri_rs_ts_ipc::model]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum SettingKey {
     DistanceUnit,
     Language,
@@ -159,7 +160,8 @@ impl Settings {
     }
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[tauri_rs_ts_ipc::model]
+#[derive(Debug, Clone)]
 pub enum DistanceUnit {
     Kilometers,
     Miles,
@@ -187,7 +189,8 @@ impl fmt::Display for DistanceUnit {
     }
 }
 
-#[derive(Debug, Clone, Copy, Serialize, Deserialize)]
+#[tauri_rs_ts_ipc::model]
+#[derive(Debug, Clone, Copy)]
 pub enum WeightUnit {
     Kilograms,
     Pounds,

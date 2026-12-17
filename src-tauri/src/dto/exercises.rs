@@ -1,7 +1,5 @@
 use std::collections::HashMap;
 
-use serde::{Deserialize, Serialize};
-
 use crate::{
     dao::exercise::Exercise,
     dto::{activities::ActivityStepDto, equipment::ExerciseLoading},
@@ -9,7 +7,7 @@ use crate::{
 };
 
 /// An exercise that can be picked, with the muscles it works and how long its reps take.
-#[derive(Serialize)]
+#[tauri_rs_ts_ipc::model(serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct CatalogExercise {
     pub id: u16,
@@ -21,7 +19,7 @@ pub struct CatalogExercise {
     pub auto_notes: bool,
 }
 
-#[derive(Serialize)]
+#[tauri_rs_ts_ipc::model(serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ExerciseListItem {
     pub category: u16,
@@ -59,14 +57,15 @@ impl From<&Exercise> for ExerciseListItem {
     }
 }
 
-#[derive(Serialize, Default)]
+#[tauri_rs_ts_ipc::model(serialize)]
+#[derive(Default)]
 #[serde(rename_all = "camelCase")]
 pub struct ExerciseActivity {
     pub weight: Option<f32>,
     pub series: Vec<ActivityStepDto>,
 }
 
-#[derive(Serialize)]
+#[tauri_rs_ts_ipc::model(serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ExerciseDetails {
     pub category: u16,
@@ -132,7 +131,8 @@ impl From<&Exercise> for ExerciseDetails {
     }
 }
 
-#[derive(Debug, PartialEq, Serialize, Deserialize)]
+#[tauri_rs_ts_ipc::model]
+#[derive(Debug, PartialEq)]
 #[serde(rename_all = "camelCase")]
 pub struct ProgressionSuggestion {
     /// In tenths of a kg; crosses the IPC in kg

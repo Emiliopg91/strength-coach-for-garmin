@@ -1,4 +1,6 @@
 use std::{collections::HashMap, time::Duration};
+use tauri::{AppHandle, Runtime};
+use tauri_rs_ts_ipc::TsEvent;
 
 use futures_util::StreamExt;
 use mtp_rs::{MtpDevice, mtp::HotplugEvent};
@@ -29,7 +31,9 @@ use crate::{
         },
         settings_language,
     },
-    utils::events::{BackendEvent, EventSink},
+    utils::events::{
+        ActivitiesAdded, DeviceConnected, DeviceDisconnected, FinishLoading, StartLoading,
+    },
     utils::notifications::show_notification,
     utils::{
         constants,
@@ -71,20 +75,20 @@ async fn identify_device(location_id: u64, serial: &str) -> Option<Device> {
 }
 
 /// Spawns a background task that watches USB hotplug events and keeps the device list/DB/frontend in sync.
-pub(crate) fn start_device_watcher(
+pub(crate) fn start_device_watcher<R: Runtime>(
     pool: &DatabasePool,
     settings: &SettingsLock,
     connect: &ConnectHandle,
     mtp: &MtpLock,
-    events: &EventSink,
+    app: &AppHandle<R>,
 ) {
     info!("Starting device monitor...");
-    let (pool, settings, connect, mtp, events) = (
+    let (pool, settings, connect, mtp, app) = (
         pool.clone(),
         settings.clone(),
         connect.clone(),
         mtp.clone(),
-        events.clone(),
+        app.clone(),
     );
     tauri::async_runtime::spawn(async move {
         match mtp_rs::mtp::watch_devices() {
@@ -127,7 +131,7 @@ pub(crate) fn start_device_watcher(
                                     &settings,
                                     &connect,
                                     &mtp,
-                                    &events,
+                                    &app,
                                     &mut device,
                                     &mut devices,
                                 )
@@ -136,8 +140,7 @@ pub(crate) fn start_device_watcher(
                         }
                         HotplugEvent::Left(info) => {
                             if let Some(serial) = locations.remove(&info.location_id) {
-                                on_device_disconnected(&settings, &events, &serial, &mut devices)
-                                    .await
+                                on_device_disconnected(&settings, &app, &serial, &mut devices).await
                             }
                         }
                     }
@@ -150,16 +153,14 @@ pub(crate) fn start_device_watcher(
     });
 }
 
-async fn on_device_disconnected(
+async fn on_device_disconnected<R: Runtime>(
     settings: &SettingsLock,
-    events: &EventSink,
+    app: &AppHandle<R>,
     serial: &str,
     devices: &mut HashMap<String, Device>,
 ) {
     if let Some(device) = devices.remove(serial) {
-        events.emit(BackendEvent::DeviceDisconnected(DeviceListItem::from(
-            &device,
-        )));
+        let _ = DeviceDisconnected(DeviceListItem::from(&device)).emit(app);
 
         let lang = settings_language(settings);
 
@@ -172,12 +173,12 @@ async fn on_device_disconnected(
     }
 }
 
-async fn on_device_connected(
+async fn on_device_connected<R: Runtime>(
     pool: &DatabasePool,
     settings: &SettingsLock,
     connect: &ConnectHandle,
     mtp: &MtpLock,
-    events: &EventSink,
+    app: &AppHandle<R>,
     device: &mut Device,
     devices: &mut HashMap<String, Device>,
 ) {
@@ -207,20 +208,18 @@ async fn on_device_connected(
         kind: NotificationKind::Temporal,
     });
 
-    events.emit(BackendEvent::DeviceConnected(DeviceListItem::from(
-        &*device,
-    )));
+    let _ = DeviceConnected(DeviceListItem::from(&*device)).emit(app);
 
     let serial = &device.serial;
-    with_loading(events, async {
+    with_loading(app, async {
         // Every step uses the device: opened and its folders listed once for all of them
         mtp.lock().await.hold(serial).await;
 
-        let imported = import_from_device(pool, settings, connect, mtp, events, serial)
+        let imported = import_from_device(pool, settings, connect, mtp, app, serial)
             .await
             .unwrap_or(0);
 
-        download_pending_workouts(pool, mtp, events, serial).await;
+        download_pending_workouts(pool, mtp, app, serial).await;
         delete_pending_workouts(pool, settings, mtp, serial).await;
         push_pending_workouts(pool, settings, mtp, serial).await;
         push_pending_activities(pool, settings, mtp, serial).await;
@@ -235,11 +234,11 @@ async fn on_device_connected(
 
 /// Runs a sync between `StartLoading` and `FinishLoading`, then emits `ActivitiesAdded` if it
 /// imported any activity.
-async fn with_loading(events: &EventSink, sync: impl Future<Output = usize>) {
-    events.emit(BackendEvent::StartLoading);
+async fn with_loading<R: Runtime>(app: &AppHandle<R>, sync: impl Future<Output = usize>) {
+    let _ = StartLoading.emit(app);
     let imported = sync.await;
-    events.emit(BackendEvent::FinishLoading);
+    let _ = FinishLoading.emit(app);
     if imported > 0 {
-        events.emit(BackendEvent::ActivitiesAdded);
+        let _ = ActivitiesAdded.emit(app);
     }
 }

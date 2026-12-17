@@ -1,11 +1,10 @@
-use serde::{Deserialize, Serialize};
-
 use crate::dao::{
     equipment::{Equipment, EquipmentKind},
     exercise_equipment::ExerciseEquipment,
 };
 
-#[derive(Debug, Clone, PartialEq, Serialize)]
+#[tauri_rs_ts_ipc::model(serialize)]
+#[derive(Debug, Clone, PartialEq)]
 #[serde(rename_all = "camelCase")]
 pub struct EquipmentItem {
     pub id: u16,
@@ -36,7 +35,8 @@ impl EquipmentItem {
 }
 
 /// Equipment to add or change.
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[tauri_rs_ts_ipc::model]
+#[derive(Debug, Clone)]
 #[serde(rename_all = "camelCase")]
 pub struct EquipmentUpdate {
     /// `None` to add it
@@ -54,7 +54,8 @@ pub struct EquipmentUpdate {
 }
 
 /// How an exercise is loaded: with a bar or plates without one, ballast, or with bands alone.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[tauri_rs_ts_ipc::model]
+#[derive(Debug, Clone, PartialEq)]
 #[serde(rename_all = "camelCase")]
 pub struct ExerciseLoading {
     /// Id of the barbell or dumbbell
@@ -83,7 +84,8 @@ impl From<ExerciseEquipment> for ExerciseLoading {
     }
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Serialize)]
+#[tauri_rs_ts_ipc::model(serialize)]
+#[derive(Debug, Clone, Copy, PartialEq)]
 pub enum LoadingIssueKind {
     /// The exercise can't be loaded at its weight
     Weight,
@@ -93,7 +95,8 @@ pub enum LoadingIssueKind {
     Plates,
 }
 
-#[derive(Debug, Clone, PartialEq, Serialize)]
+#[tauri_rs_ts_ipc::model(serialize)]
+#[derive(Debug, Clone, PartialEq)]
 #[serde(rename_all = "camelCase")]
 pub struct LoadedExercise {
     pub ex_cat: u16,
@@ -101,7 +104,8 @@ pub struct LoadedExercise {
 }
 
 /// Why some exercises of a workout can't be loaded with the gym equipment.
-#[derive(Debug, Clone, PartialEq, Serialize)]
+#[tauri_rs_ts_ipc::model(serialize)]
+#[derive(Debug, Clone, PartialEq)]
 #[serde(rename_all = "camelCase")]
 pub struct LoadingIssue {
     pub kind: LoadingIssueKind,
@@ -119,7 +123,8 @@ pub struct LoadingIssue {
 }
 
 /// What can't be loaded in a workout.
-#[derive(Debug, Clone, PartialEq, Serialize)]
+#[tauri_rs_ts_ipc::model(serialize)]
+#[derive(Debug, Clone, PartialEq)]
 #[serde(rename_all = "camelCase")]
 pub struct WorkoutLoadingIssues {
     pub workout: String,

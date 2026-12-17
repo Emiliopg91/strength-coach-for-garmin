@@ -1,4 +1,3 @@
-use serde::{Deserialize, Serialize};
 use tauri_plugin_log::log::error;
 
 use crate::utils::constants;
@@ -6,7 +5,8 @@ use crate::utils::constants;
 include!(concat!(env!("OUT_DIR"), "/translations_map.rs"));
 
 pub struct Language(pub &'static str);
-#[derive(Serialize, Deserialize, Debug, Clone, Copy)]
+#[tauri_rs_ts_ipc::model]
+#[derive(Debug, Clone, Copy)]
 pub enum Languages {
     Spanish,
     English,

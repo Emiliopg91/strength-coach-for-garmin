@@ -1,5 +1,4 @@
 use rusqlite_orm::database::DatabasePool;
-use strength_coach_for_garmin_macros::traced_command;
 use tauri::{AppHandle, State, WebviewWindow};
 use tauri_plugin_log::log::info;
 
@@ -12,13 +11,12 @@ use crate::{
     },
     logic::{settings_language, workouts},
     utils::translations::translate,
-    utils::ui::{ask_open_paths, ask_save_path, event_sink, open_window, print_to_pdf},
+    utils::ui::{ask_open_paths, ask_save_path, open_window, print_to_pdf},
 };
 
 /// Every workout with its activity stats (count, average time and load, latest date), by name. On
 /// failure, shows a persistent error notification and rejects with the message.
-#[traced_command]
-#[tauri::command]
+#[tauri_rs_ts_ipc::command]
 pub async fn get_workout_list(
     pool: State<'_, DatabasePool>,
     settings: State<'_, SettingsLock>,
@@ -28,8 +26,7 @@ pub async fn get_workout_list(
 
 /// The workout `id` with its steps, worked muscles and every activity with its volume. On failure,
 /// shows a persistent error notification and rejects with the message.
-#[traced_command]
-#[tauri::command]
+#[tauri_rs_ts_ipc::command]
 pub async fn get_workout_details(
     pool: State<'_, DatabasePool>,
     settings: State<'_, SettingsLock>,
@@ -40,8 +37,7 @@ pub async fn get_workout_details(
 
 /// Enables or disables `workout`. Enabling pushes it to the connected USB devices and the Connect
 /// devices that have it; disabling removes it from the connected USB devices.
-#[traced_command]
-#[tauri::command]
+#[tauri_rs_ts_ipc::command]
 pub async fn set_workout_status(
     pool: State<'_, DatabasePool>,
     settings: State<'_, SettingsLock>,
@@ -57,8 +53,7 @@ pub async fn set_workout_status(
 /// notes inherited by its steps. Emits `progressions_available`, then re-sends the workout in the
 /// background to Connect and the connected USB devices that have it. On failure, shows a
 /// persistent error notification and rejects with the message.
-#[traced_command]
-#[tauri::command]
+#[tauri_rs_ts_ipc::command]
 pub async fn set_workout_progression(
     app: AppHandle,
     pool: State<'_, DatabasePool>,
@@ -68,17 +63,14 @@ pub async fn set_workout_progression(
     workout: u16,
     value: bool,
 ) -> Result<(), String> {
-    let events = event_sink(&app);
-    workouts::set_workout_progression(&pool, &settings, &connect, &mtp, &events, workout, value)
-        .await
+    workouts::set_workout_progression(&pool, &settings, &connect, &mtp, &app, workout, value).await
 }
 
 /// Generates again the automatic notes of `workout` from the equipment of its exercises, even if it's
 /// disabled, and notifies whether they changed, or that some can't be loaded. If they did, re-sends it in the background to Connect and
 /// the connected USB devices that have it. On failure, shows a persistent error notification and
 /// rejects with the message.
-#[traced_command]
-#[tauri::command]
+#[tauri_rs_ts_ipc::command]
 pub async fn recalculate_workout_notes(
     pool: State<'_, DatabasePool>,
     settings: State<'_, SettingsLock>,
@@ -94,8 +86,7 @@ pub async fn recalculate_workout_notes(
 /// from each USB device before the next push there. When editing, it is also pushed to the
 /// connected USB devices that have it. Notifies on success. On failure, shows a persistent error
 /// notification and rejects with the message.
-#[traced_command]
-#[tauri::command]
+#[tauri_rs_ts_ipc::command]
 pub async fn save_workout(
     pool: State<'_, DatabasePool>,
     settings: State<'_, SettingsLock>,
@@ -112,8 +103,7 @@ pub async fn save_workout(
 /// missing from the catalog are left out. Notifies the result and each file left out. Resolves to
 /// the number of workouts imported, `0` if the dialog is cancelled. On failure, shows a persistent
 /// error notification and rejects with the message.
-#[traced_command]
-#[tauri::command]
+#[tauri_rs_ts_ipc::command]
 pub async fn import_workouts(
     app: AppHandle,
     pool: State<'_, DatabasePool>,
@@ -129,8 +119,7 @@ pub async fn import_workouts(
 /// Asks where to save `workout` as a FIT file (defaulting to `<name>.fit` in the home dir) and
 /// writes it there, notifying the path. Resolves without doing anything if the dialog is cancelled.
 /// On failure, shows a persistent error notification and rejects with the message.
-#[traced_command]
-#[tauri::command]
+#[tauri_rs_ts_ipc::command]
 pub async fn export_workout(
     app: AppHandle,
     pool: State<'_, DatabasePool>,
@@ -149,8 +138,7 @@ pub async fn export_workout(
 /// home dir) and writes it there, notifying the path and how many plans were left out for not being
 /// in Connect. Resolves without doing anything if the dialog is cancelled. On failure, or without
 /// plans to write, shows a persistent error notification and rejects with the message.
-#[traced_command]
-#[tauri::command]
+#[tauri_rs_ts_ipc::command]
 pub async fn export_planning(
     app: AppHandle,
     pool: State<'_, DatabasePool>,
@@ -166,8 +154,7 @@ pub async fn export_planning(
 
 /// Opens the hidden workout window for `workout`. It prints itself to PDF once it calls
 /// `workout_print_ready`.
-#[traced_command]
-#[tauri::command]
+#[tauri_rs_ts_ipc::command]
 pub async fn load_workout_page(app: AppHandle, workout: u16) -> Result<(), String> {
     open_window(&app, "workout", Some(&format!("workout={workout}")))
         .map(|_| ())
@@ -177,8 +164,7 @@ pub async fn load_workout_page(app: AppHandle, workout: u16) -> Result<(), Strin
 /// Called by the workout window once rendered: asks where to save the PDF (defaulting to
 /// `<workout>.pdf` in the downloads dir, `workout` being its name), prints it there and opens it. The window is closed when
 /// done, on cancel or on error.
-#[traced_command]
-#[tauri::command]
+#[tauri_rs_ts_ipc::command]
 pub async fn workout_print_ready(window: WebviewWindow, workout: &str) -> Result<(), String> {
     info!("Workout ready, printing");
     print_to_pdf(window, workout).await
@@ -186,8 +172,7 @@ pub async fn workout_print_ready(window: WebviewWindow, workout: &str) -> Result
 
 /// What can't be loaded with the gym equipment in a workout with those `steps`, as it is being
 /// edited. Percentage loads must come resolved.
-#[traced_command]
-#[tauri::command]
+#[tauri_rs_ts_ipc::command]
 pub async fn get_loading_issues(
     pool: State<'_, DatabasePool>,
     steps: Vec<WorkoutStep>,
@@ -198,8 +183,7 @@ pub async fn get_loading_issues(
 /// Current estimated 1RM (best of the last weeks) and weight increment of every exercise with
 /// recent loaded sets, to preview the steps loaded with a percentage of it. On failure, shows a
 /// persistent error notification and rejects with the message.
-#[traced_command]
-#[tauri::command]
+#[tauri_rs_ts_ipc::command]
 pub async fn get_percent_load_bases(
     pool: State<'_, DatabasePool>,
     settings: State<'_, SettingsLock>,
@@ -208,8 +192,7 @@ pub async fn get_percent_load_bases(
 }
 
 /// List planned workouts.
-#[traced_command]
-#[tauri::command]
+#[tauri_rs_ts_ipc::command]
 pub async fn get_planned_workouts(
     pool: State<'_, DatabasePool>,
 ) -> Result<Vec<WorkoutPlanListItem>, String> {
@@ -217,8 +200,7 @@ pub async fn get_planned_workouts(
 }
 
 /// Delete planned workout.
-#[traced_command]
-#[tauri::command]
+#[tauri_rs_ts_ipc::command]
 pub async fn delete_planned_workout(
     pool: State<'_, DatabasePool>,
     settings: State<'_, SettingsLock>,
@@ -231,8 +213,7 @@ pub async fn delete_planned_workout(
 }
 
 /// Add planned workout on each of the given days.
-#[traced_command]
-#[tauri::command]
+#[tauri_rs_ts_ipc::command]
 pub async fn add_planned_workout(
     pool: State<'_, DatabasePool>,
     settings: State<'_, SettingsLock>,
@@ -245,8 +226,7 @@ pub async fn add_planned_workout(
 }
 
 /// get next planned workout.
-#[traced_command]
-#[tauri::command]
+#[tauri_rs_ts_ipc::command]
 pub async fn get_next_planned_workout(
     pool: State<'_, DatabasePool>,
 ) -> Result<Option<WorkoutPlanListItem>, String> {

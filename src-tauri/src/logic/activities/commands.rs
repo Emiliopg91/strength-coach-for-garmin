@@ -1,7 +1,6 @@
 use std::{collections::BTreeMap, path::PathBuf};
 
 use rusqlite_orm::database::DatabasePool;
-use strength_coach_for_garmin_macros::traced_command;
 use tauri::{AppHandle, Manager, State};
 
 use crate::{
@@ -9,15 +8,14 @@ use crate::{
     dto::activities::{ActivityDetails, ActivityListItem, ActivityUpdate, MuscleSets},
     logic::{activities, settings_language},
     utils::translations::translate,
-    utils::ui::{ask_open_paths, ask_save_path, event_sink},
+    utils::ui::{ask_open_paths, ask_save_path},
 };
 
 // Tauri commands: thin entry points over the logic of each module, which is what tests call
 /// Every activity, newest first, flagged with whether it has sets and records. Despite its name,
 /// `limit` is the earliest activity date (Unix seconds) to include; `null` lists them all. On
 /// failure, shows a persistent error notification and rejects with the message.
-#[traced_command]
-#[tauri::command]
+#[tauri_rs_ts_ipc::command]
 pub async fn get_activities(
     pool: State<'_, DatabasePool>,
     settings: State<'_, SettingsLock>,
@@ -29,8 +27,7 @@ pub async fn get_activities(
 /// Full details of the activity at `timestamp`: sets, laps, heart rate, GPS, speeds and device. If
 /// it has no Connect id, looks it up in Connect in the background. On failure, shows a persistent
 /// error notification and rejects with the message.
-#[traced_command]
-#[tauri::command]
+#[tauri_rs_ts_ipc::command]
 pub async fn get_activity_details(
     pool: State<'_, DatabasePool>,
     settings: State<'_, SettingsLock>,
@@ -43,8 +40,7 @@ pub async fn get_activity_details(
 /// The activities at `timestamps`, in that order, to compare them: with their sets, but without
 /// heart rate, GPS, speeds nor laps. On failure, shows a persistent error notification and rejects
 /// with the message.
-#[traced_command]
-#[tauri::command]
+#[tauri_rs_ts_ipc::command]
 pub async fn get_activities_to_compare(
     pool: State<'_, DatabasePool>,
     settings: State<'_, SettingsLock>,
@@ -57,8 +53,7 @@ pub async fn get_activities_to_compare(
 /// in the home dir) and writes it there, notifying the path. Resolves without doing anything if the
 /// dialog is cancelled. On failure, shows a persistent error notification and rejects with the
 /// message.
-#[traced_command]
-#[tauri::command]
+#[tauri_rs_ts_ipc::command]
 pub async fn download_activity(
     app: AppHandle,
     pool: State<'_, DatabasePool>,
@@ -77,8 +72,7 @@ pub async fn download_activity(
 /// recomputing the records, percentage loads and progression suggestions of its exercises. Emits
 /// `progressions_available` and notifies on success. On failure nothing is deleted: shows a
 /// persistent error notification and rejects with the message.
-#[traced_command]
-#[tauri::command]
+#[tauri_rs_ts_ipc::command]
 pub async fn delete_activity(
     app: AppHandle,
     pool: State<'_, DatabasePool>,
@@ -87,16 +81,14 @@ pub async fn delete_activity(
     mtp: State<'_, MtpLock>,
     timestamp: u32,
 ) -> Result<(), String> {
-    let events = event_sink(&app);
-    activities::delete_activity(&pool, &settings, &connect, &mtp, &events, timestamp).await
+    activities::delete_activity(&pool, &settings, &connect, &mtp, &app, timestamp).await
 }
 
 /// Stores the edited sets (reps, weight, exercise) of an activity and recomputes the records of the
 /// exercises involved. Notifies the update, new records and new progression suggestions, emits
 /// `progressions_available`, and syncs the sets to Connect in the background. On failure, shows a
 /// persistent error notification and rejects with the message.
-#[traced_command]
-#[tauri::command]
+#[tauri_rs_ts_ipc::command]
 pub async fn save_activity_sets(
     app: AppHandle,
     pool: State<'_, DatabasePool>,
@@ -105,15 +97,13 @@ pub async fn save_activity_sets(
     mtp: State<'_, MtpLock>,
     details: ActivityUpdate,
 ) -> Result<(), String> {
-    let events = event_sink(&app);
-    activities::save_activity_sets(&pool, &settings, &connect, &mtp, &events, details).await
+    activities::save_activity_sets(&pool, &settings, &connect, &mtp, &app, details).await
 }
 
 /// Stores the notes of the activity at `timestamp` (blank ones clear them) and syncs them in the
 /// background. Notifies the update. On failure, shows a persistent error notification and rejects
 /// with the message.
-#[traced_command]
-#[tauri::command]
+#[tauri_rs_ts_ipc::command]
 pub async fn save_activity_notes(
     pool: State<'_, DatabasePool>,
     settings: State<'_, SettingsLock>,
@@ -128,8 +118,7 @@ pub async fn save_activity_notes(
 /// Stores the perceived effort (1-10, `null` clears it) of the activity at `timestamp`, leaving
 /// the rest of the activity untouched. On failure, shows a persistent error notification and
 /// rejects with the message.
-#[traced_command]
-#[tauri::command]
+#[tauri_rs_ts_ipc::command]
 pub async fn set_activity_rpe(
     pool: State<'_, DatabasePool>,
     connect: State<'_, ConnectHandle>,
@@ -145,8 +134,7 @@ pub async fn set_activity_rpe(
 /// Recomputes what its exercises derive from their sets, emits `progressions_available` and syncs
 /// the workouts whose loads changed. On failure, shows a persistent error notification and rejects
 /// with the message.
-#[traced_command]
-#[tauri::command]
+#[tauri_rs_ts_ipc::command]
 pub async fn set_activity_hide_stats(
     app: AppHandle,
     pool: State<'_, DatabasePool>,
@@ -156,16 +144,14 @@ pub async fn set_activity_hide_stats(
     timestamp: u32,
     hide: bool,
 ) -> Result<(), String> {
-    let events = event_sink(&app);
-    activities::set_activity_hide_stats(&pool, &settings, &connect, &mtp, &events, timestamp, hide)
+    activities::set_activity_hide_stats(&pool, &settings, &connect, &mtp, &app, timestamp, hide)
         .await
 }
 
 /// Sets whether the activity at `timestamp` is left out of the progression report, keeping it
 /// stored, viewable and counted for the stats as before. On failure, shows a persistent error
 /// notification and rejects with the message.
-#[traced_command]
-#[tauri::command]
+#[tauri_rs_ts_ipc::command]
 pub async fn set_activity_hide_report(
     pool: State<'_, DatabasePool>,
     settings: State<'_, SettingsLock>,
@@ -178,8 +164,7 @@ pub async fn set_activity_hide_report(
 /// Stores the feeling (0-4, `null` clears it) of the activity at `timestamp`, leaving the rest of
 /// the activity untouched. On failure, shows a persistent error notification and rejects with the
 /// message.
-#[traced_command]
-#[tauri::command]
+#[tauri_rs_ts_ipc::command]
 pub async fn set_activity_feeling(
     pool: State<'_, DatabasePool>,
     connect: State<'_, ConnectHandle>,
@@ -195,8 +180,7 @@ pub async fn set_activity_feeling(
 /// activities are geocoded in the background. Resolves to the number of activities imported, `0` if the
 /// dialog is cancelled. On failure, shows a persistent error notification and rejects with the
 /// message.
-#[traced_command]
-#[tauri::command]
+#[tauri_rs_ts_ipc::command]
 pub async fn import_from_files(
     app: AppHandle,
     pool: State<'_, DatabasePool>,
@@ -206,8 +190,7 @@ pub async fn import_from_files(
 ) -> Result<usize, String> {
     let title = translate("select_files_import", settings_language(&settings));
     let files = ask_open_paths(&app, "FIT", "fit", &title).await?;
-    let events = event_sink(&app);
-    activities::import_from_files(&pool, &settings, &connect, &mtp, &events, files).await
+    activities::import_from_files(&pool, &settings, &connect, &mtp, &app, files).await
 }
 
 /// Imports the `.fit` files dropped on the main window. Not a command: the window event handler
@@ -221,7 +204,7 @@ pub(crate) async fn import_dropped_files(
         &app.state::<SettingsLock>(),
         &app.state::<ConnectHandle>(),
         &app.state::<MtpLock>(),
-        &event_sink(app),
+        app,
         files,
     )
     .await
@@ -229,8 +212,7 @@ pub(crate) async fn import_dropped_files(
 
 /// Activity of the last 12 months as a 12x31 grid indexed by month and day (0-based): each cell
 /// holds the summed training load and number of records of that day.
-#[traced_command]
-#[tauri::command]
+#[tauri_rs_ts_ipc::command]
 pub async fn get_heatmap_data(
     pool: State<'_, DatabasePool>,
 ) -> Result<Vec<Vec<(f32, u16)>>, String> {
@@ -240,8 +222,7 @@ pub async fn get_heatmap_data(
 /// Exercise sets performed in activities from `since` (Unix seconds) on, added up by muscle name:
 /// how many had it as a primary muscle and how many only as a secondary one. Muscles not worked
 /// are left out.
-#[traced_command]
-#[tauri::command]
+#[tauri_rs_ts_ipc::command]
 pub async fn get_muscle_sets(
     pool: State<'_, DatabasePool>,
     since: u32,

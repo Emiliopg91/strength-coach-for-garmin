@@ -1,9 +1,8 @@
-use serde::{Deserialize, Serialize};
-
 use crate::dao::user::{DailyActivity, Gender, UserKey};
 
 /// Gender, height and birth date of a user, as stored or as told by the activities or Connect.
-#[derive(Debug, Default, Clone, PartialEq, Serialize, Deserialize)]
+#[tauri_rs_ts_ipc::model]
+#[derive(Debug, Default, Clone, PartialEq)]
 #[serde(rename_all = "camelCase")]
 pub struct UserData {
     pub gender: Option<Gender>,

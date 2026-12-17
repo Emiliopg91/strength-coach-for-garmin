@@ -1,7 +1,5 @@
 use std::hash::Hash;
 
-use serde::{Deserialize, Serialize};
-
 use crate::utils::weight::to_kg;
 use crate::{
     dao::{
@@ -11,7 +9,8 @@ use crate::{
     dto::split_muscles,
 };
 
-#[derive(Serialize, Default)]
+#[tauri_rs_ts_ipc::model(serialize)]
+#[derive(Default)]
 #[serde(rename_all = "camelCase")]
 pub struct ActivityListItem {
     pub name: String,
@@ -55,7 +54,8 @@ impl Hash for ActivityListItem {
     }
 }
 
-#[derive(Serialize, Deserialize, Clone)]
+#[tauri_rs_ts_ipc::model]
+#[derive(Clone)]
 #[serde(rename_all = "camelCase")]
 pub struct ActivityStepDto {
     pub ex_cat: Option<u16>,
@@ -91,7 +91,7 @@ impl From<&ActivityStep> for ActivityStepDto {
     }
 }
 
-#[derive(Serialize)]
+#[tauri_rs_ts_ipc::model(serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ActivityLapDto {
     idx: u16,
@@ -109,7 +109,7 @@ impl From<&ActivityLap> for ActivityLapDto {
     }
 }
 
-#[derive(Serialize)]
+#[tauri_rs_ts_ipc::model(serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ActivityDetails {
     pub name: String,
@@ -207,7 +207,7 @@ impl From<(&Activity, &[Exercise], &[ActivityStep], &[ActivityLap])> for Activit
     }
 }
 
-#[derive(Deserialize, Serialize)]
+#[tauri_rs_ts_ipc::model]
 #[serde(rename_all = "camelCase")]
 pub struct ActivityUpdate {
     pub timestamp: u32,
@@ -216,7 +216,8 @@ pub struct ActivityUpdate {
 
 /// Exercise sets that worked a muscle over a period, by the role the muscle had in each exercise,
 /// the weeks of the period in which it was worked and the exercises that did it, unordered.
-#[derive(Serialize, Debug, PartialEq, Default)]
+#[tauri_rs_ts_ipc::model(serialize)]
+#[derive(Debug, PartialEq, Default)]
 #[serde(rename_all = "camelCase")]
 pub struct MuscleSets {
     pub primary: u32,
@@ -226,7 +227,8 @@ pub struct MuscleSets {
 }
 
 /// An exercise that worked a muscle, and whether as one of its primary ones.
-#[derive(Serialize, Clone, Debug, PartialEq)]
+#[tauri_rs_ts_ipc::model(serialize)]
+#[derive(Clone, Debug, PartialEq)]
 #[serde(rename_all = "camelCase")]
 pub struct MuscleWorkedBy {
     pub ex_cat: u16,
@@ -234,7 +236,8 @@ pub struct MuscleWorkedBy {
     pub is_primary: bool,
 }
 
-#[derive(Serialize, Clone)]
+#[tauri_rs_ts_ipc::model(serialize)]
+#[derive(Clone)]
 #[serde(rename_all = "camelCase")]
 pub struct ActivityLocation {
     pub activity: u32,

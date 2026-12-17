@@ -1,12 +1,11 @@
 use rusqlite_orm::database::DatabasePool;
-use serde::{Deserialize, Serialize};
 
 use crate::{
     dao::settings::{self, DistanceUnit, SettingKey, WeightUnit},
     utils::translations::Languages,
 };
 
-#[derive(Serialize)]
+#[tauri_rs_ts_ipc::model(serialize)]
 pub enum AppEnvironment {
     Debug,
     Release,
@@ -15,7 +14,8 @@ pub enum AppEnvironment {
     AppImage,
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[tauri_rs_ts_ipc::model]
+#[derive(Debug, Clone)]
 #[serde(rename_all = "camelCase")]
 pub struct Settings {
     pub distance_unit: DistanceUnit,

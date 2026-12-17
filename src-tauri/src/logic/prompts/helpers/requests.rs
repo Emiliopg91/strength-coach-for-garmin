@@ -7,13 +7,15 @@ use std::{
 };
 
 use futures_util::{FutureExt, future::BoxFuture};
+use tauri::{AppHandle, Manager, Runtime};
 use tauri_plugin_log::log::{error, info, warn};
+use tauri_rs_ts_ipc::TsEvent;
 use tokio::sync::oneshot;
 
 use crate::{
     dto::prompts::{PromptKind, PromptRequest},
     garmin::connect::ConnectPrompter,
-    utils::events::{BackendEvent, EventSink},
+    utils::{events::PromptRequested, ui::show_main_window},
 };
 
 pub(in crate::logic::prompts) type Answer = Option<Vec<String>>;
@@ -25,11 +27,11 @@ pub(crate) struct Prompts {
     pub(in crate::logic::prompts) pending: Arc<Mutex<HashMap<u32, oneshot::Sender<Answer>>>>,
 }
 
-/// Asks the frontend, through `events`, for the input described by `kind` and waits for the
-/// answer. Returns `None` if the user cancels or the prompt could not be shown.
-pub(crate) async fn request_prompt(
+/// Asks the frontend of `app` for the input described by `kind` and waits for the answer. Returns
+/// `None` if the user cancels or the prompt could not be shown.
+pub(crate) async fn request_prompt<R: Runtime>(
     prompts: &Prompts,
-    events: &EventSink,
+    app: &AppHandle<R>,
     kind: PromptKind,
     prefill: Option<String>,
     detail: Option<String>,
@@ -45,7 +47,12 @@ pub(crate) async fn request_prompt(
         prefill,
         detail,
     };
-    if let Err(e) = events.try_emit(BackendEvent::PromptRequested(request)) {
+    // The dialog lives in the main window, which may be minimized. A recreated window would not be
+    // listening yet, so only an existing one is shown
+    if app.get_webview_window("main").is_some() {
+        let _ = show_main_window(app);
+    }
+    if let Err(e) = PromptRequested(request).emit(app) {
         error!("Error emitting prompt #{}: {}", id, e);
         prompts.pending.lock().unwrap().remove(&id);
         return None;
@@ -59,54 +66,43 @@ pub(crate) async fn request_prompt(
 }
 
 /// Asks for the Garmin Connect inputs through the frontend dialogs.
-pub(crate) struct AppPrompter {
+pub(crate) struct AppPrompter<R: Runtime> {
     prompts: Prompts,
-    events: EventSink,
+    app: AppHandle<R>,
 }
 
-impl AppPrompter {
-    pub(crate) fn new(prompts: Prompts, events: EventSink) -> Self {
-        Self { prompts, events }
+impl<R: Runtime> AppPrompter<R> {
+    pub(crate) fn new(prompts: Prompts, app: AppHandle<R>) -> Self {
+        Self { prompts, app }
     }
 }
 
-impl ConnectPrompter for AppPrompter {
+impl<R: Runtime> ConnectPrompter for AppPrompter<R> {
     fn credentials(
         &self,
         email: Option<String>,
         error: Option<String>,
     ) -> BoxFuture<'static, Option<(String, String)>> {
-        let (prompts, events) = (self.prompts.clone(), self.events.clone());
+        let (prompts, app) = (self.prompts.clone(), self.app.clone());
         async move {
-            let mut values = request_prompt(
-                &prompts,
-                &events,
-                PromptKind::ConnectCredentials,
-                email,
-                error,
-            )
-            .await?
-            .into_iter();
+            let mut values =
+                request_prompt(&prompts, &app, PromptKind::ConnectCredentials, email, error)
+                    .await?
+                    .into_iter();
             Some((values.next()?, values.next()?))
         }
         .boxed()
     }
 
     fn mfa_code(&self, method: String) -> BoxFuture<'static, Option<String>> {
-        let (prompts, events) = (self.prompts.clone(), self.events.clone());
+        let (prompts, app) = (self.prompts.clone(), self.app.clone());
         async move {
-            request_prompt(
-                &prompts,
-                &events,
-                PromptKind::ConnectMfa,
-                None,
-                Some(method),
-            )
-            .await?
-            .into_iter()
-            .next()
-            .map(|code| code.trim().to_string())
-            .filter(|code| !code.is_empty())
+            request_prompt(&prompts, &app, PromptKind::ConnectMfa, None, Some(method))
+                .await?
+                .into_iter()
+                .next()
+                .map(|code| code.trim().to_string())
+                .filter(|code| !code.is_empty())
         }
         .boxed()
     }

@@ -16,7 +16,7 @@ test:
     pnpm test
     cd src-tauri && RUSTC_WRAPPER=sccache mold --run cargo test --lib --bins --tests
 
-# Regenerates the TypeScript bindings in src/utils/backend from the backend sources, without
+# Regenerates the TypeScript bindings in src/utils/backend from the commands, events and types the backend declares, without
 # starting the app
 bindings:
     cd src-tauri && UPDATE_BINDINGS=1 RUSTC_WRAPPER=sccache mold --run cargo test --lib tests::bindings
@@ -40,8 +40,6 @@ pgo:
 lint:
     echo "Linting frontend"
     pnpm lint
-    echo "Linting macros project"
-    cd src-tauri-macros && cargo clippy
     echo "Linting backend"
     cd src-tauri && RUSTC_WRAPPER=sccache cargo clippy --all-targets
 

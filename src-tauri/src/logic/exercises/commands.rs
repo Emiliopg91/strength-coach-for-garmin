@@ -1,7 +1,6 @@
 use std::collections::HashMap;
 
 use rusqlite_orm::database::DatabasePool;
-use strength_coach_for_garmin_macros::traced_command;
 use tauri::State;
 
 use crate::{
@@ -16,8 +15,7 @@ use crate::{
 /// Exercises with a personal record, annotated with it, plus those planned in some workout step
 /// that have none yet. On failure, shows a persistent error notification and rejects with the
 /// message.
-#[traced_command]
-#[tauri::command]
+#[tauri_rs_ts_ipc::command]
 pub async fn get_exercises(
     pool: State<'_, DatabasePool>,
     settings: State<'_, SettingsLock>,
@@ -27,8 +25,7 @@ pub async fn get_exercises(
 
 /// Personal record and full per-activity set history of the exercise `category`/`id`. On failure,
 /// shows a persistent error notification and rejects with the message.
-#[traced_command]
-#[tauri::command]
+#[tauri_rs_ts_ipc::command]
 pub async fn get_exercise_details(
     pool: State<'_, DatabasePool>,
     settings: State<'_, SettingsLock>,
@@ -41,8 +38,7 @@ pub async fn get_exercise_details(
 /// Exercises that can be picked, with the muscles they work and their average time per repetition
 /// (`null` if never performed), by category. A category's generic
 /// exercise is left out when the category has a real exercise with the same name.
-#[traced_command]
-#[tauri::command]
+#[tauri_rs_ts_ipc::command]
 pub async fn get_exercises_catalog(
     pool: State<'_, DatabasePool>,
 ) -> Result<HashMap<u16, Vec<CatalogExercise>>, String> {
@@ -52,8 +48,7 @@ pub async fn get_exercises_catalog(
 /// Marks the exercise `category`/`id` as performed one side at a time, or not, and sends again the
 /// workouts whose percentage loads change with its estimated 1RM. On failure, shows a persistent
 /// error notification and rejects with the message.
-#[traced_command]
-#[tauri::command]
+#[tauri_rs_ts_ipc::command]
 pub async fn set_exercise_unilateral(
     pool: State<'_, DatabasePool>,
     settings: State<'_, SettingsLock>,
@@ -68,8 +63,7 @@ pub async fn set_exercise_unilateral(
 
 /// Enables or disables progression suggestions for the exercise `category`/`id`. On failure, shows
 /// a persistent error notification and rejects with the message.
-#[traced_command]
-#[tauri::command]
+#[tauri_rs_ts_ipc::command]
 pub async fn set_exercise_progression(
     pool: State<'_, DatabasePool>,
     settings: State<'_, SettingsLock>,
@@ -83,8 +77,7 @@ pub async fn set_exercise_progression(
 /// Sets whether the plate notes of the exercise `category`/`id` are generated, and sends again the
 /// workouts whose notes change. Those it had are kept when turned off. On failure, shows a
 /// persistent error notification and rejects with the message.
-#[traced_command]
-#[tauri::command]
+#[tauri_rs_ts_ipc::command]
 pub async fn set_exercise_auto_notes(
     pool: State<'_, DatabasePool>,
     settings: State<'_, SettingsLock>,
@@ -103,8 +96,7 @@ pub async fn set_exercise_auto_notes(
 /// rejects with the message.
 // Four of them are the state handed to the logic, the rest the frontend's arguments
 #[allow(clippy::too_many_arguments)]
-#[traced_command]
-#[tauri::command]
+#[tauri_rs_ts_ipc::command]
 pub async fn set_exercise_progression_parameters(
     pool: State<'_, DatabasePool>,
     settings: State<'_, SettingsLock>,
@@ -129,8 +121,7 @@ pub async fn set_exercise_progression_parameters(
 
 /// Highest load programmed for the exercise `category`/`id` across the enabled workouts with
 /// progression, `null` if none.
-#[traced_command]
-#[tauri::command]
+#[tauri_rs_ts_ipc::command]
 pub async fn get_progression_status(
     pool: State<'_, DatabasePool>,
     category: u16,
@@ -140,8 +131,7 @@ pub async fn get_progression_status(
 }
 
 /// Pending progression suggestion for the exercise `category`/`id`, `null` if none.
-#[traced_command]
-#[tauri::command]
+#[tauri_rs_ts_ipc::command]
 pub async fn get_progression_suggestion(
     pool: State<'_, DatabasePool>,
     category: u16,
@@ -152,8 +142,7 @@ pub async fn get_progression_suggestion(
 
 /// What the exercise `category`/`id` couldn't load with the gym equipment in each enabled workout
 /// if `suggestion` was applied. Workouts where it can are left out.
-#[traced_command]
-#[tauri::command]
+#[tauri_rs_ts_ipc::command]
 pub async fn get_suggestion_loading_issues(
     pool: State<'_, DatabasePool>,
     category: u16,
@@ -164,8 +153,7 @@ pub async fn get_suggestion_loading_issues(
 }
 
 /// Whether any exercise has a progression suggestion pending. `false` if it can't be checked.
-#[traced_command]
-#[tauri::command]
+#[tauri_rs_ts_ipc::command]
 pub async fn available_any_progression_suggestions(
     pool: State<'_, DatabasePool>,
 ) -> Result<bool, String> {
@@ -176,8 +164,7 @@ pub async fn available_any_progression_suggestions(
 /// re-uploads in the background the affected workouts to Connect and, if any step changed, pushes
 /// them to the connected USB devices. On failure, shows a persistent error notification and
 /// rejects with the message.
-#[traced_command]
-#[tauri::command]
+#[tauri_rs_ts_ipc::command]
 pub async fn apply_progression_suggestion(
     pool: State<'_, DatabasePool>,
     settings: State<'_, SettingsLock>,
@@ -198,8 +185,7 @@ pub async fn apply_progression_suggestion(
 /// steps programmed below it, a lighter one lowers those above it. Then re-uploads in the background
 /// the affected workouts to Connect and pushes them to the connected USB devices. On failure, shows a
 /// persistent error notification and rejects with the message.
-#[traced_command]
-#[tauri::command]
+#[tauri_rs_ts_ipc::command]
 #[allow(clippy::too_many_arguments)]
 pub async fn set_progression_status(
     pool: State<'_, DatabasePool>,
@@ -218,8 +204,7 @@ pub async fn set_progression_status(
 /// Dismisses the progression suggestion of the exercise `category`/`id`: it stays hidden until a
 /// newer activity of the exercise suggests a progression again. On failure, shows a persistent
 /// error notification and rejects with the message.
-#[traced_command]
-#[tauri::command]
+#[tauri_rs_ts_ipc::command]
 pub async fn dismiss_progression_suggestion(
     pool: State<'_, DatabasePool>,
     settings: State<'_, SettingsLock>,
@@ -231,8 +216,7 @@ pub async fn dismiss_progression_suggestion(
 
 /// Stores the notes of the exercise `category`/`id` (blank clears them) and re-sends in the
 /// background, to Connect and the connected USB devices, the workouts whose steps inherit them.
-#[traced_command]
-#[tauri::command]
+#[tauri_rs_ts_ipc::command]
 pub async fn save_exercise_notes(
     pool: State<'_, DatabasePool>,
     settings: State<'_, SettingsLock>,

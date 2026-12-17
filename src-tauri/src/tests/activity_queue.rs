@@ -18,7 +18,6 @@ use crate::{
     },
     tests::common,
     utils::constants,
-    utils::events::EventSink,
 };
 
 const WATCH: &str = "watch";
@@ -123,7 +122,7 @@ async fn sent_edits_leave_the_queue_until_edited_again() {
 
 #[tokio::test]
 async fn an_effort_that_cannot_be_sent_queues_the_activity_just_for_connect() {
-    let prompter = AppPrompter::new(Prompts::default(), EventSink::new(|_| Ok(())));
+    let prompter = AppPrompter::new(Prompts::default(), common::mock_handle());
     let connect = ConnectHandle::new(ConnectClient::new(|_| {}, prompter));
 
     // Nobody is logged in, whether the activity is linked to Connect or not yet

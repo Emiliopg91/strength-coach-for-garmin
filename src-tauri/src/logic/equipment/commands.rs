@@ -1,5 +1,4 @@
 use rusqlite_orm::database::DatabasePool;
-use strength_coach_for_garmin_macros::traced_command;
 use tauri::State;
 
 use crate::{
@@ -10,8 +9,7 @@ use crate::{
 
 /// The gym equipment, the heaviest first. On failure, shows a persistent error notification and
 /// rejects with the message.
-#[traced_command]
-#[tauri::command]
+#[tauri_rs_ts_ipc::command]
 pub async fn get_equipment(
     pool: State<'_, DatabasePool>,
     settings: State<'_, SettingsLock>,
@@ -21,8 +19,7 @@ pub async fn get_equipment(
 
 /// Adds or changes a piece of equipment, and sends again the workouts whose plate notes change. On
 /// failure, or if it is not valid, shows a persistent error notification and rejects with the message.
-#[traced_command]
-#[tauri::command]
+#[tauri_rs_ts_ipc::command]
 pub async fn save_equipment(
     pool: State<'_, DatabasePool>,
     settings: State<'_, SettingsLock>,
@@ -35,8 +32,7 @@ pub async fn save_equipment(
 
 /// Deletes a piece of equipment. The exercises using it are left without equipment. On failure,
 /// shows a persistent error notification and rejects with the message.
-#[traced_command]
-#[tauri::command]
+#[tauri_rs_ts_ipc::command]
 pub async fn delete_equipment(
     pool: State<'_, DatabasePool>,
     settings: State<'_, SettingsLock>,
@@ -50,8 +46,7 @@ pub async fn delete_equipment(
 /// Stores how the exercise `category`/`id` is loaded, `null` to leave it without equipment. On
 /// failure, or if it is not valid, shows a persistent error notification and rejects with the
 /// message.
-#[traced_command]
-#[tauri::command]
+#[tauri_rs_ts_ipc::command]
 pub async fn set_exercise_loading(
     pool: State<'_, DatabasePool>,
     settings: State<'_, SettingsLock>,

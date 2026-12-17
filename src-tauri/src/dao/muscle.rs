@@ -1,7 +1,7 @@
 use rusqlite_orm::Entity;
-use serde::{Deserialize, Serialize};
 
-#[derive(Entity, Clone, Deserialize, Serialize)]
+#[tauri_rs_ts_ipc::model]
+#[derive(Entity, Clone)]
 #[serde(rename_all = "camelCase")]
 pub struct Muscle {
     name: String,

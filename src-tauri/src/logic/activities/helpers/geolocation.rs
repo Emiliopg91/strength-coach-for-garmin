@@ -2,6 +2,8 @@ use std::{
     collections::{BTreeSet, HashMap},
     time::Duration,
 };
+use tauri::{AppHandle, Runtime};
+use tauri_rs_ts_ipc::TsEvent;
 
 use rusqlite_orm::database::DatabasePool;
 use tauri_plugin_log::log::{error, info, warn};
@@ -11,20 +13,20 @@ use crate::{
     ConnectHandle,
     dao::{activity::Activity, activity_data::ActivityData},
     dto::activities::ActivityLocation,
-    utils::events::{BackendEvent, EventSink},
+    utils::events::ActivityLocationUpdate,
     utils::http,
 };
 
 /// Looks up the place names of the activities pending geolocation in the background.
-pub(crate) fn spawn_geolocation_update(
+pub(crate) fn spawn_geolocation_update<R: Runtime>(
     pool: &DatabasePool,
     connect: &ConnectHandle,
-    events: &EventSink,
+    app: &AppHandle<R>,
 ) {
-    let (pool, connect, events) = (pool.clone(), connect.clone(), events.clone());
-    tauri::async_runtime::spawn(async move {
-        update_pending_geolocation(&pool, &connect, &events).await
-    });
+    let (pool, connect, app) = (pool.clone(), connect.clone(), app.clone());
+    tauri::async_runtime::spawn(
+        async move { update_pending_geolocation(&pool, &connect, &app).await },
+    );
 }
 
 /// Serializes the geolocation runs and holds the activities that cannot be named after a place (no
@@ -35,10 +37,10 @@ static GEOLOCATION_SKIPPED: Mutex<BTreeSet<u32>> = Mutex::const_new(BTreeSet::ne
 /// Names the unnamed activities recorded with GPS after the place where they started: the one
 /// Garmin Connect gives their activity when logged in, otherwise the one Nominatim finds at their
 /// first position.
-pub(crate) async fn update_pending_geolocation(
+pub(crate) async fn update_pending_geolocation<R: Runtime>(
     pool: &DatabasePool,
     connect: &ConnectHandle,
-    events: &EventSink,
+    app: &AppHandle<R>,
 ) {
     let mut skipped = GEOLOCATION_SKIPPED.lock().await;
     info!("Looking for activities pending geolocation...");
@@ -63,7 +65,7 @@ pub(crate) async fn update_pending_geolocation(
 
     let from_connect = connect_locations(connect, &pending).await;
     pending.retain(|activity| !from_connect.contains_key(activity));
-    name_after_locations(pool, events, from_connect.into_iter().collect()).await;
+    name_after_locations(pool, app, from_connect.into_iter().collect()).await;
     if pending.is_empty() {
         return;
     }
@@ -106,7 +108,7 @@ pub(crate) async fn update_pending_geolocation(
         // Nominatim allows one request per second
         tokio::time::sleep(Duration::from_secs(1)).await;
     }
-    name_after_locations(pool, events, geocoded).await;
+    name_after_locations(pool, app, geocoded).await;
 }
 
 /// Place names Garmin Connect gives the activities of `activities`, found in a single search
@@ -127,9 +129,9 @@ async fn connect_locations(connect: &ConnectHandle, activities: &[u32]) -> HashM
 
 /// Names each activity of `locations` after its place in a single transaction, with one update
 /// per distinct place, and once committed lets the frontend know.
-async fn name_after_locations(
+async fn name_after_locations<R: Runtime>(
     pool: &DatabasePool,
-    events: &EventSink,
+    app: &AppHandle<R>,
     locations: Vec<(u32, String)>,
 ) {
     if locations.is_empty() {
@@ -157,10 +159,11 @@ async fn name_after_locations(
             );
             for (location, activities) in by_location {
                 for activity in activities {
-                    events.emit(BackendEvent::ActivityLocationUpdate(ActivityLocation {
+                    let _ = ActivityLocationUpdate(ActivityLocation {
                         activity,
                         location: location.clone(),
-                    }));
+                    })
+                    .emit(app);
                 }
             }
         }

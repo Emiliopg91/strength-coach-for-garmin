@@ -87,7 +87,6 @@ export default defineConfig(async () => ({
             ignored: [
                 "**/rusqlite_orm/**",
                 "**/src-tauri/**",
-                "**/src-tauri-macros/**",
             ],
         },
     },

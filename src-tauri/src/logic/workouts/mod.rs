@@ -1,3 +1,5 @@
+use tauri::{AppHandle, Runtime};
+use tauri_rs_ts_ipc::TsEvent;
 pub mod commands;
 pub mod helpers;
 
@@ -50,7 +52,7 @@ use crate::{
             sync::spawn_workout_sync,
         },
     },
-    utils::events::{BackendEvent, EventSink},
+    utils::events::ProgressionsAvailable,
     utils::notifications::show_notification,
     utils::{
         constants,
@@ -134,12 +136,12 @@ pub async fn set_workout_status(
     Ok(())
 }
 
-pub async fn set_workout_progression(
+pub async fn set_workout_progression<R: Runtime>(
     pool: &DatabasePool,
     settings: &SettingsLock,
     connect: &ConnectHandle,
     mtp: &MtpLock,
-    events: &EventSink,
+    app: &AppHandle<R>,
     workout: u16,
     value: bool,
 ) -> Result<(), String> {
@@ -155,7 +157,7 @@ pub async fn set_workout_progression(
     match res {
         Ok(any_progression) => {
             info!("Updated progression flag for workout {workout}");
-            events.emit(BackendEvent::ProgressionsAvailable(any_progression));
+            let _ = ProgressionsAvailable(any_progression).emit(app);
             // The inherited exercise notes change with the flag
             spawn_workout_sync(pool, settings, connect, mtp, vec![workout], true);
             Ok(())

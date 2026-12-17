@@ -4398,7 +4398,6 @@ dependencies = [
  "serde",
  "serde_json",
  "sha1 0.11.0",
- "strength-coach-for-garmin-macros",
  "tauri",
  "tauri-build",
  "tauri-plugin-autostart",
@@ -4413,15 +4412,6 @@ dependencies = [
  "webview2-com",
  "windows 0.62.2",
  "zip",
-]
-
-[[package]]
-name = "strength-coach-for-garmin-macros"
-version = "0.1.0"
-dependencies = [
- "proc-macro2",
- "quote",
- "syn 2.0.119",
 ]
 
 [[package]]
@@ -4801,9 +4791,22 @@ dependencies = [
 
 [[package]]
 name = "tauri-rs-ts-ipc"
-version = "0.2.0"
+version = "0.3.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "bb1175e953bd9ea1a33d9d918c543ee184261de5c253b8ef29ad52543cbd257a"
+checksum = "014f43ce0e2bfcfcedd9da0f171ba26eb716f55667a2c215e13d2754ccafa9e4"
+dependencies = [
+ "log",
+ "serde",
+ "serde_json",
+ "tauri",
+ "tauri-rs-ts-ipc-macros",
+]
+
+[[package]]
+name = "tauri-rs-ts-ipc-macros"
+version = "0.3.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "37877911f909320c92b49c6addccaaad819bca39a72c217dc5d2a4dce095ffd0"
 dependencies = [
  "proc-macro2",
  "quote",

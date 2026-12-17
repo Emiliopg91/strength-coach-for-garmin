@@ -20,6 +20,10 @@ use rusqlite_orm::database::{
 };
 use serde::{Deserialize, Serialize, de::DeserializeOwned};
 use serde_json::Value;
+use tauri::{
+    AppHandle,
+    test::{MockRuntime, mock_app},
+};
 
 use crate::{
     ConnectHandle, MtpLock, SettingsLock,
@@ -41,7 +45,6 @@ use crate::{
         report, workouts,
     },
     schema_ddls,
-    utils::events::EventSink,
     utils::isolation::isolate,
 };
 
@@ -172,7 +175,8 @@ fn received_str(json: &Value) -> &str {
 struct App<'a> {
     pool: &'a DatabasePool,
     settings: SettingsLock,
-    events: EventSink,
+    /// Of a mock app: the events go nowhere
+    handle: AppHandle<MockRuntime>,
     connect: ConnectHandle,
     mtp: MtpLock,
 }
@@ -180,14 +184,14 @@ struct App<'a> {
 /// Imports months of training into `pool`, an empty database with the schema, then browses every
 /// tab and edits activities, workouts and exercises as the frontend does. Panics on any failure.
 pub(crate) async fn run(pool: &DatabasePool, fixtures: &Path) {
-    let events = EventSink::new(|_| Ok(()));
-    let prompter = AppPrompter::new(Prompts::default(), events.clone());
+    let mock = mock_app();
+    let prompter = AppPrompter::new(Prompts::default(), mock.handle().clone());
     let app = App {
         pool,
         settings: SettingsLock::new(RwLock::new(Settings::load(pool).await)),
         connect: ConnectHandle::new(ConnectClient::new(|_| {}, prompter)),
         mtp: MtpLock::new(tokio::sync::Mutex::new(MtpClient::default())),
-        events,
+        handle: mock.handle().clone(),
     };
 
     import_weeks(pool, &fixture_files(fixtures)).await;
@@ -477,7 +481,7 @@ async fn edit_activities(app: &App<'_>, listed: &[ActivityListItem]) {
             &app.settings,
             &app.connect,
             &app.mtp,
-            &app.events,
+            &app.handle,
             received(ActivityUpdate {
                 timestamp: item.timestamp,
                 sets: details.steps,
