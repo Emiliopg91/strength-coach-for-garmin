@@ -32,6 +32,25 @@ export type HomeStats = Record<Period, PeriodStats>;
 
 // Days the muscle map covers: the last 4 weeks, today included
 const MUSCLE_MAP_DAYS = 28;
+const WEEK_SECONDS = 7 * 24 * 60 * 60;
+
+/// Weeks of the muscle map period with some strength training counted for the stats, split in 7-day
+/// spans from its first day as the backend splits the weeks a muscle was worked. Activities hidden from
+/// the stats are left out, as the backend leaves out their sets
+const countStrengthWeeks = (
+    activities: ActivityListItem[],
+    since: number,
+): number =>
+    new Set(
+        activities
+            .filter(
+                (a) =>
+                    a.timestamp >= since &&
+                    !a.hideStats &&
+                    ActivityUtils.isStrength(a),
+            )
+            .map((a) => Math.floor((a.timestamp - since) / WEEK_SECONDS)),
+    ).size;
 
 const emptyPeriod = (): PeriodStats => ({
     activities: 0,
@@ -92,7 +111,6 @@ export function useHomeData() {
     const adapter = usePickerAdapter();
 
     const day = useCurrentDay();
-    const [availableData, setAvailableData] = useState(false);
     const [workload, setWorkload] = useState<WorkoutLoad[]>([]);
     const [stats, setStats] = useState<HomeStats>(emptyStats);
     const [heatMapData, setHeatMapData] = useState<
@@ -101,6 +119,7 @@ export function useHomeData() {
     const [muscleSets, setMuscleSets] = useState<Record<string, MuscleSets>>(
         {},
     );
+    const [strengthWeeks, setStrengthWeeks] = useState(0);
 
     const [workout, setWorkout] = useState<NextWorkout | undefined>(undefined);
     const [rest, setRest] = useState(false);
@@ -116,69 +135,59 @@ export function useHomeData() {
                 today - ActivityUtils.LOAD_DAYS * 24 * 60 * 60,
             ),
         ).then((activities) => {
-            setAvailableData(activities.length > 0);
+            const workout_data = ActivityUtils.calculateWorkoutLoad(activities);
+            const overreaching = ActivityUtils.isOverreaching(workout_data);
+            const newStats = calculateStats(activities, today, adapter);
 
-            if (activities.length > 0) {
-                const workout_data =
-                    ActivityUtils.calculateWorkoutLoad(activities);
-                const overreaching = ActivityUtils.isOverreaching(workout_data);
-                const newStats = calculateStats(activities, today, adapter);
+            withLoading(BackendClient.getHeatmapData()).then(setHeatMapData);
+            const muscleSince = today - (MUSCLE_MAP_DAYS - 1) * 24 * 60 * 60;
+            withLoading(BackendClient.getMuscleSets(muscleSince)).then(
+                setMuscleSets,
+            );
+            setStrengthWeeks(countStrengthWeeks(activities, muscleSince));
 
-                withLoading(BackendClient.getHeatmapData()).then(
-                    setHeatMapData,
-                );
-                withLoading(
-                    BackendClient.getMuscleSets(
-                        today - (MUSCLE_MAP_DAYS - 1) * 24 * 60 * 60,
-                    ),
-                ).then(setMuscleSets);
+            Promise.all([
+                withLoading(BackendClient.getNextPlannedWorkout()),
+                withLoading(BackendClient.getWorkoutList()),
+            ]).then(([next, workouts]) => {
+                const planned =
+                    next !== null
+                        ? workouts.find((w) => w.id == next.workout)
+                        : undefined;
 
-                Promise.all([
-                    withLoading(BackendClient.getNextPlannedWorkout()),
-                    withLoading(BackendClient.getWorkoutList()),
-                ]).then(([next, workouts]) => {
-                    const planned =
-                        next !== null
-                            ? workouts.find((w) => w.id == next.workout)
-                            : undefined;
+                if (next !== null && planned) {
+                    setRest(false);
+                    setWorkout({ date: next.date, details: planned });
+                    return;
+                }
 
-                    if (next !== null && planned) {
-                        setRest(false);
-                        setWorkout({ date: next.date, details: planned });
-                        return;
-                    }
+                // No planned workout: fall back to the activity suggestion
+                setRest(newStats.today.load > 50 || overreaching);
 
-                    // No planned workout: fall back to the activity suggestion
-                    setRest(newStats.today.load > 50 || overreaching);
-
-                    const filtered = workouts.filter((w) => w.enabled);
-                    if (!overreaching && filtered.length > 0) {
-                        // Never-done workouts take priority, otherwise the least recent one
-                        let oldest = filtered.find(
-                            (w) => w.latestActivity == null,
-                        );
-                        if (oldest === undefined) {
-                            oldest = filtered[0];
-                            for (const w of filtered) {
-                                if (
-                                    oldest.latestActivity! > w.latestActivity!
-                                ) {
-                                    oldest = w;
-                                }
+                const filtered = workouts.filter((w) => w.enabled);
+                if (!overreaching && filtered.length > 0) {
+                    // Never-done workouts take priority, otherwise the least recent one
+                    let oldest = filtered.find((w) => w.latestActivity == null);
+                    if (oldest === undefined) {
+                        oldest = filtered[0];
+                        for (const w of filtered) {
+                            if (oldest.latestActivity! > w.latestActivity!) {
+                                oldest = w;
                             }
                         }
-                        setWorkout({ details: oldest });
-                    } else {
-                        setWorkout(undefined);
                     }
-                });
+                    setWorkout({ details: oldest });
+                } else {
+                    setWorkout(undefined);
+                }
+            });
 
-                setStats(newStats);
+            setStats(newStats);
 
-                setWorkload(workout_data);
+            setWorkload(workout_data);
 
-                setLastActivity(activities[0]);
-            }
+            // Undefined without activities in the period
+            setLastActivity(activities[0]);
         });
     };
 
@@ -205,11 +214,11 @@ export function useHomeData() {
     }, [activitiesVersion, adapter, day]);
 
     return {
-        availableData,
         workload,
         stats,
         heatMapData,
         muscleSets,
+        strengthWeeks,
         workout,
         rest,
         activity,

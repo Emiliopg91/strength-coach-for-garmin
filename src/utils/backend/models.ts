@@ -42,6 +42,7 @@ export interface ActivityListItem {
   activeCalories: number;
   hasRecord: boolean;
   hasSets: boolean;
+  hideStats: boolean;
   name: string;
   sport: number;
   subSport: number;

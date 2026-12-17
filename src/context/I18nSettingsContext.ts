@@ -35,6 +35,21 @@ interface I18nSettingsContextType {
     formatWeekday: (date: number) => string;
     /** Month and year of `date` (seconds), e.g. "Noviembre 2026". */
     formatMonth: (date: number) => string;
+    /** Hour and minutes of `date` (seconds), e.g. "18:09". */
+    formatTime: (date: number) => string;
+    /**
+     * Day of `date` (seconds) relative to today: today, yesterday or tomorrow, its weekday within a
+     * week, else its day and month. Capitalized unless `midSentence`.
+     */
+    formatRelativeDay: (date: number, midSentence?: boolean) => string;
+    /** Weekday, day and month of `date` (seconds), as the locale writes them, e.g. "Wednesday, December 16". */
+    formatLongDate: (date: number) => string;
+    /** Day and short month of `date` (seconds), e.g. "16 Dec". */
+    formatDayMonth: (date: number) => string;
+    /** Short weekday of `date` (seconds), e.g. "Mon". */
+    formatShortWeekday: (date: number) => string;
+    /** Short month of `date` (seconds), e.g. "Dec". */
+    formatShortMonth: (date: number) => string;
     parseLocalDateTime: (dateStr: string) => Date;
     formatNumber: (value: number, decimals: number) => string;
     formatPercent: (
@@ -87,6 +102,24 @@ const defaultValue: I18nSettingsContextType = {
         return "";
     },
     formatMonth: () => {
+        return "";
+    },
+    formatTime: () => {
+        return "";
+    },
+    formatRelativeDay: () => {
+        return "";
+    },
+    formatLongDate: () => {
+        return "";
+    },
+    formatDayMonth: () => {
+        return "";
+    },
+    formatShortWeekday: () => {
+        return "";
+    },
+    formatShortMonth: () => {
         return "";
     },
     parseLocalDateTime: () => {

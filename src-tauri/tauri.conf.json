@@ -14,8 +14,8 @@
     "windows": [
       {
         "title": "Strength Coach for Garmin",
-        "width": 830,
-        "height": 830,
+        "width": 1100,
+        "height": 1000,
         "minWidth": 830,
         "minHeight": 830,
         "visible": false,

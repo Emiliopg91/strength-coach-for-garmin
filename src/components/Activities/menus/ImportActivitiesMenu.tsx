@@ -3,14 +3,22 @@ import { useLoadingTask } from "@/hooks/useLoadingTask";
 import { BackendClient } from "@/utils/backend/client";
 import { useContext, useState } from "react";
 import { Button, Menu, MenuItem } from "@mui/material";
+import InputIcon from "@mui/icons-material/Input";
 import { DeviceContext } from "@/context/DeviceContext";
 import { AppContext } from "@/context/AppContext";
 
 type Props = {
     onImported: () => void;
+    /** Button with an icon and its own width, instead of one that fills its place. */
+    inline?: boolean;
+    size?: "small" | "medium";
 };
 
-export function ImportActivitiesMenu({ onImported }: Props) {
+export function ImportActivitiesMenu({
+    onImported,
+    inline = false,
+    size = "medium",
+}: Props) {
     const { devices } = useContext(DeviceContext);
     const { connectUser } = useContext(AppContext);
     const withLoading = useLoadingTask();
@@ -21,6 +29,14 @@ export function ImportActivitiesMenu({ onImported }: Props) {
     } | null>(null);
 
     const usbDevices = devices.filter((ad) => ad.usb);
+
+    const buttonProps = inline
+        ? { variant: "contained" as const, startIcon: <InputIcon />, size }
+        : {
+              variant: "contained" as const,
+              className: "full-width-button",
+              size,
+          };
 
     const importFromDisk = () => {
         withLoading(BackendClient.importFromFiles()).then((count) => {
@@ -51,8 +67,7 @@ export function ImportActivitiesMenu({ onImported }: Props) {
             {usbDevices.length == 0 && !connectUser && (
                 <Button
                     id="import-file-toggle"
-                    variant="contained"
-                    className="full-width-button"
+                    {...buttonProps}
                     onClick={importFromDisk}
                 >
                     {translate("import_from_disk")}
@@ -62,8 +77,7 @@ export function ImportActivitiesMenu({ onImported }: Props) {
                 <>
                     <Button
                         id="import-file-toggle"
-                        variant="contained"
-                        className="full-width-button"
+                        {...buttonProps}
                         onClick={(e) =>
                             setImportMenuAnchor({
                                 top: e.clientY,

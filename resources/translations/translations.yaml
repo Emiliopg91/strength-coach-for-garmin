@@ -204,10 +204,10 @@ active_time:
   es: Tiempo activo
 total_calories:
   en: Total calories
-  es: Calorias totales
+  es: Calorías totales
 active_calories:
   en: Active calories
-  es: Calorias activas
+  es: Calorías activas
 exercise:
   en: Exercise
   es: Ejercicio
@@ -436,12 +436,6 @@ metrics_comparaison:
 import_from_disk:
   en: Import from disk
   es: Importar desde disco
-no_available_data:
-  en: No available data
-  es: Sin datos disponibles
-import_activity_to_begin:
-  en: Import your first activity to begin
-  es: Importa tu primera actividad para comenzar
 home:
   en: Home
   es: Inicio
@@ -460,9 +454,6 @@ previous_week:
 activity_suggestion:
   en: Activity suggestion
   es: Sugerencia de actividad
-training_status:
-  en: Training status
-  es: Estado de entrenamiento
 rest_recommended:
   en: Good job! Let's take a rest!
   es: ¡Buen trabajo! Ahora toca descansar
@@ -1144,3 +1135,84 @@ progression_reps_invalid:
 edit_progression_hint:
   en: Updates the workouts that program the exercise
   es: Actualiza los entrenamientos que programan el ejercicio
+training_status_x:
+  en: "Training status: {}"
+  es: "Estado de entrenamiento: {}"
+yesterday:
+  en: Yesterday
+  es: Ayer
+tomorrow:
+  en: Tomorrow
+  es: Mañana
+day_at_time:
+  en: "{} at {}"
+  es: "{} a las {}"
+last_done:
+  en: "Last done: {}"
+  es: "Última vez: {}"
+active_kcal_load:
+  en: "{} active kcal, load {}"
+  es: "{} kcal activas, carga {}"
+training_load_last_days:
+  en: "Training load, last {} days"
+  es: "Carga de entrenamiento, últimos {} días"
+in_range:
+  en: In range
+  es: En rango
+below_range:
+  en: Below range
+  es: Por debajo
+above_range:
+  en: Above range
+  es: Por encima
+baseline:
+  en: Baseline
+  es: Referencia
+target_range:
+  en: Target range
+  es: Rango objetivo
+measure:
+  en: Measure
+  es: Medida
+load_per_activity:
+  en: Load per activity
+  es: Carga por actividad
+total_load:
+  en: Total load
+  es: Carga total
+muscle_load:
+  en: Muscle load
+  es: Carga muscular
+last_12_months:
+  en: Last 12 months
+  es: Últimos 12 meses
+rest_day:
+  en: Rest
+  es: Descanso
+highest_load:
+  en: Highest load
+  es: Carga máxima
+load_status_none:
+  en: No data
+  es: Sin datos
+no_load_data:
+  en: No activities in the last weeks to compute the load
+  es: No hay actividades en las últimas semanas para calcular la carga
+no_muscle_sets:
+  en: No sets in the last 4 weeks
+  es: Sin series en las últimas 4 semanas
+no_recent_activities:
+  en: No recent activities
+  es: Sin actividades recientes
+import_activities_hint:
+  en: Import them from disk, the watch or Garmin Connect with the button above
+  es: Impórtalas desde el disco, el reloj o Garmin Connect con el botón de arriba
+no_workouts:
+  en: No workouts yet
+  es: Sin entrenamientos
+create_workout_hint:
+  en: Create one in the Workouts tab and your next session will show here
+  es: Crea uno en la pestaña Entrenamientos y aquí aparecerá tu próxima sesión
+recent_activity:
+  en: Recent activity
+  es: Actividad reciente

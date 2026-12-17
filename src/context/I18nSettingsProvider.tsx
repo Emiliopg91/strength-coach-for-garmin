@@ -17,7 +17,7 @@ import {
 import { LocalizationProvider } from "@mui/x-date-pickers/LocalizationProvider";
 import { AdapterDateFns } from "@mui/x-date-pickers/AdapterDateFns";
 import { enUS, es, type Locale } from "date-fns/locale";
-import { format, parse } from "date-fns";
+import { differenceInCalendarDays, format, parse } from "date-fns";
 
 // Single source of locale for pickers, dates and numbers (Intl uses locale.code).
 // Both locales start the week on Monday
@@ -161,17 +161,66 @@ export function I18nSettingsProvider({
     const formatTimeDate = (date: number) =>
         format(date * 1000, TIME_DATE_FORMAT, { locale });
 
-    // Capitalized, as Spanish day names are lowercase
-    const formatWeekday = (date: number) => {
-        const day = format(date * 1000, "EEEE", { locale });
-        return day.charAt(0).toUpperCase() + day.slice(1);
+    // Spanish day and month names are lowercase
+    const capitalize = (text: string) =>
+        text.charAt(0).toUpperCase() + text.slice(1);
+
+    const formatWeekday = (date: number) =>
+        capitalize(format(date * 1000, "EEEE", { locale }));
+
+    const formatTime = (date: number) =>
+        format(date * 1000, "HH:mm", { locale });
+
+    const formatLongDate = (date: number) =>
+        new Intl.DateTimeFormat(locale.code, {
+            weekday: "long",
+            day: "numeric",
+            month: "long",
+        }).format(date * 1000);
+
+    const formatDayMonth = (date: number) =>
+        new Intl.DateTimeFormat(locale.code, {
+            day: "numeric",
+            month: "short",
+        }).format(date * 1000);
+
+    const formatShortWeekday = (date: number) =>
+        capitalize(format(date * 1000, "EEE", { locale }));
+
+    const formatShortMonth = (date: number) =>
+        capitalize(format(date * 1000, "LLL", { locale }));
+
+    const formatRelativeDay = (date: number, midSentence = false) => {
+        const diff = differenceInCalendarDays(date * 1000, new Date());
+        const words: Record<number, string> = {
+            [-1]: "yesterday",
+            0: "today",
+            1: "tomorrow",
+        };
+        if (words[diff] !== undefined) {
+            const word = translate(words[diff]);
+            return midSentence ? word.toLocaleLowerCase(locale.code) : word;
+        }
+
+        let text: string;
+        if (Math.abs(diff) < 7) {
+            text = format(date * 1000, "EEEE", { locale });
+        } else {
+            const sameYear =
+                new Date(date * 1000).getFullYear() ===
+                new Date().getFullYear();
+            text = new Intl.DateTimeFormat(locale.code, {
+                day: "numeric",
+                month: "long",
+                year: sameYear ? undefined : "numeric",
+            }).format(date * 1000);
+        }
+        return midSentence ? text : capitalize(text);
     };
 
-    // Standalone month name, capitalized as Spanish month names are lowercase
-    const formatMonth = (date: number) => {
-        const month = format(date * 1000, "LLLL yyyy", { locale });
-        return month.charAt(0).toUpperCase() + month.slice(1);
-    };
+    // Standalone month name
+    const formatMonth = (date: number) =>
+        capitalize(format(date * 1000, "LLLL yyyy", { locale }));
 
     const parseLocalDateTime = (dateStr: string) => {
         const local = parse(dateStr, TIME_DATE_FORMAT, new Date(), {
@@ -242,6 +291,12 @@ export function I18nSettingsProvider({
         formatTimeDate,
         formatWeekday,
         formatMonth,
+        formatTime,
+        formatRelativeDay,
+        formatLongDate,
+        formatDayMonth,
+        formatShortWeekday,
+        formatShortMonth,
         parseLocalDateTime,
         formatNumber,
         formatPercent,

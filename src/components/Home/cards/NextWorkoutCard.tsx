@@ -11,116 +11,123 @@ type Props = {
     onOpenEdit: (id: number) => void;
 };
 
-/** Next planned workout or, without one, the suggested workout (or a rest recommendation). */
+/**
+ * Next planned workout or, without one, the suggested workout, a rest recommendation, or how to get
+ * workouts when none is enabled.
+ */
 export function NextWorkoutCard({ workout, rest, onOpen, onOpenEdit }: Props) {
     const {
         translate,
         formatDuration,
-        formatTimeDate,
-        formatWeekday,
         formatNumber,
+        formatRelativeDay,
+        formatLongDate,
+        formatTime,
     } = useContext(I18nSettingsContext);
 
     const isPlanned = workout?.date !== undefined;
+    const showRest = !isPlanned && rest;
 
-    // "Today", the day of the week within a week, or how many days away the planned workout is
+    // Today or tomorrow before the date, which alone would hide how close it is
     const formatPlannedDay = (date: number) => {
-        const diff = differenceInCalendarDays(date * 1000, new Date());
-        if (diff <= 0) return translate("today");
-        if (diff <= 7) return formatWeekday(date);
-        return translate("in_n_days", [String(diff)]);
+        const long = formatLongDate(date);
+        if (differenceInCalendarDays(date * 1000, new Date()) <= 1) {
+            return `${formatRelativeDay(date)}, ${long}`;
+        }
+        return long.charAt(0).toUpperCase() + long.slice(1);
     };
 
+    const details = workout?.details;
+    // Takes one line; the full name shows on hover when cut
+    const name =
+        details && details.name.length > 0 ? details.name : translate("other");
+
     return (
-        <div className="dashboard-box">
-            <fieldset>
-                <legend>
+        <div className="home-card">
+            <div className="home-card-header">
+                <span className="home-label">
                     {translate(
                         isPlanned
                             ? "next_planned_workout"
                             : "activity_suggestion",
                     )}
-                </legend>
-                {!isPlanned && rest && (
-                    <div style={{ textAlign: "center" }}>
-                        <p>{translate("rest_recommended")}</p>
-                    </div>
+                </span>
+                {!showRest && details?.hasSteps && (
+                    <WorkoutActionsMenu
+                        workoutId={details.id}
+                        onOpenEdit={() => onOpenEdit(details.id)}
+                        send={true}
+                        dense
+                        more
+                    />
                 )}
-                {workout && (isPlanned || !rest) && (
-                    <div className="list-layer">
-                        <table>
-                            <thead>
-                                <tr>
-                                    {isPlanned && <th>{translate("date")}</th>}
-                                    <th>{translate("workout")}</th>
-                                    <th>{translate("latest_activity")}</th>
-                                    <th className="num">
+            </div>
+            {showRest && <p>{translate("rest_recommended")}</p>}
+            {/* Nothing to plan or suggest: no workouts enabled */}
+            {!showRest && !workout && (
+                <>
+                    <span className="home-card-title home-empty-title">
+                        {translate("no_workouts")}
+                    </span>
+                    <div className="home-muted">
+                        {translate("create_workout_hint")}
+                    </div>
+                </>
+            )}
+            {!showRest && details && (
+                <>
+                    <button
+                        type="button"
+                        className="home-link home-card-title"
+                        title={name}
+                        onClick={() => onOpen(details.id)}
+                    >
+                        {name}
+                    </button>
+                    {workout.date !== undefined && (
+                        <div className="home-card-line">
+                            {formatPlannedDay(workout.date)}
+                        </div>
+                    )}
+                    {(details.avgTime > 0 || details.avgLoad > 0) && (
+                        <div className="home-card-stats">
+                            {details.avgTime > 0 && (
+                                <div>
+                                    <span className="home-label">
                                         {translate("average_duration")}
-                                    </th>
-                                    <th className="num">
+                                    </span>
+                                    <span className="home-stat">
+                                        {formatDuration(details.avgTime)}
+                                    </span>
+                                </div>
+                            )}
+                            {details.avgLoad > 0 && (
+                                <div>
+                                    <span className="home-label">
                                         {translate("avg_workload")}
-                                    </th>
-                                    <th></th>
-                                </tr>
-                            </thead>
-                            <tbody>
-                                <tr
-                                    className="clickable-row"
-                                    onClick={() => onOpen(workout.details.id)}
-                                >
-                                    {workout.date !== undefined && (
-                                        <td>
-                                            {formatPlannedDay(workout.date)}
-                                        </td>
-                                    )}
-                                    <td>
-                                        {workout.details.name.length > 0 && (
-                                            <span>{workout.details.name}</span>
-                                        )}
-                                        {workout.details.name.length == 0 && (
-                                            <span>{translate("other")}</span>
-                                        )}
-                                    </td>
-                                    <td>
-                                        {workout.details.latestActivity &&
-                                            formatTimeDate(
-                                                workout.details.latestActivity,
-                                            )}
-                                    </td>
-                                    <td className="num">
-                                        {formatDuration(
-                                            workout.details.avgTime,
-                                        )}
-                                    </td>
-                                    <td className="num">
-                                        {formatNumber(
-                                            workout.details.avgLoad,
-                                            0,
-                                        )}
-                                    </td>
-                                    <td
-                                        className="text-center"
-                                        onClick={(e) => e.stopPropagation()}
-                                    >
-                                        {workout.details.hasSteps && (
-                                            <WorkoutActionsMenu
-                                                workoutId={workout.details.id}
-                                                onOpenEdit={() =>
-                                                    onOpenEdit(
-                                                        workout.details.id,
-                                                    )
-                                                }
-                                                send={true}
-                                                dense
-                                            />
-                                        )}
-                                    </td>
-                                </tr>
-                            </tbody>
-                        </table>
-                    </div>
-                )}
-            </fieldset>
+                                    </span>
+                                    <span className="home-stat">
+                                        {formatNumber(details.avgLoad, 0)}
+                                    </span>
+                                </div>
+                            )}
+                        </div>
+                    )}
+                    {details.latestActivity && (
+                        <div className="home-muted">
+                            {translate("last_done", [
+                                translate("day_at_time", [
+                                    formatRelativeDay(
+                                        details.latestActivity,
+                                        true,
+                                    ),
+                                    formatTime(details.latestActivity),
+                                ]),
+                            ])}
+                        </div>
+                    )}
+                </>
+            )}
         </div>
     );
 }

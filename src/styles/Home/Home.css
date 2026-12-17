@@ -1,47 +1,250 @@
-#no-available-data {
-  display: block;
-  margin: auto auto 0px auto;
-}
-#import-activities {
-  display: block;
-  margin: 10px auto auto auto;
-}
+/* Sections laid out without boxes, each under its own heading. Sizes grow with the window from its
+   minimum width (830px) up to the full design at about 1700px; at the default size (1100x1000) it
+   all fits without scrolling */
+.home {
+  display: flex;
+  flex-direction: column;
+  gap: clamp(12px, 1.1vw, 40px);
+  padding: clamp(12px, 1.2vw, 20px) clamp(14px, 1.8vw, 30px)
+    clamp(12px, 1.1vw, 30px);
+  text-align: left;
 
-.dashboard-box {
-  box-sizing: border-box;
-  background-color: #404040;
-  border: 1px solid rgba(255, 255, 255, 0.14);
-  border-radius: 10px;
-  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.35);
-  padding: 14px 18px;
-
-  > fieldset {
-    border: none;
+  h2 {
     margin: 0;
-    padding: 0;
-    min-width: 0;
-  }
-
-  legend {
-    padding: 0;
-    margin-bottom: 10px;
-    font-size: 0.8rem;
+    font-size: clamp(1.05rem, 1.25vw, 1.3rem);
     font-weight: 600;
-    letter-spacing: 0.06em;
-    text-transform: uppercase;
+  }
+}
+
+.home-header {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 16px;
+
+  h1 {
+    margin: 0;
+    font-size: clamp(1.35rem, 2.45vw, 2.6rem);
+    font-weight: 700;
+    letter-spacing: -0.02em;
+  }
+}
+
+.home-actions {
+  display: flex;
+  gap: 10px;
+  flex-shrink: 0;
+}
+
+/* Load chart with the next workout and the last activity on its right */
+.home-top {
+  display: grid;
+  grid-template-columns: minmax(0, 2.4fr) minmax(250px, 1fr);
+  gap: clamp(20px, 3vw, 50px);
+}
+
+.home-side {
+  display: flex;
+  flex-direction: column;
+  gap: clamp(10px, 1vw, 30px);
+}
+
+/* Week totals with the muscle load on their right; the table gets a larger share below the default
+   window width */
+.home-middle {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.6fr);
+  gap: clamp(24px, 3.5vw, 60px);
+
+  @media (min-width: 1100px) {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
+  }
+}
+
+/* Heading of a section with its legend on the right, or under it when they don't fit side by side */
+.home-section-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 6px 20px;
+  margin-bottom: 14px;
+}
+
+.home-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px clamp(12px, 1.2vw, 20px);
+  font-size: clamp(0.78rem, 0.85vw, 0.85rem);
+  color: #ffffffb0;
+
+  > span {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+  }
+}
+
+.legend-dot {
+  display: inline-block;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+
+  &.hollow {
+    width: 6px;
+    height: 6px;
+    border: 2px solid;
+  }
+}
+
+.legend-dash {
+  display: inline-block;
+  width: 16px;
+  border-top: 2px dashed #ffffffa0;
+}
+
+.legend-square {
+  display: inline-block;
+  width: 12px;
+  height: 12px;
+  border-radius: 2px;
+
+  &.outlined {
+    width: 12px;
+    height: 12px;
+    /* Same yellow and width as the record days' outline in the heatmap */
+    border: 2.5px solid #ffff00;
+  }
+}
+
+.home-label {
+  font-size: 0.9rem;
+  color: #ffffffa0;
+}
+
+.home-muted {
+  font-size: 0.9rem;
+  color: #ffffffa0;
+}
+
+/* Name that opens its details, as a link */
+.home-link {
+  all: unset;
+  cursor: pointer;
+  font-weight: 700;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+  text-decoration-thickness: 2px;
+
+  &:hover {
     color: var(--primary-color);
   }
+
+  &:focus-visible {
+    outline: 2px solid var(--primary-color);
+  }
 }
 
-.dashboard-box {
-  margin-top: 10px;
+.home-card {
+  display: flex;
+  flex-direction: column;
+  gap: clamp(6px, 0.6vw, 10px);
+  padding: clamp(11px, 1vw, 20px) clamp(16px, 1.4vw, 24px);
+  border-radius: 4px;
+  background-color: #3d3d3d;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+
+  p {
+    margin: 0;
+  }
 }
 
-.chart-container.dashboard-box {
-  > fieldset {
+.home-card-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+/* Names of workouts and activities take one line, cut with an ellipsis when too long */
+.home-card-title,
+.home-block-title,
+.home-card-line {
+  display: block;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.home-card-title {
+  font-size: clamp(1.3rem, 1.75vw, 1.8rem);
+  line-height: 1.2;
+}
+
+.home-card-line {
+  font-size: 1rem;
+}
+
+.home-card-stats {
+  display: flex;
+  gap: clamp(20px, 2.4vw, 40px);
+  margin: 4px 0 2px;
+
+  > div {
     display: flex;
     flex-direction: column;
-    height: 100%;
+    gap: 2px;
+  }
+}
+
+.home-stat {
+  font-size: clamp(1.2rem, 1.45vw, 1.5rem);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.home-block-title {
+  font-size: clamp(1.1rem, 1.25vw, 1.3rem);
+}
+
+/* The load chart takes the whole height of its row, which the cards on its right set */
+.home-load {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.workload-chart {
+  flex: 1;
+  min-height: 200px;
+}
+
+/* Totals of today, this week and the previous one */
+.week-stats {
+  width: 100%;
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+
+  font-size: clamp(0.88rem, 0.95vw, 1rem);
+
+  th,
+  td {
+    text-align: left;
+    padding: clamp(7px, 0.65vw, 12px) 0;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.14);
+
+    &.num {
+      text-align: right;
+      padding-left: clamp(8px, 1vw, 16px);
+    }
+  }
+
+  th {
+    font-weight: 400;
+    font-size: 0.85em;
+    color: #ffffffa0;
+    border-bottom-color: rgba(255, 255, 255, 0.4);
   }
 }
 
@@ -54,66 +257,8 @@
   color: white;
 }
 
-#last-days {
-  width: 100%;
-  table-layout: fixed;
-  > colgroup {
-    > col {
-      width: 25%;
-    }
-  }
-  > thead {
-    > tr {
-      > th {
-        border-bottom: 1px solid rgba(255, 255, 255, 0.15);
-      }
-    }
-  }
-  /* Period values go right so their digits line up; the row labels in the first column read from the left */
-  th,
-  td {
-    text-align: right;
-    font-variant-numeric: tabular-nums;
-    padding: 0 8px;
-
-    &:first-child {
-      text-align: left;
-    }
-  }
-}
-
-/* Workload chart and heatmap side by side, half the width each */
-.training-status-charts {
-  display: flex;
-
-  > * {
-    flex: 1 1 0;
-    min-width: 0;
-  }
-}
-
-/* Period stats table with the muscle map on its right, which takes the width of its models */
-.training-status-summary {
-  display: flex;
-  align-items: center;
-
-  > #last-days {
-    flex: 1 1 0;
-    min-width: 0;
-  }
-
-  > .muscle-map {
-    flex: 0 0 auto;
-    width: auto;
-    margin-left: 10px;
-  }
-}
-
 .muscle-map {
   position: relative;
-  display: flex;
-  justify-content: center;
-  align-items: center;
 
   /* The library sets a pointer cursor inline on its regions, which aren't clickable here */
   path {
@@ -121,25 +266,74 @@
   }
 }
 
-/* Color scale of the sets per week, highest on top: a gradient bar with its labels beside it */
-.muscle-map-legend {
+/* Body models on the left, the ranked muscles on their right */
+.muscle-map-body {
   display: flex;
-  gap: 4px;
-  height: 110px;
-  margin-left: 6px;
-  font-size: 0.7rem;
-  white-space: nowrap;
+  align-items: flex-start;
+  gap: clamp(14px, 1.8vw, 30px);
+}
 
-  > span {
-    width: 8px;
-    border-radius: 2px;
-  }
+.muscle-map-models {
+  display: flex;
+  flex-shrink: 0;
+}
+
+/* Ranked muscles in two columns, or in one below the default window width, where two don't fit by
+   the models */
+.muscle-bars {
+  flex: 1;
+  min-width: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 8px 30px;
+  font-size: clamp(0.88rem, 0.95vw, 1rem);
 
   > div {
     display: flex;
     flex-direction: column;
-    justify-content: space-between;
+    gap: 6px;
   }
+
+  @media (min-width: 1100px) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+
+    > div {
+      gap: 10px;
+    }
+  }
+}
+
+.muscle-bar {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) clamp(60px, 5.3vw, 90px) 28px;
+  align-items: center;
+  gap: clamp(8px, 0.7vw, 12px);
+
+  > span:first-child {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  > .num {
+    font-weight: 600;
+  }
+}
+
+.muscle-bar-track {
+  height: 8px;
+  border-radius: 2px;
+  background-color: rgba(255, 255, 255, 0.1);
+  overflow: hidden;
+
+  > span {
+    display: block;
+    height: 100%;
+  }
+}
+
+.muscle-map-legend {
+  margin-top: 8px;
 }
 
 .muscle-map-tooltip {
@@ -159,14 +353,60 @@
   }
 }
 
-/* Status title on top of the load chart, which takes the remaining height */
-.workload-chart {
-  display: flex;
-  flex-direction: column;
+.heatmap {
+  position: relative;
+  /* Measured to lay out the weeks: it must take the section's width, never its content's */
+  width: 100%;
+  min-width: 0;
+  overflow: hidden;
+
+  > svg {
+    display: block;
+  }
+
+  > .heatmap-tooltip {
+    position: absolute;
+    z-index: 1;
+    white-space: nowrap;
+    pointer-events: none;
+  }
 }
 
-.workload-status {
+.heatmap-label {
+  fill: #ffffffb0;
+  font-size: 13px;
+}
+
+/* Rest dot and the load levels, growing, between the legend's two ends */
+.heat-scale {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin: 0 4px;
+
+  > span {
+    border-radius: 2px;
+  }
+}
+
+/* Place of a section with no data yet, which keeps its size */
+.home-empty {
+  display: flex;
+  align-items: center;
+  justify-content: center;
   text-align: center;
-  font-weight: 600;
-  margin-bottom: 4px;
+  color: #ffffffa0;
+  border: 1px dashed rgba(255, 255, 255, 0.2);
+  border-radius: 4px;
+}
+
+.muscle-bars.home-empty {
+  align-self: stretch;
+  min-height: 200px;
+}
+
+/* Title of a card or block with nothing to show, not a link */
+.home-empty-title {
+  font-weight: 700;
+  color: #ffffffc0;
 }

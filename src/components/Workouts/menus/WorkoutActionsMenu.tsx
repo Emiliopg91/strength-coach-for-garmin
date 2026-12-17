@@ -13,12 +13,15 @@ import {
     Tooltip,
 } from "@mui/material";
 import MenuIcon from "@mui/icons-material/Menu";
+import MoreHorizIcon from "@mui/icons-material/MoreHoriz";
 import ChevronRightIcon from "@mui/icons-material/ChevronRight";
 import { DeviceContext } from "@/context/DeviceContext";
 
 type Props = {
     workoutId: number;
     dense?: boolean;
+    /** Shows a "…" instead of the menu icon. */
+    more?: boolean;
     send: boolean;
     onOpenEdit: () => void;
     onOpenDuplicate?: () => void;
@@ -33,6 +36,7 @@ export function WorkoutActionsMenu({
     onOpenDuplicate = undefined,
     onNotesRecalculated = undefined,
     dense = false,
+    more = false,
 }: Props) {
     const withLoading = useLoadingTask();
     const { translate } = useContext(I18nSettingsContext);
@@ -83,7 +87,11 @@ export function WorkoutActionsMenu({
                     sx={dense ? { padding: 0 } : undefined}
                     onClick={(e) => setMenuAnchor(e.currentTarget)}
                 >
-                    <MenuIcon fontSize={dense ? "small" : "medium"} />
+                    {more ? (
+                        <MoreHorizIcon fontSize={dense ? "small" : "medium"} />
+                    ) : (
+                        <MenuIcon fontSize={dense ? "small" : "medium"} />
+                    )}
                 </IconButton>
             </Tooltip>
             <Menu

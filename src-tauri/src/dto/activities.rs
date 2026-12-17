@@ -23,6 +23,8 @@ pub struct ActivityListItem {
     pub has_record: bool,
     pub timer_time: u32,
     pub has_sets: bool,
+    /// Left out of the stats: its sets don't count for the exercises nor the muscles
+    pub hide_stats: bool,
 }
 
 impl From<&Activity> for ActivityListItem {
@@ -37,6 +39,7 @@ impl From<&Activity> for ActivityListItem {
             has_record: false,
             timer_time: value.timer_time,
             has_sets: false,
+            hide_stats: value.hide_stats,
         }
     }
 }

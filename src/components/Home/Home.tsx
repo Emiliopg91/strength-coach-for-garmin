@@ -9,24 +9,28 @@ import { WorkoutDetails } from "@/utils/backend/models";
 import { ActivityModal } from "../Activities/modals/ActivityModal";
 import { WorkoutModal } from "../Workouts/modals/WorkoutModal";
 import { WorkoutStepsModal } from "../Workouts/modals/WorkoutStepsModal";
-import { Button } from "@mui/material";
+import { Button, useMediaQuery } from "@mui/material";
+import DescriptionOutlinedIcon from "@mui/icons-material/DescriptionOutlined";
 import { ReportModal } from "../Report/modals/ReportModal";
 import { ImportActivitiesMenu } from "../Activities/menus/ImportActivitiesMenu";
 import { useHomeData } from "./useHomeData";
-import { TrainingStatusCard } from "./cards/TrainingStatusCard";
 import { LastActivityCard } from "./cards/LastActivityCard";
 import { NextWorkoutCard } from "./cards/NextWorkoutCard";
+import { WeekStatsTable } from "./cards/WeekStatsTable";
+import { WorkloadChart } from "./charts/WorkloadChart";
+import { MuscleMap } from "./charts/MuscleMap";
+import { Heatmap } from "./charts/Heatmap";
 
 export function Home() {
     const withLoading = useLoadingTask();
     const { translate, fromKg } = useContext(I18nSettingsContext);
 
     const {
-        availableData,
         workload,
         stats,
         heatMapData,
         muscleSets,
+        strengthWeeks,
         workout,
         rest,
         activity,
@@ -43,6 +47,10 @@ export function Home() {
         undefined,
     );
     const [reportModal, setReportModal] = useState(false);
+    // Smaller buttons in narrow windows, so they fit by the title
+    const buttonSize = useMediaQuery("(min-width: 1100px)")
+        ? "medium"
+        : "small";
 
     const getActivityDetails = (timestamp: number) => {
         withLoading(BackendClient.getActivityDetails(timestamp)).then(
@@ -60,6 +68,27 @@ export function Home() {
         );
     };
 
+    // Zone of today's load, which names the training status; none without activities to compute it
+    const today = workload[workload.length - 1];
+    const status = translate(
+        today
+            ? "load_status_" +
+                  ActivityUtils.loadZone(
+                      today.current,
+                      today.lower,
+                      today.lower + today.upper,
+                  )
+            : "load_status_none",
+    );
+
+    // Nothing to report without activities in the last year: none in the period Home loads, and the
+    // year's heatmap has no day with load or records
+    const hasData =
+        activity !== undefined ||
+        (heatMapData ?? []).some((month) =>
+            month.some(([load, records]) => load > 0 || records > 0),
+        );
+
     const openEdit = (workout: number) => {
         withLoading(BackendClient.getWorkoutDetails(workout)).then(
             (details) => {
@@ -70,37 +99,66 @@ export function Home() {
     };
 
     return (
-        <>
-            {!availableData && (
-                <>
-                    <h1 id="no-available-data">
-                        {translate("no_available_data")}
-                    </h1>
-                    <h3 id="import-activities">
-                        {translate("import_activity_to_begin")}
-                    </h3>
-                </>
-            )}
-            {availableData && (
-                <>
-                    <TrainingStatusCard
-                        workload={workload}
-                        heatMapData={heatMapData}
-                        stats={stats}
-                        muscleSets={muscleSets}
+        <div className="home">
+            <header className="home-header">
+                <h1>
+                    {translate("training_status_x", [
+                        status.toLocaleLowerCase(),
+                    ])}
+                </h1>
+                <div className="home-actions">
+                    <ImportActivitiesMenu
+                        onImported={refresh}
+                        inline
+                        size={buttonSize}
                     />
-                    <LastActivityCard
-                        activity={activity!}
-                        onOpen={getActivityDetails}
-                    />
+                    <Button
+                        variant="contained"
+                        startIcon={<DescriptionOutlinedIcon />}
+                        disabled={!hasData}
+                        size={buttonSize}
+                        onClick={() => {
+                            setReportModal(true);
+                        }}
+                    >
+                        {translate("generate_report")}
+                    </Button>
+                </div>
+            </header>
+
+            <div className="home-top">
+                <section className="home-load">
+                    <WorkloadChart workload={workload} />
+                </section>
+                <aside className="home-side">
                     <NextWorkoutCard
                         workout={workout}
                         rest={rest}
                         onOpen={getWorkoutDetails}
                         onOpenEdit={openEdit}
                     />
-                </>
-            )}
+                    <LastActivityCard
+                        activity={activity}
+                        onOpen={getActivityDetails}
+                    />
+                </aside>
+            </div>
+            <div className="home-middle">
+                <section className="home-week">
+                    <h2>{translate("recent_activity")}</h2>
+                    <WeekStatsTable stats={stats} />
+                </section>
+                <section className="home-muscles">
+                    <h2>{translate("muscle_load")}</h2>
+                    <MuscleMap
+                        data={muscleSets}
+                        strengthWeeks={strengthWeeks}
+                    />
+                </section>
+            </div>
+            <section className="home-year">
+                <Heatmap data={heatMapData} />
+            </section>
 
             <div>
                 {activityDetails && (
@@ -146,21 +204,6 @@ export function Home() {
                     />
                 )}
             </div>
-
-            <div
-                style={{ display: "flex", gap: 5 }}
-                className="list-action-bar equal-width-children"
-            >
-                <ImportActivitiesMenu onImported={refresh} />
-                <Button
-                    variant="contained"
-                    onClick={() => {
-                        setReportModal(true);
-                    }}
-                >
-                    {translate("generate_report")}
-                </Button>
-            </div>
-        </>
+        </div>
     );
 }

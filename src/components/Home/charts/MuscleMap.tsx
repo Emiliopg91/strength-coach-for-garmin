@@ -3,35 +3,38 @@ import { I18nSettingsContext } from "@/context/I18nSettingsContext";
 import { MuscleSets } from "@/utils/backend/models";
 import { CSSProperties, MouseEvent, useContext, useRef, useState } from "react";
 import { MuscleModel } from "../../Exercises/charts/MuscleModel";
-import { heatColor } from "./Heatmap";
+import { EXCESS_COLOR, GREEN_LEVELS, NEAR_LIMIT_COLOR } from "../homeColors";
 import "@/styles/Home/Home.css";
 
-// Fits both models in the 180px tall chart row
-const SCALE = 0.44;
+// Size of each model at scale 1, without the empty side margins MuscleModel takes out
+const MODEL_WIDTH = 176;
+const MODEL_HEIGHT = 400;
+// The models grow to the height of the list of muscles, never past this share of the width, so the
+// list keeps room by them, nor below this scale
+const MAX_MODELS_SHARE = 0.45;
+const MIN_SCALE = 0.4;
 // Each set counts fully for its primary muscles and half for its secondary ones
 const PRIMARY_WEIGHT = 1;
 const SECONDARY_WEIGHT = 0.35;
-// Weighted sets per week at which the heatmap scale reaches full green
-const TARGET_SETS = 16;
-// Weighted sets per week from which the color, shifting from green through yellow, stays red
-const EXCESS_SETS = 20;
-// Evenly spaced, so the legend labels match their place in the gradient
-const LEGEND_SETS = [EXCESS_SETS, TARGET_SETS, Math.floor(TARGET_SETS / 2), 0];
+// Weighted sets per week a muscle should get; past it, whatever the excess, it shows as one
+const TARGET_SETS = 20;
+// Highest sets per week of each green level, lowest first; the last one is the target
+const LEVEL_LIMITS = [5, 10, 15, TARGET_SETS];
 // Gap between the pointer and the tooltip
 const TOOLTIP_OFFSET = 12;
 
-/// Color of a muscle with `sets` weighted sets per week
-const setsColor = (sets: number): string => {
-    if (sets <= TARGET_SETS) {
-        return heatColor(sets / TARGET_SETS);
-    }
-    const excess = Math.min(
-        1,
-        (sets - TARGET_SETS) / (EXCESS_SETS - TARGET_SETS),
-    );
-    // Hue from green (120) to red (0)
-    return `hsl(${120 * (1 - excess)}, 100%, 50%)`;
+/// Level of a muscle with `sets` weighted sets per week: the green ones, then the excess one
+const setsLevel = (sets: number): number => {
+    const level = LEVEL_LIMITS.findIndex((limit) => sets <= limit);
+    return level === -1 ? LEVEL_LIMITS.length : level;
 };
+
+// Three greens, yellow for the last level before the limit and red past it
+const LEVEL_COLORS = [
+    ...GREEN_LEVELS.slice(0, LEVEL_LIMITS.length - 1),
+    NEAR_LIMIT_COLOR,
+    EXCESS_COLOR,
+];
 
 interface HoverState {
     muscle: string;
@@ -42,32 +45,75 @@ interface HoverState {
 interface MuscleMapProps {
     /// Sets by muscle name, only of the muscles worked
     data: Record<string, MuscleSets>;
+    /// Weeks of the period with some strength training, which the sets of every muscle are spread over
+    strengthWeeks: number;
 }
 
-/// Front and back body maps of the muscles worked in a period, painted by the weighted sets per week
-/// they had over the weeks they were worked, with the color scale of the heatmap up to 12 and
-/// shifting progressively to red at 24, and the legend of the scale. Hovering a muscle shows its
-/// sets per week and the exercises that worked it, by whether they did as primary or secondary.
-export function MuscleMap({ data }: MuscleMapProps) {
+/// Front and back body maps of the muscles worked in a period, painted by the level of weighted sets
+/// per week they had over the weeks of the period with strength training, the muscles ranked by them with a bar, and the
+/// legend of the levels. Past the weekly target, a muscle always takes the excess color. Hovering a
+/// muscle shows its sets per week and the exercises that worked it, by whether they did as primary or
+/// secondary.
+export function MuscleMap({ data, strengthWeeks }: MuscleMapProps) {
     const { translate, formatNumber } = useContext(I18nSettingsContext);
     const { exerciseName } = useContext(AppContext);
     const containerRef = useRef<HTMLDivElement>(null);
     const [hover, setHover] = useState<HoverState | undefined>(undefined);
+    const [barsHeight, setBarsHeight] = useState(0);
+    const [bodyWidth, setBodyWidth] = useState(0);
 
-    // Weighted sets per week it was worked, rounded up: worked muscles always have some sets and weeks
+    // Ref callback that keeps `set` up to date with a dimension of the element: on attach and on
+    // resize, the returned cleanup running on detach
+    const measure =
+        (set: (size: number) => void, dimension: "width" | "height") =>
+        (el: HTMLDivElement) => {
+            const update = () => set(el.getBoundingClientRect()[dimension]);
+            update();
+            const observer = new ResizeObserver(update);
+            observer.observe(el);
+            return () => observer.disconnect();
+        };
+    const measureBars = measure(setBarsHeight, "height");
+
+    const scale =
+        barsHeight > 0
+            ? Math.max(
+                  MIN_SCALE,
+                  Math.min(
+                      barsHeight / MODEL_HEIGHT,
+                      (bodyWidth * MAX_MODELS_SHARE) / (2 * MODEL_WIDTH),
+                  ),
+              )
+            : MIN_SCALE;
+
+    // Weighted sets per week with strength training, rounded up. Sets from activities of other sports
+    // can leave a muscle worked in a period without strength weeks, so it counts at least one
     const perWeek = (muscle: string) => {
         const sets = data[muscle];
         return Math.ceil(
             (sets.primary * PRIMARY_WEIGHT +
                 sets.secondary * SECONDARY_WEIGHT) /
-                sets.weeks,
+                Math.max(1, strengthWeeks),
         );
     };
 
-    // One level per muscle, each with its own color
-    const muscles = Object.keys(data);
-    const levels = muscles.map((muscle) => [muscle]);
-    const colors = muscles.map((muscle) => setsColor(perWeek(muscle)));
+    // Most worked first
+    const muscles = Object.keys(data).sort((a, b) => perWeek(b) - perWeek(a));
+    const levels: string[][] = LEVEL_COLORS.map(() => []);
+    for (const muscle of muscles) {
+        levels[setsLevel(perWeek(muscle))].push(muscle);
+    }
+    const half = Math.ceil(muscles.length / 2);
+    const columns = [muscles.slice(0, half), muscles.slice(half)];
+
+    const legend = LEVEL_COLORS.map((color, level) => ({
+        color,
+        // "0 - 3" for a green level, "+16" past the target
+        label:
+            level < LEVEL_LIMITS.length
+                ? `${level === 0 ? 0 : LEVEL_LIMITS[level - 1] + 1} - ${LEVEL_LIMITS[level]}`
+                : `+${TARGET_SETS}`,
+    }));
 
     const onHover = (muscle: string | undefined, event: MouseEvent) => {
         const rect = containerRef.current?.getBoundingClientRect();
@@ -109,27 +155,70 @@ export function MuscleMap({ data }: MuscleMapProps) {
             .filter(({ names }) => names.length > 0);
 
     return (
-        <div className="chart-container muscle-map" ref={containerRef}>
-            <MuscleModel
-                levels={levels}
-                colors={colors}
-                scale={SCALE}
-                onHover={onHover}
-            />
-            <div className="muscle-map-legend">
-                <span
-                    style={{
-                        background: `linear-gradient(${LEGEND_SETS.map(setsColor).join(", ")})`,
-                    }}
-                />
-                <div>
-                    {LEGEND_SETS.map((sets) => (
-                        <span key={sets}>
-                            {sets}
-                            {sets === EXCESS_SETS && "+"}
-                        </span>
-                    ))}
+        <div className="muscle-map" ref={containerRef}>
+            <div
+                className="muscle-map-body"
+                ref={measure(setBodyWidth, "width")}
+            >
+                <div className="muscle-map-models">
+                    <MuscleModel
+                        levels={levels}
+                        colors={LEVEL_COLORS}
+                        scale={scale}
+                        onHover={onHover}
+                    />
                 </div>
+                {muscles.length === 0 && (
+                    <div className="muscle-bars home-empty" ref={measureBars}>
+                        {translate("no_muscle_sets")}
+                    </div>
+                )}
+                {muscles.length > 0 && (
+                    <div className="muscle-bars" ref={measureBars}>
+                        {columns.map((column, idx) => (
+                            <div key={idx}>
+                                {column.map((muscle) => {
+                                    const sets = perWeek(muscle);
+                                    return (
+                                        <div
+                                            key={muscle}
+                                            className="muscle-bar"
+                                        >
+                                            <span>
+                                                {translate("muscle_" + muscle)}
+                                            </span>
+                                            <span className="muscle-bar-track">
+                                                <span
+                                                    style={{
+                                                        width: `${Math.min(1, sets / TARGET_SETS) * 100}%`,
+                                                        background:
+                                                            LEVEL_COLORS[
+                                                                setsLevel(sets)
+                                                            ],
+                                                    }}
+                                                />
+                                            </span>
+                                            <span className="num">
+                                                {formatNumber(sets, 0)}
+                                            </span>
+                                        </div>
+                                    );
+                                })}
+                            </div>
+                        ))}
+                    </div>
+                )}
+            </div>
+            <div className="home-legend muscle-map-legend">
+                {legend.map(({ color, label }) => (
+                    <span key={label}>
+                        <span
+                            className="legend-square"
+                            style={{ background: color }}
+                        />
+                        {label}
+                    </span>
+                ))}
             </div>
             {hover && (
                 <div

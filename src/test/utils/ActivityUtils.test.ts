@@ -540,6 +540,7 @@ describe("ActivityUtils.calculateWorkoutLoad", () => {
             timerTime: 0,
             trainingLoad,
             hasSets: false,
+            hideStats: false,
         };
     };
 

@@ -1,65 +1,77 @@
 import { I18nSettingsContext } from "@/context/I18nSettingsContext";
+import { ActivityUtils } from "@/utils/ActivityUtils";
 import { ActivityListItem } from "@/utils/backend/models";
 import { useContext } from "react";
 
 type Props = {
-    activity: ActivityListItem;
+    /** Undefined without activities in the period Home loads. */
+    activity: ActivityListItem | undefined;
     onOpen: (timestamp: number) => void;
 };
 
-/** Row with the most recent activity; clicking it opens its details. */
+/**
+ * Sport, name, day and totals of the last activity, the name first for strength, which opens with a click on its sport; without
+ * one, how to import them.
+ */
 export function LastActivityCard({ activity, onOpen }: Props) {
-    const { translate, formatTimeDate, formatNumber } =
+    const { translate, formatNumber, formatRelativeDay, formatTime } =
         useContext(I18nSettingsContext);
 
-    return (
-        <div className="dashboard-box">
-            <fieldset>
-                <legend>{translate("last_activity")}</legend>
-                <div className="list-layer">
-                    <table>
-                        <thead>
-                            <tr>
-                                <th>{translate("date")}</th>
-                                <th>{translate("sport")}</th>
-                                <th>{translate("name")}</th>
-                                <th className="num">
-                                    {translate("active_calories")}
-                                </th>
-                                <th className="num">
-                                    {translate("workout_load")}
-                                </th>
-                            </tr>
-                        </thead>
-
-                        <tbody>
-                            <tr
-                                className="clickable-row"
-                                onClick={() => onOpen(activity.timestamp)}
-                            >
-                                <td>{formatTimeDate(activity.timestamp)}</td>
-                                <td>
-                                    {translate("sport_" + activity.sport) +
-                                        " - " +
-                                        translate(
-                                            "subsport_" +
-                                                activity.sport +
-                                                "_" +
-                                                activity.subSport,
-                                        )}
-                                </td>
-                                <td>{activity.name}</td>
-                                <td className="num">
-                                    {formatNumber(activity.activeCalories, 0)}
-                                </td>
-                                <td className="num">
-                                    {formatNumber(activity.trainingLoad, 0)}
-                                </td>
-                            </tr>
-                        </tbody>
-                    </table>
+    if (!activity) {
+        return (
+            <div className="home-card">
+                <span className="home-label">{translate("last_activity")}</span>
+                <span className="home-block-title home-empty-title">
+                    {translate("no_recent_activities")}
+                </span>
+                <div className="home-muted">
+                    {translate("import_activities_hint")}
                 </div>
-            </fieldset>
+            </div>
+        );
+    }
+
+    const hasName = activity.name.length > 0;
+    const when = translate("day_at_time", [
+        formatRelativeDay(activity.timestamp, hasName),
+        formatTime(activity.timestamp),
+    ]);
+
+    const sport =
+        translate("sport_" + activity.sport) +
+        " - " +
+        translate("subsport_" + activity.sport + "_" + activity.subSport);
+    // A strength activity's name is its workout, which tells it apart better than the sport; the
+    // name of the others is where they took place, so the sport goes first
+    const nameFirst = hasName && ActivityUtils.isStrength(activity);
+    const title = nameFirst ? activity.name : sport;
+    const line = nameFirst
+        ? `${sport}, ${when}`
+        : hasName
+          ? `${activity.name}, ${when}`
+          : when;
+
+    // Each text takes one line; the full one shows on hover when cut
+    return (
+        <div className="home-card">
+            <span className="home-label">{translate("last_activity")}</span>
+            <button
+                type="button"
+                className="home-link home-block-title"
+                title={title}
+                onClick={() => onOpen(activity.timestamp)}
+            >
+                {title}
+            </button>
+            <div className="home-card-line" title={line}>
+                {line}
+            </div>
+            <div className="home-muted">
+                {translate("active_kcal_load", [
+                    formatNumber(activity.activeCalories, 0),
+                    formatNumber(activity.trainingLoad, 0),
+                ])}
+            </div>
         </div>
     );
 }
