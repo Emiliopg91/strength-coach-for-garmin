@@ -58,7 +58,8 @@ body {
       tr {
         th {
           background-color: lightgray;
-          text-align: center;
+          text-align: left;
+          padding: 0 6px;
           border: 1px solid #000;
           border-collapse: collapse;
         }
@@ -68,11 +69,19 @@ body {
     tbody {
       tr {
         td {
-          text-align: center;
+          text-align: left;
+          padding: 0 6px;
           border: 1px solid #000;
           border-collapse: collapse;
         }
       }
+    }
+
+    /* Numbers go right so their digits line up down the column */
+    th.num,
+    td.num {
+      text-align: right;
+      font-variant-numeric: tabular-nums;
     }
   }
 }

@@ -46,12 +46,12 @@ export default function ExercisesSection({ exercises }: Props): JSX.Element {
                                                     <th>
                                                         {translate("workout")}
                                                     </th>
-                                                    <th>
+                                                    <th className="num">
                                                         {translate(
                                                             "repetitions",
                                                         )}
                                                     </th>
-                                                    <th>
+                                                    <th className="num">
                                                         {translate("weight")}
                                                     </th>
                                                 </tr>
@@ -91,12 +91,12 @@ export default function ExercisesSection({ exercises }: Props): JSX.Element {
                                                                                 )}
                                                                         </td>
                                                                     )}
-                                                                    <td>
+                                                                    <td className="num">
                                                                         {
                                                                             serie.reps
                                                                         }
                                                                     </td>
-                                                                    <td>
+                                                                    <td className="num">
                                                                         {formatNumber(
                                                                             fromKg(
                                                                                 serie.weight ??

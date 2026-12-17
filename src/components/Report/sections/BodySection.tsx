@@ -47,29 +47,27 @@ export default function BodySection({
                             <table>
                                 <thead>
                                     <tr>
-                                        <th className="text-center">
-                                            {translate("date")}
-                                        </th>
-                                        <th className="text-center">
+                                        <th>{translate("date")}</th>
+                                        <th className="num">
                                             {translate("weight")}
                                         </th>
-                                        <th className="text-center">
+                                        <th className="num">
                                             {translate("fat_ratio")}
                                         </th>
-                                        <th className="text-center">
+                                        <th className="num">
                                             {translate("fat_mass")}
                                         </th>
-                                        <th className="text-center">
+                                        <th className="num">
                                             {translate("muscle_mass")}
                                         </th>
-                                        <th className="text-center">
+                                        <th className="num">
                                             {translate("water_ratio")}
                                         </th>
-                                        <th className="text-center">
+                                        <th className="num">
                                             {translate("water_mass")}
                                         </th>
                                         {showFfmi && (
-                                            <th className="text-center">
+                                            <th className="num">
                                                 {translate("ffmi")}
                                             </th>
                                         )}
@@ -79,20 +77,20 @@ export default function BodySection({
                                     {bodyMetrics.map((measure) => (
                                         <tr key={measure.date}>
                                             <td>{formatDate(measure.date)}</td>
-                                            <td>
+                                            <td className="num">
                                                 {formatNumber(
                                                     fromKg(measure.weight),
                                                     1,
                                                 )}{" "}
                                                 {getWeightUnit()}
                                             </td>
-                                            <td>
+                                            <td className="num">
                                                 {formatPercent(
                                                     measure.fatRatio / 100,
                                                     1,
                                                 )}
                                             </td>
-                                            <td>
+                                            <td className="num">
                                                 {formatNumber(
                                                     fromKg(
                                                         (measure.fatRatio /
@@ -103,20 +101,20 @@ export default function BodySection({
                                                 )}{" "}
                                                 {getWeightUnit()}
                                             </td>
-                                            <td>
+                                            <td className="num">
                                                 {formatNumber(
                                                     fromKg(measure.muscleMass),
                                                     1,
                                                 )}{" "}
                                                 {getWeightUnit()}
                                             </td>
-                                            <td>
+                                            <td className="num">
                                                 {formatPercent(
                                                     measure.waterRatio / 100,
                                                     1,
                                                 )}
                                             </td>
-                                            <td>
+                                            <td className="num">
                                                 {formatNumber(
                                                     fromKg(
                                                         (measure.waterRatio /
@@ -128,7 +126,9 @@ export default function BodySection({
                                                 {getWeightUnit()}
                                             </td>
                                             {showFfmi && (
-                                                <td>{ffmiText(measure)}</td>
+                                                <td className="num">
+                                                    {ffmiText(measure)}
+                                                </td>
                                             )}
                                         </tr>
                                     ))}

@@ -68,10 +68,12 @@ export default function ActivitiesSection({
                                         <thead>
                                             <tr>
                                                 <th>{translate("exercise")}</th>
-                                                <th>
+                                                <th className="num">
                                                     {translate("repetitions")}
                                                 </th>
-                                                <th>{translate("weight")}</th>
+                                                <th className="num">
+                                                    {translate("weight")}
+                                                </th>
                                             </tr>
                                         </thead>
                                         <tbody>
@@ -128,12 +130,12 @@ export default function ActivitiesSection({
                                                                             }
                                                                         </td>
                                                                     )}
-                                                                    <td>
+                                                                    <td className="num">
                                                                         {
                                                                             set.reps
                                                                         }
                                                                     </td>
-                                                                    <td>
+                                                                    <td className="num">
                                                                         {fromKg(
                                                                             set.weight ??
                                                                                 0,
