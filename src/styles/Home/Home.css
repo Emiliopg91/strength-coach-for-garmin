@@ -69,9 +69,15 @@
       }
     }
   }
-  > tbody {
-    > tr {
-      text-align: center;
+  /* Period values go right so their digits line up; the row labels in the first column read from the left */
+  th,
+  td {
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+    padding: 0 8px;
+
+    &:first-child {
+      text-align: left;
     }
   }
 }
