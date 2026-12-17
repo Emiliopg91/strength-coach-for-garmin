@@ -1,6 +1,6 @@
 import { I18nSettingsContext } from "@/context/I18nSettingsContext";
 import { ExerciseDetails, ProgressionSuggestion } from "@/utils/backend/models";
-import { useContext, useState } from "react";
+import { CSSProperties, MouseEvent, useContext, useState } from "react";
 import { Button, Switch, TextField } from "@mui/material";
 import { ExerciseVolumeChart } from "../charts/ExerciseVolumeChart";
 import { ExerciseRepsChart } from "../charts/ExerciseRepsChart";
@@ -16,6 +16,10 @@ import { useProgression } from "./progression/useProgression";
 import { ProgressionParametersRow } from "./progression/ProgressionParametersRow";
 import { ProgressionStatusCell } from "./progression/ProgressionStatusCell";
 import { ProgressionSuggestionBox } from "./progression/ProgressionSuggestionBox";
+import "@/styles/Home/Home.css";
+
+// Gap between the pointer and the muscle tooltip
+const TOOLTIP_OFFSET = 12;
 
 type Props = {
     exercise: ExerciseDetails;
@@ -38,6 +42,36 @@ export function ExerciseModal({
         useContext(AppContext);
 
     const [unilateral, setUnilateral] = useState(exercise.unilateral);
+    const [hoveredMuscle, setHoveredMuscle] = useState<
+        { muscle: string; style: CSSProperties } | undefined
+    >(undefined);
+
+    // Name of the worked muscle under the pointer. Fixed, so the scrolling content of the dialog
+    // doesn't cut it, and opening towards the center of the window
+    const onMuscleHover = (muscle: string | undefined, event: MouseEvent) => {
+        if (
+            !muscle ||
+            !(
+                exercise.primaryMuscles.includes(muscle) ||
+                exercise.secondaryMuscles.includes(muscle)
+            )
+        ) {
+            setHoveredMuscle(undefined);
+            return;
+        }
+        const horizontal =
+            event.clientX > window.innerWidth / 2
+                ? { right: window.innerWidth - event.clientX + TOOLTIP_OFFSET }
+                : { left: event.clientX + TOOLTIP_OFFSET };
+        setHoveredMuscle({
+            muscle,
+            style: {
+                ...horizontal,
+                position: "fixed",
+                top: event.clientY + TOOLTIP_OFFSET,
+            },
+        });
+    };
     // Equipment changes since it opened, to check again whether the suggestion can be loaded
     const [equipmentChanges, setEquipmentChanges] = useState(0);
     const [autoNotes, setAutoNotes] = useState(exercise.autoNotes);
@@ -234,11 +268,23 @@ export function ExerciseModal({
                         <div>
                             {(exercise.primaryMuscles.length > 0 ||
                                 exercise.secondaryMuscles.length > 0) && (
-                                <div className="activity-muscle-model">
+                                <div className="activity-muscle-model muscle-map">
                                     <MuscleModel
                                         primary={exercise.primaryMuscles}
                                         secondary={exercise.secondaryMuscles}
+                                        onHover={onMuscleHover}
                                     />
+                                    {hoveredMuscle && (
+                                        <div
+                                            className="heatmap-tooltip muscle-map-tooltip"
+                                            style={hoveredMuscle.style}
+                                        >
+                                            {translate(
+                                                "muscle_" +
+                                                    hoveredMuscle.muscle,
+                                            )}
+                                        </div>
+                                    )}
                                 </div>
                             )}
                         </div>

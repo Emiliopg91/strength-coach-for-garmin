@@ -114,7 +114,7 @@ export function useHomeData() {
     const [workload, setWorkload] = useState<WorkoutLoad[]>([]);
     const [stats, setStats] = useState<HomeStats>(emptyStats);
     const [heatMapData, setHeatMapData] = useState<
-        [number, number][][] | undefined
+        [number, number, number][][] | undefined
     >(undefined);
     const [muscleSets, setMuscleSets] = useState<Record<string, MuscleSets>>(
         {},

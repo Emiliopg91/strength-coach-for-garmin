@@ -8,12 +8,16 @@ export const ZONE_COLORS: Record<LoadZone, string> = {
 };
 
 /** Optimal range band behind the load line. */
-export const BAND_COLOR = "rgba(92, 197, 138, 0.16)";
+export const BAND_COLOR = "rgba(92, 153, 197, 0.16)";
 
-/** Green levels from the lowest to the highest, shared by the muscle map and the year heatmap. */
-export const GREEN_LEVELS = ["#2f5e45", "#3f8f60", "#5cc58a", "#b9f0cc"];
+/** Muscle map blues of the fewest sets per week and of the most before nearing the limit. */
+export const MUSCLE_BLUE_LOW = "#224862";
+export const MUSCLE_BLUE_HIGH = "#5c99c5";
 
-/** Muscles close to the weekly sets limit. */
+/** Blue levels of the year heatmap, from the lowest load to the highest. */
+export const HEATMAP_LEVELS = ["#2c4659", "#356282", "#417ba4", "#5d9ac6"];
+
+/** Muscles close to the weekly sets limit, from where they turn towards the excess color. */
 export const NEAR_LIMIT_COLOR = "#e8d44d";
 
 /** Muscles past the weekly sets limit, however far. */

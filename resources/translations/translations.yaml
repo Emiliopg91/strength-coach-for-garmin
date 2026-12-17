@@ -217,6 +217,15 @@ update_sets:
 latest_activity:
   en: Latest activity
   es: Última actividad
+next_plan:
+  en: Next plan
+  es: Próxima planificación
+week_of:
+  en: Week of {}
+  es: Semana del {}
+total:
+  en: Total
+  es: Total
 enabled:
   en: Enabled
   es: Activado
@@ -1171,9 +1180,6 @@ baseline:
 target_range:
   en: Target range
   es: Rango objetivo
-measure:
-  en: Measure
-  es: Medida
 load_per_activity:
   en: Load per activity
   es: Carga por actividad

@@ -171,7 +171,7 @@ export class BackendClient {
 	
 
 	// From src-tauri/src/logic/activities/commands.rs
-	public static getHeatmapData(): Promise<[number, number][][]> {
+	public static getHeatmapData(): Promise<[number, number, number][][]> {
 	  return BackendClient.inner_invoke("get_heatmap_data"); 
 	}
 	

@@ -5,6 +5,8 @@ import { WorkoutActionsMenu } from "../menus/WorkoutActionsMenu";
 
 type Props = {
     workout: WorkoutListItem;
+    /** Date of its earliest plan from today on not done yet. */
+    nextPlan: number | undefined;
     onSelect: (id: number) => void;
     onOpenEdit: (id: number) => void;
     onOpenDuplicate: (id: number) => void;
@@ -12,12 +14,18 @@ type Props = {
 
 export function WorkoutRow({
     workout,
+    nextPlan,
     onSelect,
     onOpenEdit,
     onOpenDuplicate,
 }: Props) {
-    const { translate, formatDuration, formatTimeDate, formatNumber } =
-        useContext(I18nSettingsContext);
+    const {
+        translate,
+        formatDuration,
+        formatTimeDate,
+        formatDate,
+        formatNumber,
+    } = useContext(I18nSettingsContext);
 
     return (
         <tr
@@ -34,6 +42,7 @@ export function WorkoutRow({
                 {workout.latestActivity &&
                     formatTimeDate(workout.latestActivity)}
             </td>
+            <td>{nextPlan !== undefined && formatDate(nextPlan)}</td>
             <td className="num">{formatNumber(workout.activities, 0)}</td>
             <td className="num">
                 {workout.avgTime > 0 && formatDuration(workout.avgTime)}

@@ -8,3 +8,42 @@
   position: relative !important;
   top: 3px !important;
 }
+
+/* Weekly chart between the filter and the list, at a fixed height so the list keeps the rest */
+.activities-weekly {
+  flex-shrink: 0;
+  padding: 5px 10px;
+
+  .activities-weekly-header {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px 20px;
+  }
+
+  .activities-weekly-legend {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px 16px;
+    font-size: 0.8rem;
+    color: #ffffffb0;
+
+    > span {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+  }
+
+  .activities-weekly-chart {
+    height: 140px;
+  }
+}
+
+.sport-dot {
+  display: inline-block;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+}

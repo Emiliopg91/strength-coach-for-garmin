@@ -4,11 +4,15 @@ import { heatmapWeeks } from "@/utils/HeatmapUtils";
 
 const mondayStart = (date: Date) => startOfWeek(date, { weekStartsOn: 1 });
 
-/** Load of each day encoded as month * 100 + day, records as 1 on the 1st of each month. */
-const data: [number, number][][] = Array.from({ length: 12 }, (_, m) =>
-    Array.from({ length: 31 }, (_, d): [number, number] => [
+/**
+ * Load of each day encoded as month * 100 + day, records as 1 on the 1st of each month and
+ * activities as the day of the month.
+ */
+const data: [number, number, number][][] = Array.from({ length: 12 }, (_, m) =>
+    Array.from({ length: 31 }, (_, d): [number, number, number] => [
         (m + 1) * 100 + d + 1,
         d === 0 ? 1 : 0,
+        d + 1,
     ]),
 );
 
@@ -35,11 +39,15 @@ describe("heatmapWeeks", () => {
         expect(last.slice(2).every((d) => d === null)).toBe(true);
     });
 
-    it("takes each day's load and records from its month and day", () => {
+    it("takes each day's load, records and activities from its month and day", () => {
         const march1 = days.find(
             (d) => d.date.getTime() === new Date(2026, 2, 1).getTime(),
         );
-        expect(march1).toMatchObject({ load: 301, records: 1 });
+        expect(march1).toMatchObject({
+            load: 301,
+            records: 1,
+            activities: 1,
+        });
     });
 
     it("skips February 29 on non-leap years", () => {

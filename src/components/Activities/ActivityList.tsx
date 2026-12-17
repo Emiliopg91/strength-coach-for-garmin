@@ -16,6 +16,7 @@ import { ActivitiesCompareModal } from "./modals/ActivitiesCompareModal";
 import { useFilterList } from "@/hooks/useFilterList";
 import { useBatchedRows } from "@/hooks/useBatchedRows";
 import { ImportActivitiesMenu } from "./menus/ImportActivitiesMenu";
+import { ActivitiesWeeklyChart } from "./charts/ActivitiesWeeklyChart";
 
 export function ActivitiesList() {
     const { activitiesVersion } = useContext(AppContext);
@@ -109,6 +110,7 @@ export function ActivitiesList() {
     return (
         <>
             {filter}
+            <ActivitiesWeeklyChart activities={filteredActivities} />
             <div className="list-layer">
                 <table>
                     <thead>
@@ -117,6 +119,7 @@ export function ActivitiesList() {
                             <th>{translate("date")}</th>
                             <th>{translate("sport")}</th>
                             <th>{translate("name")}</th>
+                            <th className="num">{translate("time")}</th>
                             <th className="num">
                                 {translate("active_calories")}
                             </th>

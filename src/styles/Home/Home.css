@@ -4,14 +4,14 @@
 .home {
   display: flex;
   flex-direction: column;
-  gap: clamp(12px, 1.1vw, 40px);
-  padding: clamp(12px, 1.2vw, 20px) clamp(14px, 1.8vw, 30px)
-    clamp(12px, 1.1vw, 30px);
+  gap: clamp(10px, 0.8vw, 24px);
+  padding: clamp(10px, 1vw, 16px) clamp(14px, 1.6vw, 26px)
+    clamp(10px, 0.9vw, 20px);
   text-align: left;
 
   h2 {
     margin: 0;
-    font-size: clamp(1.05rem, 1.25vw, 1.3rem);
+    font-size: clamp(1rem, 1vw, 1.15rem);
     font-weight: 600;
   }
 }
@@ -24,7 +24,7 @@
 
   h1 {
     margin: 0;
-    font-size: clamp(1.35rem, 2.45vw, 2.6rem);
+    font-size: clamp(1.3rem, 1.8vw, 2rem);
     font-weight: 700;
     letter-spacing: -0.02em;
   }
@@ -46,7 +46,7 @@
 .home-side {
   display: flex;
   flex-direction: column;
-  gap: clamp(10px, 1vw, 30px);
+  gap: clamp(8px, 0.8vw, 20px);
 }
 
 /* Week totals with the muscle load on their right; the table gets a larger share below the default
@@ -68,14 +68,14 @@
   align-items: baseline;
   justify-content: space-between;
   gap: 6px 20px;
-  margin-bottom: 14px;
+  margin-bottom: 10px;
 }
 
 .home-legend {
   display: flex;
   flex-wrap: wrap;
   gap: 6px clamp(12px, 1.2vw, 20px);
-  font-size: clamp(0.78rem, 0.85vw, 0.85rem);
+  font-size: clamp(0.75rem, 0.75vw, 0.8rem);
   color: #ffffffb0;
 
   > span {
@@ -110,6 +110,11 @@
   height: 12px;
   border-radius: 2px;
 
+  /* Gradient of a range of colors */
+  &.wide {
+    width: 36px;
+  }
+
   &.outlined {
     width: 12px;
     height: 12px;
@@ -119,12 +124,12 @@
 }
 
 .home-label {
-  font-size: 0.9rem;
+  font-size: 0.85rem;
   color: #ffffffa0;
 }
 
 .home-muted {
-  font-size: 0.9rem;
+  font-size: 0.85rem;
   color: #ffffffa0;
 }
 
@@ -149,8 +154,8 @@
 .home-card {
   display: flex;
   flex-direction: column;
-  gap: clamp(6px, 0.6vw, 10px);
-  padding: clamp(11px, 1vw, 20px) clamp(16px, 1.4vw, 24px);
+  gap: clamp(4px, 0.45vw, 8px);
+  padding: clamp(10px, 0.8vw, 16px) clamp(14px, 1.2vw, 20px);
   border-radius: 4px;
   background-color: #3d3d3d;
   border: 1px solid rgba(255, 255, 255, 0.1);
@@ -178,12 +183,12 @@
 }
 
 .home-card-title {
-  font-size: clamp(1.3rem, 1.75vw, 1.8rem);
+  font-size: clamp(1.2rem, 1.4vw, 1.5rem);
   line-height: 1.2;
 }
 
 .home-card-line {
-  font-size: 1rem;
+  font-size: 0.95rem;
 }
 
 .home-card-stats {
@@ -199,13 +204,13 @@
 }
 
 .home-stat {
-  font-size: clamp(1.2rem, 1.45vw, 1.5rem);
+  font-size: clamp(1.1rem, 1.2vw, 1.3rem);
   font-weight: 700;
   font-variant-numeric: tabular-nums;
 }
 
 .home-block-title {
-  font-size: clamp(1.1rem, 1.25vw, 1.3rem);
+  font-size: clamp(1.05rem, 1.1vw, 1.15rem);
 }
 
 /* The load chart takes the whole height of its row, which the cards on its right set */
@@ -226,12 +231,12 @@
   border-collapse: collapse;
   font-variant-numeric: tabular-nums;
 
-  font-size: clamp(0.88rem, 0.95vw, 1rem);
+  font-size: clamp(0.85rem, 0.85vw, 0.92rem);
 
   th,
   td {
     text-align: left;
-    padding: clamp(7px, 0.65vw, 12px) 0;
+    padding: clamp(5px, 0.45vw, 8px) 0;
     border-bottom: 1px solid rgba(255, 255, 255, 0.14);
 
     &.num {
@@ -285,8 +290,8 @@
   min-width: 0;
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: 8px 30px;
-  font-size: clamp(0.88rem, 0.95vw, 1rem);
+  gap: 6px 30px;
+  font-size: clamp(0.85rem, 0.85vw, 0.92rem);
 
   > div {
     display: flex;
@@ -298,7 +303,7 @@
     grid-template-columns: repeat(2, minmax(0, 1fr));
 
     > div {
-      gap: 10px;
+      gap: 6px;
     }
   }
 }
@@ -330,6 +335,12 @@
     display: block;
     height: 100%;
   }
+}
+
+/* Front and back models side by side, as in the exercise modal */
+.exercises-muscle-model {
+  display: flex;
+  gap: 5px;
 }
 
 .muscle-map-legend {
@@ -365,7 +376,8 @@
   }
 
   > .heatmap-tooltip {
-    position: absolute;
+    /* Out of the container's overflow, which would cut it off at the top */
+    position: fixed;
     z-index: 1;
     white-space: nowrap;
     pointer-events: none;
@@ -374,7 +386,7 @@
 
 .heatmap-label {
   fill: #ffffffb0;
-  font-size: 13px;
+  font-size: 12px;
 }
 
 /* Rest dot and the load levels, growing, between the legend's two ends */

@@ -125,11 +125,13 @@ export function ExercisesList() {
                         <col className="col-100" />
                         <col className="col-100" />
                         <col className="col-100" />
+                        <col className="col-100" />
                     </colgroup>
                     <thead>
                         <tr>
                             <th>{translate("exercise")}</th>
                             <th className="num">{translate("pr")}</th>
+                            <th className="num">{translate("date")}</th>
                             <th className="num">{translate("rm")}</th>
                             <th className="num">{translate("relative_rm")}</th>
                         </tr>

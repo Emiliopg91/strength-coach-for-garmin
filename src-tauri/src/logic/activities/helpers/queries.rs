@@ -164,8 +164,10 @@ pub(crate) async fn fetch_activities_details(
         .collect())
 }
 
-/// Training load and records of every day of the last year, by month and day of month.
-pub(crate) async fn heatmap_data(database: &DatabasePool) -> Result<Vec<Vec<(f32, u16)>>, String> {
+/// Training load, records and activities of every day of the last year, by month and day of month.
+pub(crate) async fn heatmap_data(
+    database: &DatabasePool,
+) -> Result<Vec<Vec<(f32, u16, u16)>>, String> {
     let today = Local::now().date_naive();
     let a_year_ago = today
         .checked_sub_months(Months::new(12))
@@ -184,7 +186,7 @@ pub(crate) async fn heatmap_data(database: &DatabasePool) -> Result<Vec<Vec<(f32
             let activities = Activity::get_activities(conn, Some(ts), None, None, None).await?;
             let pr_counts = ActivityStep::get_pr_counts_since(conn, ts).await?;
 
-            let mut res = vec![vec![(0_f32, 0_u16); 31]; 12];
+            let mut res = vec![vec![(0_f32, 0_u16, 0_u16); 31]; 12];
             for activity in activities {
                 let dt = Local
                     .timestamp_opt(activity.date as i64, 0)
@@ -193,6 +195,7 @@ pub(crate) async fn heatmap_data(database: &DatabasePool) -> Result<Vec<Vec<(f32
                 let cell = &mut res[dt.month0() as usize][dt.day0() as usize];
                 cell.0 += activity.training_load;
                 cell.1 += pr_counts.get(&activity.date).copied().unwrap_or(0);
+                cell.2 += 1;
             }
 
             Ok(res)

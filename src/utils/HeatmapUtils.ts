@@ -3,17 +3,18 @@ export interface HeatmapDay {
     date: Date;
     load: number;
     records: number;
+    activities: number;
 }
 
 /**
  * Days of the last year, today included, split in weeks for the columns of the heatmap.
  *
- * `data` holds the load and records of each day by month and day of the month (`data[month - 1][day
+ * `data` holds the load, records and activities of each day by month and day of the month (`data[month - 1][day
  * - 1]`), each over the last year. Each week holds 7 days from the day `startOfWeek` gives; the days
  * of the first and last weeks out of the year are `null`.
  */
 export function heatmapWeeks(
-    data: [number, number][][],
+    data: [number, number, number][][],
     today: Date,
     startOfWeek: (date: Date) => Date,
 ): (HeatmapDay | null)[][] {
@@ -45,10 +46,12 @@ export function heatmapWeeks(
             weeks.push([]);
         }
         const inYear = date >= first && date <= end;
-        const [load, records] = inYear
-            ? (data[date.getMonth()]?.[date.getDate() - 1] ?? [0, 0])
-            : [0, 0];
-        weeks[weeks.length - 1].push(inYear ? { date, load, records } : null);
+        const [load, records, activities] = inYear
+            ? (data[date.getMonth()]?.[date.getDate() - 1] ?? [0, 0, 0])
+            : [0, 0, 0];
+        weeks[weeks.length - 1].push(
+            inYear ? { date, load, records, activities } : null,
+        );
     }
     return weeks;
 }

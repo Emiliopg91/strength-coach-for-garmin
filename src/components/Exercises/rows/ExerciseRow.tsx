@@ -13,7 +13,7 @@ type Props = {
 };
 
 export function ExerciseRow({ exercise, onSelect }: Props) {
-    const { translate, fromKg, getWeightUnit, formatNumber } =
+    const { translate, fromKg, getWeightUnit, formatNumber, formatDate } =
         useContext(I18nSettingsContext);
     const { exerciseName } = useContext(AppContext);
 
@@ -48,6 +48,9 @@ export function ExerciseRow({ exercise, onSelect }: Props) {
                         formatNumber(fromKg(exercise.weight), 1) +
                         " " +
                         getWeightUnit()}
+            </td>
+            <td className="num">
+                {exercise.used && formatDate(exercise.date)}
             </td>
             <td className="num">
                 {exercise.used && exercise.weight && exercise.reps

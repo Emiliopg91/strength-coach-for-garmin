@@ -44,8 +44,6 @@ interface I18nSettingsContextType {
     formatRelativeDay: (date: number, midSentence?: boolean) => string;
     /** Weekday, day and month of `date` (seconds), as the locale writes them, e.g. "Wednesday, December 16". */
     formatLongDate: (date: number) => string;
-    /** Day and short month of `date` (seconds), e.g. "16 Dec". */
-    formatDayMonth: (date: number) => string;
     /** Short weekday of `date` (seconds), e.g. "Mon". */
     formatShortWeekday: (date: number) => string;
     /** Short month of `date` (seconds), e.g. "Dec". */
@@ -111,9 +109,6 @@ const defaultValue: I18nSettingsContextType = {
         return "";
     },
     formatLongDate: () => {
-        return "";
-    },
-    formatDayMonth: () => {
         return "";
     },
     formatShortWeekday: () => {

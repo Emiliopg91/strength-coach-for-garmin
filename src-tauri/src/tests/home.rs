@@ -25,7 +25,7 @@ fn timestamp_days_ago(days_ago: u64) -> u32 {
 }
 
 #[tokio::test]
-async fn heatmap_totals_and_record_flags_match_inserted_activities() {
+async fn heatmap_totals_record_flags_and_counts_match_inserted_activities() {
     let db = common::test_db().await;
 
     // 20 activities spread over the last year, far enough apart that each lands on its
@@ -77,6 +77,7 @@ async fn heatmap_totals_and_record_flags_match_inserted_activities() {
             if expected_record { 1 } else { 0 },
             "activity {i} ({date}) record count mismatch"
         );
+        assert_eq!(cell.2, 1, "activity {i} ({date}) activity count mismatch");
     }
 }
 

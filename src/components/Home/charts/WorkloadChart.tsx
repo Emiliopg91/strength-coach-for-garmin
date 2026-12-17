@@ -16,9 +16,6 @@ import {
 import { BAND_COLOR, ZONE_COLORS } from "../homeColors";
 
 const Y_AXIS = "left";
-const DAY_MS = 24 * 60 * 60 * 1000;
-// Days between the date ticks, counted back from today
-const TICK_STEP_DAYS = 7;
 const DOT_RADIUS = 4;
 const TODAY_DOT_RADIUS = 6;
 
@@ -122,7 +119,7 @@ type Props = {
 
 /** Acute load of the last days against its optimal range and its chronic baseline, with its legend. */
 export function WorkloadChart({ workload }: Props) {
-    const { translate, formatDayMonth } = useContext(I18nSettingsContext);
+    const { translate } = useContext(I18nSettingsContext);
 
     const title = translate("training_load_last_days", [
         String(ActivityUtils.CHRONIC_DAYS),
@@ -143,10 +140,6 @@ export function WorkloadChart({ workload }: Props) {
 
     const first = workload[0].date;
     const last = workload[workload.length - 1].date;
-    const ticks: number[] = [];
-    for (let t = last; t >= first; t -= TICK_STEP_DAYS * DAY_MS) {
-        ticks.unshift(t);
-    }
 
     // Y axis spans just the load line and the optimal range
     const yMin = Math.min(...workload.map((p) => Math.min(p.current, p.lower)));
@@ -188,42 +181,16 @@ export function WorkloadChart({ workload }: Props) {
                 <ResponsiveContainer width="100%" height="100%">
                     <ComposedChart
                         data={workload}
-                        margin={{ top: 10, right: 10, bottom: 0, left: 10 }}
+                        margin={{ top: 10, right: 10, bottom: 10, left: 10 }}
                     >
                         <XAxis
                             dataKey="date"
                             type="number"
                             domain={[first, last]}
-                            ticks={ticks}
-                            tick={({ x, y, payload }) => (
-                                <text
-                                    x={x}
-                                    y={Number(y) + 14}
-                                    textAnchor={
-                                        payload.value === last
-                                            ? "end"
-                                            : payload.value === first
-                                              ? "start"
-                                              : "middle"
-                                    }
-                                    fill={
-                                        payload.value === last
-                                            ? "#fff"
-                                            : "#ffffffb0"
-                                    }
-                                    fontWeight={
-                                        payload.value === last ? 600 : 400
-                                    }
-                                    fontSize={13}
-                                >
-                                    {payload.value === last
-                                        ? translate("today")
-                                        : formatDayMonth(payload.value / 1000)}
-                                </text>
-                            )}
+                            tick={false}
                             axisLine={false}
                             tickLine={false}
-                            height={28}
+                            height={0}
                         />
                         <YAxis
                             yAxisId={Y_AXIS}

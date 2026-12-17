@@ -160,50 +160,42 @@ export function Home() {
                 <Heatmap data={heatMapData} />
             </section>
 
-            <div>
-                {activityDetails && (
-                    <ActivityModal
-                        activity={activityDetails}
-                        onClose={() => setActivityDetails(undefined)}
-                        onUpdate={() => {
-                            refresh();
-                        }}
-                    />
-                )}
-            </div>
+            {activityDetails && (
+                <ActivityModal
+                    activity={activityDetails}
+                    onClose={() => setActivityDetails(undefined)}
+                    onUpdate={() => {
+                        refresh();
+                    }}
+                />
+            )}
 
-            <div>
-                {workoutDetails && (
-                    <WorkoutModal
-                        workout={workoutDetails}
-                        showEnable={false}
-                        onClose={() => setWorkoutDetails(undefined)}
-                        onOpenEdit={() => {
-                            openEdit(workoutDetails.id);
-                        }}
-                    />
-                )}
-            </div>
+            {workoutDetails && (
+                <WorkoutModal
+                    workout={workoutDetails}
+                    showEnable={false}
+                    onClose={() => setWorkoutDetails(undefined)}
+                    onOpenEdit={() => {
+                        openEdit(workoutDetails.id);
+                    }}
+                />
+            )}
 
-            <div>
-                {workoutEdit && (
-                    <WorkoutStepsModal
-                        workout={workoutEdit}
-                        isEdit={true}
-                        onClose={() => setWorkoutEdit(undefined)}
-                    />
-                )}
-            </div>
+            {workoutEdit && (
+                <WorkoutStepsModal
+                    workout={workoutEdit}
+                    isEdit={true}
+                    onClose={() => setWorkoutEdit(undefined)}
+                />
+            )}
 
-            <div>
-                {reportModal && (
-                    <ReportModal
-                        onClose={() => {
-                            setReportModal(false);
-                        }}
-                    />
-                )}
-            </div>
+            {reportModal && (
+                <ReportModal
+                    onClose={() => {
+                        setReportModal(false);
+                    }}
+                />
+            )}
         </div>
     );
 }

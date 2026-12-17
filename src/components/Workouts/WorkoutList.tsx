@@ -86,6 +86,19 @@ export function WorkoutsList() {
             ),
     );
     const workoutNames = new Map(workouts.map((w) => [w.id, w.name]));
+    // Earliest plan from today on not done yet, by workout
+    const today = startOfDay(new Date(currentDay)).getTime() / 1000;
+    const nextPlans = new Map<number, number>();
+    for (const plan of plans) {
+        const next = nextPlans.get(plan.workout);
+        if (
+            plan.activity == null &&
+            plan.date >= today &&
+            (next === undefined || plan.date < next)
+        ) {
+            nextPlans.set(plan.workout, plan.date);
+        }
+    }
 
     const addPlan = (workout: number) => {
         withLoading(
@@ -218,6 +231,7 @@ export function WorkoutsList() {
                         <tr>
                             <th>{translate("workout")}</th>
                             <th>{translate("latest_activity")}</th>
+                            <th>{translate("next_plan")}</th>
                             <th className="num">
                                 {translate("activity_count")}
                             </th>
@@ -233,6 +247,7 @@ export function WorkoutsList() {
                             <WorkoutRow
                                 key={workout.id}
                                 workout={workout}
+                                nextPlan={nextPlans.get(workout.id)}
                                 onSelect={getWorkoutDetails}
                                 onOpenEdit={openEditById}
                                 onOpenDuplicate={openDuplicateById}

@@ -75,7 +75,7 @@ export function ExercisesMuscleModel({ exercises, scale }: Props) {
             .filter(({ names }) => names.length > 0);
 
     return (
-        <div className="muscle-map">
+        <div className="muscle-map exercises-muscle-model">
             <MuscleModel
                 primary={worked.primary}
                 secondary={worked.secondary}

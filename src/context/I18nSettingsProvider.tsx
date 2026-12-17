@@ -178,12 +178,6 @@ export function I18nSettingsProvider({
             month: "long",
         }).format(date * 1000);
 
-    const formatDayMonth = (date: number) =>
-        new Intl.DateTimeFormat(locale.code, {
-            day: "numeric",
-            month: "short",
-        }).format(date * 1000);
-
     const formatShortWeekday = (date: number) =>
         capitalize(format(date * 1000, "EEE", { locale }));
 
@@ -294,7 +288,6 @@ export function I18nSettingsProvider({
         formatTime,
         formatRelativeDay,
         formatLongDate,
-        formatDayMonth,
         formatShortWeekday,
         formatShortMonth,
         parseLocalDateTime,

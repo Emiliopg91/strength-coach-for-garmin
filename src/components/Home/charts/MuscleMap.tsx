@@ -3,7 +3,13 @@ import { I18nSettingsContext } from "@/context/I18nSettingsContext";
 import { MuscleSets } from "@/utils/backend/models";
 import { CSSProperties, MouseEvent, useContext, useRef, useState } from "react";
 import { MuscleModel } from "../../Exercises/charts/MuscleModel";
-import { EXCESS_COLOR, GREEN_LEVELS, NEAR_LIMIT_COLOR } from "../homeColors";
+import { mixHsl } from "@/utils/ColorUtils";
+import {
+    EXCESS_COLOR,
+    MUSCLE_BLUE_HIGH,
+    MUSCLE_BLUE_LOW,
+    NEAR_LIMIT_COLOR,
+} from "../homeColors";
 import "@/styles/Home/Home.css";
 
 // Size of each model at scale 1, without the empty side margins MuscleModel takes out
@@ -18,22 +24,61 @@ const PRIMARY_WEIGHT = 1;
 const SECONDARY_WEIGHT = 0.35;
 // Weighted sets per week a muscle should get; past it, whatever the excess, it shows as one
 const TARGET_SETS = 20;
-// Highest sets per week of each green level, lowest first; the last one is the target
-const LEVEL_LIMITS = [5, 10, 15, TARGET_SETS];
+// Most sets per week painted blue; from there to the target, nearing the limit
+const BLUE_SETS = 15;
 // Gap between the pointer and the tooltip
 const TOOLTIP_OFFSET = 12;
 
-/// Level of a muscle with `sets` weighted sets per week: the green ones, then the excess one
-const setsLevel = (sets: number): number => {
-    const level = LEVEL_LIMITS.findIndex((limit) => sets <= limit);
-    return level === -1 ? LEVEL_LIMITS.length : level;
+/// Color of a muscle with `sets` weighted sets per week: from the low to the high blue up to
+/// `BLUE_SETS`, then from the near limit color towards the excess one up to the target, and the
+/// excess color past it
+const setsColor = (sets: number): string => {
+    if (sets <= BLUE_SETS) {
+        return mixHsl(
+            MUSCLE_BLUE_LOW,
+            MUSCLE_BLUE_HIGH,
+            (Math.max(1, sets) - 1) / (BLUE_SETS - 1),
+        );
+    }
+    if (sets > TARGET_SETS) {
+        return EXCESS_COLOR;
+    }
+    return mixHsl(
+        NEAR_LIMIT_COLOR,
+        EXCESS_COLOR,
+        (sets - BLUE_SETS - 1) / (TARGET_SETS - BLUE_SETS),
+    );
 };
 
-// Three greens, yellow for the last level before the limit and red past it
-const LEVEL_COLORS = [
-    ...GREEN_LEVELS.slice(0, LEVEL_LIMITS.length - 1),
-    NEAR_LIMIT_COLOR,
-    EXCESS_COLOR,
+// Color of each whole number of sets per week, from 1 to one past the target
+const SETS_COLORS = Array.from({ length: TARGET_SETS + 1 }, (_, i) =>
+    setsColor(i + 1),
+);
+
+/// Index in `SETS_COLORS` of `sets` weighted sets per week
+const setsLevel = (sets: number): number =>
+    Math.min(Math.max(1, sets), TARGET_SETS + 1) - 1;
+
+// Swatch of a range of sets per week: the gradient of its colors, or the one color it has
+const swatch = (from: number, to: number) => {
+    const colors = SETS_COLORS.slice(setsLevel(from), setsLevel(to) + 1);
+    return colors.length === 1
+        ? colors[0]
+        : `linear-gradient(to right, ${colors.join(", ")})`;
+};
+
+const LEGEND = [
+    { label: `1 - ${BLUE_SETS}`, background: swatch(1, BLUE_SETS), wide: true },
+    {
+        label: `${BLUE_SETS + 1} - ${TARGET_SETS}`,
+        background: swatch(BLUE_SETS + 1, TARGET_SETS),
+        wide: true,
+    },
+    {
+        label: `+${TARGET_SETS}`,
+        background: swatch(TARGET_SETS + 1, TARGET_SETS + 1),
+        wide: false,
+    },
 ];
 
 interface HoverState {
@@ -51,7 +96,7 @@ interface MuscleMapProps {
 
 /// Front and back body maps of the muscles worked in a period, painted by the level of weighted sets
 /// per week they had over the weeks of the period with strength training, the muscles ranked by them with a bar, and the
-/// legend of the levels. Past the weekly target, a muscle always takes the excess color. Hovering a
+/// legend of the colors. Past the weekly target, a muscle always takes the excess color. Hovering a
 /// muscle shows its sets per week and the exercises that worked it, by whether they did as primary or
 /// secondary.
 export function MuscleMap({ data, strengthWeeks }: MuscleMapProps) {
@@ -99,21 +144,12 @@ export function MuscleMap({ data, strengthWeeks }: MuscleMapProps) {
 
     // Most worked first
     const muscles = Object.keys(data).sort((a, b) => perWeek(b) - perWeek(a));
-    const levels: string[][] = LEVEL_COLORS.map(() => []);
+    const levels: string[][] = SETS_COLORS.map(() => []);
     for (const muscle of muscles) {
         levels[setsLevel(perWeek(muscle))].push(muscle);
     }
     const half = Math.ceil(muscles.length / 2);
     const columns = [muscles.slice(0, half), muscles.slice(half)];
-
-    const legend = LEVEL_COLORS.map((color, level) => ({
-        color,
-        // "0 - 3" for a green level, "+16" past the target
-        label:
-            level < LEVEL_LIMITS.length
-                ? `${level === 0 ? 0 : LEVEL_LIMITS[level - 1] + 1} - ${LEVEL_LIMITS[level]}`
-                : `+${TARGET_SETS}`,
-    }));
 
     const onHover = (muscle: string | undefined, event: MouseEvent) => {
         const rect = containerRef.current?.getBoundingClientRect();
@@ -163,7 +199,7 @@ export function MuscleMap({ data, strengthWeeks }: MuscleMapProps) {
                 <div className="muscle-map-models">
                     <MuscleModel
                         levels={levels}
-                        colors={LEVEL_COLORS}
+                        colors={SETS_COLORS}
                         scale={scale}
                         onHover={onHover}
                     />
@@ -192,7 +228,7 @@ export function MuscleMap({ data, strengthWeeks }: MuscleMapProps) {
                                                     style={{
                                                         width: `${Math.min(1, sets / TARGET_SETS) * 100}%`,
                                                         background:
-                                                            LEVEL_COLORS[
+                                                            SETS_COLORS[
                                                                 setsLevel(sets)
                                                             ],
                                                     }}
@@ -210,11 +246,13 @@ export function MuscleMap({ data, strengthWeeks }: MuscleMapProps) {
                 )}
             </div>
             <div className="home-legend muscle-map-legend">
-                {legend.map(({ color, label }) => (
+                {LEGEND.map(({ label, background, wide }) => (
                     <span key={label}>
                         <span
-                            className="legend-square"
-                            style={{ background: color }}
+                            className={
+                                wide ? "legend-square wide" : "legend-square"
+                            }
+                            style={{ background }}
                         />
                         {label}
                     </span>

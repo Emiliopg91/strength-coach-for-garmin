@@ -16,7 +16,7 @@ export function ActivityRow({
     onSelect,
     onToggleCompare,
 }: Props) {
-    const { translate, formatTimeDate, formatNumber } =
+    const { translate, formatTimeDate, formatNumber, formatDuration } =
         useContext(I18nSettingsContext);
 
     return (
@@ -42,6 +42,7 @@ export function ActivityRow({
                     )}
             </td>
             <td>{activity.name}</td>
+            <td className="num">{formatDuration(activity.timerTime)}</td>
             <td className="num">{formatNumber(activity.activeCalories, 0)}</td>
             <td className="num">{formatNumber(activity.trainingLoad, 0)}</td>
         </tr>

@@ -211,11 +211,11 @@ pub(crate) async fn import_dropped_files(
 }
 
 /// Activity of the last 12 months as a 12x31 grid indexed by month and day (0-based): each cell
-/// holds the summed training load and number of records of that day.
+/// holds the summed training load, number of records and number of activities of that day.
 #[tauri_rs_ts_ipc::command]
 pub async fn get_heatmap_data(
     pool: State<'_, DatabasePool>,
-) -> Result<Vec<Vec<(f32, u16)>>, String> {
+) -> Result<Vec<Vec<(f32, u16, u16)>>, String> {
     activities::get_heatmap_data(&pool).await
 }
 

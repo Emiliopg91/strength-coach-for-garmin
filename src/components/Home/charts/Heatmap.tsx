@@ -2,23 +2,24 @@ import { I18nSettingsContext } from "@/context/I18nSettingsContext";
 import { HeatmapDay, heatmapWeeks } from "@/utils/HeatmapUtils";
 import { usePickerAdapter } from "@mui/x-date-pickers/hooks";
 import { CSSProperties, MouseEvent, useContext, useRef, useState } from "react";
-import { GREEN_LEVELS } from "../homeColors";
+import { HEATMAP_LEVELS } from "../homeColors";
 import "@/styles/Home/Home.css";
 
 // Load from which a day takes the brightest level; the levels split it evenly
 const LOAD_SCALE_MAX = 100;
 // Side of each level's square, lowest first, and of the dot of the rest days
 const LEVEL_SIZES = [9, 12, 15, 17];
-const REST_SIZE = 4;
-const REST_COLOR = "#ffffff30";
+const REST_SIZE = 3;
+const REST_COLOR = "#ffffff20";
 const RECORD_STROKE = "#ffff00";
 const RECORD_STROKE_WIDTH = 2.5;
+const MONTH_LINE_COLOR = "#ffffff70";
 // Distance between the centers of two cells in the full design, which the cells scale with when the
 // width gives them another one, and room for the labels, which keep their size
 const STEP = 20;
 const LABELS_WIDTH = 44;
 const MONTHS_HEIGHT = 18;
-// Room a short month name takes at the right edge
+// Room a short month name takes
 const MONTH_LABEL_WIDTH = 30;
 // Weekdays labelled on the left: every other one from the first
 const LABELLED_DAYS = [0, 2, 4];
@@ -26,18 +27,18 @@ const TOOLTIP_OFFSET = 12;
 
 const loadLevel = (load: number) =>
     Math.min(
-        GREEN_LEVELS.length - 1,
-        Math.floor((load / LOAD_SCALE_MAX) * GREEN_LEVELS.length),
+        HEATMAP_LEVELS.length - 1,
+        Math.floor((load / LOAD_SCALE_MAX) * HEATMAP_LEVELS.length),
     );
 
 interface HoverState {
     day: HeatmapDay;
-    /// Tooltip position within the container
+    /// Tooltip position within the viewport
     style: CSSProperties;
 }
 
 interface HeatmapProps {
-    data: [number, number][][] | undefined;
+    data: [number, number, number][][] | undefined;
 }
 
 /// Load of each day of the last year, in weeks from left to right, the days with records outlined, with
@@ -46,6 +47,7 @@ export function Heatmap({ data }: HeatmapProps) {
     const {
         translate,
         formatDate,
+        formatWeekday,
         formatNumber,
         formatShortWeekday,
         formatShortMonth,
@@ -80,12 +82,23 @@ export function Heatmap({ data }: HeatmapProps) {
     );
     const seconds = (date: Date) => date.getTime() / 1000;
 
-    // Month name over the first week holding its 1st day, skipped on the first week unless it starts there
+    // Each month with its 1st day in the year, from the week holding that day to its last one
     const months = weeks.flatMap((week, idx) => {
         const first = week.find(
             (day) => day !== null && day.date.getDate() === 1,
         );
-        return first ? [{ idx, date: first.date }] : [];
+        if (!first) {
+            return [];
+        }
+        let last = idx;
+        while (
+            weeks[last + 1]?.some(
+                (day) => day?.date.getMonth() === first.date.getMonth(),
+            )
+        ) {
+            last++;
+        }
+        return [{ idx, last, date: first.date }];
     });
     // Weekday names, from a whole week
     const fullWeek = weeks.find((week) => week.every((day) => day !== null))!;
@@ -100,22 +113,28 @@ export function Heatmap({ data }: HeatmapProps) {
     const height = MONTHS_HEIGHT + 7 * step;
     const cx = (week: number) => LABELS_WIDTH + week * step + step / 2;
     const cy = (weekday: number) => MONTHS_HEIGHT + weekday * step + step / 2;
+    // Boundary before each month's 1st day: down the left of its week from the 1st's weekday on, and
+    // of the next week above it. None before the first week, which has nothing on its left
+    const monthLines = months
+        .filter(({ idx }) => idx > 0)
+        .map(({ idx, date }) => {
+            const weekday = weeks[idx].findIndex((day) => day?.date === date);
+            const left = LABELS_WIDTH + idx * step;
+            return `M ${left + (weekday > 0 ? step : 0)} ${MONTHS_HEIGHT} V ${MONTHS_HEIGHT + weekday * step} H ${left} V ${MONTHS_HEIGHT + 7 * step}`;
+        });
 
+    // Placed in the viewport, so the container's overflow never cuts it off
     const onHover = (day: HeatmapDay, event: MouseEvent) => {
-        const rect = containerRef.current?.getBoundingClientRect();
-        if (!rect) {
-            return;
-        }
-        const x = event.clientX - rect.left;
         const horizontal =
             event.clientX > window.innerWidth / 2
-                ? { right: rect.width - x + TOOLTIP_OFFSET }
-                : { left: x + TOOLTIP_OFFSET };
+                ? { right: window.innerWidth - event.clientX + TOOLTIP_OFFSET }
+                : { left: event.clientX + TOOLTIP_OFFSET };
         setHover({
             day,
+            // Always above the pointer
             style: {
                 ...horizontal,
-                top: event.clientY - rect.top + TOOLTIP_OFFSET,
+                bottom: window.innerHeight - event.clientY + TOOLTIP_OFFSET,
             },
         });
     };
@@ -127,7 +146,7 @@ export function Heatmap({ data }: HeatmapProps) {
         const level = loadLevel(day.load);
         return {
             size: LEVEL_SIZES[level] * ratio,
-            color: GREEN_LEVELS[level],
+            color: HEATMAP_LEVELS[level],
         };
     };
 
@@ -146,7 +165,7 @@ export function Heatmap({ data }: HeatmapProps) {
                                     background: REST_COLOR,
                                 }}
                             />
-                            {GREEN_LEVELS.map((color, idx) => (
+                            {HEATMAP_LEVELS.map((color, idx) => (
                                 <span
                                     key={color}
                                     style={{
@@ -174,11 +193,15 @@ export function Heatmap({ data }: HeatmapProps) {
                         height={height}
                         onMouseLeave={() => setHover(undefined)}
                     >
-                        {months.map(({ idx, date }) => (
+                        {months.map(({ idx, last, date }) => (
                             <text
                                 key={idx}
-                                // The last months end at the right edge instead of past it
-                                x={Math.min(cx(idx), width - MONTH_LABEL_WIDTH)}
+                                // Centered over the month's weeks, never past the right edge
+                                x={Math.min(
+                                    (cx(idx) + cx(last)) / 2,
+                                    width - MONTH_LABEL_WIDTH / 2,
+                                )}
+                                textAnchor="middle"
                                 y={MONTHS_HEIGHT - 5}
                                 className="heatmap-label"
                             >
@@ -196,6 +219,15 @@ export function Heatmap({ data }: HeatmapProps) {
                                     seconds(fullWeek[weekday]!.date),
                                 )}
                             </text>
+                        ))}
+                        {monthLines.map((d) => (
+                            <path
+                                key={d}
+                                d={d}
+                                fill="none"
+                                stroke={MONTH_LINE_COLOR}
+                                strokeWidth={1}
+                            />
                         ))}
                         {weeks.map((week, w) =>
                             week.map((day, d) => {
@@ -253,7 +285,13 @@ export function Heatmap({ data }: HeatmapProps) {
                 )}
                 {hover && (
                     <div className="heatmap-tooltip" style={hover.style}>
-                        <b>{formatDate(seconds(hover.day.date))}</b>
+                        <b>
+                            {`${formatWeekday(seconds(hover.day.date))}, ${formatDate(seconds(hover.day.date))}`}
+                        </b>
+                        <br />
+                        {translate("activities") +
+                            ": " +
+                            formatNumber(hover.day.activities, 0)}
                         <br />
                         {translate("workout_load") +
                             ": " +

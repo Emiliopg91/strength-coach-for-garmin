@@ -10,11 +10,10 @@ type Props = {
 export function WeekStatsTable({ stats }: Props) {
     const { translate, formatNumber } = useContext(I18nSettingsContext);
 
-    // "HH:MM:SS", always with the hours, so the column lines up
-    const formatHoursMinutesSeconds = (total: number) => {
-        const seconds = Math.floor(total);
-        const pad = (n: number) => String(n).padStart(2, "0");
-        return `${pad(Math.floor(seconds / 3600))}:${pad(Math.floor(seconds / 60) % 60)}:${pad(seconds % 60)}`;
+    // "H:MM", e.g. "4:30", the hours without padding
+    const formatHoursMinutes = (total: number) => {
+        const minutes = Math.floor(total / 60);
+        return `${Math.floor(minutes / 60)}:${String(minutes % 60).padStart(2, "0")}`;
     };
 
     const rows: [string, (p: PeriodStats) => string][] = [
@@ -25,7 +24,7 @@ export function WeekStatsTable({ stats }: Props) {
                 formatNumber(p.activities > 0 ? p.load / p.activities : 0, 0),
         ],
         ["total_load", (p) => formatNumber(p.load, 0)],
-        ["active_time", (p) => formatHoursMinutesSeconds(p.time)],
+        ["active_time", (p) => formatHoursMinutes(p.time)],
         ["active_calories", (p) => formatNumber(p.kcal, 0)],
     ];
     const headers: Record<(typeof PERIODS)[number], string> = {
@@ -38,7 +37,7 @@ export function WeekStatsTable({ stats }: Props) {
         <table className="week-stats">
             <thead>
                 <tr>
-                    <th>{translate("measure")}</th>
+                    <th></th>
                     {PERIODS.map((p) => (
                         <th key={p} className="num">
                             {translate(headers[p])}
