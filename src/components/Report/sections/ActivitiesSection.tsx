@@ -136,9 +136,12 @@ export default function ActivitiesSection({
                                                                         }
                                                                     </td>
                                                                     <td className="num">
-                                                                        {fromKg(
-                                                                            set.weight ??
-                                                                                0,
+                                                                        {formatNumber(
+                                                                            fromKg(
+                                                                                set.weight ??
+                                                                                    0,
+                                                                            ),
+                                                                            1,
                                                                         ) +
                                                                             " " +
                                                                             getWeightUnit()}
