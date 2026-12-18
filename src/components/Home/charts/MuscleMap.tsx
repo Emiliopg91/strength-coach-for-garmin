@@ -21,7 +21,7 @@ const MAX_MODELS_SHARE = 0.45;
 const MIN_SCALE = 0.4;
 // Each set counts fully for its primary muscles and half for its secondary ones
 const PRIMARY_WEIGHT = 1;
-const SECONDARY_WEIGHT = 0.35;
+const SECONDARY_WEIGHT = 0.3;
 // Weighted sets per week a muscle should get; past it, whatever the excess, it shows as one
 const TARGET_SETS = 20;
 // Most sets per week painted blue; from there to the target, nearing the limit
@@ -59,27 +59,8 @@ const SETS_COLORS = Array.from({ length: TARGET_SETS + 1 }, (_, i) =>
 const setsLevel = (sets: number): number =>
     Math.min(Math.max(1, sets), TARGET_SETS + 1) - 1;
 
-// Swatch of a range of sets per week: the gradient of its colors, or the one color it has
-const swatch = (from: number, to: number) => {
-    const colors = SETS_COLORS.slice(setsLevel(from), setsLevel(to) + 1);
-    return colors.length === 1
-        ? colors[0]
-        : `linear-gradient(to right, ${colors.join(", ")})`;
-};
-
-const LEGEND = [
-    { label: `1 - ${BLUE_SETS}`, background: swatch(1, BLUE_SETS), wide: true },
-    {
-        label: `${BLUE_SETS + 1} - ${TARGET_SETS}`,
-        background: swatch(BLUE_SETS + 1, TARGET_SETS),
-        wide: true,
-    },
-    {
-        label: `+${TARGET_SETS}`,
-        background: swatch(TARGET_SETS + 1, TARGET_SETS + 1),
-        wide: false,
-    },
-];
+// Legend of the colors: one gradient of every level, from none to past the target
+const LEGEND_GRADIENT = `linear-gradient(to right, ${SETS_COLORS.join(", ")})`;
 
 interface HoverState {
     muscle: string;
@@ -246,17 +227,14 @@ export function MuscleMap({ data, strengthWeeks }: MuscleMapProps) {
                 )}
             </div>
             <div className="home-legend muscle-map-legend">
-                {LEGEND.map(({ label, background, wide }) => (
-                    <span key={label}>
-                        <span
-                            className={
-                                wide ? "legend-square wide" : "legend-square"
-                            }
-                            style={{ background }}
-                        />
-                        {label}
-                    </span>
-                ))}
+                <span>
+                    0
+                    <span
+                        className="legend-gradient"
+                        style={{ background: LEGEND_GRADIENT }}
+                    />
+                    +{TARGET_SETS}
+                </span>
             </div>
             {hover && (
                 <div

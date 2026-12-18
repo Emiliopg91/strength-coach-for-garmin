@@ -110,11 +110,6 @@
   height: 12px;
   border-radius: 2px;
 
-  /* Gradient of a range of colors */
-  &.wide {
-    width: 36px;
-  }
-
   &.outlined {
     width: 12px;
     height: 12px;
@@ -341,6 +336,14 @@
 .exercises-muscle-model {
   display: flex;
   gap: 5px;
+}
+
+/* Continuous scale of the colors of a legend, between its two ends */
+.legend-gradient {
+  display: inline-block;
+  width: 160px;
+  height: 8px;
+  border-radius: 4px;
 }
 
 .muscle-map-legend {
