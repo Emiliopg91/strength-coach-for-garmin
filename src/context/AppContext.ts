@@ -14,13 +14,15 @@ export type ExerciseOption = {
     secondaryMuscles: string[];
     /** Average seconds per repetition, null if never performed. */
     repTime: number | null;
-    /** Whether the notes of its workout steps are generated from its equipment. */
-    autoNotes: boolean;
+    /** Whether it uses equipment, so its steps get automatic notes in workouts with them on. */
+    equipped: boolean;
     // Only filled where steps loaded with a percentage of the 1RM are previewed
     /** Current estimated 1RM, in kg; null without recent loaded sets. */
     oneRm?: number | null;
     /** Weight increment percentage loads are rounded to, in kg. */
     increment?: number;
+    /** Only filled in the workout editor: whether the workout generates the notes of its steps. */
+    autoNotes?: boolean;
 };
 
 interface AppContexType {

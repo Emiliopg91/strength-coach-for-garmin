@@ -17,8 +17,8 @@ use crate::{
     logic::workouts::helpers::{
         loading_issues::loading_issues,
         plates::{
-            Ballast, Bar, BarKind, Inventory, Loading, Plate, plate_notes, sorted_plates,
-            stack_notes,
+            Ballast, Bar, BarKind, Gear, Inventory, Loading, Plate, plate_plan, sorted_plates,
+            stack_notes, stack_pieces,
         },
     },
     utils::time::now,
@@ -38,8 +38,8 @@ pub(crate) async fn refresh_loads(
     refresh_plate_notes(tx, refreshed).await
 }
 
-/// Generates the notes of the steps of the enabled workouts whose exercise has equipment and
-/// automatic notes, clearing them if it can't be loaded. Returns `workouts`, those the caller already
+/// Generates the notes of the steps of the enabled workouts with automatic notes whose exercise has
+/// equipment, clearing them if it can't be loaded. Returns `workouts`, those the caller already
 /// changed, along with the ones whose notes have changed, which are queued for their devices and for
 /// Connect.
 pub(crate) async fn refresh_plate_notes(
@@ -66,8 +66,9 @@ pub(in crate::logic::workouts) async fn refresh_workout_plate_notes(
     Ok((!changed.is_empty(), !issues.is_empty()))
 }
 
-/// Generates and stores the notes of `steps`, with every step of their workouts in order. Returns
-/// the workouts whose notes have changed, once queued.
+/// Generates and stores the notes of `steps`, with every step of their workouts in order, and of
+/// their workouts the summary of the equipment when some step has equipment, for the workouts with
+/// automatic notes. Returns the workouts whose notes have changed, once queued.
 async fn write_plate_notes(
     tx: &Transaction<'_>,
     steps: Vec<WorkoutStep>,
@@ -77,15 +78,31 @@ async fn write_plate_notes(
     for step in steps {
         by_workout.entry(step.workout).or_default().push(step);
     }
+    let workouts: HashMap<u16, Workout> = Workout::get_all(tx)
+        .await?
+        .into_iter()
+        .filter(|workout| workout.auto_notes)
+        .map(|workout| (workout.id, workout))
+        .collect();
 
     let mut changed = Vec::new();
     for (workout, steps) in by_workout {
+        let Some(current) = workouts.get(&workout) else {
+            continue;
+        };
         let mut any = false;
-        for (step, notes) in gym.notes(&steps) {
+        let (step_notes, summary) = gym.notes(&steps);
+        for (step, notes) in step_notes {
             if step.notes.as_deref().unwrap_or_default() != notes.as_deref().unwrap_or_default() {
                 WorkoutStep::set_notes(tx, workout, step.idx, notes).await?;
                 any = true;
             }
+        }
+        if let Some(summary) = summary
+            && current.notes.as_deref().unwrap_or_default() != summary
+        {
+            Workout::set_notes(tx, workout, Some(summary)).await?;
+            any = true;
         }
         if any {
             changed.push(workout);
@@ -100,6 +117,8 @@ async fn write_plate_notes(
 /// Equipment of the gym and how the exercises use it.
 pub(super) struct Gym {
     pub(super) inventory: Inventory,
+    /// Name of each bar of the inventory, in its order
+    bar_names: Vec<String>,
     /// Position in the inventory of each bar, by id
     bars: HashMap<u16, usize>,
     /// Position in the inventory of the plates held without a bar
@@ -140,6 +159,7 @@ impl Gym {
                 bars: Vec::new(),
                 plates: Vec::new(),
             },
+            bar_names: Vec::new(),
             bars: HashMap::new(),
             plates: 0,
             ballasts: HashMap::new(),
@@ -171,6 +191,7 @@ impl Gym {
                 }
             };
             gym.bars.insert(item.id, gym.inventory.bars.len());
+            gym.bar_names.push(item.name);
             gym.inventory.bars.push(Bar {
                 kind,
                 weight: item.weight,
@@ -179,6 +200,7 @@ impl Gym {
         }
         gym.bands = sorted_plates(&gym.bands);
         gym.plates = gym.inventory.bars.len();
+        gym.bar_names.push(String::new());
         gym.inventory.bars.push(Bar {
             kind: BarKind::Plates,
             weight: 0,
@@ -187,40 +209,130 @@ impl Gym {
         gym
     }
 
-    /// Notes of the steps of a workout, in order, that have them generated, `None` for those that
-    /// can't be loaded.
-    fn notes<'a>(&self, steps: &'a [WorkoutStep]) -> Vec<(&'a WorkoutStep, Option<String>)> {
+    /// Notes of the steps of a workout, in order, whose exercise has equipment, `None` for those
+    /// that can't be loaded, along with the summary of the equipment they use if there is any of
+    /// them.
+    fn notes<'a>(
+        &self,
+        steps: &'a [WorkoutStep],
+    ) -> (Vec<(&'a WorkoutStep, Option<String>)>, Option<String>) {
         let mut notes: BTreeMap<u16, (&WorkoutStep, Option<String>)> = steps
             .iter()
             .filter_map(|step| {
-                let (equipment, exercise) = self.equipment_of(step)?;
-                exercise.auto_notes.then(|| {
-                    let notes = self
-                        .ballast_notes(step, equipment)
-                        .or_else(|| self.band_notes(step, equipment));
-                    (step.idx, (step, notes))
-                })
+                let (equipment, _) = self.equipment_of(step)?;
+                let notes = self
+                    .ballast_notes(step, equipment)
+                    .or_else(|| self.band_notes(step, equipment));
+                Some((step.idx, (step, notes)))
             })
             .collect();
+        if notes.is_empty() {
+            return (Vec::new(), None);
+        }
 
-        // Even those without automatic notes, as their plates aren't free for the rest
         let supersets = self.supersets(steps);
         let loadings: Vec<Vec<Loading>> = supersets
             .iter()
             .map(|superset| superset.iter().map(|(_, l)| l.clone()).collect())
             .collect();
-        for (superset, solved) in supersets
-            .iter()
-            .zip(plate_notes(&self.inventory, &loadings))
-        {
+        let mut gear = Gear {
+            bars: vec![0; self.inventory.bars.len()],
+            plates: Vec::new(),
+        };
+        for (superset, solved) in supersets.iter().zip(plate_plan(&self.inventory, &loadings)) {
             // One that can't be loaded leaves the whole superset without notes
-            for ((step, _), text) in superset.iter().zip(solved.unwrap_or_default()) {
+            let (texts, used) = solved.unwrap_or_default();
+            keep_most(&mut gear, &used);
+            for ((step, _), text) in superset.iter().zip(texts) {
                 if let Some((_, notes)) = notes.get_mut(&step.idx) {
                     *notes = Some(text).filter(|text| text.chars().count() <= MAX_NOTES);
                 }
             }
         }
-        notes.into_values().collect()
+        let summary = self.summary(steps, &notes, &gear);
+        (notes.into_values().collect(), Some(summary))
+    }
+
+    /// Summary of the equipment the steps with equipment, those in `notes`, use: the bars,
+    /// the plates and bands needed at once at most and the ballast, each part dropped from the end
+    /// on if they don't fit in the notes.
+    fn summary(
+        &self,
+        steps: &[WorkoutStep],
+        notes: &BTreeMap<u16, (&WorkoutStep, Option<String>)>,
+        gear: &Gear,
+    ) -> String {
+        let mut parts: Vec<String> = gear
+            .bars
+            .iter()
+            .zip(&self.bar_names)
+            .filter(|(count, _)| **count > 0)
+            .map(|(&count, name)| match count {
+                1 => name.clone(),
+                _ => format!("{count}×{name}"),
+            })
+            .collect();
+        if !gear.plates.is_empty() {
+            let plates: Vec<String> = gear
+                .plates
+                .iter()
+                .map(|&(weight, count)| format!("{count}×{}", kg(weight)))
+                .collect();
+            parts.push(plates.join(" "));
+        }
+
+        let mut ballasts: Vec<&str> = Vec::new();
+        // Units of each band, the strongest first, needed at once at most
+        let mut bands = vec![0u32; self.bands.len()];
+        for superset in supersets_of(steps) {
+            let mut at_once = vec![0u32; self.bands.len()];
+            for step in superset.into_iter().filter(|s| notes.contains_key(&s.idx)) {
+                let Some((equipment, _)) = self.equipment_of(step) else {
+                    continue;
+                };
+                if let Some(ballast) = equipment.ballast.and_then(|id| self.ballasts.get(&id))
+                    && !ballasts.contains(&ballast.name.as_str())
+                {
+                    ballasts.push(&ballast.name);
+                }
+                let pieces = step
+                    .weight
+                    .filter(|_| equipment.bands)
+                    .and_then(|weight| weight.checked_mul(10))
+                    .and_then(|weight| stack_pieces(weight, &self.bands));
+                for (units, piece) in at_once.iter_mut().zip(pieces.unwrap_or_default()) {
+                    *units += u32::from(piece);
+                }
+            }
+            for (most, units) in bands.iter_mut().zip(at_once) {
+                *most = (*most).max(units);
+            }
+        }
+        parts.extend(ballasts.into_iter().map(str::to_string));
+        let bands: Vec<String> = bands
+            .iter()
+            .zip(&self.bands)
+            .flat_map(|(&units, band)| {
+                std::iter::repeat_n(kg(band.weight), units.try_into().unwrap_or_default())
+            })
+            .collect();
+        if !bands.is_empty() {
+            parts.push(bands.join("+"));
+        }
+
+        let mut summary = String::new();
+        for part in parts {
+            let next = if summary.is_empty() {
+                part
+            } else {
+                format!("{summary} · {part}")
+            };
+            if next.chars().count() > MAX_NOTES {
+                break;
+            }
+            summary = next;
+        }
+        summary
     }
 
     /// Steps of each superset that load a bar or plates without one, with how they do it.
@@ -328,6 +440,26 @@ impl Gym {
         let weight = step.weight.filter(|&weight| weight > 0)?;
         stack_notes(weight.checked_mul(10)?, &self.bands)
     }
+}
+
+/// Raises the bars and plates of `most` to those `used` has.
+fn keep_most(most: &mut Gear, used: &Gear) {
+    for (most, &used) in most.bars.iter_mut().zip(&used.bars) {
+        *most = (*most).max(used);
+    }
+    for &(weight, units) in &used.plates {
+        match most.plates.iter_mut().find(|(w, _)| *w == weight) {
+            Some((_, most)) => *most = (*most).max(units),
+            None => most.plates.push((weight, units)),
+        }
+    }
+    most.plates
+        .sort_by_key(|&(weight, _)| std::cmp::Reverse(weight));
+}
+
+/// A weight in hundredths of a kg as kg, as in the notes of the steps.
+fn kg(weight: u16) -> String {
+    (f32::from(weight) / 100.0).to_string()
 }
 
 /// Weight of that many ingots, in tenths of a kg as the one of the exercises, rounded down.

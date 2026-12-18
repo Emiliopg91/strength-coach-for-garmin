@@ -149,6 +149,7 @@ fn activity_of_workout(date: u32, notes: &str) -> Activity {
         connect_id: None,
         connect_created_time: None,
         progression: true,
+        auto_notes: true,
     });
     activity
 }

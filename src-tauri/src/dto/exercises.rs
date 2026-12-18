@@ -15,8 +15,8 @@ pub struct CatalogExercise {
     pub secondary_muscles: Vec<String>,
     /// Average time per repetition in whole seconds, `None` if it was never performed
     pub rep_time: Option<u32>,
-    /// Whether the notes of its workout steps are generated: automatic notes on and some equipment
-    pub auto_notes: bool,
+    /// Whether it uses some equipment, so its steps get automatic notes in workouts with them on
+    pub equipped: bool,
 }
 
 #[tauri_rs_ts_ipc::model(serialize)]
@@ -84,8 +84,6 @@ pub struct ExerciseDetails {
     pub notes: Option<String>,
     /// `None` if it uses no equipment
     pub loading: Option<ExerciseLoading>,
-    /// Whether its plate notes are generated, if it uses equipment
-    pub auto_notes: bool,
 }
 
 impl From<&Exercise> for ExerciseDetails {
@@ -126,7 +124,6 @@ impl From<&Exercise> for ExerciseDetails {
                 .collect(),
             notes: value.notes.clone(),
             loading: None,
-            auto_notes: value.auto_notes,
         }
     }
 }

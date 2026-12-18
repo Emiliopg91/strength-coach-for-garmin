@@ -135,6 +135,7 @@ fn workout(name: &str, steps: Vec<WorkoutStep>) -> Workout {
         connect_created_time: None,
         steps,
         progression: true,
+        auto_notes: true,
     }
 }
 

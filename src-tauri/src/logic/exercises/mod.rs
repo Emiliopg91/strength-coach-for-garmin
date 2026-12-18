@@ -142,32 +142,6 @@ pub async fn set_exercise_progression(
     })
 }
 
-pub async fn set_exercise_auto_notes(
-    pool: &DatabasePool,
-    settings: &SettingsLock,
-    connect: &ConnectHandle,
-    mtp: &MtpLock,
-    category: u16,
-    id: u16,
-    value: bool,
-) -> Result<(), String> {
-    pool.run_in_transaction(async move |tx| {
-        Exercise::set_auto_notes(tx, category, id, value).await?;
-        Ok(refresh_plate_notes(tx, Vec::new()).await?)
-    })
-    .await
-    .map(|changed| spawn_workout_sync(pool, settings, connect, mtp, changed, true))
-    .inspect(|_| info!("Updated automatic notes flag for exercise"))
-    .map_err(|e| {
-        report_error(
-            e,
-            settings,
-            "error_updating_exercise",
-            "Error updating automatic notes flag for exercise",
-        )
-    })
-}
-
 pub async fn set_exercise_progression_parameters(
     pool: &DatabasePool,
     settings: &SettingsLock,

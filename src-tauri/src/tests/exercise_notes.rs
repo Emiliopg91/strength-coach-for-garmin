@@ -34,6 +34,7 @@ async fn program(db: &DatabasePool, name: &str, steps: &[((u16, u16), Option<&st
             connect_id: None,
             connect_created_time: None,
             progression: true,
+            auto_notes: true,
         };
         WorkoutRepository::insert()
             .item(&mut workout)

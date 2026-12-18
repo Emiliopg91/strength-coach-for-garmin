@@ -39,6 +39,7 @@ fn written_intensity(kind: Intensity) -> Intensity {
             None,
         )],
         progression: true,
+        auto_notes: true,
     };
 
     let messages = workout
@@ -89,6 +90,7 @@ fn step_without_exercise_writes_no_exercise_category() {
             None,
         )],
         progression: true,
+        auto_notes: true,
     };
 
     let messages = workout
@@ -298,6 +300,7 @@ fn step_time_is_in_milliseconds_only_inside_the_fit_file() {
         connect_created_time: None,
         steps: vec![WorkoutStep::rest(0, 0, Some(90), None)],
         progression: true,
+        auto_notes: true,
     };
     let messages = workout
         .to_fit_messages(Languages::English, WeightUnit::Kilograms)
@@ -357,6 +360,7 @@ fn workout_created(connect_created_time: Option<u32>) -> i64 {
         connect_created_time,
         steps: vec![],
         progression: true,
+        auto_notes: true,
     };
 
     let id = FitWriter::from(&workout).file_id();
@@ -412,6 +416,7 @@ fn plan(
             connect_created_time: created,
             steps: vec![],
             progression: true,
+            auto_notes: true,
         }),
     }
 }
@@ -493,6 +498,7 @@ fn written_training_file(connect_created_time: Option<u32>) -> (Activity, mesgde
         connect_created_time,
         steps: vec![],
         progression: true,
+        auto_notes: true,
     });
     let messages = activity
         .to_fit_messages(Languages::English, WeightUnit::Kilograms)

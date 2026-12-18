@@ -5,7 +5,15 @@ import {
     Workout,
     WorkoutDetails,
 } from "@/utils/backend/models";
-import { Box, Button, TextField, useTheme } from "@mui/material";
+import {
+    Box,
+    Button,
+    FormControlLabel,
+    Switch,
+    TextField,
+    Tooltip,
+    useTheme,
+} from "@mui/material";
 import { useContext, useEffect, useEffectEvent, useState } from "react";
 import { WorkoutUtils } from "@/utils/WorkoutUtils";
 import { WorkoutSetGroup } from "../steps/WorkoutSetGroup";
@@ -44,8 +52,10 @@ export function WorkoutStepsModal({ workout, isEdit, onClose }: Props) {
         useContext(AppContext);
     // Null until loaded: steps loaded with a percentage show their last saved load meanwhile
     const [loadBases, setLoadBases] = useState<PercentLoadBase[] | null>(null);
+    const [autoNotes, setAutoNotes] = useState(workout.autoNotes);
     // Exercise notes only reach the steps of workouts with progression, so they aren't offered as
-    // the placeholder of the step notes otherwise. The 1RM lets percentage loads be previewed
+    // the placeholder of the step notes otherwise. The 1RM lets percentage loads be previewed, and
+    // the steps of exercises with equipment get their notes generated if the workout has them on
     const exercisesCatalog = fullCatalog.map((e) => {
         const base = loadBases?.find(
             (b) => b.exCat == e.exCat && b.exId == e.exId,
@@ -55,6 +65,7 @@ export function WorkoutStepsModal({ workout, isEdit, onClose }: Props) {
             notes: workout.progression ? e.notes : null,
             oneRm: loadBases ? (base?.oneRm ?? null) : undefined,
             increment: base?.increment,
+            autoNotes: autoNotes && e.equipped,
         };
     });
 
@@ -85,6 +96,12 @@ export function WorkoutStepsModal({ workout, isEdit, onClose }: Props) {
         ),
     );
     const [loadingIssues, setLoadingIssues] = useState(workout.loadingIssues);
+    // With automatic notes and some exercise with equipment, the backend writes the summary of it
+    const generatedNotes = WorkoutUtils.stepExercises(steps).some(
+        ({ exCat, exId }) =>
+            exercisesCatalog.find((e) => e.exCat == exCat && e.exId == exId)
+                ?.autoNotes,
+    );
     // What is asked about, without the notes so typing them doesn't ask again
     const loadedSteps = JSON.stringify(
         WorkoutUtils.withPercentLoads(
@@ -131,6 +148,7 @@ export function WorkoutStepsModal({ workout, isEdit, onClose }: Props) {
     const changed =
         name.trim() != workout.name ||
         (notes ?? "") != (originalNotes ?? "") ||
+        autoNotes != workout.autoNotes ||
         JSON.stringify(steps) != originalSteps;
     const canSave = valid && (!isEdit || changed);
 
@@ -154,6 +172,7 @@ export function WorkoutStepsModal({ workout, isEdit, onClose }: Props) {
                 id: isEdit ? workout.id : 0,
                 enabled: workout.enabled,
                 progression: workout.progression,
+                autoNotes,
                 name: name.trim(),
                 steps: WorkoutUtils.toWorkoutSteps(steps, toKg),
                 notes,
@@ -212,23 +231,38 @@ export function WorkoutStepsModal({ workout, isEdit, onClose }: Props) {
                                 }}
                             >
                                 <Box sx={{ flex: 1, minWidth: 0, pt: 1 }}>
-                                    <TextField
-                                        label={translate("notes")}
-                                        type="text"
-                                        maxRows={1}
-                                        size="small"
-                                        fullWidth
-                                        sx={{ marginBottom: "12px" }}
-                                        value={notes ?? ""}
-                                        slotProps={{
-                                            htmlInput: {
-                                                maxLength: 200,
-                                            },
-                                        }}
-                                        onChange={(e) =>
-                                            setNotes(e.target.value)
+                                    <Tooltip
+                                        title={
+                                            generatedNotes
+                                                ? translate(
+                                                      "auto_notes_workout_hint",
+                                                  )
+                                                : ""
                                         }
-                                    />
+                                    >
+                                        <TextField
+                                            label={translate(
+                                                generatedNotes
+                                                    ? "auto_notes"
+                                                    : "notes",
+                                            )}
+                                            type="text"
+                                            maxRows={1}
+                                            size="small"
+                                            fullWidth
+                                            sx={{ marginBottom: "12px" }}
+                                            disabled={generatedNotes}
+                                            value={notes ?? ""}
+                                            slotProps={{
+                                                htmlInput: {
+                                                    maxLength: 200,
+                                                },
+                                            }}
+                                            onChange={(e) =>
+                                                setNotes(e.target.value)
+                                            }
+                                        />
+                                    </Tooltip>
                                     {/* The actions sit right of the estimates, so they stay at hand
                                         while the steps scroll under the pinned bar */}
                                     <Box
@@ -259,6 +293,27 @@ export function WorkoutStepsModal({ workout, isEdit, onClose }: Props) {
                                                 " " +
                                                 getWeightUnit()}
                                         </Box>
+                                        <Tooltip
+                                            title={translate(
+                                                "auto_notes_switch_hint",
+                                            )}
+                                        >
+                                            <FormControlLabel
+                                                label={translate("auto_notes")}
+                                                sx={{ whiteSpace: "nowrap" }}
+                                                control={
+                                                    <Switch
+                                                        checked={autoNotes}
+                                                        onChange={(e) =>
+                                                            setAutoNotes(
+                                                                e.target
+                                                                    .checked,
+                                                            )
+                                                        }
+                                                    />
+                                                }
+                                            />
+                                        </Tooltip>
                                         <Button
                                             variant="contained"
                                             onClick={(e) =>

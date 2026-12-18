@@ -207,6 +207,7 @@ fn workout_messages(
             .map(|(idx, step)| workout_step(workout_id, idx as u16, step))
             .collect(),
         progression: true,
+        auto_notes: true,
     };
 
     let mut messages = workout.to_fit_messages(lang, weight_unit)?;

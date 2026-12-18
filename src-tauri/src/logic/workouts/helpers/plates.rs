@@ -83,7 +83,7 @@ const MAX_SEARCH_STEPS: usize = 100_000;
 /// Pieces of `pieces`, sorted by [`sorted_plates`], adding up to `weight` in hundredths of a kg
 /// without a bar, such as bands: the fewest, as `25+15` in kg, the heaviest first. `None` if none do.
 pub(super) fn stack_notes(weight: u16, pieces: &[Plate]) -> Option<String> {
-    let side = sides_for(weight, pieces).into_iter().next()?;
+    let side = stack_pieces(weight, pieces)?;
     let weights: Vec<String> = side
         .iter()
         .zip(pieces)
@@ -92,6 +92,11 @@ pub(super) fn stack_notes(weight: u16, pieces: &[Plate]) -> Option<String> {
         })
         .collect();
     (!weights.is_empty()).then(|| weights.join("+"))
+}
+
+/// Units of each of `pieces`, sorted by [`sorted_plates`], that [`stack_notes`] tells for `weight`.
+pub(super) fn stack_pieces(weight: u16, pieces: &[Plate]) -> Option<Vec<u8>> {
+    sides_for(weight, pieces).into_iter().next()
 }
 
 /// Every weight some of `pieces` add up to without a bar, in hundredths of a kg, the lightest
@@ -149,12 +154,32 @@ impl Superset {
     }
 }
 
+/// Equipment a superset has in use at once.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct Gear {
+    /// Bars of each one of [`Inventory::bars`], by its index
+    pub bars: Vec<u8>,
+    /// Units of each plate weight, in hundredths of a kg, the heaviest first
+    pub plates: Vec<(u16, u32)>,
+}
+
 /// Plate notes of the exercises of each superset, in order, or why that superset can't be loaded,
 /// which doesn't affect the others. Supersets come in the order they are done.
 pub fn plate_notes(
     inventory: &Inventory,
     supersets: &[Vec<Loading>],
 ) -> Vec<Result<Vec<String>, PlateError>> {
+    plate_plan(inventory, supersets)
+        .into_iter()
+        .map(|solved| solved.map(|(notes, _)| notes))
+        .collect()
+}
+
+/// Like [`plate_notes`], along with the equipment each superset has in use at once.
+pub fn plate_plan(
+    inventory: &Inventory,
+    supersets: &[Vec<Loading>],
+) -> Vec<Result<(Vec<String>, Gear), PlateError>> {
     let plates = sorted_plates(&inventory.plates);
     let mut mounts: HashMap<Load, Vec<Mount>> = HashMap::new();
 
@@ -204,10 +229,11 @@ pub fn plate_notes(
         .map(|(exercises, solved)| {
             let (superset, _) = solved.as_ref().map_err(|e| *e)?;
             if superset.loads.is_empty() {
-                return Ok(Vec::new());
+                return Ok((Vec::new(), Gear::default()));
             }
             let setup = chosen.next().expect("a setup per loaded superset");
-            Ok(exercises
+            let gear = superset_gear(inventory, &superset.loads, &setup, &plates);
+            let notes = exercises
                 .iter()
                 .zip(&superset.uses)
                 .map(|(exercise, uses)| {
@@ -224,9 +250,35 @@ pub fn plate_notes(
                         None => mounts,
                     }
                 })
-                .collect())
+                .collect();
+            Ok((notes, gear))
         })
         .collect()
+}
+
+/// Bars and plates in use with `setup` mounted on `loads`.
+fn superset_gear(inventory: &Inventory, loads: &[Load], setup: &Setup, plates: &[Plate]) -> Gear {
+    let mut bars = vec![0u8; inventory.bars.len()];
+    for &(bar, _) in loads {
+        // No bar is taken to hold plates on their own
+        if inventory.bars[bar].kind != BarKind::Plates {
+            bars[bar] = bars[bar].saturating_add(1);
+        }
+    }
+    let plates = plates
+        .iter()
+        .enumerate()
+        .map(|(idx, plate)| {
+            let units = setup
+                .iter()
+                .flat_map(|mount| &mount.sides)
+                .map(|side| u32::from(side.get(idx).copied().unwrap_or_default()))
+                .sum();
+            (plate.weight, units)
+        })
+        .filter(|&(_, units)| units > 0)
+        .collect();
+    Gear { bars, plates }
 }
 
 /// Plates from heaviest to lightest, one entry per weight.

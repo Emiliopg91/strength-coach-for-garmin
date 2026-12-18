@@ -135,6 +135,7 @@ pub(in crate::logic::workouts) async fn workout_details(
         activities: activity_list,
         enabled: workout.enabled,
         progression: workout.progression,
+        auto_notes: workout.auto_notes,
         notes: workout.notes,
         steps: workout.steps,
         primary_muscles,

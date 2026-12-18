@@ -29,16 +29,13 @@ export function StepNotesField({
                 sx={{
                     flex: 1,
                     minWidth: 200,
-                    ...(generated && {
-                        "& input": { color: "text.secondary" },
-                    }),
                 }}
+                disabled={generated}
                 value={value}
                 placeholder={placeholder}
                 slotProps={{
                     htmlInput: {
                         maxLength: 200,
-                        readOnly: generated,
                     },
                     // Keep the label shrunk so the exercise notes placeholder is visible
                     inputLabel: placeholder ? { shrink: true } : undefined,

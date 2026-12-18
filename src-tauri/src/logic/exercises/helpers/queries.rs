@@ -135,7 +135,7 @@ pub(crate) async fn exercises_catalog(
                     primary_muscles,
                     secondary_muscles,
                     rep_time: rep_times.average((e.category, e.id)),
-                    auto_notes: e.auto_notes && equipped.contains(&(e.category, e.id)),
+                    equipped: equipped.contains(&(e.category, e.id)),
                 });
         }
     }

@@ -424,17 +424,6 @@ async fn equip_gym(app: &App<'_>, exercises_list: &[ExerciseListItem]) {
         )
         .await
         .unwrap();
-        exercises::set_exercise_auto_notes(
-            app.pool,
-            &app.settings,
-            &app.connect,
-            &app.mtp,
-            received(ex.category),
-            received(ex.id),
-            received(true),
-        )
-        .await
-        .unwrap();
     }
 }
 
@@ -527,6 +516,7 @@ async fn edit_workouts(app: &App<'_>, workout_list: &[WorkoutListItem], latest: 
             connect_created_time: None,
             steps: details.steps,
             progression: details.progression,
+            auto_notes: details.auto_notes,
         };
         workouts::save_workout(
             app.pool,

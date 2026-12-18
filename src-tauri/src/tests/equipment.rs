@@ -213,36 +213,6 @@ async fn exercise_loading_is_stored_replaced_and_removed() {
 }
 
 #[tokio::test]
-async fn automatic_notes_are_off_by_default_and_outlive_the_equipment() {
-    let gym = Gym::new().await;
-    let bar = gym.add(EquipmentKind::Barbell, "Bar", 600, 1).await;
-    let auto_notes = async || {
-        exercises::get_exercise_details(&gym.pool, &gym.settings, SQUAT.0, SQUAT.1)
-            .await
-            .unwrap()
-            .auto_notes
-    };
-    assert!(!auto_notes().await);
-
-    exercises::set_exercise_auto_notes(
-        &gym.pool,
-        &gym.settings,
-        &gym.connect,
-        &gym.mtp,
-        SQUAT.0,
-        SQUAT.1,
-        true,
-    )
-    .await
-    .unwrap();
-    gym.load(SQUAT, Some(on(bar))).await.unwrap();
-    assert!(auto_notes().await);
-
-    gym.delete(bar).await;
-    assert!(auto_notes().await);
-}
-
-#[tokio::test]
 async fn exercises_are_only_loaded_on_bars_and_with_ballast() {
     let gym = Gym::new().await;
     let bar = gym.add(EquipmentKind::Barbell, "Bar", 600, 1).await;

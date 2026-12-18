@@ -246,6 +246,7 @@ impl TryFrom<FitParser> for Activity {
                 connect_created_time: None,
                 steps: Vec::new(),
                 progression: true,
+                auto_notes: true,
             })
         });
 
@@ -395,7 +396,6 @@ fn step_exercise(category: u16, id: u16) -> Exercise {
         notes: None,
         name: String::new(),
         dismissed_progression: None,
-        auto_notes: false,
     }
 }
 

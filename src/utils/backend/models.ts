@@ -96,7 +96,7 @@ export interface BodyMetricListItem {
 
 // From src-tauri/src/dto/exercises.rs
 export interface CatalogExercise {
-  autoNotes: boolean;
+  equipped: boolean;
   id: number;
   primaryMuscles: string[];
   repTime: number | null;
@@ -158,7 +158,6 @@ export interface EquipmentUpdate {
 
 // From src-tauri/src/dao/exercise.rs
 export interface Exercise {
-  autoNotes: boolean;
   category: number;
   dismissedProgression: number | null;
   exerciseCategory: ExerciseCategory | null;
@@ -187,7 +186,6 @@ export interface ExerciseCategory {
 // From src-tauri/src/dto/exercises.rs
 export interface ExerciseDetails {
   activities: Record<string, ExerciseActivity>;
-  autoNotes: boolean;
   category: number;
   id: number;
   loading: ExerciseLoading | null;
@@ -400,6 +398,7 @@ export enum WeightUnit {
 
 // From src-tauri/src/dao/workout.rs
 export interface Workout {
+  autoNotes: boolean;
   connectCreatedTime: number | null;
   connectId: string | null;
   enabled: boolean;
@@ -426,6 +425,7 @@ export interface WorkoutActivity {
 export interface WorkoutDetails {
   activities: WorkoutActivity[];
   activityCount: number;
+  autoNotes: boolean;
   avgTime: number;
   avgVolume: number;
   enabled: boolean;

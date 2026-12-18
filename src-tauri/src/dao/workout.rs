@@ -34,6 +34,8 @@ pub struct Workout {
     /// Creation time of the workout in Connect, UTC timestamp in seconds
     pub connect_created_time: Option<u32>,
     pub progression: bool,
+    /// Whether the notes of the steps with equipment and the workout notes are generated
+    pub auto_notes: bool,
 
     #[relationship((id, workout_step::entity::columns::WORKOUT))]
     pub steps: Vec<WorkoutStep>,
@@ -242,6 +244,23 @@ impl Workout {
         WorkoutRepository::select_by_id_in(conn, id).await
     }
 
+    /// Stores the notes of the workout, empty ones as NULL.
+    pub async fn set_notes(
+        conn: &Connection,
+        workout: u16,
+        notes: Option<String>,
+    ) -> rusqlite_orm::errors::Result<()> {
+        WorkoutRepository::update()
+            .where_(Where::Eq(entity::columns::ID, workout.into()))
+            .set(
+                entity::columns::NOTES,
+                notes.filter(|notes| !notes.is_empty()).into(),
+            )
+            .execute_in(conn)
+            .await?;
+        Ok(())
+    }
+
     /// Enables or disables the workout and queues the change for the devices that have it.
     pub async fn set_enabled(
         tx: &Transaction<'_>,
@@ -258,7 +277,7 @@ impl Workout {
         WorkoutDevice::requeue_on_devices(tx, &[workout]).await
     }
 
-    /// Inserts the workout, or replaces the name, notes, progression flag and steps of the existing
+    /// Inserts the workout, or replaces the name, notes, progression and automatic notes flags and steps of the existing
     /// one with its id when editing, and queues it for the devices that already have it. Returns
     /// the id of the workout.
     pub async fn store(
@@ -291,6 +310,7 @@ impl Workout {
                     .into(),
                 )
                 .set(entity::columns::PROGRESSION, workout.progression.into())
+                .set(entity::columns::AUTO_NOTES, workout.auto_notes.into())
                 .where_(Where::Eq(entity::columns::ID, id.into()))
                 .execute_in(tx)
                 .await?;

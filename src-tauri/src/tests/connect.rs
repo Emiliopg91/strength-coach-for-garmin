@@ -63,7 +63,6 @@ fn exercise_step(idx: u16) -> WorkoutStep {
             notes: None,
             name: "BARBELL_BENCH_PRESS".to_string(),
             dismissed_progression: None,
-            auto_notes: false,
             exercise_category: Some(ExerciseCategory {
                 id: 0,
                 name: "BENCH_PRESS".to_string(),
@@ -427,6 +426,7 @@ fn workout_envelope() {
         connect_created_time: None,
         steps: vec![reps(0, 10, Some(60.0))],
         progression: true,
+        auto_notes: true,
     };
     let json = serde_json::to_value(ConnectWorkout::from(&workout, WeightUnit::Kilograms)).unwrap();
 
@@ -453,6 +453,7 @@ fn new_workout_omits_id_and_description() {
         connect_created_time: None,
         steps: Vec::new(),
         progression: true,
+        auto_notes: true,
     };
     let json = serde_json::to_value(ConnectWorkout::from(&workout, WeightUnit::Kilograms)).unwrap();
 

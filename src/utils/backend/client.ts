@@ -422,12 +422,6 @@ export class BackendClient {
 	}
 	
 
-	// From src-tauri/src/logic/exercises/commands.rs
-	public static setExerciseAutoNotes(category: number, id: number, value: boolean): Promise<void> {
-	  return BackendClient.inner_invoke("set_exercise_auto_notes", { category, id, value }); 
-	}
-	
-
 	// From src-tauri/src/logic/equipment/commands.rs
 	public static setExerciseLoading(category: number, id: number, loading: ExerciseLoading | null): Promise<void> {
 	  return BackendClient.inner_invoke("set_exercise_loading", { category, id, loading }); 

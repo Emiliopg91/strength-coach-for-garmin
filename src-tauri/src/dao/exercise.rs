@@ -41,9 +41,6 @@ pub struct Exercise {
     pub name: String,
     /// Latest activity of the exercise when its progression suggestion was dismissed
     pub dismissed_progression: Option<u32>,
-    /// Whether its plate notes are generated, if it has equipment. Its plates count for the rest of
-    /// its superset anyway
-    pub auto_notes: bool,
 
     #[relationship((category, exercise_category::entity::columns::ID))]
     pub exercise_category: Option<ExerciseCategory>,
@@ -310,20 +307,6 @@ impl Exercise {
     ) -> rusqlite_orm::errors::Result<()> {
         ExerciseRepository::update()
             .set(entity::columns::PROGRESSION, value.into())
-            .where_(by_key(category, id))
-            .execute_in(conn)
-            .await?;
-        Ok(())
-    }
-
-    pub async fn set_auto_notes(
-        conn: &Connection,
-        category: u16,
-        id: u16,
-        auto_notes: bool,
-    ) -> rusqlite_orm::errors::Result<()> {
-        ExerciseRepository::update()
-            .set(entity::columns::AUTO_NOTES, auto_notes.into())
             .where_(by_key(category, id))
             .execute_in(conn)
             .await?;

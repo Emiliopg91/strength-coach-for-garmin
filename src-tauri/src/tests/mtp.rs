@@ -681,6 +681,7 @@ async fn workout_sent_to_a_plugged_device_lands_in_new_files() {
                 None,
             )],
             progression: true,
+            auto_notes: true,
         },
     )
     .await

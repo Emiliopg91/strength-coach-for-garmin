@@ -1072,6 +1072,12 @@ auto_notes:
 auto_notes_hint:
   en: Generated from the equipment of the exercise when the workout is saved
   es: Se generan a partir del equipamiento del ejercicio al guardar el entreno
+auto_notes_workout_hint:
+  en: Summary of the equipment the exercises need, generated when the workout is saved
+  es: Resumen del material que necesitan los ejercicios, se genera al guardar el entreno
+auto_notes_switch_hint:
+  en: Generates the notes of the exercises with equipment and, as the notes of the workout, a summary of the equipment to use
+  es: Genera las notas de los ejercicios con equipamiento y, como notas del entreno, un resumen del material a usar
 recalculate_notes:
   en: Recalculate notes
   es: Recalcular notas

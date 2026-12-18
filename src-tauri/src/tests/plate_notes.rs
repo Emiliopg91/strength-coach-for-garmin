@@ -93,8 +93,7 @@ impl App {
         .unwrap();
     }
 
-    /// Loads the exercise with plates held without a bar, and the ballast if given, with automatic
-    /// notes.
+    /// Loads the exercise with plates held without a bar, and the ballast if given.
     pub async fn load_plates(&self, exercise: (u16, u16), ballast: Option<u16>) {
         equipment::set_exercise_loading(
             &self.pool,
@@ -113,10 +112,9 @@ impl App {
         )
         .await
         .unwrap();
-        self.auto(exercise, true).await;
     }
 
-    /// Adds bands of each resistance, in kg, and loads the exercise with them, with automatic notes.
+    /// Adds bands of each resistance, in kg, and loads the exercise with them.
     pub async fn load_bands(&self, exercise: (u16, u16), bands: &[(f32, u8)]) {
         let bands: Vec<(u16, u8)> = bands
             .iter()
@@ -148,18 +146,23 @@ impl App {
         )
         .await
         .unwrap();
-        self.auto(exercise, true).await;
     }
 
-    async fn auto(&self, exercise: (u16, u16), value: bool) {
-        exercises::set_exercise_auto_notes(
+    async fn auto(&self, workout: u16, value: bool) {
+        let mut workout = self
+            .pool
+            .run_in_connection(async move |conn| Ok(Workout::get_with_steps(conn, workout).await?))
+            .await
+            .unwrap()
+            .unwrap();
+        workout.auto_notes = value;
+        workouts::save_workout(
             &self.pool,
             &self.settings,
             &self.connect,
             &self.mtp,
-            exercise.0,
-            exercise.1,
-            value,
+            true,
+            workout,
         )
         .await
         .unwrap();
@@ -192,6 +195,7 @@ impl App {
             connect_created_time: None,
             steps,
             progression: true,
+            auto_notes: true,
         };
         workouts::save_workout(
             &self.pool,
@@ -218,6 +222,16 @@ impl App {
             .filter(|s| s.kind == StepType::Exercise)
             .map(|s| s.notes)
             .collect()
+    }
+
+    /// Notes of the workout itself.
+    async fn workout_notes(&self, workout: u16) -> Option<String> {
+        self.pool
+            .run_in_connection(async move |conn| Ok(Workout::get(conn, workout).await?))
+            .await
+            .unwrap()
+            .unwrap()
+            .notes
     }
 
     async fn set_note(&self, workout: u16, idx: u16, notes: &str) {
@@ -298,18 +312,6 @@ async fn saved_workouts_get_the_notes_of_each_superset() {
     app.load(INCLINE_PRESS, Some(app.dumbbell), None, Some(2))
         .await;
     app.load(AB_WHEEL, None, Some(app.vest), None).await;
-    for exercise in [
-        SQUAT,
-        CALF_RAISE,
-        HAMMER_CURL,
-        TRICEPS,
-        CRUNCH,
-        INCLINE_PRESS,
-        AB_WHEEL,
-    ] {
-        app.auto(exercise, true).await;
-    }
-
     let workout = app
         .program(&[
             &[(SQUAT, 88.0), (CALF_RAISE, 88.0)],
@@ -333,13 +335,17 @@ async fn saved_workouts_get_the_notes_of_each_superset() {
             "Vest 12",
         ])
     );
+    // The most of each needed at once
+    assert_eq!(
+        app.workout_notes(workout).await.as_deref(),
+        Some("Bar · 2×Dumbbell · 2×20 4×10 4×5 4×2 3×1 · Vest")
+    );
 }
 
 #[tokio::test]
 async fn ballast_on_its_own_rounds_to_the_closest_ingot() {
     let app = App::new().await;
     app.load(AB_WHEEL, None, Some(app.vest), None).await;
-    app.auto(AB_WHEEL, true).await;
     // An ingot weighs 1.2 kg, rounded down
     let workout = app
         .program(&[
@@ -361,7 +367,6 @@ async fn a_superset_that_cannot_be_loaded_loses_its_notes() {
     let app = App::new().await;
     for exercise in [HAMMER_CURL, CRUNCH, TRICEPS] {
         app.load(exercise, Some(app.dumbbell), None, Some(1)).await;
-        app.auto(exercise, true).await;
     }
     let workout = app
         .program(&[&[(HAMMER_CURL, 18.0), (CRUNCH, 17.0)], &[(TRICEPS, 17.0)]])
@@ -376,7 +381,7 @@ async fn a_superset_that_cannot_be_loaded_loses_its_notes() {
 }
 
 #[tokio::test]
-async fn only_automatic_notes_are_written_but_every_plate_counts() {
+async fn workouts_without_automatic_notes_keep_theirs() {
     let app = App::new().await;
     app.load(DEADLIFT, Some(app.bar), None, None).await;
     app.load(HAMMER_CURL, Some(app.dumbbell), None, Some(1))
@@ -384,25 +389,32 @@ async fn only_automatic_notes_are_written_but_every_plate_counts() {
     let workout = app
         .program(&[&[(DEADLIFT, 86.0), (HAMMER_CURL, 42.0)]])
         .await;
-    app.set_note(workout, 0, "mine").await;
-
     // The bar takes both 20 kg plates and two of the 10 kg ones
-    app.auto(HAMMER_CURL, true).await;
     let notes = app.notes(workout).await;
-    assert_eq!(notes[0].as_deref(), Some("mine"));
     let curl = notes[1].clone().unwrap();
     assert!(!curl.contains("20"), "{curl}");
+    let summary = app.workout_notes(workout).await;
+    assert!(summary.is_some());
 
     // Turned off, the last notes stay as if typed
-    app.auto(HAMMER_CURL, false).await;
-    assert_eq!(app.notes(workout).await, notes);
+    app.auto(workout, false).await;
+    app.set_note(workout, 0, "mine").await;
+    app.load(HAMMER_CURL, Some(app.dumbbell), None, Some(2))
+        .await;
+    let mut kept = notes.clone();
+    kept[0] = Some("mine".to_string());
+    assert_eq!(app.notes(workout).await, kept);
+    assert_eq!(app.workout_notes(workout).await, summary);
+
+    // And turned on again they are generated
+    app.auto(workout, true).await;
+    assert_ne!(app.notes(workout).await[0].as_deref(), Some("mine"));
 }
 
 #[tokio::test]
 async fn notes_follow_the_progression_and_queue_the_workout() {
     let app = App::new().await;
     app.load(DEADLIFT, Some(app.bar), None, None).await;
-    app.auto(DEADLIFT, true).await;
     let workout = app.program(&[&[(DEADLIFT, 46.0)]]).await;
     assert_eq!(app.notes(workout).await, texts(&["(20)---(20)"]));
 
@@ -428,7 +440,6 @@ async fn notes_follow_the_progression_and_queue_the_workout() {
 async fn only_workouts_whose_notes_change_are_queued() {
     let app = App::new().await;
     app.load(DEADLIFT, Some(app.bar), None, None).await;
-    app.auto(DEADLIFT, true).await;
     let workout = app.program(&[&[(DEADLIFT, 46.0)]]).await;
 
     let refresh = async || {
@@ -453,11 +464,10 @@ async fn only_workouts_whose_notes_change_are_queued() {
 #[tokio::test]
 async fn disabled_workouts_get_their_notes_when_enabled() {
     let app = App::new().await;
-    app.load(DEADLIFT, Some(app.bar), None, None).await;
     let workout = app.program(&[&[(DEADLIFT, 46.0)]]).await;
     app.set_status(workout, false).await;
 
-    app.auto(DEADLIFT, true).await;
+    app.load(DEADLIFT, Some(app.bar), None, None).await;
     assert_eq!(app.notes(workout).await, [None]);
 
     app.set_status(workout, true).await;
@@ -469,9 +479,7 @@ async fn exercises_without_equipment_keep_their_notes() {
     let app = App::new().await;
     let workout = app.program(&[&[(DEADLIFT, 46.0)]]).await;
     app.set_note(workout, 0, "mine").await;
-    app.auto(DEADLIFT, true).await;
     app.load(SQUAT, Some(app.bar), None, None).await;
-    app.auto(SQUAT, true).await;
     assert_eq!(app.notes(workout).await, texts(&["mine"]));
 }
 
@@ -479,7 +487,6 @@ async fn exercises_without_equipment_keep_their_notes() {
 async fn the_notes_of_a_single_workout_are_recalculated_even_if_disabled() {
     let app = App::new().await;
     app.load(DEADLIFT, Some(app.bar), None, None).await;
-    app.auto(DEADLIFT, true).await;
     let workout = app.program(&[&[(DEADLIFT, 46.0)], &[(SQUAT, 60.0)]]).await;
     app.set_status(workout, false).await;
     app.set_note(workout, 0, "stale").await;
@@ -493,25 +500,23 @@ async fn the_notes_of_a_single_workout_are_recalculated_even_if_disabled() {
 }
 
 #[tokio::test]
-async fn the_catalog_tells_the_exercises_with_generated_notes() {
+async fn the_catalog_tells_the_exercises_with_equipment() {
     let app = App::new().await;
     app.load(SQUAT, Some(app.bar), None, None).await;
-    app.auto(SQUAT, true).await;
-    // Without equipment, or with it but without automatic notes
-    app.auto(DEADLIFT, true).await;
     app.load(AB_WHEEL, None, Some(app.vest), None).await;
 
     let catalog = exercises::get_exercises_catalog(&app.pool).await.unwrap();
-    let generated: Vec<(u16, u16)> = catalog
+    let mut equipped: Vec<(u16, u16)> = catalog
         .iter()
         .flat_map(|(&category, exercises)| {
             exercises
                 .iter()
-                .filter(|e| e.auto_notes)
+                .filter(|e| e.equipped)
                 .map(move |e| (category, e.id))
         })
         .collect();
-    assert_eq!(generated, [SQUAT]);
+    equipped.sort_unstable();
+    assert_eq!(equipped, [AB_WHEEL, SQUAT]);
 }
 
 #[tokio::test]
@@ -531,13 +536,13 @@ async fn bands_add_up_to_the_weight_with_the_fewest() {
         app.notes(workout).await,
         texts(&["25", "25+5", "25+15", ""])
     );
+    assert_eq!(app.workout_notes(workout).await.as_deref(), Some("25+15+5"));
 }
 
 #[tokio::test]
 async fn plates_without_a_bar_take_the_fewest_left_free_by_the_superset() {
     let app = App::new().await;
     app.load(SQUAT, Some(app.bar), None, None).await;
-    app.auto(SQUAT, true).await;
     app.load_plates(AB_WHEEL, None).await;
     app.load_plates(CRUNCH, Some(app.vest)).await;
     let workout = app

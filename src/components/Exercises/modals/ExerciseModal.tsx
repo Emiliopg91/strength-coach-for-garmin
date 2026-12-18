@@ -74,7 +74,6 @@ export function ExerciseModal({
     };
     // Equipment changes since it opened, to check again whether the suggestion can be loaded
     const [equipmentChanges, setEquipmentChanges] = useState(0);
-    const [autoNotes, setAutoNotes] = useState(exercise.autoNotes);
     const [notes, setNotes] = useState(exercise.notes);
     const [originalNotes, setOriginalNotes] = useState(() => exercise.notes);
     const loadingTask = useLoadingTask();
@@ -98,18 +97,6 @@ export function ExerciseModal({
             ),
         ).then(() => {
             setUnilateral((prev) => !prev);
-        });
-    };
-
-    const toggleAutoNotes = () => {
-        loadingTask(
-            BackendClient.setExerciseAutoNotes(
-                exercise.category,
-                exercise.id,
-                !autoNotes,
-            ),
-        ).then(() => {
-            setAutoNotes((prev) => !prev);
         });
     };
 
@@ -218,23 +205,6 @@ export function ExerciseModal({
                                                         "aria-label":
                                                             translate(
                                                                 "unilateral",
-                                                            ),
-                                                    },
-                                                }}
-                                            />
-                                        </td>
-                                    </tr>
-                                    <tr>
-                                        <td>{translate("auto_notes")}:</td>
-                                        <td>
-                                            <Switch
-                                                checked={autoNotes}
-                                                onChange={toggleAutoNotes}
-                                                slotProps={{
-                                                    input: {
-                                                        "aria-label":
-                                                            translate(
-                                                                "auto_notes",
                                                             ),
                                                     },
                                                 }}

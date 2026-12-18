@@ -59,6 +59,8 @@ pub struct WorkoutDetails {
     pub activities: Vec<WorkoutActivity>,
     pub enabled: bool,
     pub progression: bool,
+    /// Whether the notes of its steps with equipment and its own notes are generated
+    pub auto_notes: bool,
     pub notes: Option<String>,
     pub steps: Vec<WorkoutStep>,
     pub primary_muscles: Vec<String>,
