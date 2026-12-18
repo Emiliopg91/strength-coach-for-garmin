@@ -21,8 +21,8 @@ use crate::{
             ActivityEffort, activity_search_range, effort_summary, take_activity_locations,
         },
         client::{
-            ActivitySummary, ExerciseSetType, ExerciseSets, ScheduledWorkout, UserSettings,
-            WorkoutSchedule, WorkoutScheduleExport, WorkoutScheduleRequest,
+            ActivitySummary, ExerciseSetType, ExerciseSets, ScheduledWorkout, UploadResponse,
+            UserSettings, WorkoutSchedule, WorkoutScheduleExport, WorkoutScheduleRequest,
             api::workout_schedule_path,
             models::{ActivityDescriptionUpdate, ActivityEffortSummary, ActivityEffortUpdate},
         },
@@ -842,4 +842,41 @@ fn the_user_settings_tell_the_gender_height_and_birth_date() {
     }))
     .unwrap();
     assert!(UserData::from(settings.user_data).is_empty());
+}
+
+#[test]
+fn upload_response_gives_the_created_activity() {
+    let response: UploadResponse = serde_json::from_value(json!({
+        "detailedImportResult": {
+            "uploadId": 1,
+            "successes": [{ "internalId": 123, "externalId": null, "messages": null }],
+            "failures": []
+        }
+    }))
+    .unwrap();
+    assert_eq!(response.activity_id(), Some(123));
+}
+
+#[test]
+fn upload_response_of_a_duplicate_gives_the_existing_activity() {
+    let response: UploadResponse = serde_json::from_value(json!({
+        "detailedImportResult": {
+            "successes": [],
+            "failures": [{
+                "internalId": 456,
+                "messages": [{ "code": 202, "content": "Duplicate Activity." }]
+            }]
+        }
+    }))
+    .unwrap();
+    assert_eq!(response.activity_id(), Some(456));
+}
+
+#[test]
+fn upload_response_still_processing_gives_no_activity() {
+    let response: UploadResponse = serde_json::from_value(json!({
+        "detailedImportResult": { "successes": [], "failures": [] }
+    }))
+    .unwrap();
+    assert_eq!(response.activity_id(), None);
 }

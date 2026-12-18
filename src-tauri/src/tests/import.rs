@@ -325,3 +325,24 @@ async fn an_import_fills_the_gender_and_height_the_profile_lacks() {
     assert_eq!(stored.gender, Some(Gender::Female));
     assert_eq!(stored.height, Some(175));
 }
+
+#[tokio::test]
+async fn activities_not_linked_to_connect_are_returned_with_their_file() {
+    let db = common::test_db().await;
+    let files = [
+        FitFile::read(fixture_path("strength_1")).unwrap(),
+        FitFile::read(fixture_path("strength_2"))
+            .unwrap()
+            .with_activity_id(42),
+    ];
+    let names: Vec<String> = files.iter().map(|f| f.name.clone()).collect();
+    let imported = db
+        .run_in_transaction(async move |tx| Ok(import_file_list(tx, parse_files(&files)).await?))
+        .await
+        .unwrap();
+
+    assert_eq!(imported.activities.len(), 2);
+    assert_eq!(imported.unlinked.len(), 1);
+    assert_eq!(imported.unlinked[0].1.name, names[0]);
+    assert!(imported.activities.contains(&imported.unlinked[0].0));
+}

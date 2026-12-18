@@ -346,3 +346,41 @@ pub struct UserSettingsData {
     /// As `YYYY-MM-DD`
     pub birth_date: Option<String>,
 }
+
+/// Response of the activity upload endpoint
+#[derive(Debug, Clone, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct UploadResponse {
+    pub detailed_import_result: ImportResult,
+}
+
+/// Outcome of an activity upload: the activities created, and those rejected (a duplicate is
+/// rejected with the id of the activity Connect already has)
+#[derive(Debug, Clone, Default, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ImportResult {
+    #[serde(default)]
+    pub successes: Vec<ImportEntry>,
+    #[serde(default)]
+    pub failures: Vec<ImportEntry>,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ImportEntry {
+    #[serde(default)]
+    pub internal_id: Option<u64>,
+}
+
+impl UploadResponse {
+    /// Id of the Connect activity holding the upload: the one created, or the one it duplicates.
+    /// `None` while Connect is still processing the file.
+    pub fn activity_id(&self) -> Option<u64> {
+        let result = &self.detailed_import_result;
+        result
+            .successes
+            .iter()
+            .chain(&result.failures)
+            .find_map(|entry| entry.internal_id)
+    }
+}

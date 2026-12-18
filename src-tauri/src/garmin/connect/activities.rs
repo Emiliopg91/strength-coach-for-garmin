@@ -403,6 +403,42 @@ impl ConnectClient {
         Ok(edits)
     }
 
+    /// Uploads the activity `file` to Connect and returns the id of the Connect activity that holds
+    /// it: the one created, or the one Connect already had with the same file. `None` when Connect
+    /// takes the file but has not processed it yet.
+    pub async fn upload_activity(&self, file: &FitFile) -> Result<Option<u64>> {
+        info!("Uploading activity {}...", file.name);
+
+        // Connect tells the format by the extension
+        let stem = file
+            .name
+            .rsplit_once('.')
+            .map_or(file.name.as_str(), |(stem, _)| stem);
+        let file_name = format!("{stem}.fit");
+
+        let client = self.api_client().await?;
+        // Retried: a retry after an upload that did reach Connect is rejected as a duplicate,
+        // which still gives the id
+        let response = with_retry(|| client.upload_activity(&file_name, &file.data))
+            .await
+            .map_err(|e| {
+                log_error(
+                    "Error uploading activity",
+                    ConnectError::UploadActivity(file.name.clone(), e),
+                )
+            })?;
+        let id = response.activity_id();
+        match id {
+            Some(id) => info!("Uploaded activity {} as {}.", file.name, id),
+            None => info!(
+                "Uploaded activity {}, still processed by Connect.",
+                file.name
+            ),
+        }
+
+        Ok(id)
+    }
+
     /// Deletes the activity `id`. An activity already gone counts as deleted.
     pub async fn delete_activity(&self, id: u64) -> Result<()> {
         info!("Deleting activity {}...", id);

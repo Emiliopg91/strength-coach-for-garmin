@@ -1,4 +1,7 @@
-use std::collections::{BTreeSet, HashMap};
+use std::{
+    collections::{BTreeSet, HashMap},
+    time::Duration,
+};
 
 use rusqlite_orm::database::DatabasePool;
 use tauri_plugin_log::log::{error, info};
@@ -13,6 +16,7 @@ use crate::{
         workout_step::StepType,
     },
     dto::activities::ActivityStepDto,
+    fit::FitFile,
     garmin::connect::{
         ActivityEffort,
         client::{ActivitySummary, ExerciseCandidate, ExerciseSet, ExerciseSetType, ExerciseSets},
@@ -42,6 +46,68 @@ pub(crate) fn activities_to_download(
         .collect();
 
     ids.difference(&stored.connect_ids).copied().collect()
+}
+
+/// Time Connect is given to process the uploads it took without an id, before looking them up.
+const UPLOAD_PROCESSING_WAIT: Duration = Duration::from_secs(10);
+
+/// Uploads in the background the `activities` imported from a watch that Connect does not have yet,
+/// if a user is logged in, linking each to the Connect activity that holds it.
+pub(in crate::logic::garmin) fn spawn_activity_uploads(
+    pool: &DatabasePool,
+    connect: &ConnectHandle,
+    activities: Vec<(u32, FitFile)>,
+) {
+    if activities.is_empty() || connect.logged_user().is_none() {
+        return;
+    }
+    let (pool, connect) = (pool.clone(), connect.clone());
+    tauri::async_runtime::spawn(async move {
+        upload_activities_connect(&pool, &connect, activities).await;
+    });
+}
+
+/// Uploads the `activities`, `(start, file)` pairs, one at a time and links each to its Connect
+/// activity. Those Connect is still processing are looked up by their start a while later.
+/// Failures are only logged: the watch still uploads its activities when it syncs with Connect.
+async fn upload_activities_connect(
+    pool: &DatabasePool,
+    connect: &ConnectHandle,
+    activities: Vec<(u32, FitFile)>,
+) {
+    info!("Uploading {} activities to Connect", activities.len());
+    let mut linked = Vec::new();
+    let mut processing = Vec::new();
+    for (timestamp, file) in &activities {
+        // Already logged by the client
+        match connect.upload_activity(file).await {
+            Ok(Some(id)) => linked.push((*timestamp, id)),
+            Ok(None) => processing.push(*timestamp),
+            Err(_) => {}
+        }
+    }
+
+    if !processing.is_empty() {
+        tokio::time::sleep(UPLOAD_PROCESSING_WAIT).await;
+        if let Ok(ids) = connect.find_connect_activities(&processing).await {
+            linked.extend(ids);
+        }
+    }
+    if linked.is_empty() {
+        return;
+    }
+
+    let res = pool
+        .run_in_connection(async move |conn| {
+            for (timestamp, id) in linked {
+                Activity::set_connect_id(conn, timestamp, id).await?;
+            }
+            Ok(())
+        })
+        .await;
+    if let Err(e) = res {
+        error!("Error linking the activities uploaded to Connect: {e}");
+    }
 }
 
 /// Serializes the edits sent to Connect, so they land in order and none of them is lost.

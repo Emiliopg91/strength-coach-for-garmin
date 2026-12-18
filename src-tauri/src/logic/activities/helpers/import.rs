@@ -266,6 +266,8 @@ pub(crate) struct ImportedFiles {
     pub latest_by_device: HashMap<String, u32>,
     /// What the inserted activities filled of the profile, as the user hadn't set it.
     pub user_data: UserData,
+    /// Inserted activities not linked to Connect, with the file each was parsed from.
+    pub unlinked: Vec<(u32, FitFile)>,
 }
 
 /// Outcome of `parse_files`.
@@ -277,6 +279,8 @@ pub(crate) struct ParsedFiles {
     pub failed: Vec<(FitFile, String)>,
     /// What the user edited on Connect of the activities, by start, applied as they are inserted.
     pub connect_edits: HashMap<u32, ConnectActivityEdits>,
+    /// File each activity was parsed from, by start.
+    pub sources: HashMap<u32, FitFile>,
 }
 
 /// Parses `files` off the async runtime and completes them with Connect, linking each activity to
@@ -298,7 +302,7 @@ pub(crate) async fn prepare_files(
 /// Parses a batch of `.FIT` files in parallel. Blocking work, to run outside the async runtime and
 /// before opening the transaction that imports them.
 pub(crate) fn parse_files(files: &[FitFile]) -> ParsedFiles {
-    let (mut activities, failed): (Vec<_>, Vec<_>) = files.par_iter().partition_map(|file| {
+    let (parsed, failed): (Vec<_>, Vec<_>) = files.par_iter().partition_map(|file| {
         info!("Parsing activity file {}", file.name);
         match Activity::try_from(FitParser::from_fit_file(file.clone())) {
             Ok(mut activity) => {
@@ -306,7 +310,7 @@ pub(crate) fn parse_files(files: &[FitFile]) -> ParsedFiles {
                 if let Some(id) = file.activity_id {
                     activity.connect_id = Some(id.to_string());
                 }
-                Either::Left(activity)
+                Either::Left((activity, file.clone()))
             }
             Err(e) => {
                 error!("Error parsing activity file {}: {}", file.name, e);
@@ -315,12 +319,18 @@ pub(crate) fn parse_files(files: &[FitFile]) -> ParsedFiles {
         }
     });
 
+    let sources = parsed
+        .iter()
+        .map(|(activity, file)| (activity.date, file.clone()))
+        .collect();
+    let mut activities: Vec<Activity> = parsed.into_iter().map(|(activity, _)| activity).collect();
     activities.sort_by_key(|s| s.date);
 
     ParsedFiles {
         activities,
         failed,
         connect_edits: HashMap::new(),
+        sources,
     }
 }
 
@@ -334,8 +344,10 @@ pub(crate) async fn import_file_list(
         mut activities,
         failed,
         connect_edits,
+        mut sources,
     } = parsed;
     let mut success = Vec::new();
+    let mut unlinked = Vec::new();
     let mut handled_exercises: HashSet<(u16, u16)> = HashSet::new();
 
     let dates: Vec<u32> = activities.iter().map(|s| s.date).collect();
@@ -386,11 +398,17 @@ pub(crate) async fn import_file_list(
         }
         user_data.gender = user_data.gender.or(activity.user_data.gender);
         user_data.height = user_data.height.or(activity.user_data.height);
+        if activity.connect_id.is_none()
+            && let Some(file) = sources.remove(&activity.date)
+        {
+            unlinked.push((activity.date, file));
+        }
         existing_activities.insert(activity.date);
         success.push(activity.date);
     }
     // Back to chronological order
     success.reverse();
+    unlinked.reverse();
 
     let user_data = if user_data.is_empty() {
         UserData::default()
@@ -426,6 +444,7 @@ pub(crate) async fn import_file_list(
         refreshed_workouts,
         latest_by_device,
         user_data,
+        unlinked,
     })
 }
 

@@ -19,8 +19,9 @@ pub use error::{GarminError, Result};
 pub use models::{
     ActivityDetails, ActivityEffortSummary, ActivityEffortUpdate, ActivitySummary, ActivityType,
     DeviceMessage, DeviceSummary, ExerciseCandidate, ExerciseSet, ExerciseSetType, ExerciseSets,
-    ScheduledWorkout, UserSettings, UserSettingsData, WeightEntry, WeightRange, WorkoutSchedule,
-    WorkoutScheduleExport, WorkoutScheduleRequest, WorkoutSummary,
+    ImportEntry, ImportResult, ScheduledWorkout, UploadResponse, UserSettings, UserSettingsData,
+    WeightEntry, WeightRange, WorkoutSchedule, WorkoutScheduleExport, WorkoutScheduleRequest,
+    WorkoutSummary,
 };
 pub use sso::SsoClient;
 pub use tokens::{OAuth1Token, OAuth2Token};

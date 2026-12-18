@@ -5,6 +5,7 @@ use std::sync::Arc;
 use bytes::Bytes;
 use chrono::NaiveDate;
 use reqwest::header::{AUTHORIZATION, USER_AGENT};
+use reqwest::multipart::{Form, Part};
 use reqwest::{Method, RequestBuilder, StatusCode};
 use serde::{Serialize, de::DeserializeOwned};
 
@@ -13,8 +14,8 @@ use super::error::{GarminError, Result};
 use super::http::{self, Response};
 use super::models::{
     ActivityDescriptionUpdate, ActivityDetails, ActivityEffortUpdate, ActivitySummary,
-    DeviceSummary, ExerciseSets, UserSettings, WorkoutSchedule, WorkoutScheduleExport,
-    WorkoutScheduleRequest,
+    DeviceSummary, ExerciseSets, UploadResponse, UserSettings, WorkoutSchedule,
+    WorkoutScheduleExport, WorkoutScheduleRequest,
 };
 use super::tokens::OAuth2Token;
 
@@ -109,6 +110,27 @@ impl GarminClient {
     pub async fn delete_activity(&self, id: u64) -> Result<()> {
         self.delete(&format!("/activity-service/activity/{}", id))
             .await
+    }
+
+    /// Upload the activity file `data` as `file_name`, which must end in `.fit`. A file Connect
+    /// already has is rejected as a conflict, whose body still names the activity it duplicates.
+    pub async fn upload_activity(&self, file_name: &str, data: &Bytes) -> Result<UploadResponse> {
+        const PATH: &str = "/upload-service/upload";
+        let build = |r: RequestBuilder| {
+            let part = Part::bytes(data.to_vec()).file_name(file_name.to_string());
+            r.multipart(Form::new().part("file", part))
+        };
+        match self.send(Method::POST, PATH, build).await {
+            Ok(response) => Self::parse_json(PATH, &response),
+            Err(GarminError::Api {
+                status: 409,
+                message,
+            }) => serde_json::from_str(&message).map_err(|_| GarminError::Api {
+                status: 409,
+                message,
+            }),
+            Err(e) => Err(e),
+        }
     }
 
     /// Get the sets of the strength activity `id`.

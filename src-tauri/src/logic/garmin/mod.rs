@@ -17,7 +17,7 @@ use crate::{
         fit_settings,
         garmin::helpers::{
             connect::{
-                activities::activities_to_download,
+                activities::{activities_to_download, spawn_activity_uploads},
                 pending::up_to_date_connect,
                 profile::fill_user_data_from_connect,
                 weight::{fetch_weight, store_weight},
@@ -277,6 +277,11 @@ pub async fn import_from_device<R: Runtime>(
             let now = Local::now().timestamp() as u32;
             import_pending_activities(pool, connect, downloaded, &mut device, Some(now))
                 .await
+                .map(|mut imported| {
+                    // Those Connect didn't have when they were linked on parsing
+                    spawn_activity_uploads(pool, connect, std::mem::take(&mut imported.unlinked));
+                    imported
+                })
                 .map_err(|e| e.to_string())
         }
         Err(e) => Err(e.to_string()),
