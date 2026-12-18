@@ -85,7 +85,7 @@ export function WorkoutsList() {
                     ),
             ),
     );
-    const workoutNames = new Map(workouts.map((w) => [w.id, w.name]));
+    const workoutsById = new Map(workouts.map((w) => [w.id, w]));
     // Earliest plan from today on not done yet, by workout
     const today = startOfDay(new Date(currentDay)).getTime() / 1000;
     const nextPlans = new Map<number, number>();
@@ -317,7 +317,7 @@ export function WorkoutsList() {
 
             <PlanningPanel
                 plans={plans}
-                workoutNames={workoutNames}
+                workouts={workoutsById}
                 selectedDays={selectedDays}
                 onSelectDays={setSelectedDays}
                 onRemove={removePlan}

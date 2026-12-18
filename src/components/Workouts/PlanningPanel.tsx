@@ -7,7 +7,7 @@ import EventIcon from "@mui/icons-material/Event";
 import { addMonths, format } from "date-fns";
 import { I18nSettingsContext } from "@/context/I18nSettingsContext";
 import { useCurrentDay } from "@/hooks/useCurrentDay";
-import { WorkoutPlanListItem } from "@/utils/backend/models";
+import { WorkoutListItem, WorkoutPlanListItem } from "@/utils/backend/models";
 import "@/styles/Workouts/Planning.css";
 
 // Local calendar day key, independent of the time of day
@@ -25,8 +25,8 @@ const isDone = (plan: WorkoutPlanListItem) => plan.activity != null;
 
 type Props = {
     plans: WorkoutPlanListItem[];
-    /** Names of the workouts, by id. */
-    workoutNames: Map<number, string>;
+    /** Workouts, by id. */
+    workouts: Map<number, WorkoutListItem>;
     /** Selected days, sorted and never empty; several only when none of them is past. */
     selectedDays: Date[];
     onSelectDays: (days: Date[]) => void;
@@ -42,7 +42,7 @@ type Props = {
  * or removes a day from the selection. */
 export function PlanningPanel({
     plans,
-    workoutNames,
+    workouts,
     selectedDays,
     onSelectDays,
     onRemove,
@@ -50,8 +50,15 @@ export function PlanningPanel({
     canPlan,
     onExport,
 }: Props) {
-    const { translate, formatDate, formatWeekday, formatMonth } =
-        useContext(I18nSettingsContext);
+    const {
+        translate,
+        formatDate,
+        formatWeekday,
+        formatMonth,
+        formatDuration,
+        formatNumber,
+        formatRelativeDay,
+    } = useContext(I18nSettingsContext);
 
     // Re-renders at midnight so the past-day check stays current
     const currentDay = useCurrentDay();
@@ -145,6 +152,38 @@ export function PlanningPanel({
 
     const canExport = plans.some((p) => !isPast(p) && !isDone(p));
 
+    // Name of a planned workout with its average duration and workload and when it was last done
+    const planItemBody = (workout: WorkoutListItem | undefined) => (
+        <div className="planning-card-body">
+            <span className="planning-item-name" title={workout?.name}>
+                {workout?.name}
+            </span>
+            {workout && (
+                <div className="planning-card-stats">
+                    {workout.avgTime > 0 && (
+                        <span>
+                            {translate("average_duration")}:{" "}
+                            <b>{formatDuration(workout.avgTime)}</b>
+                        </span>
+                    )}
+                    {workout.avgLoad > 0 && (
+                        <span>
+                            {translate("avg_workload")}:{" "}
+                            <b>{formatNumber(workout.avgLoad, 0)}</b>
+                        </span>
+                    )}
+                    {workout.latestActivity != null && (
+                        <span>
+                            {translate("last_done", [
+                                formatRelativeDay(workout.latestActivity, true),
+                            ])}
+                        </span>
+                    )}
+                </div>
+            )}
+        </div>
+    );
+
     const dotClass = (plan: WorkoutPlanListItem) => {
         if (isDone(plan)) return "green";
         return isPast(plan) ? "red" : "";
@@ -224,10 +263,11 @@ export function PlanningPanel({
                                         {dayPlans.length == 0
                                             ? "—"
                                             : dayPlans
-                                                  .map((p) =>
-                                                      workoutNames.get(
-                                                          p.workout,
-                                                      ),
+                                                  .map(
+                                                      (p) =>
+                                                          workouts.get(
+                                                              p.workout,
+                                                          )?.name,
                                                   )
                                                   .join(", ")}
                                     </span>
@@ -245,14 +285,12 @@ export function PlanningPanel({
                         {selectedPlans.map((plan) => (
                             <li
                                 key={`${plan.date}-${plan.workout}`}
-                                className="planning-item"
+                                className="planning-item planning-card"
                             >
                                 <span
                                     className={`planning-item-dot ${dotClass(plan)}`}
                                 />
-                                <span className="planning-item-name">
-                                    {workoutNames.get(plan.workout)}
-                                </span>
+                                {planItemBody(workouts.get(plan.workout))}
                                 {!isPast(plan) && !isDone(plan) && (
                                     <IconButton
                                         size="small"
