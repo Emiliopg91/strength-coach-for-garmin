@@ -10,6 +10,7 @@ import {
     ActivityListItem,
     MuscleSets,
     WorkoutListItem,
+    WorkoutStep,
 } from "@/utils/backend/models";
 import { BackendListener } from "@/utils/backend/listener";
 
@@ -24,6 +25,8 @@ export interface NextWorkout {
     /// Planned date (local midnight, seconds); undefined when it is just a suggestion
     date?: number;
     details: WorkoutListItem;
+    /// Steps of the workout, to estimate its time and weight
+    steps: WorkoutStep[];
 }
 
 export const PERIODS = ["today", "thisWeek", "previousWeek"] as const;
@@ -127,6 +130,12 @@ export function useHomeData() {
         undefined,
     );
 
+    // Shown once its steps are fetched, so the card doesn't change size
+    const showWorkout = (details: WorkoutListItem, date?: number) =>
+        withLoading(BackendClient.getWorkoutDetails(details.id)).then(
+            ({ steps }) => setWorkout({ date, details, steps }),
+        );
+
     const refresh = () => {
         const today =
             new Date(new Date().setHours(0, 0, 0, 0)).getTime() / 1000;
@@ -157,8 +166,7 @@ export function useHomeData() {
 
                 if (next !== null && planned) {
                     setRest(false);
-                    setWorkout({ date: next.date, details: planned });
-                    return;
+                    return showWorkout(planned, next.date);
                 }
 
                 // No planned workout: fall back to the activity suggestion
@@ -176,10 +184,9 @@ export function useHomeData() {
                             }
                         }
                     }
-                    setWorkout({ details: oldest });
-                } else {
-                    setWorkout(undefined);
+                    return showWorkout(oldest);
                 }
+                setWorkout(undefined);
             });
 
             setStats(newStats);
@@ -200,11 +207,9 @@ export function useHomeData() {
     });
 
     useBackendEvent(BackendListener.onAddedWorkoutSteps, (ids) => {
-        setWorkout((prev) =>
-            prev && ids.includes(prev.details.id)
-                ? { ...prev, details: { ...prev.details, hasSteps: true } }
-                : prev,
-        );
+        if (workout && ids.includes(workout.details.id)) {
+            showWorkout({ ...workout.details, hasSteps: true }, workout.date);
+        }
     });
 
     const onRefreshTrigger = useEffectEvent(refresh);

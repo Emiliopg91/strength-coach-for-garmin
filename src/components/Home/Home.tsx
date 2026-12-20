@@ -185,7 +185,11 @@ export function Home() {
                 <WorkoutStepsModal
                     workout={workoutEdit}
                     isEdit={true}
-                    onClose={() => setWorkoutEdit(undefined)}
+                    onClose={() => {
+                        setWorkoutEdit(undefined);
+                        // The edit may change the estimates of the next workout
+                        refresh();
+                    }}
                 />
             )}
 

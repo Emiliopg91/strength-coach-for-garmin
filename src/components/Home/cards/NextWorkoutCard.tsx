@@ -1,4 +1,6 @@
+import { AppContext } from "@/context/AppContext";
 import { I18nSettingsContext } from "@/context/I18nSettingsContext";
+import { WorkoutUtils } from "@/utils/WorkoutUtils";
 import { differenceInCalendarDays } from "date-fns";
 import { useContext } from "react";
 import { WorkoutActionsMenu } from "../../Workouts/menus/WorkoutActionsMenu";
@@ -23,7 +25,10 @@ export function NextWorkoutCard({ workout, rest, onOpen, onOpenEdit }: Props) {
         formatRelativeDay,
         formatLongDate,
         formatTime,
+        fromKg,
+        getWeightUnit,
     } = useContext(I18nSettingsContext);
+    const { exercisesCatalog } = useContext(AppContext);
 
     const isPlanned = workout?.date !== undefined;
     const showRest = !isPlanned && rest;
@@ -38,6 +43,9 @@ export function NextWorkoutCard({ workout, rest, onOpen, onOpenEdit }: Props) {
     };
 
     const details = workout?.details;
+    const steps = WorkoutUtils.parseWorkoutSteps(workout?.steps ?? [], fromKg);
+    const estimatedTime = WorkoutUtils.calculateTime(steps, exercisesCatalog);
+    const estimatedWeight = WorkoutUtils.calculateWeight(steps);
     // Takes one line; the full name shows on hover when cut
     const name =
         details && details.name.length > 0 ? details.name : translate("other");
@@ -89,25 +97,26 @@ export function NextWorkoutCard({ workout, rest, onOpen, onOpenEdit }: Props) {
                             {formatPlannedDay(workout.date)}
                         </div>
                     )}
-                    {(details.avgTime > 0 || details.avgLoad > 0) && (
+                    {(estimatedTime > 0 || estimatedWeight > 0) && (
                         <div className="home-card-stats">
-                            {details.avgTime > 0 && (
+                            {estimatedTime > 0 && (
                                 <div>
                                     <span className="home-label">
-                                        {translate("average_duration")}
+                                        {translate("estimated_time")}
                                     </span>
                                     <span className="home-stat">
-                                        {formatDuration(details.avgTime)}
+                                        {formatDuration(estimatedTime)}
                                     </span>
                                 </div>
                             )}
-                            {details.avgLoad > 0 && (
+                            {estimatedWeight > 0 && (
                                 <div>
                                     <span className="home-label">
-                                        {translate("avg_workload")}
+                                        {translate("estimated_weight")}
                                     </span>
                                     <span className="home-stat">
-                                        {formatNumber(details.avgLoad, 0)}
+                                        {formatNumber(estimatedWeight, 0)}{" "}
+                                        {getWeightUnit()}
                                     </span>
                                 </div>
                             )}
