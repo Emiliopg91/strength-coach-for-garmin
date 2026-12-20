@@ -1186,9 +1186,6 @@ baseline:
 target_range:
   en: Target range
   es: Rango objetivo
-load_per_activity:
-  en: Load per activity
-  es: Carga por actividad
 total_load:
   en: Total load
   es: Carga total

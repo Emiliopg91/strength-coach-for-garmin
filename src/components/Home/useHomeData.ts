@@ -4,6 +4,7 @@ import { useCurrentDay } from "@/hooks/useCurrentDay";
 import { useLoadingTask } from "@/hooks/useLoadingTask";
 import { BackendClient } from "@/utils/backend/client";
 import { ActivityUtils, WorkoutLoad } from "@/utils/ActivityUtils";
+import { recordsBetween } from "@/utils/HeatmapUtils";
 import { usePickerAdapter } from "@mui/x-date-pickers/hooks";
 import { useContext, useEffect, useEffectEvent, useState } from "react";
 import {
@@ -19,6 +20,8 @@ export interface PeriodStats {
     time: number;
     kcal: number;
     load: number;
+    /// Personal records when performed, even if beaten since
+    records: number;
 }
 
 export interface NextWorkout {
@@ -60,6 +63,7 @@ const emptyPeriod = (): PeriodStats => ({
     time: 0,
     kcal: 0,
     load: 0,
+    records: 0,
 });
 
 const emptyStats = (): HomeStats => ({
@@ -78,6 +82,7 @@ const addActivity = (stats: PeriodStats, activity: ActivityListItem) => {
 // Activities must be sorted by timestamp, most recent first
 const calculateStats = (
     activities: ActivityListItem[],
+    heatMap: [number, number, number, number][][],
     today: number,
     adapter: ReturnType<typeof usePickerAdapter>,
 ): HomeStats => {
@@ -100,6 +105,15 @@ const calculateStats = (
             addActivity(stats.previousWeek, activity);
         }
     }
+
+    const now = new Date();
+    stats.today.records = recordsBetween(heatMap, now, now);
+    stats.thisWeek.records = recordsBetween(heatMap, startOfWeek, now);
+    stats.previousWeek.records = recordsBetween(
+        heatMap,
+        adapter.addWeeks(startOfWeek, -1),
+        adapter.addDays(startOfWeek, -1),
+    );
 
     return stats;
 };
@@ -146,9 +160,14 @@ export function useHomeData() {
         ).then((activities) => {
             const workout_data = ActivityUtils.calculateWorkoutLoad(activities);
             const overreaching = ActivityUtils.isOverreaching(workout_data);
-            const newStats = calculateStats(activities, today, adapter);
+            const todayLoad = activities
+                .filter((a) => a.timestamp >= today)
+                .reduce((load, a) => load + a.trainingLoad, 0);
 
-            withLoading(BackendClient.getHeatmapData()).then(setHeatMapData);
+            withLoading(BackendClient.getHeatmapData()).then((heatMap) => {
+                setHeatMapData(heatMap);
+                setStats(calculateStats(activities, heatMap, today, adapter));
+            });
             const muscleSince = today - (MUSCLE_MAP_DAYS - 1) * 24 * 60 * 60;
             withLoading(BackendClient.getMuscleSets(muscleSince)).then(
                 setMuscleSets,
@@ -170,7 +189,7 @@ export function useHomeData() {
                 }
 
                 // No planned workout: fall back to the activity suggestion
-                setRest(newStats.today.load > 50 || overreaching);
+                setRest(todayLoad > 50 || overreaching);
 
                 const filtered = workouts.filter((w) => w.enabled);
                 if (!overreaching && filtered.length > 0) {
@@ -188,8 +207,6 @@ export function useHomeData() {
                 }
                 setWorkout(undefined);
             });
-
-            setStats(newStats);
 
             setWorkload(workout_data);
 

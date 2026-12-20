@@ -58,3 +58,30 @@ export function heatmapWeeks(
     }
     return weeks;
 }
+
+/**
+ * Personal records of the days from `from` to `to`, both included, whether they still stand or were
+ * beaten since. `data` is that of `heatmapWeeks`, so the days must be within the last year.
+ */
+export function recordsBetween(
+    data: [number, number, number, number][][],
+    from: Date,
+    to: Date,
+): number {
+    let total = 0;
+    // Built from the date parts, so a DST change never shifts a day
+    for (let i = 0; ; i++) {
+        const date = new Date(
+            from.getFullYear(),
+            from.getMonth(),
+            from.getDate() + i,
+        );
+        if (date > to) {
+            return total;
+        }
+        const [, records, , beatenRecords] = data[date.getMonth()]?.[
+            date.getDate() - 1
+        ] ?? [0, 0, 0, 0];
+        total += records + beatenRecords;
+    }
+}

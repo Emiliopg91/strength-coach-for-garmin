@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { startOfWeek } from "date-fns";
-import { heatmapWeeks } from "@/utils/HeatmapUtils";
+import { heatmapWeeks, recordsBetween } from "@/utils/HeatmapUtils";
 
 const mondayStart = (date: Date) => startOfWeek(date, { weekStartsOn: 1 });
 
@@ -58,5 +58,19 @@ describe("heatmapWeeks", () => {
         expect(
             days.some((d) => d.date.getMonth() === 1 && d.date.getDate() > 28),
         ).toBe(false);
+    });
+});
+
+describe("recordsBetween", () => {
+    it("adds the current and beaten records of a single day", () => {
+        const day = new Date(2026, 11, 1, 18, 30);
+        expect(recordsBetween(data, day, day)).toBe(13);
+    });
+
+    it("includes both ends and crosses months", () => {
+        // Nov 30: 11 beaten; Dec 1: 1 current + 12 beaten; Dec 2: 12 beaten
+        expect(
+            recordsBetween(data, new Date(2026, 10, 30), new Date(2026, 11, 2)),
+        ).toBe(36);
     });
 });

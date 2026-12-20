@@ -18,12 +18,8 @@ export function WeekStatsTable({ stats }: Props) {
 
     const rows: [string, (p: PeriodStats) => string][] = [
         ["activities", (p) => formatNumber(p.activities, 0)],
-        [
-            "load_per_activity",
-            (p) =>
-                formatNumber(p.activities > 0 ? p.load / p.activities : 0, 0),
-        ],
         ["total_load", (p) => formatNumber(p.load, 0)],
+        ["records", (p) => formatNumber(p.records, 0)],
         ["active_time", (p) => formatHoursMinutes(p.time)],
         ["active_calories", (p) => formatNumber(p.kcal, 0)],
     ];
