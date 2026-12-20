@@ -44,7 +44,11 @@ export interface ActivityListItem {
   hasRecord: boolean;
   hasSets: boolean;
   hideStats: boolean;
+  intensitySets: number;
+  intensitySum: number;
   name: string;
+  performanceExercises: number;
+  performanceSum: number;
   sport: number;
   subSport: number;
   timerTime: number;
@@ -65,7 +69,9 @@ export interface ActivityStepDto {
   exCat: number | null;
   exId: number | null;
   idx: number;
+  intensity: number | null;
   kind: StepType;
+  performance: number | null;
   pr: boolean;
   reps: number | null;
   repsRef: number | null;

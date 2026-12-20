@@ -16,9 +16,18 @@ export function WeekStatsTable({ stats }: Props) {
         return `${Math.floor(minutes / 60)}:${String(minutes % 60).padStart(2, "0")}`;
     };
 
+    // Average of the sets (or the exercises of each activity) of the period, not of its activities
+    const formatAverage = (sum: number, sets: number) =>
+        sets > 0 ? `${formatNumber(sum / sets, 0)} %` : "-";
+
     const rows: [string, (p: PeriodStats) => string][] = [
         ["activities", (p) => formatNumber(p.activities, 0)],
         ["total_load", (p) => formatNumber(p.load, 0)],
+        ["intensity", (p) => formatAverage(p.intensitySum, p.intensitySets)],
+        [
+            "performance",
+            (p) => formatAverage(p.performanceSum, p.performanceExercises),
+        ],
         ["records", (p) => formatNumber(p.records, 0)],
         ["active_time", (p) => formatHoursMinutes(p.time)],
         ["active_calories", (p) => formatNumber(p.kcal, 0)],

@@ -68,7 +68,7 @@ use crate::{
                 set_exercise_progression_parameters, set_exercise_unilateral,
                 set_progression_status,
             },
-            helpers::records::update_all_prs,
+            helpers::records::update_all_records,
         },
         garmin::commands::{
             connect_logged_user, connect_login, connect_logout, get_registered_devices,
@@ -184,7 +184,7 @@ fn initialize<R: Runtime>(
 
                 #[cfg(debug_assertions)]
                 let _ = database
-                    .run_in_transaction(async |tx| Ok(update_all_prs(tx).await?))
+                    .run_in_transaction(async |tx| Ok(update_all_records(tx).await?))
                     .await;
 
                 settings
@@ -217,7 +217,7 @@ fn schema_ddls() -> Vec<DdlVersion> {
         match ddl.version {
             10 => {
                 (ddl.pre_fn, ddl.update_fn) =
-                    rusqlite_orm::migration_hooks!(update = update_all_prs)
+                    rusqlite_orm::migration_hooks!(update = update_all_records)
             }
             _ => (),
         }

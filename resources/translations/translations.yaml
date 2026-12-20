@@ -190,6 +190,24 @@ series:
 volume:
   en: Volume
   es: Volumen
+intensity:
+  en: Intensity
+  es: Intensidad
+intensity_tooltip:
+  en: Weight as a percentage of the best estimated 1RM of the exercise in the 8 weeks up to the activity, itself included
+  es: Peso como porcentaje del mejor 1RM estimado del ejercicio en las 8 semanas hasta la actividad, incluida ella misma
+performance:
+  en: Performance
+  es: Rendimiento
+performance_tooltip:
+  en: 1RM estimated from the weight and reps of the set as a percentage of the best one of the exercise in the 8 weeks up to the activity, itself included. Matching your best set is 100 %
+  es: 1RM estimado con el peso y las repeticiones de la serie como porcentaje del mejor del ejercicio en las 8 semanas hasta la actividad, incluida ella misma. Igualar tu mejor serie es un 100 %
+period_average:
+  en: Average of the period
+  es: Media del periodo
+performance_average_tooltip:
+  en: Average of the best set of each exercise, so the fatigue of the sets after it doesn't lower it. Matching your best set of the last 8 weeks in every exercise is 100 %
+  es: Media de la mejor serie de cada ejercicio, para que el cansancio de las series siguientes no la baje. Igualar en cada ejercicio tu mejor serie de las últimas 8 semanas es un 100 %
 import_activities:
   en: Import activities
   es: Importar actividades

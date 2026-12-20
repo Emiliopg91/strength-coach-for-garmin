@@ -195,6 +195,7 @@ pub(in crate::logic::activities) async fn apply_hide_stats(
         .filter_map(|s| s.ex_cat.zip(s.ex_id))
         .collect();
     ActivityStep::update_prs(tx, &exercises, &[]).await?;
+    ActivityStep::update_percentages(tx, &exercises).await?;
     let refreshed_workouts = refresh_loads(tx, &exercises).await?;
 
     Ok(Some(AppliedStatsChange {
@@ -204,7 +205,7 @@ pub(in crate::logic::activities) async fn apply_hide_stats(
 }
 
 /// Deletes the activity at `timestamp` and recomputes what its exercises derived from its sets:
-/// records, percentage loads and progression suggestions. `None` when there is no such activity.
+/// records, intensities, performances, percentage loads and progression suggestions. `None` when there is no such activity.
 pub(in crate::logic::activities) async fn apply_delete_activity(
     tx: &Transaction<'_>,
     timestamp: u32,
@@ -219,6 +220,7 @@ pub(in crate::logic::activities) async fn apply_delete_activity(
     }
 
     ActivityStep::update_prs(tx, &exercises, &[]).await?;
+    ActivityStep::update_percentages(tx, &exercises).await?;
     let refreshed_workouts = refresh_loads(tx, &exercises).await?;
 
     Ok(Some(AppliedStatsChange {
@@ -259,7 +261,8 @@ pub(in crate::logic::activities) async fn apply_activity_notes(
     Ok(changed)
 }
 
-/// Stores the edited sets of an activity and recomputes the records of the exercises involved.
+/// Stores the edited sets of an activity and recomputes the records, intensities and performances of the
+/// exercises involved.
 pub(in crate::logic::activities) async fn apply_activity_sets(
     tx: &Transaction<'_>,
     details: &ActivityUpdate,
@@ -291,6 +294,7 @@ pub(in crate::logic::activities) async fn apply_activity_sets(
     }
 
     let new_prs = ActivityStep::update_prs(tx, &exercises, &[details.timestamp]).await?;
+    ActivityStep::update_percentages(tx, &exercises).await?;
     let refreshed_workouts = refresh_loads(tx, &exercises).await?;
 
     // Evaluated once: tells both which exercises now progress and whether any does

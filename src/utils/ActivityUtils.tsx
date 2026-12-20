@@ -91,6 +91,11 @@ export interface ActivityFrontDetails extends ActivityDetails {
         color: string;
     }[];
     volume: number;
+    /// Average of the sets with one, in % of the 1RM; null without any
+    intensity: number | null;
+    /// Average of the best performance of each exercise, the 1RM its set estimates in % of the one of
+    /// the exercise; null without any. The sets after the best one don't lower it with their fatigue
+    performance: number | null;
 }
 
 export class ActivityUtils {
@@ -109,6 +114,8 @@ export class ActivityUtils {
             hrBreathData: [],
             hrRanges: [0, 0, 0],
             volume: 0,
+            intensity: null,
+            performance: null,
         };
 
         ActivityUtils.handleSeries(details, fromKg);
@@ -117,6 +124,43 @@ export class ActivityUtils {
         ActivityUtils.handleHeartRate(details);
 
         return details;
+    }
+
+    /**
+     * Intensity of the sets of some activities summed, with how many sets have one, and the same of
+     * the best performance of each exercise of each activity, as the backend sums them up for the
+     * activity list. Each element holds the sets of one activity.
+     */
+    public static percentageTotals(activities: ActivityStepDto[][]) {
+        const totals = {
+            intensitySum: 0,
+            intensitySets: 0,
+            performanceSum: 0,
+            performanceExercises: 0,
+        };
+        for (const steps of activities) {
+            const best = new Map<string, number>();
+            for (const { exCat, exId, intensity, performance } of steps) {
+                if (intensity !== null) {
+                    totals.intensitySum += intensity;
+                    totals.intensitySets += 1;
+                }
+                if (performance !== null) {
+                    const key = `${exCat}-${exId}`;
+                    best.set(key, Math.max(best.get(key) ?? 0, performance));
+                }
+            }
+            for (const performance of best.values()) {
+                totals.performanceSum += performance;
+                totals.performanceExercises += 1;
+            }
+        }
+        return totals;
+    }
+
+    /** `sum` divided by `count`, null when it is 0. */
+    public static average(sum: number, count: number): number | null {
+        return count > 0 ? sum / count : null;
     }
 
     private static handleSeries(
@@ -135,6 +179,16 @@ export class ActivityUtils {
                     copy.weightRef = Number(fromKg(copy.weightRef).toFixed(1));
                 }
             });
+
+            const totals = ActivityUtils.percentageTotals([details.steps]);
+            details.intensity = ActivityUtils.average(
+                totals.intensitySum,
+                totals.intensitySets,
+            );
+            details.performance = ActivityUtils.average(
+                totals.performanceSum,
+                totals.performanceExercises,
+            );
         }
     }
 

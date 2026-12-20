@@ -332,3 +332,49 @@ async fn past_records_are_computed_when_migrating() {
         [(1, true, false), (2, false, false), (3, true, true)]
     );
 }
+
+#[tokio::test]
+async fn percentages_are_computed_when_migrating() {
+    let db = rusqlite_orm::database::builder::DatabaseConnectionBuilder::default()
+        .enable_foreign_keys()
+        .build("percentages_migration")
+        .unwrap();
+    let ddls = schema_ddls();
+    db.create_schema(&ddls[..9]).await.unwrap();
+    db.run_in_connection(async move |conn| {
+        conn.execute_batch(
+            "INSERT INTO ACTIVITY (date, name, sport, sub_sport, total_elapsed_time) VALUES
+                 (1, 'First', 10, 20, 60), (2, 'Second', 10, 20, 60);
+             INSERT INTO ACTIVITY_STEP
+                 (activity, idx, kind, exercise_category, exercise_id, reps, weight, pr) VALUES
+                 (1, 0, 'Exercise', 28, 0, 1, 1000, false),
+                 (2, 0, 'Exercise', 28, 0, 5, 800, false),
+                 (2, 1, 'Rest', NULL, NULL, NULL, NULL, false);",
+        )?;
+        Ok(())
+    })
+    .await
+    .unwrap();
+
+    db.create_schema(&ddls).await.unwrap();
+
+    let steps: Vec<ActivityStep> = db
+        .run_in_connection(async move |conn| {
+            Ok(ActivityStepRepository::select().fetch_in(conn).await?)
+        })
+        .await
+        .unwrap();
+    let mut percentages: Vec<_> = steps
+        .into_iter()
+        .map(|s| (s.activity, s.idx, s.intensity, s.performance))
+        .collect();
+    percentages.sort_unstable();
+    assert_eq!(
+        percentages,
+        [
+            (1, 0, Some(100), Some(100)),
+            (2, 0, Some(80), Some(90)),
+            (2, 1, None, None)
+        ]
+    );
+}

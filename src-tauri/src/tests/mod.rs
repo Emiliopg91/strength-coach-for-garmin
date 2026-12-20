@@ -25,6 +25,7 @@ mod fit_writer;
 mod generic_exercises;
 mod home;
 mod import;
+mod intensity;
 mod loading_issues;
 mod mtp;
 mod notes;

@@ -12,7 +12,7 @@ use crate::{
 };
 
 /// Lists activities newest first (within `[from, to]` and of the sport given, if any), flagged
-/// with whether they have sets and records.
+/// with whether they have sets and records and with the intensity and performance of those sets.
 pub(in crate::logic::activities) async fn fetch_activities(
     conn: &Connection,
     from: Option<i32>,
@@ -29,6 +29,7 @@ pub(in crate::logic::activities) async fn fetch_activities(
     )
     .await?;
     let set_flags = ActivityStep::get_set_flags(conn, from, to).await?;
+    let percentages = ActivityStep::get_percentage_totals(conn, from, to).await?;
 
     Ok(activities
         .into_iter()
@@ -38,6 +39,12 @@ pub(in crate::logic::activities) async fn fetch_activities(
                 r.has_sets = true;
                 r.has_record = records.current;
                 r.had_record = records.past;
+            }
+            if let Some(totals) = percentages.get(&s.date) {
+                r.intensity_sum = totals.intensity_sum;
+                r.intensity_sets = totals.intensity_sets;
+                r.performance_sum = totals.performance_sum;
+                r.performance_exercises = totals.performance_exercises;
             }
             r
         })

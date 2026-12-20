@@ -10,8 +10,8 @@ use crate::utils::{translations::translate, weight::from_kg};
 use crate::{
     ConnectHandle, MtpLock, SettingsLock,
     dao::{
-        exercise::Exercise, exercise_equipment::ExerciseEquipment, workout_device::WorkoutDevice,
-        workout_step::WorkoutStep,
+        activity_step::ActivityStep, exercise::Exercise, exercise_equipment::ExerciseEquipment,
+        workout_device::WorkoutDevice, workout_step::WorkoutStep,
     },
     dto::{
         equipment::WorkoutLoadingIssues,
@@ -105,6 +105,7 @@ pub async fn set_exercise_unilateral(
         Exercise::set_unilateral(tx, category, id, value).await?;
         // Unilateral sets estimate the 1RM from half their reps, and use a single dumbbell
         let keys: HashSet<(u16, u16)> = [(category, id)].into();
+        ActivityStep::update_percentages(tx, &keys).await?;
         Ok(refresh_loads(tx, &keys).await?)
     })
     .await

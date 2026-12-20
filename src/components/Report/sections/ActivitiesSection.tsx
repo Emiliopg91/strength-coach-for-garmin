@@ -1,5 +1,5 @@
 import { AppContext } from "@/context/AppContext";
-import { JSX, useContext } from "react";
+import { Fragment, JSX, useContext } from "react";
 import PageContent from "../layout/PageContent";
 import { I18nSettingsContext } from "@/context/I18nSettingsContext";
 import { ExerciseDetails, ActivityDetails } from "@/utils/backend/models";
@@ -25,10 +25,50 @@ export default function ActivitiesSection({
     } = useContext(I18nSettingsContext);
     const { exerciseName } = useContext(AppContext);
 
+    // Average intensity of the sets and performance of the exercises, as Home and the activity show
+    // them, of some activities; one line each, without one when no set has it
+    const percentageLines = (steps: ActivityDetails["steps"][]) => {
+        const totals = ActivityUtils.percentageTotals(steps);
+        const lines: [string, number | null][] = [
+            [
+                "intensity",
+                ActivityUtils.average(
+                    totals.intensitySum,
+                    totals.intensitySets,
+                ),
+            ],
+            [
+                "performance",
+                ActivityUtils.average(
+                    totals.performanceSum,
+                    totals.performanceExercises,
+                ),
+            ],
+        ];
+        return lines.map(
+            ([key, value]) =>
+                value !== null && (
+                    <Fragment key={key}>
+                        <br />
+                        <b>{translate(key) + ": "}</b>
+                        {formatNumber(value, 0)} %
+                    </Fragment>
+                ),
+        );
+    };
+    const periodLines = percentageLines(activities.map((a) => a.steps));
+    const hasPeriodLines = periodLines.some(Boolean);
+
     return (
         <PageContent>
             <h2>{translate("activities")}</h2>
             <div className="section-container">
+                {hasPeriodLines && (
+                    <div className="report-table">
+                        <b>{translate("period_average")}</b>
+                        {periodLines}
+                    </div>
+                )}
                 {activities.map((activity) => {
                     const { exercises, groupedSeries } =
                         ActivityUtils.groupByExercises(activity.steps);
@@ -61,6 +101,7 @@ export default function ActivitiesSection({
                                     <br />
                                     <b>{translate("workout_load") + ": "}</b>
                                     {formatNumber(activity.trainingLoad, 0)}
+                                    {percentageLines([activity.steps])}
                                 </div>
                                 <br />
                                 <div className="report-table">

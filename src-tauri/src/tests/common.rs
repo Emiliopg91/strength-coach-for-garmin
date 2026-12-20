@@ -116,6 +116,8 @@ pub fn set(activity: u32, idx: u8, exercise: (u16, u16), reps: u16, weight: f32)
         weight_ref: None,
         pr: false,
         was_pr: false,
+        intensity: None,
+        performance: None,
         exercise: None,
         duration: Some(0),
         duration_ref: None,

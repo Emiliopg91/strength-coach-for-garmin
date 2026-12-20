@@ -107,6 +107,31 @@
   vertical-align: top;
 }
 
+/* Trophy over the intensity and the performance, centered with the fields and narrow enough for the modal */
+.activity-sets-marks {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 40px;
+  margin-top: 5px;
+  vertical-align: top;
+  font-size: 11px;
+  line-height: 12px;
+  font-variant-numeric: tabular-nums;
+
+  /* As tall as what the two percentages leave free */
+  .trophy-icon {
+    top: 0 !important;
+    font-size: 16px;
+  }
+
+  .activity-sets-performance {
+    font-weight: bold;
+  }
+}
+
 .activity-details-row {
   display: flex;
   align-items: flex-start;
@@ -125,13 +150,6 @@
 
 #activity-details-table .activity-details-select-row td {
   vertical-align: middle;
-}
-
-.trophy-icon.activity-list-trophy {
-  position: relative !important;
-  top: -3px !important;
-  margin-top: 15px;
-  margin-left: 2px;
 }
 
 /* The row labels read from the left; each activity's values go right so their digits line up */

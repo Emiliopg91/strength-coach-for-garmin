@@ -120,6 +120,32 @@ export function ActivityDetailsTable({ activity, onStatsChange }: Props) {
                         </td>
                     </tr>
                 )}
+                {activity.intensity !== null && (
+                    <tr>
+                        <td>{translate("intensity")}:</td>
+                        <td>
+                            <Tooltip title={translate("intensity_tooltip")}>
+                                <span>
+                                    {formatNumber(activity.intensity, 0)} %
+                                </span>
+                            </Tooltip>
+                        </td>
+                    </tr>
+                )}
+                {activity.performance !== null && (
+                    <tr>
+                        <td>{translate("performance")}:</td>
+                        <td>
+                            <Tooltip
+                                title={translate("performance_average_tooltip")}
+                            >
+                                <span>
+                                    {formatNumber(activity.performance, 0)} %
+                                </span>
+                            </Tooltip>
+                        </td>
+                    </tr>
+                )}
                 <tr>
                     <td>{translate("workout_load")}:</td>
                     <td>{formatNumber(activity.trainingLoad, 0)}</td>

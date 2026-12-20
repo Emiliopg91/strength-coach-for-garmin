@@ -9,6 +9,30 @@ import { RepetitionsField } from "@/components/Fields/RepetitionsField";
 import { WeightField } from "@/components/Fields/WeightField";
 import { ActivityUtils } from "@/utils/ActivityUtils";
 
+/** Trophy of the set over its intensity and performance, at the end of its row. */
+function SetMarks({ serie }: { serie: ActivityStepDto }) {
+    const { translate } = useContext(I18nSettingsContext);
+
+    return (
+        <span className="activity-sets-marks">
+            <RecordTrophy current={serie.pr} past={serie.wasPr} small />
+            {(["intensity", "performance"] as const).map(
+                (key) =>
+                    serie[key] !== null && (
+                        <Tooltip
+                            key={key}
+                            title={`${translate(key)}: ${translate(`${key}_tooltip`)}`}
+                        >
+                            <span className={`activity-sets-${key}`}>
+                                {serie[key]} %
+                            </span>
+                        </Tooltip>
+                    ),
+            )}
+        </span>
+    );
+}
+
 type Props = {
     series: ActivityStepDto[];
     onUpdateSerieRepsWeight: (
@@ -259,11 +283,7 @@ export function ActivitySetsTable({
                                                             );
                                                         }}
                                                     />
-                                                    <RecordTrophy
-                                                        current={serie.pr}
-                                                        past={serie.wasPr}
-                                                        className="activity-list-trophy"
-                                                    />
+                                                    <SetMarks serie={serie} />
                                                 </td>
                                             </>
                                         )}
@@ -395,11 +415,7 @@ export function ActivitySetsTable({
                                                 updateSerieWeightOld(idxS, e);
                                             }}
                                         />
-                                        <RecordTrophy
-                                            current={serie.pr}
-                                            past={serie.wasPr}
-                                            className="activity-list-trophy"
-                                        />
+                                        <SetMarks serie={serie} />
                                     </td>
                                 </tr>
                             );

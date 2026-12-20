@@ -62,6 +62,8 @@ const makeSet = (
     weightRef: null,
     duration: 0,
     durationRef: null,
+    intensity: null,
+    performance: null,
     ...overrides,
 });
 
@@ -87,6 +89,48 @@ describe("ActivityUtils.detailsFromBackend - sets", () => {
         expect(details.volume).toBe(500);
         expect(details.steps[1].reps).toBeNull();
         expect(details.steps[1].weight).toBeNull();
+    });
+
+    it("averages the intensity of the sets and the best performance of each exercise", () => {
+        const averages = (sets: Partial<ActivityStepDto>[]) => {
+            const { intensity, performance } = ActivityUtils.detailsFromBackend(
+                makeDetails({
+                    steps: sets.map((set, idx) => makeSet({ idx, ...set })),
+                }),
+                kgToKg,
+            );
+            return { intensity, performance };
+        };
+
+        expect(
+            averages([
+                { intensity: 80, performance: 100 },
+                {},
+                { intensity: 70, performance: 90 },
+                { intensity: 75 },
+                { exId: 1, intensity: 70, performance: 80 },
+                { exId: 1, intensity: 65, performance: 85 },
+            ]),
+        ).toEqual({ intensity: 72, performance: 92.5 });
+        expect(averages([{}])).toEqual({ intensity: null, performance: null });
+    });
+
+    it("sums up the percentages of several activities, the best performance of each exercise once per activity", () => {
+        const totals = ActivityUtils.percentageTotals([
+            [
+                makeSet({ intensity: 80, performance: 100 }),
+                makeSet({ intensity: 70, performance: 90 }),
+            ],
+            [makeSet({ intensity: 60, performance: 80 }), makeSet()],
+        ]);
+
+        expect(totals).toEqual({
+            intensitySum: 210,
+            intensitySets: 3,
+            performanceSum: 180,
+            performanceExercises: 2,
+        });
+        expect(ActivityUtils.average(0, 0)).toBeNull();
     });
 
     it("computes volume across all sets", () => {
@@ -543,6 +587,10 @@ describe("ActivityUtils.calculateWorkoutLoad", () => {
             trainingLoad,
             hasSets: false,
             hideStats: false,
+            intensitySum: 0,
+            intensitySets: 0,
+            performanceSum: 0,
+            performanceExercises: 0,
         };
     };
 

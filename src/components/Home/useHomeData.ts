@@ -20,6 +20,13 @@ export interface PeriodStats {
     time: number;
     kcal: number;
     load: number;
+    /// Sum of the intensity of the sets with one, in % of the 1RM, and how many they are
+    intensitySum: number;
+    intensitySets: number;
+    /// Sum of the best performance of each exercise of each activity, the 1RM its set estimates in %
+    /// of the one of the exercise, and how many exercises they are
+    performanceSum: number;
+    performanceExercises: number;
     /// Personal records when performed, even if beaten since
     records: number;
 }
@@ -63,6 +70,10 @@ const emptyPeriod = (): PeriodStats => ({
     time: 0,
     kcal: 0,
     load: 0,
+    intensitySum: 0,
+    intensitySets: 0,
+    performanceSum: 0,
+    performanceExercises: 0,
     records: 0,
 });
 
@@ -77,6 +88,10 @@ const addActivity = (stats: PeriodStats, activity: ActivityListItem) => {
     stats.time += activity.timerTime;
     stats.kcal += activity.activeCalories;
     stats.load += activity.trainingLoad;
+    stats.intensitySum += activity.intensitySum;
+    stats.intensitySets += activity.intensitySets;
+    stats.performanceSum += activity.performanceSum;
+    stats.performanceExercises += activity.performanceExercises;
 };
 
 // Activities must be sorted by timestamp, most recent first

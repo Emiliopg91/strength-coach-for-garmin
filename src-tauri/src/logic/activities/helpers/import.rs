@@ -421,6 +421,7 @@ pub(crate) async fn import_file_list(
         (false, false, None, Vec::new())
     } else {
         let new_prs = ActivityStep::update_prs(tx, &handled_exercises, &success).await?;
+        ActivityStep::update_percentages(tx, &handled_exercises).await?;
         let refreshed = refresh_loads(tx, &handled_exercises).await?;
 
         // Evaluated once: tells both whether the imported exercises progress and whether any

@@ -1,4 +1,4 @@
-use std::collections::{BTreeSet, HashMap};
+use std::collections::{BTreeSet, HashMap, HashSet};
 
 use rusqlite_orm::{
     Entity,
@@ -281,6 +281,26 @@ impl Exercise {
             ]))
             .fetch_in(conn)
             .await
+    }
+
+    /// Keys of the exercises performed one side at a time. Reads only the columns it needs, as the
+    /// migrations computing intensities run before later ones add theirs.
+    pub async fn get_unilateral_keys(
+        conn: &Connection,
+    ) -> rusqlite_orm::errors::Result<HashSet<(u16, u16)>> {
+        Ok(ExerciseRepository::select()
+            .columns(&[entity::columns::CATEGORY, entity::columns::ID])
+            .where_(Where::Eq(entity::columns::UNILATERAL, true.into()))
+            .fetch_in(conn)
+            .await?
+            .iter()
+            .map(|row| {
+                (
+                    row.get_u16(entity::columns::CATEGORY.as_ref()),
+                    row.get_u16(entity::columns::ID.as_ref()),
+                )
+            })
+            .collect())
     }
 
     /// Marks the exercise as performed one side at a time, or not.

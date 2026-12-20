@@ -2,3 +2,11 @@
 -- later. The existing ones are computed by the update function of this version, in lib.rs.
 
 ALTER TABLE ACTIVITY_STEP ADD COLUMN was_pr BOOLEAN NOT NULL DEFAULT FALSE;
+
+-- Weight of the set as a percentage of the estimated 1RM of its exercise as of the activity, NULL
+-- without one. Computed for the existing sets by the same update function.
+ALTER TABLE ACTIVITY_STEP ADD COLUMN intensity INTEGER;
+
+-- 1RM estimated from the weight and reps of the set as a percentage of the one of its exercise as of
+-- the activity, NULL without one. Computed for the existing sets by the same update function.
+ALTER TABLE ACTIVITY_STEP ADD COLUMN performance INTEGER;

@@ -7,16 +7,16 @@ use rusqlite_orm::{
     Entity,
     dao::Repository,
     rusqlite::{Connection, Transaction},
-    types::{order_by::OrderBy, value::Value, where_clause::Where},
+    types::{column_name::ColumnName, order_by::OrderBy, value::Value, where_clause::Where},
 };
 use serde::{Deserialize, Serialize};
 
 use crate::dao::{
     activity::{ActivityRepository, entity::columns as activity_cols},
     exercise::{self, Exercise},
-    workout_step::StepType,
+    workout_step::{ONE_RM_WINDOW_WEEKS, StepType},
 };
-use crate::utils::weight::to_kg;
+use crate::utils::{strength::estimate_1rm, weight::to_kg};
 
 #[derive(Entity, Clone, Serialize, Deserialize)]
 #[entity("activity_step")]
@@ -45,6 +45,11 @@ pub struct ActivityStep {
     pub pr: bool,
     /// Whether it was the personal record of its exercise as of its activity, even if beaten later
     pub was_pr: bool,
+    /// Weight as a percentage of the estimated 1RM of its exercise as of the activity, `None`
+    /// without one
+    pub intensity: Option<u16>,
+    /// 1RM estimated from the set as a percentage of the one of its exercise as of the activity
+    pub performance: Option<u16>,
     pub duration: Option<u32>,
     pub duration_ref: Option<u32>,
     pub kind: StepType,
@@ -65,6 +70,25 @@ pub struct RecordFlags {
     pub current: bool,
     /// Any was the record of its exercise when performed, even if beaten since
     pub past: bool,
+}
+
+/// Intensities of the sets of an activity summed, with how many sets have one, and the same of the
+/// best performance of each of its exercises, to average them over any period.
+#[derive(Debug, Default, PartialEq, Eq)]
+pub struct PercentageTotals {
+    pub intensity_sum: u32,
+    pub intensity_sets: u32,
+    pub performance_sum: u32,
+    pub performance_exercises: u32,
+}
+
+/// Percentages of a set over the estimated 1RM of its exercise.
+struct SetPercentages {
+    activity: u32,
+    idx: u8,
+    intensity: u16,
+    /// `None` without reps
+    performance: Option<u16>,
 }
 
 /// Time and reps of an exercise up to an activity, included.
@@ -162,6 +186,14 @@ pub(crate) fn exercise_key_values(
         .collect()
 }
 
+/// Steps of the exercises.
+fn of_exercises(exercises: &HashSet<(u16, u16)>) -> Where<ActivityStep> {
+    Where::InMultiple(
+        vec![entity::columns::EX_CAT, entity::columns::EX_ID],
+        exercise_key_values(exercises),
+    )
+}
+
 /// Steps of the activities that count for the stats (not hidden from them).
 fn in_counted_activities() -> Where<ActivityStep> {
     Where::InSub(
@@ -171,6 +203,13 @@ fn in_counted_activities() -> Where<ActivityStep> {
             .where_(Where::Eq(activity_cols::HIDE_STATS, false.into()))
             .to_subquery(),
     )
+}
+
+/// Conditions of the steps of the activities within `[min_date, max_date]`, each bound optional.
+fn in_dates(min_date: Option<i32>, max_date: Option<i32>) -> Vec<Where<ActivityStep>> {
+    let min = min_date.map(|date| Where::Gte(entity::columns::ACTIVITY, date.into()));
+    let max = max_date.map(|date| Where::Lte(entity::columns::ACTIVITY, date.into()));
+    min.into_iter().chain(max).collect()
 }
 
 impl ActivityStep {
@@ -262,7 +301,8 @@ impl ActivityStep {
     }
 
     /// Overwrites the exercise, reps and weight, done and targeted, of the step `idx` of the
-    /// activity.
+    /// activity. Its intensity and performance are cleared until `update_percentages` computes
+    /// the new ones.
     pub async fn update_set(
         tx: &Transaction<'_>,
         activity: u32,
@@ -278,6 +318,8 @@ impl ActivityStep {
             .set(entity::columns::WEIGHT_REF, weight_ref.into())
             .set(entity::columns::EX_CAT, exercise.0.into())
             .set(entity::columns::EX_ID, exercise.1.into())
+            .set(entity::columns::INTENSITY, None::<u16>.into())
+            .set(entity::columns::PERFORMANCE, None::<u16>.into())
             .where_(Where::And(vec![
                 Where::Eq(entity::columns::ACTIVITY, activity.into()),
                 Where::Eq(entity::columns::IDX, idx.into()),
@@ -300,13 +342,7 @@ impl ActivityStep {
         ]);
 
         // `where_` replaces the previous condition, so bounds must be combined in a single `And`
-        let mut conditions = Vec::new();
-        if let Some(min_date) = min_date {
-            conditions.push(Where::Gte(entity::columns::ACTIVITY, min_date.into()));
-        }
-        if let Some(max_date) = max_date {
-            conditions.push(Where::Lte(entity::columns::ACTIVITY, max_date.into()));
-        }
+        let conditions = in_dates(min_date, max_date);
         if !conditions.is_empty() {
             select_builder = select_builder.where_(Where::And(conditions));
         }
@@ -319,6 +355,56 @@ impl ActivityStep {
             flags.past |= row.get_bool(entity::columns::WAS_PR.as_ref());
         }
         Ok(flags)
+    }
+
+    /// Totals of the intensity of the sets and of the best performance of each exercise of every
+    /// activity (within `[min_date, max_date]`, each bound optional), only of the activities with
+    /// any. Only the best set of each exercise counts for the performance, so the fatigue of the
+    /// sets after it doesn't lower it.
+    pub async fn get_percentage_totals(
+        conn: &Connection,
+        min_date: Option<i32>,
+        max_date: Option<i32>,
+    ) -> rusqlite_orm::errors::Result<HashMap<u32, PercentageTotals>> {
+        let mut conditions = in_dates(min_date, max_date);
+        // Every set with performance has intensity too
+        conditions.push(Where::NotNull(entity::columns::INTENSITY));
+
+        let mut totals: HashMap<u32, PercentageTotals> = HashMap::new();
+        let mut best_performances: HashMap<(u32, u16, u16), u16> = HashMap::new();
+        for row in ActivityStepRepository::select()
+            .columns(&[
+                entity::columns::ACTIVITY,
+                entity::columns::EX_CAT,
+                entity::columns::EX_ID,
+                entity::columns::INTENSITY,
+                entity::columns::PERFORMANCE,
+            ])
+            .where_(Where::And(conditions))
+            .fetch_in(conn)
+            .await?
+        {
+            let activity = row.get_u32(entity::columns::ACTIVITY.as_ref());
+            let totals = totals.entry(activity).or_default();
+            totals.intensity_sum += u32::from(row.get_u16(entity::columns::INTENSITY.as_ref()));
+            totals.intensity_sets += 1;
+            if let Some(performance) = row.get_u16_nullable(entity::columns::PERFORMANCE.as_ref()) {
+                // Sets with intensity always have an exercise
+                let exercise = (
+                    activity,
+                    row.get_u16(entity::columns::EX_CAT.as_ref()),
+                    row.get_u16(entity::columns::EX_ID.as_ref()),
+                );
+                let best = best_performances.entry(exercise).or_default();
+                *best = (*best).max(performance);
+            }
+        }
+        for ((activity, ..), performance) in best_performances {
+            let totals = totals.entry(activity).or_default();
+            totals.performance_sum += u32::from(performance);
+            totals.performance_exercises += 1;
+        }
+        Ok(totals)
     }
 
     /// Number of current personal records, and of those already beaten, of every activity from `since`
@@ -742,5 +828,188 @@ impl ActivityStep {
         }
 
         Ok(new_prs)
+    }
+
+    /// Recomputes the intensity and the performance of every set of each affected exercise.
+    pub async fn update_percentages(
+        tx: &Transaction<'_>,
+        exercises: &HashSet<(u16, u16)>,
+    ) -> rusqlite_orm::errors::Result<()> {
+        let sets = Self::one_rm_percentages(tx, exercises).await?;
+        Self::store_intensities(tx, exercises, &sets).await?;
+        Self::store_performances(tx, exercises, &sets).await
+    }
+
+    /// Recomputes only the intensity, for the migration that added it: the performance came later.
+    pub async fn update_intensities(
+        tx: &Transaction<'_>,
+        exercises: &HashSet<(u16, u16)>,
+    ) -> rusqlite_orm::errors::Result<()> {
+        let sets = Self::one_rm_percentages(tx, exercises).await?;
+        Self::store_intensities(tx, exercises, &sets).await
+    }
+
+    /// Recomputes only the performance, for the migration that added it.
+    pub async fn update_performances(
+        tx: &Transaction<'_>,
+        exercises: &HashSet<(u16, u16)>,
+    ) -> rusqlite_orm::errors::Result<()> {
+        let sets = Self::one_rm_percentages(tx, exercises).await?;
+        Self::store_performances(tx, exercises, &sets).await
+    }
+
+    /// Weight (intensity) and estimated 1RM (performance) of every set of the exercises, as a
+    /// percentage of the best 1RM estimated from its own activity and those of the
+    /// `ONE_RM_WINDOW_WEEKS` before. Only exercise sets with weight of activities counted for the
+    /// stats have them, and only those with reps have performance.
+    async fn one_rm_percentages(
+        tx: &Transaction<'_>,
+        exercises: &HashSet<(u16, u16)>,
+    ) -> rusqlite_orm::errors::Result<Vec<SetPercentages>> {
+        const WINDOW: u32 = ONE_RM_WINDOW_WEEKS * 7 * 24 * 3600;
+
+        if exercises.is_empty() {
+            return Ok(Vec::new());
+        }
+        let unilateral = Exercise::get_unilateral_keys(tx).await?;
+
+        // Best estimated 1RM of each activity of each exercise, oldest first
+        let mut one_rms: HashMap<(u16, u16), Vec<(u32, f32)>> = HashMap::new();
+        let mut sets = Vec::new();
+        for row in ActivityStepRepository::select()
+            .columns(&[
+                entity::columns::EX_CAT,
+                entity::columns::EX_ID,
+                entity::columns::WEIGHT,
+                entity::columns::REPS,
+                entity::columns::ACTIVITY,
+                entity::columns::IDX,
+            ])
+            .where_(Where::And(vec![
+                Where::Eq(entity::columns::KIND, StepType::Exercise.into()),
+                Where::Gt(entity::columns::WEIGHT, 0.into()),
+                of_exercises(exercises),
+                in_counted_activities(),
+            ]))
+            .order_by(OrderBy::Asc(entity::columns::ACTIVITY))
+            .order_by(OrderBy::Asc(entity::columns::IDX))
+            .fetch_in(tx)
+            .await?
+        {
+            let key = (
+                row.get_u16(entity::columns::EX_CAT.as_ref()),
+                row.get_u16(entity::columns::EX_ID.as_ref()),
+            );
+            let weight = to_kg(row.get_u16(entity::columns::WEIGHT.as_ref()));
+            let activity = row.get_u32(entity::columns::ACTIVITY.as_ref());
+            let reps = row
+                .get_u16_nullable(entity::columns::REPS.as_ref())
+                .unwrap_or_default();
+            let estimate =
+                (reps > 0).then(|| estimate_1rm(weight, reps, unilateral.contains(&key)));
+            if let Some(estimate) = estimate {
+                let one_rms = one_rms.entry(key).or_default();
+                match one_rms.last_mut() {
+                    Some((date, best)) if *date == activity => *best = best.max(estimate),
+                    _ => one_rms.push((activity, estimate)),
+                }
+            }
+            sets.push((
+                key,
+                weight,
+                estimate,
+                activity,
+                row.get_u8(entity::columns::IDX.as_ref()),
+            ));
+        }
+
+        let mut percentages = Vec::new();
+        for (key, weight, estimate, activity, idx) in sets {
+            let since = activity.saturating_sub(WINDOW);
+            let one_rm = one_rms
+                .get(&key)
+                .into_iter()
+                .flatten()
+                .filter(|(date, _)| (since..=activity).contains(date))
+                .map(|(_, one_rm)| *one_rm)
+                .fold(0.0, f32::max);
+            if one_rm > 0.0 {
+                let percentage = |kg: f32| (kg / one_rm * 100.0).round() as u16;
+                percentages.push(SetPercentages {
+                    activity,
+                    idx,
+                    intensity: percentage(weight),
+                    performance: estimate.map(percentage),
+                });
+            }
+        }
+        Ok(percentages)
+    }
+
+    async fn store_intensities(
+        tx: &Transaction<'_>,
+        exercises: &HashSet<(u16, u16)>,
+        sets: &[SetPercentages],
+    ) -> rusqlite_orm::errors::Result<()> {
+        Self::store_percentages(tx, exercises, entity::columns::INTENSITY, sets, |s| {
+            Some(s.intensity)
+        })
+        .await
+    }
+
+    async fn store_performances(
+        tx: &Transaction<'_>,
+        exercises: &HashSet<(u16, u16)>,
+        sets: &[SetPercentages],
+    ) -> rusqlite_orm::errors::Result<()> {
+        Self::store_percentages(tx, exercises, entity::columns::PERFORMANCE, sets, |s| {
+            s.performance
+        })
+        .await
+    }
+
+    /// Replaces the percentage kept in `column` of every set of the exercises.
+    async fn store_percentages(
+        tx: &Transaction<'_>,
+        exercises: &HashSet<(u16, u16)>,
+        column: ColumnName<ActivityStep>,
+        sets: &[SetPercentages],
+        percentage: impl Fn(&SetPercentages) -> Option<u16>,
+    ) -> rusqlite_orm::errors::Result<()> {
+        if exercises.is_empty() {
+            return Ok(());
+        }
+
+        // Cleared even when no exercise set is left, as the records
+        ActivityStepRepository::update()
+            .set(column, None::<u16>.into())
+            .where_(Where::And(vec![
+                of_exercises(exercises),
+                Where::NotNull(column),
+            ]))
+            .execute_in(tx)
+            .await?;
+
+        // Sets by their percentage, to update each value at once
+        let mut steps: HashMap<u16, Vec<Vec<Value>>> = HashMap::new();
+        for set in sets {
+            if let Some(percentage) = percentage(set) {
+                steps
+                    .entry(percentage)
+                    .or_default()
+                    .push(vec![set.activity.into(), set.idx.into()]);
+            }
+        }
+        for (percentage, keys) in steps {
+            ActivityStepRepository::update()
+                .set(column, percentage.into())
+                .where_(Where::InMultiple(
+                    vec![entity::columns::ACTIVITY, entity::columns::IDX],
+                    keys,
+                ))
+                .execute_in(tx)
+                .await?;
+        }
+        Ok(())
     }
 }

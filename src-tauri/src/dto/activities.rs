@@ -23,6 +23,12 @@ pub struct ActivityListItem {
     pub has_record: bool,
     /// Whether any of its sets was a personal record when performed, even if beaten since
     pub had_record: bool,
+    /// Sum of the intensities of its sets, and how many have one, to average them over any period
+    pub intensity_sum: u32,
+    pub intensity_sets: u32,
+    /// Sum of the best performance of each of its exercises, and how many exercises have one
+    pub performance_sum: u32,
+    pub performance_exercises: u32,
     pub timer_time: u32,
     pub has_sets: bool,
     /// Left out of the stats: its sets don't count for the exercises nor the muscles
@@ -40,6 +46,10 @@ impl From<&Activity> for ActivityListItem {
             sub_sport: value.sub_sport,
             has_record: false,
             had_record: false,
+            intensity_sum: 0,
+            intensity_sets: 0,
+            performance_sum: 0,
+            performance_exercises: 0,
             timer_time: value.timer_time,
             has_sets: false,
             hide_stats: value.hide_stats,
@@ -75,6 +85,10 @@ pub struct ActivityStepDto {
     pub pr: bool,
     /// Personal record of its exercise when performed, even if beaten since
     pub was_pr: bool,
+    /// Weight as a percentage of the estimated 1RM of its exercise as of the activity
+    pub intensity: Option<u16>,
+    /// 1RM estimated from the set as a percentage of the one of its exercise as of the activity
+    pub performance: Option<u16>,
     pub kind: StepType,
     pub duration: Option<u32>,
     pub duration_ref: Option<u32>,
@@ -92,6 +106,8 @@ impl From<&ActivityStep> for ActivityStepDto {
             weight_ref: value.weight_ref.map(to_kg),
             pr: value.pr,
             was_pr: value.was_pr,
+            intensity: value.intensity,
+            performance: value.performance,
             kind: value.kind.clone(),
             duration: value.duration,
             duration_ref: value.duration_ref,
