@@ -161,10 +161,7 @@ export function ActivitiesList() {
                 />
             )}
 
-            <div
-                style={{ display: "flex", gap: 5 }}
-                className="list-action-bar equal-width-children"
-            >
+            <div className="list-action-bar equal-width-children">
                 {toCompare.length == 2 && (
                     <Button
                         variant="contained"

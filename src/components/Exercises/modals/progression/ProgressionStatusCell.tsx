@@ -1,13 +1,11 @@
 import { I18nSettingsContext } from "@/context/I18nSettingsContext";
-import {
-    centeredLabelSx,
-    referenceInputStyle,
-    referenceOutlineSx,
-} from "@/components/Fields/centeredFieldStyles";
+import { textWidth } from "@/components/Fields/textWidth";
 import { ReferenceInput } from "@/components/Fields/ReferenceInput";
 import { Button, TextField } from "@mui/material";
 import React, { useContext, useState } from "react";
 import { Progression } from "./useProgression";
+import "@/styles/Fields/Fields.css";
+import "@/styles/Exercises/ExerciseModal.css";
 
 type Props = {
     progression: Progression;
@@ -104,7 +102,7 @@ function StatusField({ progression, currentReps, currentWeight }: FieldProps) {
                 error={!valid}
                 type="number"
                 size="small"
-                sx={{ width: 100 }}
+                className="centered-field reference-field progression-status"
                 value={displayed}
                 onChange={onRepsChange}
                 onBlur={() => setRepsInput(null)}
@@ -120,10 +118,9 @@ function StatusField({ progression, currentReps, currentWeight }: FieldProps) {
                         min: 1,
                         max: 999,
                         step: 1,
-                        style: referenceInputStyle(displayed),
+                        style: { width: textWidth(displayed) },
                     },
                     input: {
-                        sx: referenceOutlineSx,
                         endAdornment: (
                             <ReferenceInput
                                 value={weight}
@@ -138,7 +135,6 @@ function StatusField({ progression, currentReps, currentWeight }: FieldProps) {
                         ),
                     },
                     inputLabel: {
-                        sx: centeredLabelSx,
                         shrink: true,
                     },
                 }}
@@ -147,7 +143,7 @@ function StatusField({ progression, currentReps, currentWeight }: FieldProps) {
                 onClick={save}
                 disabled={!valid || !changed}
                 variant="contained"
-                sx={{ ml: 1, mt: 0.25 }}
+                className="field-side-button"
                 title={translate("edit_progression_hint")}
             >
                 {translate("save")}

@@ -5,9 +5,6 @@ import { CSSProperties, MouseEvent, useContext, useState } from "react";
 import { MuscleModel } from "./MuscleModel";
 import "@/styles/Home/Home.css";
 
-// Gap between the pointer and the tooltip
-const TOOLTIP_OFFSET = 12;
-
 interface HoverState {
     muscle: string;
     /// Tooltip position in the window
@@ -45,14 +42,14 @@ export function ExercisesMuscleModel({ exercises, scale }: Props) {
         // window, so it never overflows its right edge
         const horizontal =
             event.clientX > window.innerWidth / 2
-                ? { right: window.innerWidth - event.clientX + TOOLTIP_OFFSET }
-                : { left: event.clientX + TOOLTIP_OFFSET };
+                ? { right: window.innerWidth - event.clientX }
+                : { left: event.clientX };
         setHover({
             muscle,
             style: {
                 ...horizontal,
-                position: "fixed",
-                top: event.clientY + TOOLTIP_OFFSET,
+
+                top: event.clientY,
             },
         });
     };
@@ -84,7 +81,7 @@ export function ExercisesMuscleModel({ exercises, scale }: Props) {
             />
             {hover && (
                 <div
-                    className="heatmap-tooltip muscle-map-tooltip"
+                    className="heatmap-tooltip muscle-map-tooltip in-window"
                     style={hover.style}
                 >
                     {translate("muscle_" + hover.muscle)}

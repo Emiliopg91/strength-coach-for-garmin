@@ -17,9 +17,7 @@ import { ProgressionParametersRow } from "./progression/ProgressionParametersRow
 import { ProgressionStatusCell } from "./progression/ProgressionStatusCell";
 import { ProgressionSuggestionBox } from "./progression/ProgressionSuggestionBox";
 import "@/styles/Home/Home.css";
-
-// Gap between the pointer and the muscle tooltip
-const TOOLTIP_OFFSET = 12;
+import "@/styles/Exercises/ExerciseModal.css";
 
 type Props = {
     exercise: ExerciseDetails;
@@ -61,14 +59,14 @@ export function ExerciseModal({
         }
         const horizontal =
             event.clientX > window.innerWidth / 2
-                ? { right: window.innerWidth - event.clientX + TOOLTIP_OFFSET }
-                : { left: event.clientX + TOOLTIP_OFFSET };
+                ? { right: window.innerWidth - event.clientX }
+                : { left: event.clientX };
         setHoveredMuscle({
             muscle,
             style: {
                 ...horizontal,
-                position: "fixed",
-                top: event.clientY + TOOLTIP_OFFSET,
+
+                top: event.clientY,
             },
         });
     };
@@ -127,8 +125,8 @@ export function ExerciseModal({
             }
             body={
                 <>
-                    <div style={{ display: "flex" }}>
-                        <div style={{ flex: 1 }}>
+                    <div className="details-panel">
+                        <div>
                             <table id="workout-details-table">
                                 <colgroup>
                                     <col className="col-180" />
@@ -246,7 +244,7 @@ export function ExerciseModal({
                                     />
                                     {hoveredMuscle && (
                                         <div
-                                            className="heatmap-tooltip muscle-map-tooltip"
+                                            className="heatmap-tooltip muscle-map-tooltip in-window"
                                             style={hoveredMuscle.style}
                                         >
                                             {translate(
@@ -289,7 +287,7 @@ export function ExerciseModal({
                                         type="text"
                                         maxRows={1}
                                         size="small"
-                                        sx={{ width: 430 }}
+                                        className="exercise-notes"
                                         value={notes ?? ""}
                                         slotProps={{
                                             htmlInput: {
@@ -302,7 +300,7 @@ export function ExerciseModal({
                                     />
                                     <Button
                                         variant="contained"
-                                        sx={{ ml: 1, mt: 0.25 }}
+                                        className="field-side-button"
                                         disabled={originalNotes === notes}
                                         onClick={saveNotes}
                                     >
@@ -385,12 +383,9 @@ export function ExerciseModal({
                                                             workout
                                                         ].series.length -
                                                             1
-                                                            ? "divider-bottom"
-                                                            : ""
+                                                            ? "text-right divider-bottom"
+                                                            : "text-right"
                                                     }
-                                                    style={{
-                                                        textAlign: "right",
-                                                    }}
                                                 >
                                                     <RecordTrophy
                                                         current={activity.pr}

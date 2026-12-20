@@ -32,6 +32,9 @@ body {
 :root {
   --primary-color: #1779bd;
   --background-color: #303030;
+  /* Same as in the MUI theme (theme.ts) */
+  --paper-color: #101010;
+  --warning-color: #ffa726;
 }
 
 .no-spinner::-webkit-inner-spin-button,

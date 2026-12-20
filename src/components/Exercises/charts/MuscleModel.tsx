@@ -1,7 +1,8 @@
-import { JSX, MouseEvent, useContext } from "react";
+import { CSSProperties, JSX, MouseEvent, useContext } from "react";
 import { AppContext } from "@/context/AppContext";
 import { Gender } from "@/utils/backend/models";
 import Body, { ExtendedBodyPart, Slug } from "@mjcdev/react-body-highlighter";
+import "@/styles/Exercises/MuscleModel.css";
 
 /// Muscles are named after the regions of the model. Painted red the primary muscles and yellow the secondary ones, or the muscles of each of
 /// `levels` with the color of the same index of `colors`
@@ -46,11 +47,6 @@ export function MuscleModel({
 
     // The library has no prop to disable the pointer cursor and click handling of its paths, nor
     // hover events: its paths carry the region slug as id
-    // Takes out the empty side margins of the model
-    const style = {
-        margin: `0 ${-SIDE_MARGIN * scale}px`,
-        pointerEvents: onHover ? undefined : ("none" as const),
-    };
     const onMouseMove = onHover
         ? (event: MouseEvent) => {
               onHover((event.target as Element).closest("path")?.id, event);
@@ -65,7 +61,8 @@ export function MuscleModel({
             {(["front", "back"] as const).map((side) => (
                 <div
                     key={side}
-                    style={style}
+                    className={`muscle-model ${onHover ? "" : "static"}`}
+                    style={{ "--scale": scale } as CSSProperties}
                     onMouseMove={onMouseMove}
                     onMouseLeave={onMouseLeave}
                 >
@@ -86,7 +83,5 @@ export function MuscleModel({
 
 // Each model is 200 * SCALE px wide and keeps its 1:2 ratio
 const SCALE = 0.575;
-// Empty side margin of the model at scale 1: at the default scale, each model is left 100px wide
-const SIDE_MARGIN = 12;
 // Secondary and primary muscles
-const COLORS = ["yellow", "red"];
+const COLORS = ["var(--secondary-muscle-color)", "var(--primary-muscle-color)"];

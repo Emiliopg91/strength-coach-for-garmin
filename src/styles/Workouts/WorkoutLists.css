@@ -1,3 +1,8 @@
 .workout-disabled {
   color: gray;
 }
+
+/* Above the menu it opens from, which is at the z-index of MUI's modals (1300) */
+.workout-send-popper {
+  z-index: 1301;
+}

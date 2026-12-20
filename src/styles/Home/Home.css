@@ -1,3 +1,23 @@
+/* Colors and sizes shared by the charts and their legends */
+:root {
+  /* Optimal range band behind the load line, and the chronic baseline */
+  --load-band-color: rgba(92, 153, 197, 0.16);
+  --load-baseline-color: #ffffffa0;
+  --load-baseline-dash: 5 4;
+
+  /* Muscles by their weekly sets, at the stops MuscleMap.tsx blends them between: none, enough,
+     nearing the limit and at the limit or past it, however far */
+  --muscle-sets-low: #224862;
+  --muscle-sets-good: #4caf50;
+  --muscle-sets-near-limit: #e8d44d;
+  --muscle-sets-excess: #ef5350;
+
+  --heat-max-size: 17;
+  --record-color: gold;
+  --beaten-record-color: white;
+  --record-outline-width: 2.5px;
+}
+
 /* Sections laid out without boxes, each under its own heading. Sizes grow with the window from its
    minimum width (830px) up to the full design at about 1700px; at the default size (1100x1000) it
    all fits without scrolling */
@@ -85,37 +105,52 @@
   }
 }
 
+/* Zone of the load: the color of its line, its dots and its legend */
+.load-zone-above {
+  --zone-color: #ef6c57;
+}
+
+.load-zone-optimal {
+  --zone-color: #5cc58a;
+}
+
+.load-zone-below {
+  --zone-color: #6b8fe8;
+}
+
 .legend-dot {
   display: inline-block;
   width: 9px;
   height: 9px;
   border-radius: 50%;
+  background: var(--zone-color);
 
   &.hollow {
     width: 6px;
     height: 6px;
-    border: 2px solid;
+    background: none;
+    border: 2px solid var(--zone-color);
   }
 }
 
 .legend-dash {
   display: inline-block;
   width: 16px;
-  border-top: 2px dashed #ffffffa0;
+  border-top: 2px dashed var(--load-baseline-color);
 }
 
 .legend-square {
   display: inline-block;
   width: 12px;
   height: 12px;
-  border-radius: 2px;
 
   &.outlined {
     width: 12px;
     height: 12px;
     /* Both colors of the record days' outline in the heatmap, with its width */
-    border: 2.5px solid;
-    border-color: gold white white gold;
+    border: var(--record-outline-width) solid;
+    border-color: var(--record-color) var(--beaten-record-color)
+      var(--beaten-record-color) var(--record-color);
   }
 }
 
@@ -222,6 +257,37 @@
   min-height: 200px;
 }
 
+/* Inside the band, under its upper edge at the start */
+.load-range-label {
+  fill: #ffffffb0;
+  font-size: 13px;
+  transform: translate(12px, 22px);
+}
+
+.load-line {
+  stroke: var(--zone-color);
+  stroke-width: 2px;
+  stroke-linecap: round;
+}
+
+/* Hollow out of the optimal range, filled in it */
+.load-dot {
+  r: 4px;
+  fill: var(--background-color);
+  stroke: var(--zone-color);
+  stroke-width: 2px;
+
+  &.load-zone-optimal {
+    fill: var(--zone-color);
+    stroke: var(--background-color);
+    stroke-width: 1px;
+  }
+
+  &.today {
+    r: 6px;
+  }
+}
+
 /* Totals of today, this week and the previous one */
 .week-stats {
   width: 100%;
@@ -229,11 +295,13 @@
   font-variant-numeric: tabular-nums;
 
   font-size: clamp(0.85rem, 0.85vw, 0.92rem);
+  /* Tight rows, so the table isn't taller than the muscle load by it and Home fits the window */
+  line-height: 20px;
 
   th,
   td {
     text-align: left;
-    padding: clamp(5px, 0.45vw, 8px) 0;
+    padding: clamp(4px, 0.25vw, 6px) 0;
     border-bottom: 1px solid rgba(255, 255, 255, 0.14);
 
     &.num {
@@ -251,6 +319,8 @@
 }
 
 .heatmap-tooltip {
+  /* Gap to the pointer, which it is placed at */
+  margin: 12px;
   background-color: #262626;
   border: 1px solid rgba(255, 255, 255, 0.14);
   border-radius: 6px;
@@ -394,6 +464,75 @@
   font-size: 12px;
 }
 
+.heatmap-month-line {
+  fill: none;
+  stroke: #ffffff70;
+  stroke-width: 1px;
+}
+
+/* Rest days and load levels: the side of their square in the legend, in px, and its color. In the
+   cells they scale so the highest level takes all the room within the margin */
+.heat-rest {
+  --heat-size: 3;
+  --heat-color: #ffffff20;
+}
+
+.heat-level-1 {
+  --heat-size: 9;
+  --heat-color: #2c4659;
+}
+
+.heat-level-2 {
+  --heat-size: 12;
+  --heat-color: #356282;
+}
+
+.heat-level-3 {
+  --heat-size: 15;
+  --heat-color: #417ba4;
+}
+
+.heat-level-4 {
+  --heat-size: var(--heat-max-size);
+  --heat-color: #5d9ac6;
+}
+
+.heat-hit {
+  fill: transparent;
+}
+
+/* Squares of a day, around the center of its cell. The chart sets --cell-size, the room they have */
+.heat-cell,
+.heat-record {
+  x: calc(var(--side) / -2);
+  y: calc(var(--side) / -2);
+  width: var(--side);
+  height: var(--side);
+}
+
+.heat-cell {
+  --side: calc(var(--cell-size) * var(--heat-size) / var(--heat-max-size));
+  rx: 2px;
+  fill: var(--heat-color);
+
+  &.heat-rest {
+    rx: 1px;
+  }
+}
+
+/* Days with a current record, and those whose records were all beaten since */
+.heat-record {
+  /* Its stroke grows to both sides of the line, so it is drawn half of it inwards */
+  --side: calc(var(--cell-size) - var(--record-outline-width));
+  fill: none;
+  stroke: var(--record-color);
+  stroke-width: var(--record-outline-width);
+
+  &.beaten {
+    stroke: var(--beaten-record-color);
+  }
+}
+
 /* Rest dot and the load levels, growing, between the legend's two ends */
 .heat-scale {
   display: inline-flex;
@@ -402,7 +541,10 @@
   margin: 0 4px;
 
   > span {
+    width: calc(var(--heat-size) * 1px);
+    height: calc(var(--heat-size) * 1px);
     border-radius: 2px;
+    background: var(--heat-color);
   }
 }
 
@@ -417,13 +559,19 @@
   border-radius: 4px;
 }
 
+/* Fixed height, which fills the window at its minimum size without scrolling: the models scale to it,
+   so stretching it to their row would make both grow to the models' maximum size */
 .muscle-bars.home-empty {
-  align-self: stretch;
-  min-height: 200px;
+  height: 270px;
 }
 
 /* Title of a card or block with nothing to show, not a link */
 .home-empty-title {
   font-weight: 700;
   color: #ffffffc0;
+}
+
+/* Placed in the window, so the scrolling content of a dialog doesn't cut it */
+.muscle-map-tooltip.in-window {
+  position: fixed;
 }

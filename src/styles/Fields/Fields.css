@@ -1,0 +1,41 @@
+/* MUI positions outlined labels from the left edge. These match its small size offsets */
+.centered-field .MuiInputLabel-root {
+  left: 50%;
+  width: max-content;
+  transform-origin: top center;
+  transform: translate(-50%, 9px) scale(1);
+
+  &.MuiInputLabel-shrink {
+    transform: translate(-50%, -9px) scale(0.75);
+  }
+}
+
+/* Moves the gap in the outline under the centered label. Engines differ on whether a fieldset legend
+   is aligned through its margins or its text-align, so both are set */
+.centered-field .MuiOutlinedInput-root legend {
+  margin-inline: auto;
+  text-align: center;
+}
+
+/* With a reference, the value and "/reference" are centered together as one block */
+.reference-field .MuiOutlinedInput-root {
+  justify-content: center;
+  padding-left: 6px;
+  padding-right: 6px;
+}
+
+/* MUI stretches the input over the free space, which would separate the value from the reference.
+   Its width, as wide as the text, is set by the component */
+.reference-field .MuiInputBase-input {
+  flex: none;
+  padding-left: 0;
+  text-align: right;
+}
+
+.reference-field .MuiInputAdornment-root {
+  margin-left: 0;
+}
+
+.reference-suffix {
+  margin-left: 0.3ch;
+}

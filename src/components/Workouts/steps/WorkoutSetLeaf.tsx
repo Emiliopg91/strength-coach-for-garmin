@@ -2,7 +2,7 @@ import { I18nSettingsContext } from "@/context/I18nSettingsContext";
 import { StepType } from "@/utils/backend/models";
 import { LeafStep, UpdateSteps, WorkoutUtils } from "@/utils/WorkoutUtils";
 import { StepScroll } from "@/utils/StepScroll";
-import { Box, SelectChangeEvent } from "@mui/material";
+import { SelectChangeEvent } from "@mui/material";
 import { memo, useContext, useState } from "react";
 import { ExerciseOption } from "@/context/AppContext";
 import { ExerciseField } from "@/components/Fields/ExerciseField";
@@ -249,27 +249,11 @@ function SetLeaf({
     };
 
     return (
-        <Box
-            ref={(element: HTMLElement | null) =>
-                StepScroll.register(leaf, element)
-            }
-            sx={{
-                display: "flex",
-                flexDirection: "column",
-                gap: 1,
-                px: 1,
-                py: 1.5,
-            }}
+        <div
+            ref={(element) => StepScroll.register(leaf, element)}
+            className="step-leaf"
         >
-            <Box
-                sx={{
-                    display: "flex",
-                    flexWrap: "wrap",
-                    // A multiline exercise grows downwards without dragging the rest of the row
-                    alignItems: "flex-start",
-                    gap: 1,
-                }}
-            >
+            <div className="step-leaf-header">
                 <StepTypeSelect value={leaf.kind} onChange={onTypeChange} />
                 {isActive && (
                     <ExerciseField
@@ -295,7 +279,7 @@ function SetLeaf({
                                       })
                                 : undefined
                         }
-                        sx={{ flex: 1, minWidth: 250 }}
+                        className="step-exercise"
                     />
                 )}
                 <StepActions
@@ -304,16 +288,9 @@ function SetLeaf({
                     onMove={onMove}
                     onDelete={onDelete}
                 />
-            </Box>
+            </div>
 
-            <Box
-                sx={{
-                    display: "flex",
-                    flexWrap: "wrap",
-                    alignItems: "center",
-                    gap: 1,
-                }}
-            >
+            <div className="step-leaf-fields">
                 <LimitControls
                     leaf={leaf}
                     isActive={isActive}
@@ -331,14 +308,7 @@ function SetLeaf({
                     onPercentChange={onPercentChange}
                 />
                 {/* The rest selector always stays on the line of the notes */}
-                <Box
-                    sx={{
-                        display: "flex",
-                        alignItems: "center",
-                        gap: 1,
-                        flex: 1,
-                    }}
-                >
+                <div className="step-leaf-rest">
                     {isActive && (
                         <RestControls
                             restType={restType}
@@ -355,9 +325,9 @@ function SetLeaf({
                         generated={isActive && !!selected?.autoNotes}
                         onChange={(notes) => onChange({ ...leaf, notes })}
                     />
-                </Box>
-            </Box>
-        </Box>
+                </div>
+            </div>
+        </div>
     );
 }
 

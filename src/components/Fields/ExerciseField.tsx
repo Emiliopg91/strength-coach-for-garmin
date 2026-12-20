@@ -1,12 +1,6 @@
 import { AppContext, ExerciseOption } from "@/context/AppContext";
 import { I18nSettingsContext } from "@/context/I18nSettingsContext";
-import {
-    Autocomplete,
-    SxProps,
-    TextField,
-    Theme,
-    Tooltip,
-} from "@mui/material";
+import { Autocomplete, TextField, Tooltip } from "@mui/material";
 import { useContext } from "react";
 
 type Props = {
@@ -18,7 +12,7 @@ type Props = {
     // Keeps the field on one line, cutting long names with an ellipsis and showing them whole
     // in a tooltip
     singleLine?: boolean;
-    sx?: SxProps<Theme>;
+    className?: string;
 };
 
 export function ExerciseField({
@@ -27,7 +21,7 @@ export function ExerciseField({
     onClear,
     error,
     singleLine,
-    sx,
+    className,
 }: Props) {
     const { exercisesCatalog } = useContext(AppContext);
     const { translate } = useContext(I18nSettingsContext);
@@ -35,7 +29,7 @@ export function ExerciseField({
     return (
         <Autocomplete
             size="small"
-            sx={sx}
+            className={className}
             options={exercisesCatalog}
             // null instead of undefined keeps it controlled, otherwise MUI
             // ignores later values when the row gets reused for another step

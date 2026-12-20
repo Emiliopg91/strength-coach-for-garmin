@@ -341,10 +341,7 @@ describe("ActivityUtils.detailsFromBackend - heart rate", () => {
         );
 
         expect(details.zones_times).toEqual([10, 0, 0, 0, 10]);
-        expect(details.hrBreathData.map((d) => d.color)).toEqual([
-            "red",
-            "gray",
-        ]);
+        expect(details.hrBreathData.map((d) => d.zone)).toEqual([5, 1]);
     });
 
     it("adjusts the first zone so zones always add up to the elapsed time", () => {
@@ -361,7 +358,7 @@ describe("ActivityUtils.detailsFromBackend - heart rate", () => {
         expect(details.zones_times.reduce((a, b) => a + b, 0)).toBe(10);
     });
 
-    it("uses the zones of the device for their times and the curve colors", () => {
+    it("uses the zones of the device for their times and the curve", () => {
         const details = ActivityUtils.detailsFromBackend(
             makeDetails({
                 timerTime: 100,
@@ -375,12 +372,8 @@ describe("ActivityUtils.detailsFromBackend - heart rate", () => {
         );
 
         expect(details.zones_times).toEqual([40, 30, 20, 10, 0]);
-        expect(details.hrBreathData.map((d) => d.color)).toEqual([
-            "gray",
-            "turquoise",
-            "green",
-            "orange",
-            "red",
+        expect(details.hrBreathData.map((d) => d.zone)).toEqual([
+            1, 2, 3, 4, 5,
         ]);
     });
 
@@ -413,7 +406,7 @@ describe("ActivityUtils.detailsFromBackend - heart rate", () => {
         },
     );
 
-    it("builds per-sample chart data colored by zone", () => {
+    it("builds per-sample chart data with its zone", () => {
         const details = ActivityUtils.detailsFromBackend(
             makeDetails({
                 timerTime: 5,
@@ -423,11 +416,11 @@ describe("ActivityUtils.detailsFromBackend - heart rate", () => {
         );
 
         expect(details.hrBreathData).toEqual([
-            { idx: 0, hr: 100, avg: 144, color: "gray" },
-            { idx: 1, hr: 125, avg: 144, color: "turquoise" },
-            { idx: 2, hr: 150, avg: 144, color: "green" },
-            { idx: 3, hr: 165, avg: 144, color: "orange" },
-            { idx: 4, hr: 180, avg: 144, color: "red" },
+            { idx: 0, hr: 100, avg: 144, zone: 1 },
+            { idx: 1, hr: 125, avg: 144, zone: 2 },
+            { idx: 2, hr: 150, avg: 144, zone: 3 },
+            { idx: 3, hr: 165, avg: 144, zone: 4 },
+            { idx: 4, hr: 180, avg: 144, zone: 5 },
         ]);
     });
 });
@@ -964,26 +957,24 @@ describe("ActivityUtils.formatReps", () => {
     });
 });
 
-describe("ActivityUtils.colorRuns", () => {
-    const runsOf = (...colors: string[]) =>
-        ActivityUtils.colorRuns(colors.map((color) => ({ color })));
+describe("ActivityUtils.zoneRuns", () => {
+    const runsOf = (...zones: number[]) =>
+        ActivityUtils.zoneRuns(zones.map((zone) => ({ zone })));
 
     it("returns no runs without samples", () => {
         expect(runsOf()).toEqual([]);
     });
 
-    it("joins all the samples of a single color", () => {
-        expect(runsOf("red", "red", "red")).toEqual([
-            { start: 0, end: 3, color: "red" },
-        ]);
+    it("joins all the samples of a single zone", () => {
+        expect(runsOf(5, 5, 5)).toEqual([{ start: 0, end: 3, zone: 5 }]);
     });
 
-    it("starts a run on each color change, leaving no gaps between them", () => {
-        expect(runsOf("red", "red", "gray", "red", "blue", "blue")).toEqual([
-            { start: 0, end: 2, color: "red" },
-            { start: 2, end: 3, color: "gray" },
-            { start: 3, end: 4, color: "red" },
-            { start: 4, end: 6, color: "blue" },
+    it("starts a run on each zone change, leaving no gaps between them", () => {
+        expect(runsOf(5, 5, 1, 5, 2, 2)).toEqual([
+            { start: 0, end: 2, zone: 5 },
+            { start: 2, end: 3, zone: 1 },
+            { start: 3, end: 4, zone: 5 },
+            { start: 4, end: 6, zone: 2 },
         ]);
     });
 });

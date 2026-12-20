@@ -1,0 +1,180 @@
+/* Notes, estimates and actions, pinned to the top of the dialog content once scrolled past: the
+   negative offset covers its padding, and the background the steps below */
+.steps-header {
+  position: sticky;
+  top: -16px;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding-bottom: 8px;
+  margin-bottom: 16px;
+  background-color: var(--paper-color);
+  background-image: var(--Paper-overlay);
+}
+
+.steps-header-fields {
+  flex: 1;
+  min-width: 0;
+  padding-top: 8px;
+}
+
+.MuiTextField-root.steps-notes {
+  margin-bottom: 12px;
+}
+
+.steps-summary {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.steps-estimates {
+  flex: 1;
+  min-width: 0;
+}
+
+.steps-auto-notes {
+  white-space: nowrap;
+}
+
+/* Frame of a step or a group */
+.step-frame {
+  background-color: rgba(0, 0, 0, 0.15);
+  border-radius: 10px;
+  padding: 0 8px;
+  margin-bottom: 12px;
+
+  &.step-group {
+    padding-bottom: 4px;
+  }
+
+  /* In the tone of the warning about what can't be loaded in it */
+  &.has-issues {
+    border-color: var(--warning-color);
+  }
+}
+
+.step-group-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 4px;
+}
+
+.MuiFormControl-root.step-group-laps {
+  min-width: 100px;
+
+  /* Straddles the fieldset border, so it needs an opaque background. --Paper-overlay is inherited
+     from the dialog's Paper (dark-mode elevation tint) */
+  .MuiInputBase-root {
+    background-color: var(--paper-color);
+    background-image: var(--Paper-overlay);
+  }
+}
+
+.step-group-actions {
+  display: flex;
+  gap: 4px;
+}
+
+.MuiDivider-root.step-divider {
+  border-color: rgba(255, 255, 255, 0.25);
+  border-bottom-width: 2px;
+}
+
+/* Nested repeat; the spacing keeps its legend clear of the dividers */
+.step-nested {
+  padding-top: 8px;
+}
+
+.step-leaf {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px 8px;
+}
+
+.step-leaf-header {
+  display: flex;
+  flex-wrap: wrap;
+  /* A multiline exercise grows downwards without dragging the rest of the row */
+  align-items: flex-start;
+  gap: 8px;
+}
+
+.step-leaf-fields {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.step-leaf-rest {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: 1;
+}
+
+.step-rest {
+  display: flex;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+.step-actions {
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 4px;
+  /* Same height as a single-line field, so the buttons line up with its first line */
+  height: 40px;
+  margin-left: auto;
+}
+
+.MuiAutocomplete-root.step-exercise {
+  flex: 1;
+  min-width: 250px;
+}
+
+.MuiFormControl-root.step-notes {
+  flex: 1;
+  min-width: 200px;
+}
+
+.MuiFormControl-root.step-type {
+  width: 160px;
+}
+
+.MuiFormControl-root.step-limit-type {
+  width: 140px;
+}
+
+.MuiFormControl-root.step-rest-type {
+  width: 140px;
+}
+
+.MuiFormControl-root.step-load-type {
+  width: 150px;
+}
+
+.MuiFormControl-root.step-reps {
+  width: 100px;
+}
+
+.MuiFormControl-root.step-weight {
+  width: 100px;
+}
+
+.MuiFormControl-root.step-time {
+  width: 120px;
+}
+
+.MuiFormControl-root.step-percent {
+  width: 170px;
+
+  .MuiInputAdornment-root {
+    margin-left: 0;
+  }
+}

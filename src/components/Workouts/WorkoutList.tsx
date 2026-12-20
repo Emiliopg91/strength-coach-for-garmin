@@ -295,10 +295,7 @@ export function WorkoutsList() {
                 />
             )}
 
-            <div
-                style={{ display: "flex", gap: 5 }}
-                className="list-action-bar equal-width-children"
-            >
+            <div className="list-action-bar equal-width-children">
                 <Button
                     className="full-width-button"
                     onClick={() => openEdit(undefined, false)}

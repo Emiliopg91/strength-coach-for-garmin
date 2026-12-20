@@ -1,3 +1,15 @@
+/* Sports of the weekly chart, the biggest total first */
+:root {
+  --sport-color-1: #5c99c5;
+  --sport-color-2: #5cc58a;
+  --sport-color-3: #e8a24d;
+  --sport-color-4: #b07cd8;
+  --sport-color-5: #ef6c57;
+  --sport-color-6: #4dc9c9;
+  --sport-color-7: #d8c84d;
+  --sport-color-8: #8c8c8c;
+}
+
 .compare-checkbox {
   padding: 0 !important;
   position: relative !important;
@@ -46,4 +58,36 @@
   width: 9px;
   height: 9px;
   border-radius: 50%;
+}
+
+.sport-dot-1 {
+  background: var(--sport-color-1);
+}
+
+.sport-dot-2 {
+  background: var(--sport-color-2);
+}
+
+.sport-dot-3 {
+  background: var(--sport-color-3);
+}
+
+.sport-dot-4 {
+  background: var(--sport-color-4);
+}
+
+.sport-dot-5 {
+  background: var(--sport-color-5);
+}
+
+.sport-dot-6 {
+  background: var(--sport-color-6);
+}
+
+.sport-dot-7 {
+  background: var(--sport-color-7);
+}
+
+.sport-dot-8 {
+  background: var(--sport-color-8);
 }

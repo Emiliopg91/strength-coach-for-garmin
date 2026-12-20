@@ -6,13 +6,11 @@ import {
     WorkoutDetails,
 } from "@/utils/backend/models";
 import {
-    Box,
     Button,
     FormControlLabel,
     Switch,
     TextField,
     Tooltip,
-    useTheme,
 } from "@mui/material";
 import { useContext, useEffect, useEffectEvent, useState } from "react";
 import { WorkoutUtils } from "@/utils/WorkoutUtils";
@@ -27,6 +25,7 @@ import { useLoadingTask } from "@/hooks/useLoadingTask";
 import { AppContext } from "@/context/AppContext";
 import { Modal } from "@/components/Dialogs/Modal";
 import { ExercisesMuscleModel } from "@/components/Exercises/charts/ExercisesMuscleModel";
+import "@/styles/Workouts/WorkoutSteps.css";
 
 type Props = {
     workout: WorkoutDetails;
@@ -128,7 +127,6 @@ export function WorkoutStepsModal({ workout, isEdit, onClose }: Props) {
         };
     }, [loadedSteps]);
 
-    const theme = useTheme();
     // What can't be loaded, at the start of the step it is in. Only those with some, so the rest keep
     // their props and don't re-render
     const offsets = WorkoutUtils.stepOffsets(steps);
@@ -214,23 +212,12 @@ export function WorkoutStepsModal({ workout, isEdit, onClose }: Props) {
                                 negative offset covers its padding, the background the steps below.
                                 The model sits right of the notes and estimates, so it doesn't push
                                 the steps down */}
-                            <Box
+                            <div
                                 // Covers the top of the scrolled steps, as StepScroll knows
                                 data-sticky-header
-                                sx={{
-                                    position: "sticky",
-                                    top: -16,
-                                    zIndex: 2,
-                                    pb: 1,
-                                    mb: 2,
-                                    display: "flex",
-                                    alignItems: "center",
-                                    gap: 2,
-                                    bgcolor: "background.paper",
-                                    backgroundImage: "var(--Paper-overlay)",
-                                }}
+                                className="steps-header"
                             >
-                                <Box sx={{ flex: 1, minWidth: 0, pt: 1 }}>
+                                <div className="steps-header-fields">
                                     <Tooltip
                                         title={
                                             generatedNotes
@@ -250,7 +237,7 @@ export function WorkoutStepsModal({ workout, isEdit, onClose }: Props) {
                                             maxRows={1}
                                             size="small"
                                             fullWidth
-                                            sx={{ marginBottom: "12px" }}
+                                            className="steps-notes"
                                             disabled={generatedNotes}
                                             value={notes ?? ""}
                                             slotProps={{
@@ -265,14 +252,8 @@ export function WorkoutStepsModal({ workout, isEdit, onClose }: Props) {
                                     </Tooltip>
                                     {/* The actions sit right of the estimates, so they stay at hand
                                         while the steps scroll under the pinned bar */}
-                                    <Box
-                                        sx={{
-                                            display: "flex",
-                                            alignItems: "center",
-                                            gap: 1,
-                                        }}
-                                    >
-                                        <Box sx={{ flex: 1, minWidth: 0 }}>
+                                    <div className="steps-summary">
+                                        <div className="steps-estimates">
                                             {translate("estimated_time") +
                                                 ": " +
                                                 formatDuration(
@@ -292,7 +273,7 @@ export function WorkoutStepsModal({ workout, isEdit, onClose }: Props) {
                                                 ) +
                                                 " " +
                                                 getWeightUnit()}
-                                        </Box>
+                                        </div>
                                         <Tooltip
                                             title={translate(
                                                 "auto_notes_switch_hint",
@@ -300,7 +281,7 @@ export function WorkoutStepsModal({ workout, isEdit, onClose }: Props) {
                                         >
                                             <FormControlLabel
                                                 label={translate("auto_notes")}
-                                                sx={{ whiteSpace: "nowrap" }}
+                                                className="steps-auto-notes"
                                                 control={
                                                     <Switch
                                                         checked={autoNotes}
@@ -340,15 +321,15 @@ export function WorkoutStepsModal({ workout, isEdit, onClose }: Props) {
                                         >
                                             {translate("save_workout")}
                                         </Button>
-                                    </Box>
-                                </Box>
+                                    </div>
+                                </div>
                                 <ExercisesMuscleModel
                                     exercises={WorkoutUtils.stepExercises(
                                         steps,
                                     )}
                                     scale={MUSCLE_MODEL_SCALE}
                                 />
-                            </Box>
+                            </div>
                             {steps.map((step, idx) =>
                                 WorkoutUtils.isStepGroup(step) ? (
                                     <WorkoutSetGroup
@@ -364,16 +345,7 @@ export function WorkoutStepsModal({ workout, isEdit, onClose }: Props) {
                                     // Same frame as a group, without the repeat legend
                                     <fieldset
                                         key={`leaf-${idx}`}
-                                        style={{
-                                            backgroundColor:
-                                                "rgba(0, 0, 0, 0.15)",
-                                            borderRadius: "10px",
-                                            padding: "0 8px",
-                                            marginBottom: "12px",
-                                            borderColor: stepIssues[idx]
-                                                ? theme.palette.warning.main
-                                                : undefined,
-                                        }}
+                                        className={`step-frame${stepIssues[idx] ? " has-issues" : ""}`}
                                     >
                                         <LoadingIssues
                                             issues={stepIssues[idx] ?? []}

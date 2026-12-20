@@ -4,6 +4,7 @@ import { Fragment, useContext } from "react";
 import { ActivityFrontDetails } from "@/utils/ActivityUtils";
 import { ActivityStepDto } from "@/utils/backend/models";
 import { Modal } from "@/components/Dialogs/Modal";
+import "@/styles/Activities/ActivityModal.css";
 
 type Props = {
     activities: ActivityFrontDetails[];
@@ -77,13 +78,11 @@ export function ActivitiesCompareModal({ activities, onClose }: Props) {
 
                     <tbody>
                         <tr>
-                            <td
-                                style={{ borderBottom: "1px solid white" }}
-                            ></td>
-                            <td style={{ borderBottom: "1px solid white" }}>
+                            <td className="divider-bottom-white"></td>
+                            <td className="divider-bottom-white">
                                 <b>{formatTimeDate(activities[0].timestamp)}</b>
                             </td>
-                            <td style={{ borderBottom: "1px solid white" }}>
+                            <td className="divider-bottom-white">
                                 <b>{formatTimeDate(activities[1].timestamp)}</b>
                             </td>
                         </tr>
@@ -145,21 +144,12 @@ export function ActivitiesCompareModal({ activities, onClose }: Props) {
                                 {scaleText("feeling", activities[1].feeling)}
                             </td>
                         </tr>
-                        <tr
-                            style={{
-                                textAlign: "center",
-                                paddingTop: "20px",
-                                fontWeight: "bolder",
-                            }}
-                        >
-                            <td style={{ borderBottom: "1px solid white" }}>
+                        <tr className="activities-compare-heading">
+                            <td className="divider-bottom-white">
                                 <br />
                                 {translate("exercise")}
                             </td>
-                            <td
-                                style={{ borderBottom: "1px solid white" }}
-                                colSpan={2}
-                            >
+                            <td className="divider-bottom-white" colSpan={2}>
                                 <br />
                                 {translate("series")}
                             </td>

@@ -1,6 +1,6 @@
 import { I18nSettingsContext } from "@/context/I18nSettingsContext";
 import { ActivityUtils, LoadZone, WorkoutLoad } from "@/utils/ActivityUtils";
-import { CSSProperties, useContext } from "react";
+import { useContext } from "react";
 import {
     Area,
     ComposedChart,
@@ -13,11 +13,9 @@ import {
     XAxis,
     YAxis,
 } from "recharts";
-import { BAND_COLOR, ZONE_COLORS } from "../homeColors";
+import "@/styles/Home/Home.css";
 
 const Y_AXIS = "left";
-const DOT_RADIUS = 4;
-const TODAY_DOT_RADIUS = 6;
 
 const zoneOf = (p: WorkoutLoad): LoadZone =>
     ActivityUtils.loadZone(p.current, p.lower, p.lower + p.upper);
@@ -36,42 +34,31 @@ function ZoneLine({ workload }: { workload: WorkoutLoad[] }) {
 
     return (
         <g>
-            {/* Inside the band, under its upper edge at the start */}
             <text
-                x={xScale(first.date)! + 12}
-                y={yScale(first.lower + first.upper)! + 22}
-                fill="#ffffffb0"
-                fontSize={13}
+                className="load-range-label"
+                x={xScale(first.date)}
+                y={yScale(first.lower + first.upper)}
             >
                 {translate("target_range")}
             </text>
             {ActivityUtils.loadSegments(workload).map((s, i) => (
                 <line
                     key={i}
+                    className={`load-line load-zone-${s.zone}`}
                     x1={xScale(s.x0)}
                     y1={yScale(s.y0)}
                     x2={xScale(s.x1)}
                     y2={yScale(s.y1)}
-                    stroke={ZONE_COLORS[s.zone]}
-                    strokeWidth={2}
-                    strokeLinecap="round"
                 />
             ))}
-            {workload.map((p) => {
-                const zone = zoneOf(p);
-                const inRange = zone === "optimal";
-                return (
-                    <circle
-                        key={p.date}
-                        cx={xScale(p.date)}
-                        cy={yScale(p.current)}
-                        r={p === last ? TODAY_DOT_RADIUS : DOT_RADIUS}
-                        fill={inRange ? ZONE_COLORS[zone] : "#303030"}
-                        stroke={inRange ? "#303030" : ZONE_COLORS[zone]}
-                        strokeWidth={inRange ? 1 : 2}
-                    />
-                );
-            })}
+            {workload.map((p) => (
+                <circle
+                    key={p.date}
+                    className={`load-dot load-zone-${zoneOf(p)} ${p === last ? "today" : ""}`}
+                    cx={xScale(p.date)}
+                    cy={yScale(p.current)}
+                />
+            ))}
         </g>
     );
 }
@@ -149,19 +136,11 @@ export function WorkloadChart({ workload }: Props) {
     const yDomain = yMax > yMin ? [yMin, yMax] : [yMin, yMin + 1];
 
     // Mark of each legend entry: filled dot in range, hollow out of it, dashes for the baseline
-    const legend: [string, string, CSSProperties][] = [
-        ["in_range", "legend-dot", { background: ZONE_COLORS.optimal }],
-        [
-            "below_range",
-            "legend-dot hollow",
-            { borderColor: ZONE_COLORS.below },
-        ],
-        [
-            "above_range",
-            "legend-dot hollow",
-            { borderColor: ZONE_COLORS.above },
-        ],
-        ["baseline", "legend-dash", {}],
+    const legend: [string, string][] = [
+        ["in_range", "legend-dot load-zone-optimal"],
+        ["below_range", "legend-dot hollow load-zone-below"],
+        ["above_range", "legend-dot hollow load-zone-above"],
+        ["baseline", "legend-dash"],
     ];
 
     return (
@@ -169,9 +148,9 @@ export function WorkloadChart({ workload }: Props) {
             <div className="home-section-header">
                 <h2>{title}</h2>
                 <div className="home-legend">
-                    {legend.map(([key, className, style]) => (
+                    {legend.map(([key, className]) => (
                         <span key={key}>
-                            <span className={className} style={style} />
+                            <span className={className} />
                             {translate(key)}
                         </span>
                     ))}
@@ -220,7 +199,7 @@ export function WorkloadChart({ workload }: Props) {
                             stackId="1"
                             stroke="none"
                             type="linear"
-                            fill={BAND_COLOR}
+                            fill="var(--load-band-color)"
                             fillOpacity={1}
                             legendType="none"
                             dot={false}
@@ -232,8 +211,8 @@ export function WorkloadChart({ workload }: Props) {
                             type="monotone"
                             legendType="none"
                             dataKey="reference"
-                            stroke="#ffffffa0"
-                            strokeDasharray="5 4"
+                            stroke="var(--load-baseline-color)"
+                            strokeDasharray="var(--load-baseline-dash)"
                             dot={false}
                             isAnimationActive={false}
                             activeDot={false}

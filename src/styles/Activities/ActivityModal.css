@@ -1,3 +1,13 @@
+/* Heart rate curve in each zone, and the lines of its range */
+:root {
+  --hr-zone-1: gray;
+  --hr-zone-2: turquoise;
+  --hr-zone-3: green;
+  --hr-zone-4: orange;
+  --hr-zone-5: red;
+  --hr-range-dash: 3 3;
+}
+
 .activity-modal-name {
   margin-left: 10px;
 }
@@ -16,6 +26,41 @@
 .activity-map-control {
   background-color: rgba(30, 30, 30, 0.8);
   border-radius: 4px;
+}
+
+.activity-map-pin {
+  &.start {
+    --pin-color: #249d56;
+  }
+
+  &.end {
+    --pin-color: #e74c3c;
+  }
+
+  &.lap {
+    --pin-color: #2a81cb;
+  }
+
+  .pin-body {
+    fill: var(--pin-color);
+    stroke: white;
+    stroke-width: 1.5px;
+  }
+
+  .pin-hole {
+    fill: white;
+  }
+
+  .pin-mark {
+    fill: var(--pin-color);
+  }
+
+  text {
+    font-size: 10px;
+    font-weight: bold;
+    text-anchor: middle;
+    dominant-baseline: central;
+  }
 }
 
 .activity-hr-chart {
@@ -47,7 +92,7 @@
 }
 
 .activity-hr-zone-1 {
-  color: gray;
+  color: var(--hr-zone-1);
 }
 
 .activity-hr-zone-2 {
@@ -55,15 +100,15 @@
 }
 
 .activity-hr-zone-3 {
-  color: green;
+  color: var(--hr-zone-3);
 }
 
 .activity-hr-zone-4 {
-  color: orange;
+  color: var(--hr-zone-4);
 }
 
 .activity-hr-zone-5 {
-  color: red;
+  color: var(--hr-zone-5);
 }
 
 .activity-sets-container {
@@ -156,4 +201,46 @@
 #activities-compare-table td + td {
   text-align: right;
   font-variant-numeric: tabular-nums;
+}
+
+.activity-notes {
+  display: flex;
+  gap: 8px;
+  /* Room for the label, which sits over the border */
+  padding-top: 8px;
+}
+
+.activities-compare-heading {
+  text-align: center;
+  font-weight: bolder;
+}
+
+.activity-sets-rest {
+  text-align: center;
+  padding-top: 10px;
+}
+
+.activity-sets-toggle {
+  display: flex;
+  justify-content: flex-end;
+  width: 100%;
+}
+
+.MuiAutocomplete-root.activity-sets-exercise {
+  width: 290px;
+
+  &.activity-sets-unassigned {
+    margin-top: 8px;
+  }
+}
+
+.MuiFormControl-root.activity-sets-reps {
+  width: 100px;
+  margin-top: 5px;
+}
+
+.MuiFormControl-root.activity-sets-weight {
+  width: 104px;
+  margin-top: 5px;
+  margin-left: 8px;
 }

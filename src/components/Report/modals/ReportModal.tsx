@@ -1,6 +1,6 @@
 import { I18nSettingsContext } from "@/context/I18nSettingsContext";
 import { useContext, useState } from "react";
-import { Box, Button, MenuItem, TextField } from "@mui/material";
+import { Button, MenuItem, TextField } from "@mui/material";
 import { DatePicker } from "@mui/x-date-pickers";
 import { BackendClient } from "@/utils/backend/client";
 import { useLoadingTask } from "@/hooks/useLoadingTask";
@@ -51,14 +51,7 @@ export function ReportModal({ onClose }: Props) {
             onClose={onClose}
             header={<span>{translate("generate_report")}</span>}
             body={
-                <Box
-                    sx={{
-                        display: "flex",
-                        flexDirection: "column",
-                        gap: 2,
-                        pt: 1,
-                    }}
-                >
+                <div className="dialog-fields dialog-fields-labelled">
                     <TextField
                         select
                         size="small"
@@ -119,7 +112,7 @@ export function ReportModal({ onClose }: Props) {
                     <Button variant="contained" onClick={generateReport}>
                         {translate("generate")}
                     </Button>
-                </Box>
+                </div>
             }
         />
     );

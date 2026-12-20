@@ -1,0 +1,16 @@
+/* With the colors of the muscles an exercise works */
+:root {
+  --primary-muscle-color: red;
+  --secondary-muscle-color: yellow;
+}
+
+.muscle-model {
+  /* Takes out the empty side margins of the model, 12px at scale 1: at the default scale, each model
+     is left 100px wide */
+  margin: 0 calc(-12px * var(--scale));
+
+  /* Without hover. The library has no prop to disable the pointer cursor and click handling */
+  &.static {
+    pointer-events: none;
+  }
+}

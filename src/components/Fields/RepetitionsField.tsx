@@ -1,13 +1,9 @@
 import { I18nSettingsContext } from "@/context/I18nSettingsContext";
-import { InputAdornment, SxProps, TextField, Theme } from "@mui/material";
+import { InputAdornment, TextField } from "@mui/material";
 import React, { JSX, useContext, useState } from "react";
-import {
-    centeredLabelSx,
-    centeredOutlineSx,
-    referenceInputStyle,
-    referenceOutlineSx,
-} from "./centeredFieldStyles";
+import { textWidth } from "./textWidth";
 import { ReferenceInput } from "./ReferenceInput";
+import "@/styles/Fields/Fields.css";
 
 const parseReps = (text: string) => {
     const reps = Number(text);
@@ -26,8 +22,7 @@ type Props = {
     // Clearing the field reports null instead of reverting
     allowEmpty?: boolean;
     error?: boolean;
-    sx?: SxProps<Theme>;
-    style?: React.CSSProperties;
+    className?: string;
     onChange: (reps: number | null) => void;
 };
 
@@ -40,8 +35,7 @@ export function RepetitionsField({
     onReferenceChange,
     allowEmpty = false,
     error,
-    sx,
-    style,
+    className,
     onChange,
 }: Props): JSX.Element {
     const { translate } = useContext(I18nSettingsContext);
@@ -82,22 +76,28 @@ export function RepetitionsField({
             error={error}
             type="number"
             size="small"
-            sx={sx}
-            style={style}
+            className={[
+                "centered-field",
+                hasReference && "reference-field",
+                className,
+            ]
+                .filter(Boolean)
+                .join(" ")}
             value={displayed}
             slotProps={{
                 htmlInput: {
-                    className: "no-spinner",
+                    className: hasReference
+                        ? "no-spinner"
+                        : "no-spinner text-center",
                     inputMode: "numeric",
                     min,
                     max: max !== undefined ? max : 999,
                     step: 1,
                     style: hasReference
-                        ? referenceInputStyle(String(displayed))
-                        : { textAlign: "center" },
+                        ? { width: textWidth(String(displayed)) }
+                        : undefined,
                 },
                 input: {
-                    sx: hasReference ? referenceOutlineSx : centeredOutlineSx,
                     endAdornment: onReferenceChange ? (
                         <ReferenceInput
                             value={reference ?? null}
@@ -108,13 +108,12 @@ export function RepetitionsField({
                             onChange={onReferenceChange}
                         />
                     ) : reference != null ? (
-                        <InputAdornment position="end" sx={{ ml: 0 }}>
+                        <InputAdornment position="end">
                             {`/${reference}`}
                         </InputAdornment>
                     ) : undefined,
                 },
                 inputLabel: {
-                    sx: centeredLabelSx,
                     // An empty field would otherwise draw the label over the reference
                     shrink: hasReference ? true : undefined,
                 },

@@ -20,6 +20,7 @@ import { LoadingIssues } from "../views/LoadingIssues";
 import { WorkoutStructure } from "../views/WorkoutStructure";
 import { Modal } from "@/components/Dialogs/Modal";
 import { WorkoutUtils } from "@/utils/WorkoutUtils";
+import "@/styles/Workouts/WorkoutModal.css";
 
 type Props = {
     workout: WorkoutDetails;
@@ -135,8 +136,8 @@ export function WorkoutModal({
             }
             body={
                 <>
-                    <div style={{ display: "flex" }}>
-                        <div style={{ flex: 1 }}>
+                    <div className="details-panel">
+                        <div>
                             <div className="activity-details-row">
                                 <table id="workout-details-table">
                                     <colgroup>
@@ -298,25 +299,11 @@ export function WorkoutModal({
                             disableGutters
                             onChange={onStructureToggle}
                             slotProps={{ transition: { unmountOnExit: true } }}
-                            sx={{
-                                backgroundColor: "transparent",
-                                backgroundImage: "none",
-                                boxShadow: "none",
-                                border: "1px solid #e4e4e450",
-                                borderRadius: "4px",
-                                overflow: "hidden",
-                                "&::before": { display: "none" },
-                            }}
+                            className="workout-structure-panel"
                         >
                             <AccordionSummary
                                 expandIcon={<ExpandMoreIcon />}
-                                sx={{
-                                    backgroundColor: "#ffffff0d",
-                                    "&:hover": { backgroundColor: "#ffffff1a" },
-                                    "&.Mui-expanded": {
-                                        borderBottom: "1px solid #e4e4e450",
-                                    },
-                                }}
+                                className="workout-structure-summary"
                             >
                                 <b>{translate("workout_structure")}</b>
                             </AccordionSummary>

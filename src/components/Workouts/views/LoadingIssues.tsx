@@ -3,6 +3,7 @@ import { I18nSettingsContext } from "@/context/I18nSettingsContext";
 import { LoadingIssue, LoadingIssueKind } from "@/utils/backend/models";
 import { Alert } from "@mui/material";
 import { useContext } from "react";
+import "@/styles/Workouts/LoadingIssues.css";
 
 type Props = {
     issues: LoadingIssue[];
@@ -58,7 +59,7 @@ export function LoadingIssues({ issues, workout }: Props) {
     };
 
     return (
-        <Alert severity="warning" sx={{ my: 1, textAlign: "left" }}>
+        <Alert severity="warning" className="loading-issues">
             {workout && <b>{workout}</b>}
             {issues.map((issue, idx) => (
                 <div key={idx}>{issueText(issue)}</div>

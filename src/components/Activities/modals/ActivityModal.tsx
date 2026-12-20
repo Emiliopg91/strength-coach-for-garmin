@@ -225,14 +225,7 @@ export function ActivityModal({ activity, onClose, onUpdate }: Props) {
                             </div>
                         )}
                     </div>
-                    <div
-                        style={{
-                            display: "flex",
-                            gap: 8,
-                            // Room for the label, which sits over the border
-                            paddingTop: 8,
-                        }}
-                    >
+                    <div className="activity-notes">
                         <TextField
                             label={translate("notes")}
                             type="text"
@@ -245,7 +238,7 @@ export function ActivityModal({ activity, onClose, onUpdate }: Props) {
                             variant="contained"
                             disabled={!notesChanged}
                             onClick={saveNotes}
-                            sx={{ flexShrink: 0, height: 40 }}
+                            className="field-button"
                         >
                             {translate("save")}
                         </Button>

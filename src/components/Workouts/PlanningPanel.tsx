@@ -255,7 +255,7 @@ export function PlanningPanel({
                         <span>
                             <IconButton
                                 size="small"
-                                sx={{ padding: 0 }}
+                                className="no-padding"
                                 aria-label={translate("export_planning")}
                                 disabled={!canExport}
                                 onClick={onExport}

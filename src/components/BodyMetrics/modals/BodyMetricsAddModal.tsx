@@ -3,7 +3,7 @@ import { BackendClient } from "@/utils/backend/client";
 import { useLoadingTask } from "@/hooks/useLoadingTask";
 import { BodyMetricListItem } from "@/utils/backend/models";
 import { useContext, useState } from "react";
-import { Box, Button, TextField } from "@mui/material";
+import { Button, TextField } from "@mui/material";
 import { DatePicker } from "@mui/x-date-pickers/DatePicker";
 import { Modal } from "@/components/Dialogs/Modal";
 
@@ -112,14 +112,7 @@ export function BodyMetricsAddModal({ latest, onClose }: Props) {
             header={<span>{translate("add_entry")}</span>}
             body={
                 <>
-                    <Box
-                        sx={{
-                            display: "flex",
-                            flexDirection: "column",
-                            gap: 2,
-                            pt: 1,
-                        }}
-                    >
+                    <div className="dialog-fields dialog-fields-labelled">
                         <DatePicker
                             label={translate("date")}
                             value={data.date}
@@ -154,7 +147,7 @@ export function BodyMetricsAddModal({ latest, onClose }: Props) {
                             translate("water_ratio"),
                             100,
                         )}
-                    </Box>
+                    </div>
                     <hr />
                     <div>
                         <Button

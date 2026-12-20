@@ -7,6 +7,7 @@ import {
 } from "@/utils/backend/models";
 import { Button } from "@mui/material";
 import { useContext, useEffect, useState } from "react";
+import "@/styles/Exercises/ExerciseModal.css";
 
 type Props = {
     category: number;
@@ -76,7 +77,7 @@ export function ProgressionSuggestionBox({
                                 variant="contained"
                                 color="error"
                                 onClick={onDismiss}
-                                sx={{ ml: 1 }}
+                                className="dismiss-suggestion"
                             >
                                 {translate("dismiss_suggestion")}
                             </Button>

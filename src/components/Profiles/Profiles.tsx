@@ -5,7 +5,6 @@ import { DailyActivity, Gender, UserKey } from "@/utils/backend/models";
 import { BackendClient } from "@/utils/backend/client";
 import { KeyboardEvent, useContext, useEffect, useState } from "react";
 import {
-    Box,
     Button,
     FormHelperText,
     InputAdornment,
@@ -17,6 +16,7 @@ import { DatePicker } from "@mui/x-date-pickers/DatePicker";
 import { format, isValid, parseISO } from "date-fns";
 import { ConfirmDialog } from "@/components/Dialogs/ConfirmDialog";
 import { Modal } from "@/components/Dialogs/Modal";
+import "@/styles/Profiles/Profiles.css";
 
 type Props = {
     onClose: () => void;
@@ -218,7 +218,7 @@ export function Profiles({ onClose }: Props) {
                             </colgroup>
                             <tbody>
                                 <tr>
-                                    <td style={{ verticalAlign: "top" }}>
+                                    <td className="profiles-label">
                                         {translate("switch_profile")}
                                     </td>
                                     <td>
@@ -252,17 +252,11 @@ export function Profiles({ onClose }: Props) {
                                     </td>
                                 </tr>
                                 <tr>
-                                    <td style={{ verticalAlign: "top" }}>
+                                    <td className="profiles-label">
                                         {translate("new_profile")}
                                     </td>
                                     <td>
-                                        <Box
-                                            sx={{
-                                                display: "flex",
-                                                gap: 1,
-                                                alignItems: "flex-start",
-                                            }}
-                                        >
+                                        <div className="field-row">
                                             <TextField
                                                 size="small"
                                                 fullWidth
@@ -295,14 +289,11 @@ export function Profiles({ onClose }: Props) {
                                                 variant="contained"
                                                 disabled={!newValid}
                                                 onClick={create}
-                                                sx={{
-                                                    flexShrink: 0,
-                                                    height: 40,
-                                                }}
+                                                className="field-button"
                                             >
                                                 {translate("create")}
                                             </Button>
-                                        </Box>
+                                        </div>
                                     </td>
                                 </tr>
                             </tbody>
@@ -318,17 +309,11 @@ export function Profiles({ onClose }: Props) {
                             </colgroup>
                             <tbody>
                                 <tr>
-                                    <td style={{ verticalAlign: "top" }}>
+                                    <td className="profiles-label">
                                         {translate("name")}
                                     </td>
                                     <td>
-                                        <Box
-                                            sx={{
-                                                display: "flex",
-                                                gap: 1,
-                                                alignItems: "flex-start",
-                                            }}
-                                        >
+                                        <div className="field-row">
                                             <TextField
                                                 size="small"
                                                 fullWidth
@@ -362,14 +347,11 @@ export function Profiles({ onClose }: Props) {
                                                 variant="contained"
                                                 disabled={!valid || !changed}
                                                 onClick={rename}
-                                                sx={{
-                                                    flexShrink: 0,
-                                                    height: 40,
-                                                }}
+                                                className="field-button"
                                             >
                                                 {translate("apply")}
                                             </Button>
-                                        </Box>
+                                        </div>
                                     </td>
                                 </tr>
                                 <tr>
@@ -397,13 +379,7 @@ export function Profiles({ onClose }: Props) {
                                 <tr>
                                     <td>{translate("birth_date")}</td>
                                     <td>
-                                        <Box
-                                            sx={{
-                                                display: "flex",
-                                                gap: 1,
-                                                alignItems: "flex-start",
-                                            }}
-                                        >
+                                        <div className="field-row">
                                             <DatePicker
                                                 value={birthDate}
                                                 maxDate={new Date()}
@@ -423,26 +399,17 @@ export function Profiles({ onClose }: Props) {
                                                     !birthDateChanged
                                                 }
                                                 onClick={saveBirthDate}
-                                                sx={{
-                                                    flexShrink: 0,
-                                                    height: 40,
-                                                }}
+                                                className="field-button"
                                             >
                                                 {translate("apply")}
                                             </Button>
-                                        </Box>
+                                        </div>
                                     </td>
                                 </tr>
                                 <tr>
                                     <td>{translate("height")}</td>
                                     <td>
-                                        <Box
-                                            sx={{
-                                                display: "flex",
-                                                gap: 1,
-                                                alignItems: "flex-start",
-                                            }}
-                                        >
+                                        <div className="field-row">
                                             <TextField
                                                 type="number"
                                                 size="small"
@@ -487,26 +454,17 @@ export function Profiles({ onClose }: Props) {
                                                     !heightChanged
                                                 }
                                                 onClick={saveHeight}
-                                                sx={{
-                                                    flexShrink: 0,
-                                                    height: 40,
-                                                }}
+                                                className="field-button"
                                             >
                                                 {translate("apply")}
                                             </Button>
-                                        </Box>
+                                        </div>
                                     </td>
                                 </tr>
                                 <tr>
                                     <td>{translate("target_weight")}</td>
                                     <td>
-                                        <Box
-                                            sx={{
-                                                display: "flex",
-                                                gap: 1,
-                                                alignItems: "flex-start",
-                                            }}
-                                        >
+                                        <div className="field-row">
                                             <TextField
                                                 type="number"
                                                 size="small"
@@ -549,14 +507,11 @@ export function Profiles({ onClose }: Props) {
                                                     !targetChanged
                                                 }
                                                 onClick={saveTarget}
-                                                sx={{
-                                                    flexShrink: 0,
-                                                    height: 40,
-                                                }}
+                                                className="field-button"
                                             >
                                                 {translate("apply")}
                                             </Button>
-                                        </Box>
+                                        </div>
                                     </td>
                                 </tr>
                                 <tr>
@@ -593,7 +548,7 @@ export function Profiles({ onClose }: Props) {
                     <br />
                     <fieldset>
                         <legend>{translate("backup")}</legend>
-                        <Box sx={{ display: "flex", gap: 1 }}>
+                        <div className="profiles-backup">
                             <Button
                                 variant="contained"
                                 fullWidth
@@ -609,7 +564,7 @@ export function Profiles({ onClose }: Props) {
                             >
                                 {translate("restore")}
                             </Button>
-                        </Box>
+                        </div>
                         {backupError && (
                             <FormHelperText error>{backupError}</FormHelperText>
                         )}

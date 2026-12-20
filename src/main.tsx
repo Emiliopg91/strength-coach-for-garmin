@@ -6,6 +6,7 @@ import { theme } from "@/theme";
 
 import "@/styles/main.css";
 import "@/styles/common.css";
+import "@/styles/charts.css";
 import { AppProvider } from "./context/AppProvider";
 import { I18nSettingsProvider } from "./context/I18nSettingsProvider";
 import { LoadingProvider } from "./context/LoadingProvider";

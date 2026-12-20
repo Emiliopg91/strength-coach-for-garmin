@@ -37,6 +37,15 @@
   flex-direction: column;
   flex-shrink: 0;
   background-color: var(--background-color);
+
+  .MuiTextField-root {
+    margin: 8px 8px 0;
+  }
+
+  .MuiFormHelperText-root {
+    font-size: 0.85rem;
+    margin: auto;
+  }
 }
 
 .chart-tooltip {
@@ -62,6 +71,10 @@
 
 .text-left {
   text-align: left;
+}
+
+.text-right {
+  text-align: right;
 }
 
 /* Numbers go right so their digits line up down the column */
@@ -101,6 +114,11 @@ svg.warn-icon {
   padding: 5px;
   width: 100%;
   margin-top: auto;
+}
+
+.equal-width-children {
+  display: flex;
+  gap: 5px;
 }
 
 .equal-width-children > * {
@@ -201,6 +219,39 @@ svg.warn-icon {
 
 .col-430 {
   width: 430px;
+}
+
+/* Details at the top of a modal, over its whole width */
+.details-panel {
+  display: flex;
+
+  > * {
+    flex: 1;
+  }
+}
+
+/* Field with the button that applies it, which stays on its first line as the helper text grows */
+.field-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+}
+
+/* The classes on MUI components go along with MUI's own one: its styles load after these files, so
+   they win at the same specificity */
+
+/* As tall as a small field */
+.MuiButton-root.field-button {
+  flex-shrink: 0;
+  height: 40px;
+}
+
+.MuiIconButton-root.no-padding {
+  padding: 0;
+}
+
+.MuiPaper-root.select-menu {
+  max-height: 300px;
 }
 
 /* Activities listed but left out of the stats */

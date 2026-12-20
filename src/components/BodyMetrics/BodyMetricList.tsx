@@ -106,7 +106,7 @@ export function BodyMetricList() {
         <>
             <div className="list-layer">
                 {calories && (
-                    <p className="text-center" style={{ margin: "5px 0 0" }}>
+                    <p className="text-center daily-calories">
                         {calories.map(([key, kcal], idx) => (
                             <Fragment key={key}>
                                 {idx > 0 && " · "}

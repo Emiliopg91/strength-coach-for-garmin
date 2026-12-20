@@ -268,35 +268,32 @@ export function BodyMetricsChart({ metrics }: Props) {
                         data={chartData}
                         margin={{ top: 5, right: 15, left: 5, bottom: 5 }}
                     >
-                        <CartesianGrid
-                            stroke="#80808000"
-                            strokeDasharray="5 5"
-                        />
+                        <CartesianGrid stroke="transparent" />
                         <XAxis
                             dataKey="date"
                             type="number"
                             domain={[minDate, maxDate]}
-                            stroke="#fff"
+                            stroke="var(--chart-axis-color)"
                             tick={false}
                             height={0}
                         />
                         <YAxis
                             yAxisId="fat"
-                            stroke="#fff"
+                            stroke="var(--chart-axis-color)"
                             width={0}
                             domain={[minFat, maxFat]}
                             tick={false}
                         />
                         <YAxis
                             yAxisId="weight"
-                            stroke="#fff"
+                            stroke="var(--chart-axis-color)"
                             width={0}
                             domain={[minWeight, maxWeight]}
                             tick={false}
                         />
                         <YAxis
                             yAxisId="muscle"
-                            stroke="#fff"
+                            stroke="var(--chart-axis-color)"
                             width={0}
                             domain={[minMuscle, maxMuscle]}
                             tick={false}
@@ -304,7 +301,7 @@ export function BodyMetricsChart({ metrics }: Props) {
                         {showFfmi && (
                             <YAxis
                                 yAxisId="ffmi"
-                                stroke="#fff"
+                                stroke="var(--chart-axis-color)"
                                 width={0}
                                 domain={[minFfmi, maxFfmi]}
                                 tick={false}
@@ -315,7 +312,7 @@ export function BodyMetricsChart({ metrics }: Props) {
                             name={translate("weight")}
                             type="monotone"
                             dataKey="weightAvg7"
-                            stroke="cyan"
+                            stroke="var(--body-weight-color)"
                             dot={false}
                             activeDot={false}
                             isAnimationActive={false}
@@ -325,7 +322,7 @@ export function BodyMetricsChart({ metrics }: Props) {
                             name={translate("muscle_mass")}
                             type="monotone"
                             dataKey="muscleAvg7"
-                            stroke="green"
+                            stroke="var(--body-muscle-color)"
                             dot={false}
                             activeDot={false}
                             isAnimationActive={false}
@@ -335,7 +332,7 @@ export function BodyMetricsChart({ metrics }: Props) {
                             name={translate("fat_ratio")}
                             type="monotone"
                             dataKey="fatAvg7"
-                            stroke="#f00"
+                            stroke="var(--body-fat-color)"
                             dot={false}
                             activeDot={false}
                             isAnimationActive={false}
@@ -346,7 +343,7 @@ export function BodyMetricsChart({ metrics }: Props) {
                                 name={translate("ffmi")}
                                 type="monotone"
                                 dataKey="ffmiAvg7"
-                                stroke="orange"
+                                stroke="var(--body-ffmi-color)"
                                 dot={false}
                                 activeDot={false}
                                 isAnimationActive={false}

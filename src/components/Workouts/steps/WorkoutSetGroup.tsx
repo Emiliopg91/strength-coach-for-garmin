@@ -5,7 +5,6 @@ import { LoadingIssues } from "../views/LoadingIssues";
 import { WorkoutSetLeaf } from "./WorkoutSetLeaf";
 import { StepTypeMenu } from "../menus/StepTypeMenu";
 import {
-    Box,
     Divider,
     FormControl,
     IconButton,
@@ -15,7 +14,6 @@ import {
     SelectChangeEvent,
     Stack,
     Tooltip,
-    useTheme,
 } from "@mui/material";
 import { memo, useContext, useId, useState } from "react";
 import { I18nSettingsContext } from "@/context/I18nSettingsContext";
@@ -45,7 +43,7 @@ function SetGroup({
     issues = [],
 }: Props) {
     const { translate } = useContext(I18nSettingsContext);
-    const theme = useTheme();
+
     const lapsLabelId = useId();
     const [addMenuAnchor, setAddMenuAnchor] = useState<HTMLElement | null>(
         null,
@@ -93,40 +91,12 @@ function SetGroup({
         <>
             <fieldset
                 ref={(element) => StepScroll.register(group, element)}
-                style={{
-                    backgroundColor: "rgba(0, 0, 0, 0.15)",
-                    borderRadius: "10px",
-                    padding: "0 8px 4px",
-                    marginBottom: "12px",
-                    // In the tone of the warning about what can't be loaded in it
-                    borderColor:
-                        issues.length > 0
-                            ? theme.palette.warning.main
-                            : undefined,
-                }}
+                className={`step-frame step-group${issues.length > 0 ? " has-issues" : ""}`}
             >
                 <legend>
                     {/* The legend breaks the border along its whole width, so the actions sit on the same line */}
-                    <Box
-                        sx={{
-                            display: "flex",
-                            alignItems: "center",
-                            gap: 1,
-                            px: 0.5,
-                        }}
-                    >
-                        <FormControl
-                            size="small"
-                            sx={{
-                                minWidth: 100,
-                                // Straddles the fieldset border, so it needs an opaque background.
-                                // --Paper-overlay is inherited from the dialog's Paper (dark-mode elevation tint).
-                                "& .MuiInputBase-root": {
-                                    backgroundColor: "background.paper",
-                                    backgroundImage: "var(--Paper-overlay)",
-                                },
-                            }}
-                        >
+                    <div className="step-group-bar">
+                        <FormControl size="small" className="step-group-laps">
                             <InputLabel id={lapsLabelId}>
                                 {translate("repeat")}
                             </InputLabel>
@@ -137,7 +107,7 @@ function SetGroup({
                                 onChange={onLapChanged}
                                 MenuProps={{
                                     slotProps: {
-                                        paper: { style: { maxHeight: 300 } },
+                                        paper: { className: "select-menu" },
                                     },
                                 }}
                             >
@@ -151,7 +121,7 @@ function SetGroup({
                                 ))}
                             </Select>
                         </FormControl>
-                        <Box sx={{ display: "flex", gap: 0.5 }}>
+                        <div className="step-group-actions">
                             <Tooltip title={translate("move_up")}>
                                 <span>
                                     <IconButton
@@ -204,25 +174,15 @@ function SetGroup({
                                     </IconButton>
                                 </span>
                             </Tooltip>
-                        </Box>
-                    </Box>
+                        </div>
+                    </div>
                 </legend>
                 <LoadingIssues issues={issues} />
-                <Stack
-                    divider={
-                        <Divider
-                            flexItem
-                            sx={{
-                                borderBottomWidth: 2,
-                                borderColor: "rgba(255, 255, 255, 0.25)",
-                            }}
-                        />
-                    }
-                >
+                <Stack divider={<Divider flexItem className="step-divider" />}>
                     {children.map((child, idx) =>
                         WorkoutUtils.isStepGroup(child) ? (
                             // Nested repeat; the spacing keeps its legend clear of the dividers
-                            <Box key={`group-${idx}`} sx={{ pt: 1 }}>
+                            <div key={`group-${idx}`} className="step-nested">
                                 <WorkoutSetGroup
                                     group={child}
                                     index={idx}
@@ -230,7 +190,7 @@ function SetGroup({
                                     sameLevel={children.length}
                                     updateSiblings={updateChildren}
                                 />
-                            </Box>
+                            </div>
                         ) : (
                             <WorkoutSetLeaf
                                 key={`leaf-${idx}`}

@@ -1,5 +1,5 @@
 import { I18nSettingsContext } from "@/context/I18nSettingsContext";
-import { Box, IconButton, Tooltip } from "@mui/material";
+import { IconButton, Tooltip } from "@mui/material";
 import { useContext } from "react";
 import ArrowUpwardIcon from "@mui/icons-material/ArrowUpward";
 import ArrowDownwardIcon from "@mui/icons-material/ArrowDownward";
@@ -17,18 +17,7 @@ export function StepActions({ index, sameLevel, onMove, onDelete }: Props) {
     const { translate } = useContext(I18nSettingsContext);
 
     return (
-        <Box
-            sx={{
-                display: "flex",
-                gap: 0.5,
-                flexDirection: "row",
-                justifyContent: "flex-end",
-                alignItems: "center",
-                // Same height as a single-line field, so the buttons line up with its first line
-                height: 40,
-                marginLeft: "auto",
-            }}
-        >
+        <div className="step-actions">
             <Tooltip title={translate("move_up")}>
                 <span>
                     <IconButton
@@ -65,6 +54,6 @@ export function StepActions({ index, sameLevel, onMove, onDelete }: Props) {
                     </IconButton>
                 </span>
             </Tooltip>
-        </Box>
+        </div>
     );
 }

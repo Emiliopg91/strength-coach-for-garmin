@@ -15,7 +15,7 @@ import {
 } from "recharts";
 
 type Props = {
-    hrBreathData: { idx: number; hr: number; avg: number; color: string }[];
+    hrBreathData: { idx: number; hr: number; avg: number; zone: number }[];
     hrRanges: [number, number, number];
     zonesTimes: number[];
     timerTime: number;
@@ -61,17 +61,17 @@ export function ActivityHeartRateChart({
 
     // Two stops per run of the same zone, not per sample: there can be thousands of samples
     const toOffset = (idx: number) => `${(idx / hrBreathData.length) * 100}%`;
-    const hrGradientStops = ActivityUtils.colorRuns(hrBreathData).flatMap(
-        ({ start, end, color }) => [
+    const hrGradientStops = ActivityUtils.zoneRuns(hrBreathData).flatMap(
+        ({ start, end, zone }) => [
             <stop
                 key={`${start}-start`}
                 offset={toOffset(start)}
-                stopColor={color}
+                stopColor={`var(--hr-zone-${zone})`}
             />,
             <stop
                 key={`${start}-end`}
                 offset={toOffset(end)}
-                stopColor={color}
+                stopColor={`var(--hr-zone-${zone})`}
             />,
         ],
     );
@@ -123,7 +123,7 @@ export function ActivityHeartRateChart({
                             </div>
                         )}
                     />
-                    <CartesianGrid stroke="#80808000" strokeDasharray="5 5" />
+                    <CartesianGrid stroke="transparent" />
                     <XAxis dataKey="idx" tick={false} />
                     <YAxis
                         width="auto"
@@ -135,8 +135,8 @@ export function ActivityHeartRateChart({
                             <ReferenceLine
                                 key={"range-" + idx}
                                 y={val}
-                                stroke="white"
-                                strokeDasharray="3 3"
+                                stroke="var(--chart-axis-color)"
+                                strokeDasharray="var(--hr-range-dash)"
                             />
                         );
                     })}

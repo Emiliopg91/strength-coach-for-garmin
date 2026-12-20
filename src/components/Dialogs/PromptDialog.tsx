@@ -5,7 +5,6 @@ import { BackendListener } from "@/utils/backend/listener";
 import { PromptKind, PromptRequest } from "@/utils/backend/models";
 import {
     Alert,
-    Box,
     Button,
     Dialog,
     DialogActions,
@@ -16,9 +15,7 @@ import {
 } from "@mui/material";
 import { FormEvent, useContext, useState } from "react";
 import { closeUnlessBackdrop } from "@/utils/DialogUtils";
-
-// Above the loading backdrop (1301), as prompts arrive while a task is running
-const PROMPT_Z_INDEX = 1400;
+import "@/styles/Dialogs/Dialogs.css";
 
 type Field = { key: string; type: "text" | "email" | "password" };
 
@@ -122,20 +119,14 @@ function PromptForm({ request, onAnswer }: FormProps) {
         <Dialog
             open={true}
             onClose={closeUnlessBackdrop(() => onAnswer(null))}
-            sx={{ zIndex: PROMPT_Z_INDEX }}
+            className="prompt-dialog"
             fullWidth
             maxWidth="xs"
         >
             <form onSubmit={submit}>
                 <DialogTitle>{translate(TITLES[request.kind])}</DialogTitle>
                 <DialogContent dividers>
-                    <Box
-                        sx={{
-                            display: "flex",
-                            flexDirection: "column",
-                            gap: 2,
-                        }}
-                    >
+                    <div className="dialog-fields">
                         {message && <Typography>{message}</Typography>}
                         {error && <Alert severity="error">{error}</Alert>}
                         {fields.map((field, i) => (
@@ -157,7 +148,7 @@ function PromptForm({ request, onAnswer }: FormProps) {
                                 }
                             />
                         ))}
-                    </Box>
+                    </div>
                 </DialogContent>
                 <DialogActions>
                     <Button onClick={() => onAnswer(null)}>

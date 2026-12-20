@@ -19,7 +19,7 @@ export function StepTypeSelect({ value, onChange }: Props) {
     const labelId = useId();
 
     return (
-        <FormControl size="small" sx={{ width: 160 }}>
+        <FormControl size="small" className="step-type">
             <InputLabel id={labelId}>{translate("step_type")}</InputLabel>
             <Select
                 labelId={labelId}
@@ -27,7 +27,7 @@ export function StepTypeSelect({ value, onChange }: Props) {
                 label={translate("step_type")}
                 onChange={onChange}
                 MenuProps={{
-                    slotProps: { paper: { style: { maxHeight: 300 } } },
+                    slotProps: { paper: { className: "select-menu" } },
                 }}
             >
                 <MenuItem value={StepType.Exercise}>

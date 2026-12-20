@@ -57,7 +57,7 @@ export function LimitControls({
 
     return (
         <>
-            <FormControl size="small" sx={{ width: 140 }}>
+            <FormControl size="small" className="step-limit-type">
                 <InputLabel id={limitLabelId}>
                     {translate("step_limit_type")}
                 </InputLabel>
@@ -67,7 +67,7 @@ export function LimitControls({
                     label={translate("step_limit_type")}
                     onChange={onLimitChange}
                     MenuProps={{
-                        slotProps: { paper: { style: { maxHeight: 300 } } },
+                        slotProps: { paper: { className: "select-menu" } },
                     }}
                 >
                     <MenuItem value={LimitType.Time}>
@@ -91,7 +91,7 @@ export function LimitControls({
                     min={1}
                     error={errors.reps}
                     onChange={onRepsChange}
-                    sx={{ width: 100 }}
+                    className="step-reps"
                 />
             )}
             {limit == LimitType.Time && (
@@ -99,7 +99,7 @@ export function LimitControls({
                     label={translate("time") + " (MM:SS)"}
                     error={errors.time}
                     size="small"
-                    sx={{ width: 120 }}
+                    className="step-time"
                     value={timeValue}
                     placeholder="00:00"
                     slotProps={{
@@ -113,7 +113,7 @@ export function LimitControls({
             )}
 
             {isActive && (
-                <FormControl size="small" sx={{ width: 150 }}>
+                <FormControl size="small" className="step-load-type">
                     <InputLabel id={loadLabelId}>
                         {translate("load_type")}
                     </InputLabel>
@@ -145,7 +145,7 @@ export function LimitControls({
                     error={errors.weight}
                     value={leaf.weight}
                     onChange={onWeightChange}
-                    sx={{ width: 100 }}
+                    className="step-weight"
                 />
             )}
             {isActive && loadType == LoadType.OneRmPercent && (
@@ -154,20 +154,17 @@ export function LimitControls({
                         label={"% " + translate("rm")}
                         error={errors.oneRmPct}
                         size="small"
-                        sx={{ width: 170 }}
+                        className="step-percent"
                         value={leaf.oneRmPct || ""}
                         slotProps={{
                             htmlInput: {
                                 inputMode: "numeric",
-                                style: { textAlign: "center" },
+                                className: "text-center",
                             },
                             input: {
                                 endAdornment:
                                     percentPreview != null ? (
-                                        <InputAdornment
-                                            position="end"
-                                            sx={{ ml: 0 }}
-                                        >
+                                        <InputAdornment position="end">
                                             {percentPreview}
                                         </InputAdornment>
                                     ) : undefined,

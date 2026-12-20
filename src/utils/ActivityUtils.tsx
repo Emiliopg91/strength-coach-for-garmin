@@ -11,9 +11,6 @@ const SEMICIRCLE_TO_DEGREES = 180.0 / 2 ** 31;
 /** Max heart rate assumed for activities without the zones of the device. */
 const DEFAULT_MAX_HR = 189;
 
-/** Color of the heart rate curve in each zone. */
-const ZONE_COLORS = ["gray", "turquoise", "green", "orange", "red"];
-
 const startOfDay = (d: Date) =>
     new Date(d.getFullYear(), d.getMonth(), d.getDate());
 
@@ -67,11 +64,11 @@ export interface LoadSegment {
     zone: LoadZone;
 }
 
-/** Consecutive samples sharing a color, from `start` (included) to `end` (excluded). */
-export interface ColorRun {
+/** Consecutive samples in the same heart rate zone, from `start` (included) to `end` (excluded). */
+export interface ZoneRun {
     start: number;
     end: number;
-    color: string;
+    zone: number;
 }
 
 export interface ActivityFrontDetails extends ActivityDetails {
@@ -88,7 +85,8 @@ export interface ActivityFrontDetails extends ActivityDetails {
         idx: number;
         hr: number;
         avg: number;
-        color: string;
+        /** Heart rate zone, from 1 to 5. */
+        zone: number;
     }[];
     volume: number;
     /// Average of the sets with one, in % of the 1RM; null without any
@@ -362,28 +360,26 @@ export class ActivityUtils {
                 ];
 
                 validHrs.forEach((hr, idx) => {
-                    const color = ZONE_COLORS[zoneOf(hr)];
-
                     details.hrBreathData.push({
                         idx: idx,
                         hr,
                         avg: details.hrRanges[1],
-                        color,
+                        zone: zoneOf(hr) + 1,
                     });
                 });
             }
         }
     }
 
-    /** Groups the consecutive samples of the same color. */
-    public static colorRuns(samples: { color: string }[]): ColorRun[] {
-        const runs: ColorRun[] = [];
-        samples.forEach(({ color }, idx) => {
+    /** Groups the consecutive samples in the same heart rate zone. */
+    public static zoneRuns(samples: { zone: number }[]): ZoneRun[] {
+        const runs: ZoneRun[] = [];
+        samples.forEach(({ zone }, idx) => {
             const last = runs.at(-1);
-            if (last?.color === color) {
+            if (last?.zone === zone) {
                 last.end = idx + 1;
             } else {
-                runs.push({ start: idx, end: idx + 1, color });
+                runs.push({ start: idx, end: idx + 1, zone });
             }
         });
         return runs;

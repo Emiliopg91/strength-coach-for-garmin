@@ -143,11 +143,10 @@ export function EquipmentRow({
             onKeyDown={onKeyDown}
             slotProps={{
                 htmlInput: {
-                    className: "no-spinner",
+                    className: "no-spinner text-center",
                     min: 0,
                     step,
                     "aria-label": translate(label),
-                    style: { textAlign: "center" },
                 },
             }}
         />

@@ -3,13 +3,6 @@ import { I18nSettingsContext } from "@/context/I18nSettingsContext";
 import { MuscleSets } from "@/utils/backend/models";
 import { CSSProperties, MouseEvent, useContext, useRef, useState } from "react";
 import { MuscleModel } from "../../Exercises/charts/MuscleModel";
-import { mixHsl } from "@/utils/ColorUtils";
-import {
-    EXCESS_COLOR,
-    MUSCLE_BLUE_HIGH,
-    MUSCLE_BLUE_LOW,
-    NEAR_LIMIT_COLOR,
-} from "../homeColors";
 import "@/styles/Home/Home.css";
 
 // Size of each model at scale 1, without the empty side margins MuscleModel takes out
@@ -24,40 +17,36 @@ const PRIMARY_WEIGHT = 1;
 const SECONDARY_WEIGHT = 0.3;
 // Weighted sets per week a muscle should get; past it, whatever the excess, it shows as one
 const TARGET_SETS = 20;
-// Most sets per week painted blue; from there to the target, nearing the limit
-const BLUE_SETS = 15;
-// Gap between the pointer and the tooltip
-const TOOLTIP_OFFSET = 12;
+// Sets per week of each color stop, a CSS variable, from none to the target; the colors between two
+// stops are blended in hue
+const COLOR_STOPS: [number, string][] = [
+    [0, "--muscle-sets-low"],
+    [15, "--muscle-sets-good"],
+    [17, "--muscle-sets-near-limit"],
+    [TARGET_SETS, "--muscle-sets-excess"],
+];
 
-/// Color of a muscle with `sets` weighted sets per week: from the low to the high blue up to
-/// `BLUE_SETS`, then from the near limit color towards the excess one up to the target, and the
-/// excess color past it
+/// Color of a muscle with `sets` weighted sets per week (0 to the target): blended in HSL between the
+/// stops around it, so from blue to red it goes through green, yellow and orange
 const setsColor = (sets: number): string => {
-    if (sets <= BLUE_SETS) {
-        return mixHsl(
-            MUSCLE_BLUE_LOW,
-            MUSCLE_BLUE_HIGH,
-            (Math.max(1, sets) - 1) / (BLUE_SETS - 1),
-        );
+    const next = COLOR_STOPS.findIndex(([stop]) => stop >= sets);
+    const [to, toColor] = COLOR_STOPS[next];
+    if (next === 0 || to === sets) {
+        return `var(${toColor})`;
     }
-    if (sets > TARGET_SETS) {
-        return EXCESS_COLOR;
-    }
-    return mixHsl(
-        NEAR_LIMIT_COLOR,
-        EXCESS_COLOR,
-        (sets - BLUE_SETS - 1) / (TARGET_SETS - BLUE_SETS),
-    );
+    const [from, fromColor] = COLOR_STOPS[next - 1];
+    const t = (sets - from) / (to - from);
+    return `color-mix(in hsl, var(${fromColor}), var(${toColor}) ${t * 100}%)`;
 };
 
-// Color of each whole number of sets per week, from 1 to one past the target
+// Color of each whole number of sets per week, from none to the target
 const SETS_COLORS = Array.from({ length: TARGET_SETS + 1 }, (_, i) =>
-    setsColor(i + 1),
+    setsColor(i),
 );
 
-/// Index in `SETS_COLORS` of `sets` weighted sets per week
+/// Index in `SETS_COLORS` of `sets` weighted sets per week, the target's past it
 const setsLevel = (sets: number): number =>
-    Math.min(Math.max(1, sets), TARGET_SETS + 1) - 1;
+    Math.min(Math.max(0, sets), TARGET_SETS);
 
 // Legend of the colors: one gradient of every level, from none to past the target
 const LEGEND_GRADIENT = `linear-gradient(to right, ${SETS_COLORS.join(", ")})`;
@@ -143,13 +132,13 @@ export function MuscleMap({ data, strengthWeeks }: MuscleMapProps) {
         // Opens towards the center of the window, so it never overflows its right edge
         const horizontal =
             event.clientX > window.innerWidth / 2
-                ? { right: rect.width - x + TOOLTIP_OFFSET }
-                : { left: x + TOOLTIP_OFFSET };
+                ? { right: rect.width - x }
+                : { left: x };
         setHover({
             muscle,
             style: {
                 ...horizontal,
-                top: event.clientY - rect.top + TOOLTIP_OFFSET,
+                top: event.clientY - rect.top,
             },
         });
     };

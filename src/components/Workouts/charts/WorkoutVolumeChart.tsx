@@ -70,17 +70,17 @@ export function WorkoutVolumeChart({ activities }: Props) {
                     data={chartData}
                     margin={{ top: 5, right: 5, left: 5, bottom: 5 }}
                 >
-                    <CartesianGrid stroke="#80808000" strokeDasharray="5 5" />
+                    <CartesianGrid stroke="transparent" />
                     <XAxis
                         dataKey="date"
-                        stroke="#fff"
+                        stroke="var(--chart-axis-color)"
                         type="number"
                         domain={[minDate, maxDate]}
                         tick={false}
                         height={0}
                     />
                     <YAxis
-                        stroke="#fff"
+                        stroke="var(--chart-axis-color)"
                         width={0}
                         domain={[minVol * 0.9, maxVol * 1.1]}
                         tick={false}
@@ -89,15 +89,15 @@ export function WorkoutVolumeChart({ activities }: Props) {
                         name={translate("volume")}
                         type="monotone"
                         dataKey="volume"
-                        stroke="#0f0"
-                        dot={{ fill: "#0f0" }}
-                        activeDot={{ stroke: "#00ff0000" }}
+                        stroke="var(--workout-volume-color)"
+                        dot={{ fill: "var(--workout-volume-color)" }}
+                        activeDot={{ stroke: "transparent" }}
                         isAnimationActive={false}
                     />
                     <ReferenceLine
                         y={(minVol + maxVol) / 2}
-                        stroke="#808080"
-                        strokeDasharray="10 5"
+                        stroke="var(--workout-volume-mean-color)"
+                        strokeDasharray="var(--workout-volume-mean-dash)"
                     />
                     <Tooltip
                         isAnimationActive={false}

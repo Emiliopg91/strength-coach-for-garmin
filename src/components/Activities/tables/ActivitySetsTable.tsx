@@ -153,12 +153,7 @@ export function ActivitySetsTable({
                                     <tr>
                                         {!isExerciseSet(serie) && (
                                             <td colSpan={2}>
-                                                <div
-                                                    style={{
-                                                        textAlign: "center",
-                                                        paddingTop: "10px",
-                                                    }}
-                                                >
+                                                <div className="activity-sets-rest">
                                                     <span>
                                                         <small>
                                                             {"" +
@@ -207,10 +202,7 @@ export function ActivitySetsTable({
                                                                     opt,
                                                                 )
                                                             }
-                                                            sx={{
-                                                                width: 300,
-                                                                mt: 1,
-                                                            }}
+                                                            className="activity-sets-exercise activity-sets-unassigned"
                                                         />
                                                     )}
                                                 </td>
@@ -235,13 +227,7 @@ export function ActivitySetsTable({
                                                                       )
                                                                 : undefined
                                                         }
-                                                        sx={{
-                                                            width: 100,
-                                                            mt: 1,
-                                                        }}
-                                                        style={{
-                                                            marginTop: "5px",
-                                                        }}
+                                                        className="activity-sets-reps"
                                                         onChange={(e) => {
                                                             updateSerieReps(
                                                                 idx,
@@ -251,14 +237,7 @@ export function ActivitySetsTable({
                                                     />
                                                     <WeightField
                                                         allowEmpty
-                                                        sx={{
-                                                            width: 104,
-                                                            ml: 1,
-                                                            mt: 1,
-                                                        }}
-                                                        style={{
-                                                            marginTop: "5px",
-                                                        }}
+                                                        className="activity-sets-weight"
                                                         value={serie.weight}
                                                         reference={
                                                             serie.weightRef ??
@@ -346,9 +325,7 @@ export function ActivitySetsTable({
                                                             opt,
                                                         )
                                                     }
-                                                    sx={{
-                                                        width: 300,
-                                                    }}
+                                                    className="activity-sets-exercise"
                                                 />
                                             )}
                                         </td>
@@ -386,16 +363,14 @@ export function ActivitySetsTable({
                                                           )
                                                     : undefined
                                             }
-                                            sx={{ width: 100 }}
-                                            style={{ marginTop: "5px" }}
+                                            className="activity-sets-reps"
                                             onChange={(e) => {
                                                 updateSerieRepsOld(idxS, e);
                                             }}
                                         />
                                         <WeightField
                                             allowEmpty
-                                            sx={{ width: 104, ml: 1 }}
-                                            style={{ marginTop: "5px" }}
+                                            className="activity-sets-weight"
                                             value={serie.weight}
                                             reference={
                                                 serie.weightRef ??
@@ -429,13 +404,7 @@ export function ActivitySetsTable({
     return (
         <div className="activity-sets-container">
             {(hasRests || hasUnassigned) && (
-                <div
-                    style={{
-                        display: "flex",
-                        justifyContent: "flex-end",
-                        width: "100%",
-                    }}
-                >
+                <div className="activity-sets-toggle">
                     <Tooltip
                         title={
                             hasUnassigned

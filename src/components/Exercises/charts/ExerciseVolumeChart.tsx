@@ -21,8 +21,6 @@ type Props = {
 
 type LineKey = "weight" | "reps" | "e1rm" | "relativeWeight";
 
-const INACTIVE_COLOR = "#808080";
-
 function ExerciseVolumeTooltip({
     active,
     payload,
@@ -105,15 +103,27 @@ export function ExerciseVolumeChart({ series, exercise }: Props) {
         color: string;
         dashed?: boolean;
     }[] = [
-        { key: "weight", name: translate("weight"), color: "#0f0" },
-        { key: "reps", name: translate("repetitions"), color: "#0ff" },
-        { key: "e1rm", name: translate("rm"), color: "#f0f" },
+        {
+            key: "weight",
+            name: translate("weight"),
+            color: "var(--exercise-weight-color)",
+        },
+        {
+            key: "reps",
+            name: translate("repetitions"),
+            color: "var(--exercise-reps-color)",
+        },
+        {
+            key: "e1rm",
+            name: translate("rm"),
+            color: "var(--exercise-e1rm-color)",
+        },
     ];
     if (anyRelative) {
         lines.push({
             key: "relativeWeight",
             name: translate("relative_weight"),
-            color: "#f80",
+            color: "var(--exercise-relative-weight-color)",
             dashed: true,
         });
     }
@@ -122,7 +132,7 @@ export function ExerciseVolumeChart({ series, exercise }: Props) {
         <>
             {chartData.length > 1 && (
                 <>
-                    <div className="chart-container">
+                    <div className="chart-container toggle-legend">
                         <ResponsiveContainer width="100%" height="100%">
                             <LineChart
                                 data={chartData}
@@ -133,35 +143,32 @@ export function ExerciseVolumeChart({ series, exercise }: Props) {
                                     bottom: 5,
                                 }}
                             >
-                                <CartesianGrid
-                                    stroke="#80808000"
-                                    strokeDasharray="5 5"
-                                />
+                                <CartesianGrid stroke="transparent" />
                                 <XAxis
                                     dataKey="date"
                                     type="number"
                                     domain={dateDomain}
-                                    stroke="#fff"
+                                    stroke="var(--chart-axis-color)"
                                     tick={false}
                                     height={0}
                                 />
                                 <YAxis
                                     yAxisId="weight"
-                                    stroke="#fff"
+                                    stroke="var(--chart-axis-color)"
                                     width={0}
                                     domain={weightDomain}
                                     tick={false}
                                 />
                                 <YAxis
                                     yAxisId="reps"
-                                    stroke="#fff"
+                                    stroke="var(--chart-axis-color)"
                                     width={0}
                                     domain={repsDomain}
                                     tick={false}
                                 />
                                 <YAxis
                                     yAxisId="e1rm"
-                                    stroke="#fff"
+                                    stroke="var(--chart-axis-color)"
                                     width={0}
                                     domain={e1rmDomain}
                                     tick={false}
@@ -169,7 +176,7 @@ export function ExerciseVolumeChart({ series, exercise }: Props) {
                                 {anyRelative && (
                                     <YAxis
                                         yAxisId="relativeWeight"
-                                        stroke="#fff"
+                                        stroke="var(--chart-axis-color)"
                                         width={0}
                                         domain={rmDomain}
                                         tick={false}
@@ -184,12 +191,14 @@ export function ExerciseVolumeChart({ series, exercise }: Props) {
                                         dataKey={key}
                                         stroke={color}
                                         strokeDasharray={
-                                            dashed ? "10 10" : undefined
+                                            dashed
+                                                ? "var(--exercise-relative-weight-dash)"
+                                                : undefined
                                         }
                                         legendType="plainline"
                                         connectNulls
                                         dot={{ fill: color }}
-                                        activeDot={{ stroke: "#f0f0f000" }}
+                                        activeDot={{ stroke: "transparent" }}
                                         hide={hidden.has(key)}
                                         isAnimationActive={false}
                                     />
@@ -204,8 +213,8 @@ export function ExerciseVolumeChart({ series, exercise }: Props) {
                                     )}
                                 />
                                 <Legend
-                                    inactiveColor={INACTIVE_COLOR}
-                                    wrapperStyle={{ cursor: "pointer" }}
+                                    inactiveColor="var(--chart-muted-color)"
+
                                     onClick={(entry) =>
                                         toggle(entry.dataKey as LineKey)
                                     }

@@ -39,15 +39,7 @@ export function useFilterList<T>(
                 placeholder={translate("filter")}
                 size="small"
                 onChange={(e) => setFilter(e.target.value)}
-                sx={{ mt: 1, mx: 1 }}
-                slotProps={{
-                    formHelperText: {
-                        sx: {
-                            fontSize: "0.85rem",
-                            margin: "auto",
-                        },
-                    },
-                }}
+
                 variant="standard"
             />
         </div>

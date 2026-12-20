@@ -21,19 +21,11 @@ import {
 
 const MONTHS = 6;
 
-/** Color of each sport by its rank in the chart, the biggest total first. */
-const SPORT_COLORS = [
-    "#5c99c5",
-    "#5cc58a",
-    "#e8a24d",
-    "#b07cd8",
-    "#ef6c57",
-    "#4dc9c9",
-    "#d8c84d",
-    "#8c8c8c",
-];
+/** Colors of the sports, `--sport-color-N` in the CSS, from 1. */
+const SPORT_COLORS = 8;
 
-const colorOf = (rank: number) => SPORT_COLORS[rank % SPORT_COLORS.length];
+/** Number of the color of a sport by its rank in the chart, the biggest total first. */
+const colorOf = (rank: number) => (rank % SPORT_COLORS) + 1;
 
 const METRIC_LABELS: Record<WeeklyMetric, string> = {
     count: "activities",
@@ -69,8 +61,7 @@ function WeeklyTooltip({ active, payload, metric, sports }: TooltipProps) {
                     week.totals[sport] > 0 && (
                         <div key={sport}>
                             <span
-                                className="sport-dot"
-                                style={{ background: colorOf(rank) }}
+                                className={`sport-dot sport-dot-${colorOf(rank)}`}
                             />{" "}
                             {translate("sport_" + sport)}:{" "}
                             {format(week.totals[sport])}
@@ -110,8 +101,7 @@ export function ActivitiesWeeklyChart({ activities }: Props) {
                     {sports.map((sport, rank) => (
                         <span key={sport}>
                             <span
-                                className="sport-dot"
-                                style={{ background: colorOf(rank) }}
+                                className={`sport-dot sport-dot-${colorOf(rank)}`}
                             />
                             {translate("sport_" + sport)}
                         </span>
@@ -149,13 +139,13 @@ export function ActivitiesWeeklyChart({ activities }: Props) {
                                     week.totals[sport] ?? 0
                                 }
                                 stackId="sports"
-                                fill={colorOf(rank)}
+                                fill={`var(--sport-color-${colorOf(rank)})`}
                                 isAnimationActive={false}
                             />
                         ))}
                         <Tooltip
                             isAnimationActive={false}
-                            cursor={{ fill: "#ffffff10" }}
+                            cursor={{ fill: "var(--chart-cursor-color)" }}
                             content={(props) => (
                                 <WeeklyTooltip
                                     {...props}

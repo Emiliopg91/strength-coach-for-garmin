@@ -2,36 +2,32 @@ import { I18nSettingsContext } from "@/context/I18nSettingsContext";
 import { HeatmapDay, heatmapWeeks } from "@/utils/HeatmapUtils";
 import { usePickerAdapter } from "@mui/x-date-pickers/hooks";
 import { CSSProperties, MouseEvent, useContext, useRef, useState } from "react";
-import { HEATMAP_LEVELS } from "../homeColors";
 import "@/styles/Home/Home.css";
 
 // Load from which a day takes the brightest level; the levels split it evenly
 const LOAD_SCALE_MAX = 100;
-// Side of each level's square, lowest first, and of the dot of the rest days
-const LEVEL_SIZES = [9, 12, 15, 17];
-const REST_SIZE = 3;
-const REST_COLOR = "#ffffff20";
-// Days with a current record, and those whose records were all beaten since
-const RECORD_STROKE = "gold";
-const BEATEN_RECORD_STROKE = "white";
-const RECORD_STROKE_WIDTH = 2.5;
-const MONTH_LINE_COLOR = "#ffffff70";
-// Distance between the centers of two cells in the full design, which the cells scale with when the
-// width gives them another one, and room for the labels, which keep their size
+// Load levels, lowest first, each with the size and color of its `heat-level-N` class
+const LEVELS = [1, 2, 3, 4];
+// Distance between the centers of two cells until the width is known
 const STEP = 20;
+// Left free on each side of a cell, whatever its size
+const CELL_MARGIN = 2;
+// Room for the labels
 const LABELS_WIDTH = 44;
 const MONTHS_HEIGHT = 18;
 // Room a short month name takes
 const MONTH_LABEL_WIDTH = 30;
 // Weekdays labelled on the left: every other one from the first
 const LABELLED_DAYS = [0, 2, 4];
-const TOOLTIP_OFFSET = 12;
 
-const loadLevel = (load: number) =>
-    Math.min(
-        HEATMAP_LEVELS.length - 1,
-        Math.floor((load / LOAD_SCALE_MAX) * HEATMAP_LEVELS.length),
-    );
+/// Class of the square of a day with `load`
+const heatClass = (load: number) => {
+    if (load === 0) {
+        return "heat-rest";
+    }
+    const level = Math.floor((load / LOAD_SCALE_MAX) * LEVELS.length) + 1;
+    return `heat-level-${Math.min(LEVELS.length, level)}`;
+};
 
 interface HoverState {
     day: HeatmapDay;
@@ -99,7 +95,8 @@ export function Heatmap({ data }: HeatmapProps) {
         containerWidth > 0
             ? (containerWidth - LABELS_WIDTH) / weeks.length
             : STEP;
-    const ratio = step / STEP;
+    // Side of what a cell may draw, which the CSS scales the squares to
+    const cellSize = step - 2 * CELL_MARGIN;
     const width = LABELS_WIDTH + weeks.length * step;
     const height = MONTHS_HEIGHT + 7 * step;
     const cx = (week: number) => LABELS_WIDTH + week * step + step / 2;
@@ -123,27 +120,16 @@ export function Heatmap({ data }: HeatmapProps) {
     const onHover = (day: HeatmapDay, event: MouseEvent) => {
         const horizontal =
             event.clientX > window.innerWidth / 2
-                ? { right: window.innerWidth - event.clientX + TOOLTIP_OFFSET }
-                : { left: event.clientX + TOOLTIP_OFFSET };
+                ? { right: window.innerWidth - event.clientX }
+                : { left: event.clientX };
         setHover({
             day,
             // Always above the pointer
             style: {
                 ...horizontal,
-                bottom: window.innerHeight - event.clientY + TOOLTIP_OFFSET,
+                bottom: window.innerHeight - event.clientY,
             },
         });
-    };
-
-    const cell = (day: HeatmapDay) => {
-        if (day.load === 0) {
-            return { size: REST_SIZE * ratio, color: REST_COLOR };
-        }
-        const level = loadLevel(day.load);
-        return {
-            size: LEVEL_SIZES[level] * ratio,
-            color: HEATMAP_LEVELS[level],
-        };
     };
 
     return (
@@ -154,21 +140,11 @@ export function Heatmap({ data }: HeatmapProps) {
                     <span>
                         {translate("rest_day")}
                         <span className="heat-scale">
-                            <span
-                                style={{
-                                    width: REST_SIZE,
-                                    height: REST_SIZE,
-                                    background: REST_COLOR,
-                                }}
-                            />
-                            {HEATMAP_LEVELS.map((color, idx) => (
+                            <span className="heat-rest" />
+                            {LEVELS.map((level) => (
                                 <span
-                                    key={color}
-                                    style={{
-                                        width: LEVEL_SIZES[idx],
-                                        height: LEVEL_SIZES[idx],
-                                        background: color,
-                                    }}
+                                    key={level}
+                                    className={`heat-level-${level}`}
                                 />
                             ))}
                         </span>
@@ -187,6 +163,9 @@ export function Heatmap({ data }: HeatmapProps) {
                         viewBox={`0 0 ${width} ${height}`}
                         width={width}
                         height={height}
+                        style={
+                            { "--cell-size": `${cellSize}px` } as CSSProperties
+                        }
                         onMouseLeave={() => setHover(undefined)}
                     >
                         {months.map(({ idx, date }) => (
@@ -219,9 +198,7 @@ export function Heatmap({ data }: HeatmapProps) {
                             <path
                                 key={d}
                                 d={d}
-                                fill="none"
-                                stroke={MONTH_LINE_COLOR}
-                                strokeWidth={1}
+                                className="heatmap-month-line"
                             />
                         ))}
                         {weeks.map((week, w) =>
@@ -229,52 +206,27 @@ export function Heatmap({ data }: HeatmapProps) {
                                 if (day === null) {
                                     return null;
                                 }
-                                const { size, color } = cell(day);
-                                const recordStroke =
-                                    day.records > 0
-                                        ? RECORD_STROKE
-                                        : day.beatenRecords > 0
-                                          ? BEATEN_RECORD_STROKE
-                                          : undefined;
-                                const outline =
-                                    LEVEL_SIZES[LEVEL_SIZES.length - 1] * ratio;
                                 return (
                                     <g
                                         key={`${w}-${d}`}
+                                        transform={`translate(${cx(w)} ${cy(d)})`}
                                         onMouseMove={(e) => onHover(day, e)}
                                     >
                                         {/* Catches the pointer over the whole cell, however small its square */}
                                         <rect
-                                            x={cx(w) - step / 2}
-                                            y={cy(d) - step / 2}
+                                            className="heat-hit"
+                                            x={-step / 2}
+                                            y={-step / 2}
                                             width={step}
                                             height={step}
-                                            fill="transparent"
                                         />
                                         <rect
-                                            x={cx(w) - size / 2}
-                                            y={cy(d) - size / 2}
-                                            width={size}
-                                            height={size}
-                                            rx={
-                                                size <= REST_SIZE * ratio
-                                                    ? 1
-                                                    : 2
-                                            }
-                                            fill={color}
+                                            className={`heat-cell ${heatClass(day.load)}`}
                                         />
-                                        {recordStroke && (
+                                        {day.records + day.beatenRecords >
+                                            0 && (
                                             <rect
-                                                x={cx(w) - outline / 2 - 1}
-                                                y={cy(d) - outline / 2 - 1}
-                                                width={outline + 2}
-                                                height={outline + 2}
-                                                rx={3}
-                                                fill="none"
-                                                stroke={recordStroke}
-                                                strokeWidth={
-                                                    RECORD_STROKE_WIDTH
-                                                }
+                                                className={`heat-record ${day.records > 0 ? "" : "beaten"}`}
                                             />
                                         )}
                                     </g>

@@ -26,10 +26,7 @@ export function StepNotesField({
                 type="text"
                 maxRows={1}
                 size="small"
-                sx={{
-                    flex: 1,
-                    minWidth: 200,
-                }}
+                className="step-notes"
                 disabled={generated}
                 value={value}
                 placeholder={placeholder}

@@ -16,6 +16,7 @@ import MenuIcon from "@mui/icons-material/Menu";
 import MoreHorizIcon from "@mui/icons-material/MoreHoriz";
 import ChevronRightIcon from "@mui/icons-material/ChevronRight";
 import { DeviceContext } from "@/context/DeviceContext";
+import "@/styles/Workouts/WorkoutLists.css";
 
 type Props = {
     workoutId: number;
@@ -84,7 +85,7 @@ export function WorkoutActionsMenu({
             <Tooltip title={translate("actions")}>
                 <IconButton
                     size={dense ? "small" : "medium"}
-                    sx={dense ? { padding: 0 } : undefined}
+                    className={dense ? "no-padding" : undefined}
                     onClick={(e) => setMenuAnchor(e.currentTarget)}
                 >
                     {more ? (
@@ -133,7 +134,7 @@ export function WorkoutActionsMenu({
                         anchorEl={sendMenuAnchor}
                         open={Boolean(sendMenuAnchor)}
                         placement="left-start"
-                        sx={{ zIndex: (theme) => theme.zIndex.modal + 1 }}
+                        className="workout-send-popper"
                     >
                         <Paper elevation={8}>
                             <MenuList>

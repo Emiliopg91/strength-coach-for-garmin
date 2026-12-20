@@ -1,5 +1,7 @@
 import { InputAdornment } from "@mui/material";
 import React, { JSX, useState } from "react";
+import { textWidth } from "./textWidth";
+import "@/styles/Fields/Fields.css";
 
 type Props = {
     value: number | null;
@@ -66,7 +68,7 @@ export function ReferenceInput({
     const displayed = input ?? (value == null ? "" : format(value));
 
     return (
-        <InputAdornment position="end" sx={{ ml: 0 }}>
+        <InputAdornment position="end">
             {separator}
             <input
                 className="no-spinner reference-input"
@@ -76,13 +78,11 @@ export function ReferenceInput({
                 max={999}
                 step={step}
                 value={displayed}
-                style={{
-                    width: `calc(${Math.max(displayed.length, 1)}ch + 1px)`,
-                }}
+                style={{ width: textWidth(displayed) }}
                 onChange={onInputChange}
                 onBlur={onBlur}
             />
-            {suffix && <span style={{ marginLeft: "0.3ch" }}>{suffix}</span>}
+            {suffix && <span className="reference-suffix">{suffix}</span>}
         </InputAdornment>
     );
 }

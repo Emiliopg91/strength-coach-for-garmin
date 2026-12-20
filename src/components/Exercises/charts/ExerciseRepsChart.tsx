@@ -19,10 +19,6 @@ type Props = {
     unilateral: boolean;
 };
 
-const ESTIMATE_COLOR = "#f0f";
-const RECENT_COLOR = "#0f0";
-const PREVIOUS_COLOR = "#808080";
-
 function ExerciseRepsTooltip({
     active,
     payload,
@@ -92,13 +88,13 @@ export function ExerciseRepsChart({ series, unilateral }: Props) {
         {
             key: "recent",
             name: translate("best_set"),
-            color: RECENT_COLOR,
+            color: "var(--reps-recent-color)",
             weight: (p: RepsWeightPoint) => p.recent?.weight,
         },
         {
             key: "previous",
             name: translate("previous_best_set"),
-            color: PREVIOUS_COLOR,
+            color: "var(--reps-previous-color)",
             weight: (p: RepsWeightPoint) => p.previous?.weight,
         },
     ].filter(({ weight }) => points.some((p) => weight(p) !== undefined));
@@ -112,22 +108,22 @@ export function ExerciseRepsChart({ series, unilateral }: Props) {
                         margin={{ top: 10, right: 10, left: 5, bottom: 5 }}
                     >
                         <CartesianGrid
-                            stroke="#80808040"
-                            strokeDasharray="5 5"
+                            stroke="var(--chart-grid-color)"
+                            strokeDasharray="var(--chart-grid-dash)"
                         />
                         <XAxis
                             dataKey="reps"
                             type="number"
                             domain={[minReps, maxReps]}
                             ticks={ticks}
-                            stroke="#fff"
+                            stroke="var(--chart-axis-color)"
                             height={20}
                             tickFormatter={(reps: number) =>
                                 ActivityUtils.formatReps(reps, unilateral)
                             }
                         />
                         <YAxis
-                            stroke="#fff"
+                            stroke="var(--chart-axis-color)"
                             width={0}
                             domain={[yTicks[0] * 0.95, yTicks[1]]}
                             ticks={[]}
@@ -140,7 +136,7 @@ export function ExerciseRepsChart({ series, unilateral }: Props) {
                             dataKey={({ estimate }: RepsWeightPoint) =>
                                 fromKg(estimate)
                             }
-                            stroke={ESTIMATE_COLOR}
+                            stroke="var(--reps-estimate-color)"
                             legendType="plainline"
                             dot={false}
                             activeDot={false}
@@ -158,8 +154,13 @@ export function ExerciseRepsChart({ series, unilateral }: Props) {
                                 stroke={color}
                                 strokeWidth={0}
                                 legendType="circle"
-                                dot={{ fill: color, strokeWidth: 0, r: 4 }}
-                                activeDot={{ strokeWidth: 0, r: 5 }}
+                                dot={{
+                                    fill: color,
+                                    className: "reps-chart-dot",
+                                }}
+                                activeDot={{
+                                    className: "reps-chart-dot active",
+                                }}
                                 isAnimationActive={false}
                             />
                         ))}

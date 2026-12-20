@@ -1,6 +1,5 @@
 import { I18nSettingsContext } from "@/context/I18nSettingsContext";
 import {
-    Box,
     FormControl,
     InputLabel,
     MenuItem,
@@ -35,8 +34,8 @@ export function RestControls({
 
     // The rest type and its time wrap together, never one on each line
     return (
-        <Box sx={{ display: "flex", gap: 1, flexShrink: 0 }}>
-            <FormControl size="small" sx={{ width: 140 }}>
+        <div className="step-rest">
+            <FormControl size="small" className="step-rest-type">
                 <InputLabel id={labelId}>{translate("step_rest")}</InputLabel>
                 <Select
                     labelId={labelId}
@@ -60,7 +59,7 @@ export function RestControls({
                     label={translate("time") + " (MM:SS)"}
                     error={error}
                     size="small"
-                    sx={{ width: 120 }}
+                    className="step-time"
                     value={timeValue}
                     placeholder="00:00"
                     slotProps={{
@@ -72,6 +71,6 @@ export function RestControls({
                     onBlur={onRestTimeBlur}
                 />
             )}
-        </Box>
+        </div>
     );
 }

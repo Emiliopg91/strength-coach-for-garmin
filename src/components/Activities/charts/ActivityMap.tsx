@@ -14,15 +14,16 @@ const urls = [
 
 const BOUNDS_PADDING: L.PointExpression = [20, 20];
 
-const LAP_COLOR = "#2A81CB";
-
-/// Map pin of the given color with `content` (SVG) drawn over it
-const makePinIcon = (color: string, content: string): L.DivIcon =>
+/// Map pin of a kind, which sets its color in the CSS, with `content` (SVG) drawn over it
+const makePinIcon = (
+    kind: "start" | "end" | "lap",
+    content: string,
+): L.DivIcon =>
     L.divIcon({
         className: "",
-        html: `<svg width="25" height="41" viewBox="0 0 25 41" xmlns="http://www.w3.org/2000/svg">
-        <path d="M12.5 0C5.6 0 0 5.6 0 12.5c0 9.4 12.5 28.5 12.5 28.5S25 21.9 25 12.5C25 5.6 19.4 0 12.5 0z" fill="${color}" stroke="white" stroke-width="1.5"/>
-        <circle cx="12.5" cy="12.5" r="8" fill="white"/>
+        html: `<svg class="activity-map-pin ${kind}" width="25" height="41" viewBox="0 0 25 41" xmlns="http://www.w3.org/2000/svg">
+        <path class="pin-body" d="M12.5 0C5.6 0 0 5.6 0 12.5c0 9.4 12.5 28.5 12.5 28.5S25 21.9 25 12.5C25 5.6 19.4 0 12.5 0z"/>
+        <circle class="pin-hole" cx="12.5" cy="12.5" r="8"/>
         ${content}
       </svg>`,
         iconSize: [25, 41],
@@ -31,18 +32,18 @@ const makePinIcon = (color: string, content: string): L.DivIcon =>
     });
 
 const START_ICON = makePinIcon(
-    "#249d56",
-    `<path d="M10.5 8.5L17.17 12.5L10.5 16.5Z" fill="#249d56"/>`,
+    "start",
+    `<path class="pin-mark" d="M10.5 8.5L17.17 12.5L10.5 16.5Z"/>`,
 );
 const END_ICON = makePinIcon(
-    "#e74c3c",
-    `<rect x="8.5" y="8.5" width="8" height="8" fill="#e74c3c"/>`,
+    "end",
+    `<rect class="pin-mark" x="8.5" y="8.5" width="8" height="8"/>`,
 );
 
 const makeLapIcon = (lap: number): L.DivIcon =>
     makePinIcon(
-        LAP_COLOR,
-        `<text x="12.5" y="12.5" text-anchor="middle" dominant-baseline="central" font-size="10" font-weight="bold" fill="${LAP_COLOR}">${lap}</text>`,
+        "lap",
+        `<text class="pin-mark" x="12.5" y="12.5">${lap}</text>`,
     );
 
 type Props = {

@@ -1,14 +1,9 @@
 import { I18nSettingsContext } from "@/context/I18nSettingsContext";
-import {
-    Box,
-    Dialog,
-    DialogContent,
-    DialogTitle,
-    IconButton,
-} from "@mui/material";
+import { Dialog, DialogContent, DialogTitle, IconButton } from "@mui/material";
 import CloseIcon from "@mui/icons-material/Close";
 import { JSX, useContext } from "react";
 import { closeUnlessBackdrop } from "@/utils/DialogUtils";
+import "@/styles/Dialogs/Dialogs.css";
 
 type Props = {
     /** Left part of the title bar: a title or a field, cut with an ellipsis when too long. */
@@ -36,20 +31,8 @@ export function Modal({ header, body, onClose, actions, size }: Props) {
             fullWidth={size !== undefined}
             maxWidth={size}
         >
-            <DialogTitle
-                sx={{ display: "flex", alignItems: "center", gap: 1, pr: 1 }}
-            >
-                <Box
-                    sx={{
-                        flex: 1,
-                        minWidth: 0,
-                        overflow: "hidden",
-                        textOverflow: "ellipsis",
-                        whiteSpace: "nowrap",
-                    }}
-                >
-                    {header}
-                </Box>
+            <DialogTitle className="modal-title">
+                <div className="modal-title-text">{header}</div>
                 {actions}
                 <IconButton onClick={onClose} aria-label={translate("close")}>
                     <CloseIcon />

@@ -1,14 +1,10 @@
 import { I18nSettingsContext } from "@/context/I18nSettingsContext";
-import { InputAdornment, SxProps, TextField, Theme } from "@mui/material";
+import { InputAdornment, TextField } from "@mui/material";
 import { WeightUtils } from "@/utils/WeightUtils";
 import React, { JSX, useContext, useState } from "react";
-import {
-    centeredLabelSx,
-    centeredOutlineSx,
-    referenceInputStyle,
-    referenceOutlineSx,
-} from "./centeredFieldStyles";
+import { textWidth } from "./textWidth";
 import { ReferenceInput } from "./ReferenceInput";
+import "@/styles/Fields/Fields.css";
 
 const parseWeight = (text: string) => {
     const weight = parseFloat(text);
@@ -24,8 +20,7 @@ type Props = {
     // Clearing the field reports null instead of reverting
     allowEmpty?: boolean;
     error?: boolean;
-    sx?: SxProps<Theme>;
-    style?: React.CSSProperties;
+    className?: string;
     onChange: (weight: number | null) => void;
 };
 
@@ -35,8 +30,7 @@ export function WeightField({
     onReferenceChange,
     allowEmpty = false,
     error,
-    sx,
-    style,
+    className,
     onChange,
 }: Props): JSX.Element {
     const { translate, getWeightUnit, settings } =
@@ -87,22 +81,28 @@ export function WeightField({
             error={error}
             type="number"
             size="small"
-            sx={sx}
-            style={style}
+            className={[
+                "centered-field",
+                hasReference && "reference-field",
+                className,
+            ]
+                .filter(Boolean)
+                .join(" ")}
             value={displayed}
             slotProps={{
                 htmlInput: {
-                    className: "no-spinner",
+                    className: hasReference
+                        ? "no-spinner"
+                        : "no-spinner text-center",
                     inputMode: "decimal",
                     min: 0,
                     max: 999,
                     step: WeightUtils.step(unit),
                     style: hasReference
-                        ? referenceInputStyle(String(displayed))
-                        : { textAlign: "center" },
+                        ? { width: textWidth(String(displayed)) }
+                        : undefined,
                 },
                 input: {
-                    sx: hasReference ? referenceOutlineSx : centeredOutlineSx,
                     endAdornment: onReferenceChange ? (
                         <ReferenceInput
                             value={reference ?? null}
@@ -114,13 +114,12 @@ export function WeightField({
                             onChange={onReferenceChange}
                         />
                     ) : reference != null ? (
-                        <InputAdornment position="end" sx={{ ml: 0 }}>
+                        <InputAdornment position="end">
                             {`/${WeightUtils.display(reference, unit)}`}
                         </InputAdornment>
                     ) : undefined,
                 },
                 inputLabel: {
-                    sx: centeredLabelSx,
                     // An empty field would otherwise draw the label over the reference
                     shrink: hasReference ? true : undefined,
                 },

@@ -3,6 +3,7 @@ import { I18nSettingsContext } from "@/context/I18nSettingsContext";
 import { Button, TextField } from "@mui/material";
 import { useContext } from "react";
 import { Progression } from "./useProgression";
+import "@/styles/Exercises/ExerciseModal.css";
 
 type Props = {
     progression: Progression;
@@ -30,7 +31,7 @@ export function ProgressionParametersRow({ progression }: Props) {
                     error={parsedRange == null}
                     value={rangeInput}
                     placeholder="8-10-12"
-                    sx={{ width: 150 }}
+                    className="progression-range"
                     slotProps={{
                         htmlInput: {
                             inputMode: "numeric",
@@ -44,14 +45,14 @@ export function ProgressionParametersRow({ progression }: Props) {
                     onChange={(weight) => {
                         setWeightInput(weight!);
                     }}
-                    sx={{ ml: 1, width: 100 }}
+                    className="progression-weight"
                     allowEmpty={false}
                 />
                 <Button
                     onClick={updateProgressionParameters}
                     disabled={!parametersChanged}
                     variant="contained"
-                    sx={{ ml: 1, mt: 0.25 }}
+                    className="field-side-button"
                 >
                     {translate("apply")}
                 </Button>

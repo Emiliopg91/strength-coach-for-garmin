@@ -1,0 +1,46 @@
+/* Colors, strokes and dots of the charts. Recharts takes the colors and dashes as props, which also
+   paint its legend, so the charts pass these variables to them */
+:root {
+  --chart-axis-color: #fff;
+  --chart-grid-color: #80808040;
+  --chart-grid-dash: 5 5;
+  --chart-muted-color: #808080;
+  --chart-cursor-color: #ffffff10;
+
+  /* Progress of an exercise */
+  --exercise-weight-color: #0f0;
+  --exercise-reps-color: #0ff;
+  --exercise-e1rm-color: #f0f;
+  --exercise-relative-weight-color: #f80;
+  --exercise-relative-weight-dash: 10 10;
+
+  /* Weight by repetitions of an exercise */
+  --reps-estimate-color: #f0f;
+  --reps-recent-color: #0f0;
+  --reps-previous-color: #808080;
+
+  /* Volume of a workout */
+  --workout-volume-color: #0f0;
+  --workout-volume-mean-color: #808080;
+  --workout-volume-mean-dash: 10 5;
+
+  /* Body metrics */
+  --body-weight-color: cyan;
+  --body-muscle-color: green;
+  --body-fat-color: #f00;
+  --body-ffmi-color: orange;
+}
+
+.reps-chart-dot {
+  r: 4px;
+  stroke-width: 0;
+
+  &.active {
+    r: 5px;
+  }
+}
+
+/* The entries of the legend show and hide their line */
+.chart-container.toggle-legend .recharts-legend-wrapper {
+  cursor: pointer;
+}

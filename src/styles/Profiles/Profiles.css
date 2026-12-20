@@ -1,0 +1,8 @@
+.profiles-label {
+  vertical-align: top;
+}
+
+.profiles-backup {
+  display: flex;
+  gap: 8px;
+}

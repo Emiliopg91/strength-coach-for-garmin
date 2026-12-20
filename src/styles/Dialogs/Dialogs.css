@@ -1,0 +1,30 @@
+.MuiDialogTitle-root.modal-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding-right: 8px;
+}
+
+.modal-title-text {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Above the loading backdrop (1301), as prompts arrive while a task is running */
+.MuiDialog-root.prompt-dialog {
+  z-index: 1400;
+}
+
+.dialog-fields {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+/* Room for the label of the first field, which sits over its border */
+.dialog-fields-labelled {
+  padding-top: 8px;
+}

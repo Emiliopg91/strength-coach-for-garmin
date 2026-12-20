@@ -1,0 +1,26 @@
+/* Button that applies the field on its left */
+.MuiButton-root.field-side-button {
+  margin-left: 8px;
+  margin-top: 2px;
+}
+
+.MuiButton-root.dismiss-suggestion {
+  margin-left: 8px;
+}
+
+.MuiFormControl-root.exercise-notes {
+  width: 430px;
+}
+
+.MuiFormControl-root.progression-range {
+  width: 150px;
+}
+
+.MuiFormControl-root.progression-status {
+  width: 100px;
+}
+
+.MuiFormControl-root.progression-weight {
+  width: 100px;
+  margin-left: 8px;
+}
