@@ -1,7 +1,7 @@
 import { I18nSettingsContext } from "@/context/I18nSettingsContext";
 import { ActivityListItem } from "@/utils/backend/models";
 import { useContext } from "react";
-import EmojiEventsIcon from "@mui/icons-material/EmojiEvents";
+import { RecordTrophy } from "@/components/Activities/RecordTrophy";
 
 type Props = {
     activity: ActivityListItem;
@@ -29,9 +29,11 @@ export function ActivityRow({
             className={`clickable-row ${selectedForCompare ? "row-compare-selected" : ""}`}
         >
             <td className="text-center">
-                {activity.hasRecord && (
-                    <EmojiEventsIcon fontSize="small" className="trophy-icon" />
-                )}
+                <RecordTrophy
+                    current={activity.hasRecord}
+                    past={activity.hadRecord}
+                    small
+                />
             </td>
             <td>{formatTimeDate(activity.timestamp)}</td>
             <td>

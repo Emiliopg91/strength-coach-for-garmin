@@ -5,7 +5,7 @@ import { Button, Switch, TextField } from "@mui/material";
 import { ExerciseVolumeChart } from "../charts/ExerciseVolumeChart";
 import { ExerciseRepsChart } from "../charts/ExerciseRepsChart";
 import { ActivityUtils } from "@/utils/ActivityUtils";
-import EmojiEventsIcon from "@mui/icons-material/EmojiEvents";
+import { RecordTrophy } from "@/components/Activities/RecordTrophy";
 import { useLoadingTask } from "@/hooks/useLoadingTask";
 import { BackendClient } from "@/utils/backend/client";
 import { MuscleModel } from "../charts/MuscleModel";
@@ -392,12 +392,11 @@ export function ExerciseModal({
                                                         textAlign: "right",
                                                     }}
                                                 >
-                                                    {activity.pr && (
-                                                        <EmojiEventsIcon
-                                                            fontSize="small"
-                                                            className="trophy-icon"
-                                                        />
-                                                    )}
+                                                    <RecordTrophy
+                                                        current={activity.pr}
+                                                        past={activity.wasPr}
+                                                        small
+                                                    />
                                                 </td>
                                                 <td
                                                     className={`num${

@@ -5,15 +5,18 @@ import { heatmapWeeks } from "@/utils/HeatmapUtils";
 const mondayStart = (date: Date) => startOfWeek(date, { weekStartsOn: 1 });
 
 /**
- * Load of each day encoded as month * 100 + day, records as 1 on the 1st of each month and
- * activities as the day of the month.
+ * Load of each day encoded as month * 100 + day, records as 1 on the 1st of each month,
+ * activities as the day of the month and beaten records as the month.
  */
-const data: [number, number, number][][] = Array.from({ length: 12 }, (_, m) =>
-    Array.from({ length: 31 }, (_, d): [number, number, number] => [
-        (m + 1) * 100 + d + 1,
-        d === 0 ? 1 : 0,
-        d + 1,
-    ]),
+const data: [number, number, number, number][][] = Array.from(
+    { length: 12 },
+    (_, m) =>
+        Array.from({ length: 31 }, (_, d): [number, number, number, number] => [
+            (m + 1) * 100 + d + 1,
+            d === 0 ? 1 : 0,
+            d + 1,
+            m + 1,
+        ]),
 );
 
 describe("heatmapWeeks", () => {
@@ -47,6 +50,7 @@ describe("heatmapWeeks", () => {
             load: 301,
             records: 1,
             activities: 1,
+            beatenRecords: 3,
         });
     });
 

@@ -34,9 +34,10 @@ pub(in crate::logic::activities) async fn fetch_activities(
         .into_iter()
         .map(|s| {
             let mut r = ActivityListItem::from(&s);
-            if let Some(has_record) = set_flags.get(&s.date) {
+            if let Some(records) = set_flags.get(&s.date) {
                 r.has_sets = true;
-                r.has_record = *has_record;
+                r.has_record = records.current;
+                r.had_record = records.past;
             }
             r
         })
@@ -164,7 +165,8 @@ pub(crate) async fn fetch_activities_details(
         .collect())
 }
 
-/// Training load, records and activities of every day of the last year, by month and day of month.
+/// Training load, current records, activities and beaten records of every day of the last year, by
+/// month and day of month.
 pub(crate) async fn heatmap_data(database: &DatabasePool) -> Result<HeatmapGrid, String> {
     let today = Local::now().date_naive();
     let a_year_ago = today
@@ -184,7 +186,7 @@ pub(crate) async fn heatmap_data(database: &DatabasePool) -> Result<HeatmapGrid,
             let activities = Activity::get_activities(conn, Some(ts), None, None, None).await?;
             let pr_counts = ActivityStep::get_pr_counts_since(conn, ts).await?;
 
-            let mut res = vec![vec![(0_f32, 0_u16, 0_u16); 31]; 12];
+            let mut res = vec![vec![(0_f32, 0_u16, 0_u16, 0_u16); 31]; 12];
             for activity in activities {
                 let dt = Local
                     .timestamp_opt(activity.date as i64, 0)
@@ -192,8 +194,10 @@ pub(crate) async fn heatmap_data(database: &DatabasePool) -> Result<HeatmapGrid,
                     .unwrap();
                 let cell = &mut res[dt.month0() as usize][dt.day0() as usize];
                 cell.0 += activity.training_load;
-                cell.1 += pr_counts.get(&activity.date).copied().unwrap_or(0);
+                let (current, beaten) = pr_counts.get(&activity.date).copied().unwrap_or_default();
+                cell.1 += current;
                 cell.2 += 1;
+                cell.3 += beaten;
             }
 
             Ok(res)

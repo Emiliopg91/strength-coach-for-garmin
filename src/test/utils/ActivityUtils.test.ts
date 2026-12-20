@@ -54,6 +54,7 @@ const makeSet = (
     exId: 0,
     idx: 0,
     pr: false,
+    wasPr: false,
     reps: 10,
     repsRef: null,
     kind: StepType.Exercise,
@@ -533,6 +534,7 @@ describe("ActivityUtils.calculateWorkoutLoad", () => {
         return {
             activeCalories: 0,
             hasRecord: false,
+            hadRecord: false,
             name: "Activity",
             sport: 0,
             subSport: 0,

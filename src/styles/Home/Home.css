@@ -113,8 +113,9 @@
   &.outlined {
     width: 12px;
     height: 12px;
-    /* Same yellow and width as the record days' outline in the heatmap */
-    border: 2.5px solid #ffff00;
+    /* Both colors of the record days' outline in the heatmap, with its width */
+    border: 2.5px solid;
+    border-color: gold white white gold;
   }
 }
 

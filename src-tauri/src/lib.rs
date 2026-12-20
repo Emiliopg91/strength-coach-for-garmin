@@ -59,12 +59,16 @@ use crate::{
         equipment::commands::{
             delete_equipment, get_equipment, save_equipment, set_exercise_loading,
         },
-        exercises::commands::{
-            apply_progression_suggestion, available_any_progression_suggestions,
-            dismiss_progression_suggestion, get_exercise_details, get_exercises,
-            get_exercises_catalog, get_progression_status, get_progression_suggestion,
-            get_suggestion_loading_issues, save_exercise_notes, set_exercise_progression,
-            set_exercise_progression_parameters, set_exercise_unilateral, set_progression_status,
+        exercises::{
+            commands::{
+                apply_progression_suggestion, available_any_progression_suggestions,
+                dismiss_progression_suggestion, get_exercise_details, get_exercises,
+                get_exercises_catalog, get_progression_status, get_progression_suggestion,
+                get_suggestion_loading_issues, save_exercise_notes, set_exercise_progression,
+                set_exercise_progression_parameters, set_exercise_unilateral,
+                set_progression_status,
+            },
+            helpers::records::update_all_prs,
         },
         garmin::commands::{
             connect_logged_user, connect_login, connect_logout, get_registered_devices,
@@ -96,9 +100,6 @@ use crate::{
     },
     utils::{constants, single_instance::SingleInstance},
 };
-
-#[cfg(debug_assertions)]
-use crate::logic::exercises::helpers::records::update_all_prs;
 
 /// Shared handles to the app state, cloned into the background tasks the logic spawns.
 pub type SettingsLock = Arc<RwLock<Settings>>;
@@ -208,10 +209,18 @@ fn initialize<R: Runtime>(
     }
 }
 
+/// Migration that adds `was_pr`, filled in for the existing activities right after it.
+const WAS_PR_DDL_VERSION: u16 = 10;
+
 /// Schema DDLs sorted by version.
 fn schema_ddls() -> Vec<DdlVersion> {
     let mut ddls = ddls!("../resources/ddl").to_vec();
     ddls.sort_by_key(|ddl| ddl.version);
+    for ddl in &mut ddls {
+        if ddl.version == WAS_PR_DDL_VERSION {
+            ddl.update_fn = Some(|tx| Box::pin(update_all_prs(tx)));
+        }
+    }
     ddls
 }
 

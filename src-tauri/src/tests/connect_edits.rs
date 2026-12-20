@@ -341,6 +341,7 @@ fn step(
         weight,
         weight_ref: None,
         pr: false,
+        was_pr: false,
         kind,
         duration,
         duration_ref: None,

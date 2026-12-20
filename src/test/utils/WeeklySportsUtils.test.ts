@@ -12,6 +12,7 @@ const activity = (
 ): ActivityListItem => ({
     activeCalories: 100,
     hasRecord: false,
+    hadRecord: false,
     hasSets: false,
     hideStats: false,
     name: "",

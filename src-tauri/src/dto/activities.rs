@@ -19,7 +19,10 @@ pub struct ActivityListItem {
     pub training_load: f32,
     pub sport: u8,
     pub sub_sport: u8,
+    /// Whether any of its sets is a current personal record
     pub has_record: bool,
+    /// Whether any of its sets was a personal record when performed, even if beaten since
+    pub had_record: bool,
     pub timer_time: u32,
     pub has_sets: bool,
     /// Left out of the stats: its sets don't count for the exercises nor the muscles
@@ -36,6 +39,7 @@ impl From<&Activity> for ActivityListItem {
             sport: value.sport,
             sub_sport: value.sub_sport,
             has_record: false,
+            had_record: false,
             timer_time: value.timer_time,
             has_sets: false,
             hide_stats: value.hide_stats,
@@ -67,7 +71,10 @@ pub struct ActivityStepDto {
     pub weight: Option<f32>,
     /// In kg
     pub weight_ref: Option<f32>,
+    /// Current personal record of its exercise
     pub pr: bool,
+    /// Personal record of its exercise when performed, even if beaten since
+    pub was_pr: bool,
     pub kind: StepType,
     pub duration: Option<u32>,
     pub duration_ref: Option<u32>,
@@ -84,6 +91,7 @@ impl From<&ActivityStep> for ActivityStepDto {
             weight: value.weight.map(to_kg),
             weight_ref: value.weight_ref.map(to_kg),
             pr: value.pr,
+            was_pr: value.was_pr,
             kind: value.kind.clone(),
             duration: value.duration,
             duration_ref: value.duration_ref,
@@ -215,8 +223,8 @@ pub struct ActivityUpdate {
 }
 
 /// Daily activity of the last year by month and day of month (0-based): summed training load,
-/// number of records and number of activities of each day.
-pub type HeatmapGrid = Vec<Vec<(f32, u16, u16)>>;
+/// number of current records, number of activities and number of records already beaten of each day.
+pub type HeatmapGrid = Vec<Vec<(f32, u16, u16, u16)>>;
 
 /// Exercise sets that worked a muscle over a period, by the role the muscle had in each exercise,
 /// the weeks of the period in which it was worked and the exercises that did it, unordered.

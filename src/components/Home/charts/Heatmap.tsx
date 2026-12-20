@@ -11,7 +11,9 @@ const LOAD_SCALE_MAX = 100;
 const LEVEL_SIZES = [9, 12, 15, 17];
 const REST_SIZE = 3;
 const REST_COLOR = "#ffffff20";
-const RECORD_STROKE = "#ffff00";
+// Days with a current record, and those whose records were all beaten since
+const RECORD_STROKE = "gold";
+const BEATEN_RECORD_STROKE = "white";
 const RECORD_STROKE_WIDTH = 2.5;
 const MONTH_LINE_COLOR = "#ffffff70";
 // Distance between the centers of two cells in the full design, which the cells scale with when the
@@ -38,11 +40,11 @@ interface HoverState {
 }
 
 interface HeatmapProps {
-    data: [number, number, number][][] | undefined;
+    data: [number, number, number, number][][] | undefined;
 }
 
-/// Load of each day of the last year, in weeks from left to right, the days with records outlined, with
-/// its legend
+/// Load of each day of the last year, in weeks from left to right, the days with records outlined (gold
+/// for a current one, white if all were beaten since), with its legend
 export function Heatmap({ data }: HeatmapProps) {
     const {
         translate,
@@ -235,7 +237,12 @@ export function Heatmap({ data }: HeatmapProps) {
                                     return null;
                                 }
                                 const { size, color } = cell(day);
-                                const record = day.records > 0;
+                                const recordStroke =
+                                    day.records > 0
+                                        ? RECORD_STROKE
+                                        : day.beatenRecords > 0
+                                          ? BEATEN_RECORD_STROKE
+                                          : undefined;
                                 const outline =
                                     LEVEL_SIZES[LEVEL_SIZES.length - 1] * ratio;
                                 return (
@@ -263,7 +270,7 @@ export function Heatmap({ data }: HeatmapProps) {
                                             }
                                             fill={color}
                                         />
-                                        {record && (
+                                        {recordStroke && (
                                             <rect
                                                 x={cx(w) - outline / 2 - 1}
                                                 y={cy(d) - outline / 2 - 1}
@@ -271,7 +278,7 @@ export function Heatmap({ data }: HeatmapProps) {
                                                 height={outline + 2}
                                                 rx={3}
                                                 fill="none"
-                                                stroke={RECORD_STROKE}
+                                                stroke={recordStroke}
                                                 strokeWidth={
                                                     RECORD_STROKE_WIDTH
                                                 }
@@ -299,7 +306,10 @@ export function Heatmap({ data }: HeatmapProps) {
                         <br />
                         {translate("records") +
                             ": " +
-                            formatNumber(hover.day.records, 0)}
+                            formatNumber(
+                                hover.day.records + hover.day.beatenRecords,
+                                0,
+                            )}
                     </div>
                 )}
             </div>

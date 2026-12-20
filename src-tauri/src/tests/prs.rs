@@ -1,9 +1,10 @@
 use std::collections::HashSet;
 
-use rusqlite_orm::{database::DatabasePool, types::order_by::OrderBy};
+use rusqlite_orm::{dao::Repository, database::DatabasePool, types::order_by::OrderBy};
 
 use crate::{
     dao::{
+        activity::Activity,
         activity_step::{self, ActivityStep, ActivityStepRepository},
         workout_step::StepType,
     },
@@ -201,4 +202,138 @@ async fn stale_record_on_a_warmup_is_cleared() {
     .await;
 
     assert_eq!(pr_sets(&db).await, vec![(1, 1, SQUAT.0, SQUAT.1)]);
+}
+
+/// `(activity, idx)` of the sets that were a record as of their activity, oldest first.
+async fn was_pr_sets(db: &DatabasePool) -> Vec<(u32, u8)> {
+    let steps: Vec<ActivityStep> = db
+        .run_in_connection(async move |conn| {
+            Ok(ActivityStepRepository::select().fetch_in(conn).await?)
+        })
+        .await
+        .unwrap();
+    let mut sets: Vec<_> = steps
+        .into_iter()
+        .filter(|s| s.was_pr)
+        .map(|s| (s.activity, s.idx))
+        .collect();
+    sets.sort_unstable();
+    sets
+}
+
+#[tokio::test]
+async fn beaten_records_are_remembered() {
+    let db = common::test_db().await;
+    insert_and_update(
+        &db,
+        vec![
+            (3, vec![common::set(3, 0, SQUAT, 5, 110.0)]),
+            (1, vec![common::set(1, 0, SQUAT, 5, 100.0)]),
+            (2, vec![common::set(2, 0, SQUAT, 5, 90.0)]),
+            // A tie isn't a new record
+            (4, vec![common::set(4, 0, SQUAT, 5, 110.0)]),
+        ],
+    )
+    .await;
+
+    assert_eq!(was_pr_sets(&db).await, vec![(1, 0), (3, 0)]);
+    assert_eq!(pr_sets(&db).await, vec![(3, 0, SQUAT.0, SQUAT.1)]);
+}
+
+#[tokio::test]
+async fn only_the_best_set_of_an_activity_was_a_record() {
+    let db = common::test_db().await;
+    insert_and_update(
+        &db,
+        vec![
+            (1, vec![common::set(1, 0, SQUAT, 5, 90.0)]),
+            (
+                2,
+                vec![
+                    common::set(2, 0, SQUAT, 5, 100.0),
+                    common::set(2, 1, SQUAT, 5, 110.0),
+                    common::set(2, 2, SQUAT, 5, 105.0),
+                    common::set(2, 3, BENCH, 5, 60.0),
+                ],
+            ),
+        ],
+    )
+    .await;
+
+    assert_eq!(was_pr_sets(&db).await, vec![(1, 0), (2, 1), (2, 3)]);
+}
+
+#[tokio::test]
+async fn an_older_activity_imported_later_recomputes_the_past_records() {
+    let db = common::test_db().await;
+    insert_and_update(
+        &db,
+        vec![
+            (2, vec![common::set(2, 0, SQUAT, 5, 100.0)]),
+            (3, vec![common::set(3, 0, SQUAT, 5, 120.0)]),
+        ],
+    )
+    .await;
+    assert_eq!(was_pr_sets(&db).await, vec![(2, 0), (3, 0)]);
+
+    insert_and_update(&db, vec![(1, vec![common::set(1, 0, SQUAT, 5, 110.0)])]).await;
+    assert_eq!(was_pr_sets(&db).await, vec![(1, 0), (3, 0)]);
+}
+
+#[tokio::test]
+async fn correcting_a_weight_clears_its_past_record() {
+    let db = common::test_db().await;
+    insert_and_update(
+        &db,
+        vec![
+            (1, vec![common::set(1, 0, SQUAT, 5, 100.0)]),
+            (2, vec![common::set(2, 0, SQUAT, 5, 1000.0)]),
+            (3, vec![common::set(3, 0, SQUAT, 5, 110.0)]),
+        ],
+    )
+    .await;
+    assert_eq!(was_pr_sets(&db).await, vec![(1, 0), (2, 0)]);
+
+    db.run_in_transaction(async move |tx| {
+        ActivityStep::update_set(
+            tx,
+            2,
+            0,
+            (Some(SQUAT.0), Some(SQUAT.1)),
+            (Some(5), None),
+            (Some(1000), None),
+        )
+        .await?;
+        ActivityStep::update_prs(tx, &HashSet::from([SQUAT]), &[]).await?;
+        Ok(())
+    })
+    .await
+    .unwrap();
+    assert_eq!(was_pr_sets(&db).await, vec![(1, 0), (3, 0)]);
+}
+
+#[tokio::test]
+async fn warmups_and_hidden_activities_never_were_records() {
+    let db = common::test_db().await;
+    let mut first = non_exercise_sets();
+    first.push(common::set(1, 4, SQUAT, 5, 100.0));
+    insert_and_update(
+        &db,
+        vec![
+            (1, first),
+            (2, vec![common::set(2, 0, SQUAT, 5, 110.0)]),
+            (3, vec![common::set(3, 0, SQUAT, 5, 120.0)]),
+        ],
+    )
+    .await;
+    assert_eq!(was_pr_sets(&db).await, vec![(1, 4), (2, 0), (3, 0)]);
+
+    db.run_in_transaction(async move |tx| {
+        Activity::set_hide_stats(tx, 2, true).await?;
+        ActivityStep::update_prs(tx, &HashSet::from([SQUAT]), &[]).await?;
+        Ok(())
+    })
+    .await
+    .unwrap();
+    assert_eq!(was_pr_sets(&db).await, vec![(1, 4), (3, 0)]);
 }

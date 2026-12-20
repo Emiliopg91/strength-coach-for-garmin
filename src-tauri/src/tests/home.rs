@@ -3,7 +3,10 @@ use std::collections::BTreeMap;
 use chrono::{Datelike, Days, Local, TimeZone};
 
 use crate::{
-    dao::{activity_step::ActivityStep, workout_step::StepType},
+    dao::{
+        activity_step::{ActivityStep, RecordFlags},
+        workout_step::StepType,
+    },
     dto::activities::{MuscleSets, MuscleWorkedBy},
     logic::activities::helpers::queries::{heatmap_data, muscle_sets},
     tests::common,
@@ -35,6 +38,8 @@ async fn heatmap_totals_record_flags_and_counts_match_inserted_activities() {
 
     // A subset of those activities also set a personal record.
     let record_indices: [usize; 6] = [1, 4, 7, 10, 13, 17];
+    // Others set one beaten since.
+    let beaten_indices: [usize; 3] = [2, 5, 11];
 
     let tx_days_ago = days_ago.clone();
     db.run_in_transaction(async move |tx| {
@@ -43,9 +48,11 @@ async fn heatmap_totals_record_flags_and_counts_match_inserted_activities() {
             let mut activity = common::activity(date);
             activity.training_load = 40.25 + (i as f32) * 7.0;
 
-            if record_indices.contains(&i) {
+            let current = record_indices.contains(&i);
+            if current || beaten_indices.contains(&i) {
                 let mut set = common::set(date, 0, (0, i as u16), 5, 100.0 + i as f32);
-                set.pr = true;
+                set.pr = current;
+                set.was_pr = true;
                 activity.steps = vec![set];
             }
 
@@ -78,6 +85,11 @@ async fn heatmap_totals_record_flags_and_counts_match_inserted_activities() {
             "activity {i} ({date}) record count mismatch"
         );
         assert_eq!(cell.2, 1, "activity {i} ({date}) activity count mismatch");
+        assert_eq!(
+            cell.3,
+            u16::from(beaten_indices.contains(&i)),
+            "activity {i} ({date}) beaten record count mismatch"
+        );
     }
 }
 
@@ -94,10 +106,18 @@ async fn activity_set_flags_report_sets_and_records_per_activity() {
         plain.steps = vec![common::set(2_000, 0, (0, 1), 5, 50.0)];
         common::insert_activity(tx, plain).await;
 
+        // Sets, one of them a record already beaten.
+        let mut beaten = common::activity(2_200);
+        let mut past = common::set(2_200, 1, (0, 2), 5, 55.0);
+        past.was_pr = true;
+        beaten.steps = vec![common::set(2_200, 0, (0, 1), 5, 40.0), past];
+        common::insert_activity(tx, beaten).await;
+
         // Sets, one of them a record.
         let mut record = common::activity(3_000);
         let mut pr = common::set(3_000, 1, (0, 2), 5, 60.0);
         pr.pr = true;
+        pr.was_pr = true;
         record.steps = vec![common::set(3_000, 0, (0, 1), 5, 40.0), pr];
         common::insert_activity(tx, record).await;
 
@@ -106,15 +126,26 @@ async fn activity_set_flags_report_sets_and_records_per_activity() {
     .await
     .unwrap();
 
+    let none = RecordFlags::default();
+    let beaten = RecordFlags {
+        current: false,
+        past: true,
+    };
+    let current = RecordFlags {
+        current: true,
+        past: true,
+    };
+
     let all = db
         .run_in_connection(async move |conn| {
             Ok(ActivityStep::get_set_flags(conn, None, None).await?)
         })
         .await
         .unwrap();
-    assert_eq!(all.len(), 2);
-    assert_eq!(all.get(&2_000), Some(&false));
-    assert_eq!(all.get(&3_000), Some(&true));
+    assert_eq!(all.len(), 3);
+    assert_eq!(all.get(&2_000), Some(&none));
+    assert_eq!(all.get(&2_200), Some(&beaten));
+    assert_eq!(all.get(&3_000), Some(&current));
     assert!(!all.contains_key(&1_000));
 
     let recent = db
@@ -124,7 +155,7 @@ async fn activity_set_flags_report_sets_and_records_per_activity() {
         .await
         .unwrap();
     assert_eq!(recent.len(), 1);
-    assert_eq!(recent.get(&3_000), Some(&true));
+    assert_eq!(recent.get(&3_000), Some(&current));
 
     let bounded = db
         .run_in_connection(async move |conn| {
@@ -133,7 +164,7 @@ async fn activity_set_flags_report_sets_and_records_per_activity() {
         .await
         .unwrap();
     assert_eq!(bounded.len(), 1);
-    assert_eq!(bounded.get(&3_000), Some(&true));
+    assert_eq!(bounded.get(&3_000), Some(&current));
 
     let upto = db
         .run_in_connection(async move |conn| {
@@ -141,8 +172,9 @@ async fn activity_set_flags_report_sets_and_records_per_activity() {
         })
         .await
         .unwrap();
-    assert_eq!(upto.len(), 1);
-    assert_eq!(upto.get(&2_000), Some(&false));
+    assert_eq!(upto.len(), 2);
+    assert_eq!(upto.get(&2_000), Some(&none));
+    assert_eq!(upto.get(&2_200), Some(&beaten));
 }
 
 #[tokio::test]

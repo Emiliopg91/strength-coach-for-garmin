@@ -5,7 +5,7 @@ use crate::{
         activity::ActivityRepository,
         activity_data::ActivityDataRepository,
         activity_lap::ActivityLapRepository,
-        activity_step::ActivityStepRepository,
+        activity_step::{ActivityStep, ActivityStepRepository},
         settings::{Settings, WeightUnit},
         user::{Gender, User},
         workout::{Workout, WorkoutRepository},
@@ -35,12 +35,18 @@ async fn schema_version_matches_last_ddl() {
 }
 
 #[test]
-fn schema_ddls_are_consecutive_from_the_initial_one_without_hooks() {
+fn schema_ddls_are_consecutive_from_the_initial_one() {
     let ddls = schema_ddls();
 
     let versions: Vec<_> = ddls.iter().map(|d| d.version).collect();
     assert_eq!(versions, (1..=versions.len() as u16).collect::<Vec<_>>());
-    assert!(ddls.iter().all(|d| d.update_fn.is_none()));
+
+    let with_hook: Vec<_> = ddls
+        .iter()
+        .filter(|d| d.update_fn.is_some())
+        .map(|d| d.version)
+        .collect();
+    assert_eq!(with_hook, [10]);
 }
 
 #[tokio::test]
@@ -283,4 +289,46 @@ async fn the_user_data_moves_from_the_settings_to_its_table() {
         WeightUnit::Pounds
     ));
     assert!(Settings::get_start_on_boot(&db).await);
+}
+
+#[tokio::test]
+async fn past_records_are_computed_when_migrating() {
+    let db = rusqlite_orm::database::builder::DatabaseConnectionBuilder::default()
+        .enable_foreign_keys()
+        .build("was_pr_migration")
+        .unwrap();
+    let ddls = schema_ddls();
+    db.create_schema(&ddls[..9]).await.unwrap();
+    db.run_in_connection(async move |conn| {
+        conn.execute_batch(
+            "INSERT INTO ACTIVITY (date, name, sport, sub_sport, total_elapsed_time) VALUES
+                 (3, 'Third', 10, 20, 60), (1, 'First', 10, 20, 60), (2, 'Second', 10, 20, 60);
+             INSERT INTO ACTIVITY_STEP
+                 (activity, idx, kind, exercise_category, exercise_id, reps, weight, pr) VALUES
+                 (3, 0, 'Exercise', 28, 0, 5, 1100, true),
+                 (1, 0, 'Exercise', 28, 0, 5, 1000, false),
+                 (2, 0, 'Exercise', 28, 0, 5, 900, false);",
+        )?;
+        Ok(())
+    })
+    .await
+    .unwrap();
+
+    db.create_schema(&ddls).await.unwrap();
+
+    let steps: Vec<ActivityStep> = db
+        .run_in_connection(async move |conn| {
+            Ok(ActivityStepRepository::select().fetch_in(conn).await?)
+        })
+        .await
+        .unwrap();
+    let mut flags: Vec<_> = steps
+        .into_iter()
+        .map(|s| (s.activity, s.was_pr, s.pr))
+        .collect();
+    flags.sort_unstable();
+    assert_eq!(
+        flags,
+        [(1, true, false), (2, false, false), (3, true, true)]
+    );
 }

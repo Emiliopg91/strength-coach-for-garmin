@@ -175,6 +175,7 @@ impl TryFrom<FitParser> for Activity {
                         // Workout steps without a target weight store it as 0
                         weight_ref: wkt_targets.and_then(|s| s.weight).filter(|w| *w > 0),
                         pr: false,
+                        was_pr: false,
                         exercise: Some(exercise),
                         duration,
                         duration_ref,
@@ -193,6 +194,7 @@ impl TryFrom<FitParser> for Activity {
                         weight: (kind != StepType::Rest).then_some(weight),
                         weight_ref: None,
                         pr: false,
+                        was_pr: false,
                         exercise: None,
                         duration,
                         duration_ref,

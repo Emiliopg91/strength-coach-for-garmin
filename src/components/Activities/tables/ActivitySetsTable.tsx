@@ -2,7 +2,7 @@ import { I18nSettingsContext } from "@/context/I18nSettingsContext";
 import { ActivityStepDto, StepType } from "@/utils/backend/models";
 import { Fragment, useContext, useState } from "react";
 import { FormControlLabel, Switch, Tooltip } from "@mui/material";
-import EmojiEventsIcon from "@mui/icons-material/EmojiEvents";
+import { RecordTrophy } from "@/components/Activities/RecordTrophy";
 import { AppContext, ExerciseOption } from "@/context/AppContext";
 import { ExerciseField } from "@/components/Fields/ExerciseField";
 import { RepetitionsField } from "@/components/Fields/RepetitionsField";
@@ -259,9 +259,11 @@ export function ActivitySetsTable({
                                                             );
                                                         }}
                                                     />
-                                                    {serie.pr && (
-                                                        <EmojiEventsIcon className="trophy-icon activity-list-trophy" />
-                                                    )}
+                                                    <RecordTrophy
+                                                        current={serie.pr}
+                                                        past={serie.wasPr}
+                                                        className="activity-list-trophy"
+                                                    />
                                                 </td>
                                             </>
                                         )}
@@ -393,9 +395,11 @@ export function ActivitySetsTable({
                                                 updateSerieWeightOld(idxS, e);
                                             }}
                                         />
-                                        {serie.pr && (
-                                            <EmojiEventsIcon className="trophy-icon activity-list-trophy" />
-                                        )}
+                                        <RecordTrophy
+                                            current={serie.pr}
+                                            past={serie.wasPr}
+                                            className="activity-list-trophy"
+                                        />
                                     </td>
                                 </tr>
                             );

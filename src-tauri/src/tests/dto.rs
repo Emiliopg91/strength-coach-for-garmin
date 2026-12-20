@@ -26,6 +26,12 @@ fn activity_set_from_set() {
     let dto = ActivityStepDto::from(&set);
     assert_eq!((dto.ex_cat, dto.ex_id, dto.idx), (Some(5), Some(7), 3));
     assert_eq!((dto.reps, dto.weight, dto.pr), (Some(8), Some(62.5), true));
+    assert!(!dto.was_pr);
+
+    set.pr = false;
+    set.was_pr = true;
+    let dto = ActivityStepDto::from(&set);
+    assert_eq!((dto.pr, dto.was_pr), (false, true));
 }
 
 #[test]

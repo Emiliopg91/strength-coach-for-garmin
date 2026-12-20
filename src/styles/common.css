@@ -82,6 +82,11 @@
   color: gold;
 }
 
+/* A record already beaten */
+.trophy-icon.trophy-icon-past {
+  color: silver;
+}
+
 .warn-icon {
   color: orange;
 }

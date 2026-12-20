@@ -41,7 +41,10 @@ pub struct ActivityStep {
     /// In tenths of a kg
     #[serde(with = "crate::utils::weight::kg_opt")]
     pub weight_ref: Option<u16>,
+    /// Whether it is the current personal record of its exercise
     pub pr: bool,
+    /// Whether it was the personal record of its exercise as of its activity, even if beaten later
+    pub was_pr: bool,
     pub duration: Option<u32>,
     pub duration_ref: Option<u32>,
     pub kind: StepType,
@@ -54,6 +57,15 @@ pub struct ActivityStep {
 /// Seconds per repetition of the exercises never performed and the sets without exercise. The same as
 /// in the estimate of the workouts (`WorkoutUtils.tsx`).
 const DEFAULT_TIME_PER_REP: f32 = 4.5;
+
+/// Personal records among the sets of an activity.
+#[derive(Debug, Default, PartialEq, Eq)]
+pub struct RecordFlags {
+    /// Any is the current record of its exercise
+    pub current: bool,
+    /// Any was the record of its exercise when performed, even if beaten since
+    pub past: bool,
+}
 
 /// Time and reps of an exercise up to an activity, included.
 struct RepTimeTotal {
@@ -209,7 +221,6 @@ impl ActivityStep {
     }
 
     /// Keys of every exercise with some recorded set.
-    #[cfg(debug_assertions)]
     pub async fn get_performed_exercises(
         conn: &Connection,
     ) -> rusqlite_orm::errors::Result<HashSet<(u16, u16)>> {
@@ -276,14 +287,17 @@ impl ActivityStep {
     }
 
     /// Maps every activity that has sets (within `[min_date, max_date]`, each bound optional) to
-    /// whether any of them is a personal record.
+    /// whether any of them is a current personal record and whether any was one when performed.
     pub async fn get_set_flags(
         conn: &Connection,
         min_date: Option<i32>,
         max_date: Option<i32>,
-    ) -> rusqlite_orm::errors::Result<HashMap<u32, bool>> {
-        let mut select_builder = ActivityStepRepository::select()
-            .distinct(&[entity::columns::ACTIVITY, entity::columns::PR]);
+    ) -> rusqlite_orm::errors::Result<HashMap<u32, RecordFlags>> {
+        let mut select_builder = ActivityStepRepository::select().distinct(&[
+            entity::columns::ACTIVITY,
+            entity::columns::PR,
+            entity::columns::WAS_PR,
+        ]);
 
         // `where_` replaces the previous condition, so bounds must be combined in a single `And`
         let mut conditions = Vec::new();
@@ -297,33 +311,41 @@ impl ActivityStep {
             select_builder = select_builder.where_(Where::And(conditions));
         }
 
-        let mut flags: HashMap<u32, bool> = HashMap::new();
+        let mut flags: HashMap<u32, RecordFlags> = HashMap::new();
         for row in select_builder.fetch_in(conn).await? {
             let activity = row.get_u32(entity::columns::ACTIVITY.as_ref());
-            let pr = row.get_bool(entity::columns::PR.as_ref());
-            *flags.entry(activity).or_default() |= pr;
+            let flags = flags.entry(activity).or_default();
+            flags.current |= row.get_bool(entity::columns::PR.as_ref());
+            flags.past |= row.get_bool(entity::columns::WAS_PR.as_ref());
         }
         Ok(flags)
     }
 
-    /// Number of personal records of every activity from `since` on that holds any.
+    /// Number of current personal records, and of those already beaten, of every activity from `since`
+    /// on that holds any.
     pub async fn get_pr_counts_since(
         conn: &Connection,
         since: i64,
-    ) -> rusqlite_orm::errors::Result<HashMap<u32, u16>> {
-        let mut pr_counts: HashMap<u32, u16> = HashMap::new();
-        for pr in ActivityStepRepository::select()
-            .columns(&[entity::columns::ACTIVITY])
+    ) -> rusqlite_orm::errors::Result<HashMap<u32, (u16, u16)>> {
+        let mut pr_counts: HashMap<u32, (u16, u16)> = HashMap::new();
+        // Every current record was one when performed too
+        for set in ActivityStepRepository::select()
+            .columns(&[entity::columns::ACTIVITY, entity::columns::PR])
             .where_(Where::And(vec![
-                Where::Eq(entity::columns::PR, true.into()),
+                Where::Eq(entity::columns::WAS_PR, true.into()),
                 Where::Gte(entity::columns::ACTIVITY, since.into()),
             ]))
             .fetch_in(conn)
             .await?
         {
-            *pr_counts
-                .entry(pr.get_u32(entity::columns::ACTIVITY.as_ref()))
-                .or_default() += 1;
+            let (current, beaten) = pr_counts
+                .entry(set.get_u32(entity::columns::ACTIVITY.as_ref()))
+                .or_default();
+            if set.get_bool(entity::columns::PR.as_ref()) {
+                *current += 1;
+            } else {
+                *beaten += 1;
+            }
         }
         Ok(pr_counts)
     }
@@ -620,9 +642,10 @@ impl ActivityStep {
         Ok(totals_by_activity)
     }
 
-    /// Recomputes the `pr` flag for each affected exercise. Only exercise sets of activities
-    /// counted for the stats can hold a record: warmup, cooldown and other steps never do. Returns whether any of `activities` holds a new
-    /// record.
+    /// Recomputes the `pr` and `was_pr` flags of each affected exercise, going through its
+    /// activities from the oldest to the newest. Only exercise sets of activities counted for the
+    /// stats can hold a record: warmup, cooldown and other steps never do. Returns whether any of
+    /// `activities` holds a new record.
     pub async fn update_prs(
         tx: &Transaction<'_>,
         exercises: &HashSet<(u16, u16)>,
@@ -632,7 +655,7 @@ impl ActivityStep {
             return Ok(false);
         }
 
-        // A single query for every set of the exercises; the best of each is picked here
+        // A single query for every set of the exercises; the records of each are picked here
         // (heaviest, then most reps, then earliest), as one query per exercise would
         let conditions = vec![
             Where::Eq(entity::columns::KIND, StepType::Exercise.into()),
@@ -642,7 +665,9 @@ impl ActivityStep {
             ),
             in_counted_activities(),
         ];
-        let mut best: HashMap<(u16, u16), PrCandidate> = HashMap::new();
+        // Successive records of each exercise, oldest first and one per activity at most: the last
+        // one is the current record
+        let mut records: HashMap<(u16, u16), Vec<PrCandidate>> = HashMap::new();
         for row in ActivityStepRepository::select()
             .columns(&[
                 entity::columns::EX_CAT,
@@ -653,6 +678,8 @@ impl ActivityStep {
                 entity::columns::IDX,
             ])
             .where_(Where::And(conditions))
+            .order_by(OrderBy::Asc(entity::columns::ACTIVITY))
+            .order_by(OrderBy::Asc(entity::columns::IDX))
             .fetch_in(tx)
             .await?
         {
@@ -666,39 +693,52 @@ impl ActivityStep {
                 activity: row.get_u32(entity::columns::ACTIVITY.as_ref()),
                 idx: row.get_u8(entity::columns::IDX.as_ref()),
             };
-            if best.get(&key).is_none_or(|current| set.beats(current)) {
-                best.insert(key, set);
+            let records = records.entry(key).or_default();
+            match records.last_mut() {
+                Some(last) if !set.beats(last) => {}
+                // Beaten within the same activity, which only keeps its best set
+                Some(last) if last.activity == set.activity => *last = set,
+                _ => records.push(set),
             }
         }
 
-        let new_prs = best.values().any(|pr| activities.contains(&pr.activity));
+        let step_key = |set: &PrCandidate| vec![set.activity.into(), set.idx.into()];
+        let current: Vec<&PrCandidate> = records.values().filter_map(|r| r.last()).collect();
+        let new_prs = current.iter().any(|pr| activities.contains(&pr.activity));
         let update_false_conditions = exercise_key_values(exercises);
-        let update_true_conditions: Vec<Vec<Value>> = best
-            .into_values()
-            .map(|pr| vec![pr.activity.into(), pr.idx.into()])
-            .collect();
+        let current_keys: Vec<Vec<Value>> = current.into_iter().map(step_key).collect();
+        let record_keys: Vec<Vec<Value>> = records.values().flatten().map(step_key).collect();
 
         // Cleared even when no exercise set is left, so a record never stays on another step kind
         ActivityStepRepository::update()
             .set(entity::columns::PR, false.into())
+            .set(entity::columns::WAS_PR, false.into())
             .where_(Where::And(vec![
                 Where::InMultiple(
                     vec![entity::columns::EX_CAT, entity::columns::EX_ID],
                     update_false_conditions,
                 ),
-                Where::Eq(entity::columns::PR, true.into()),
+                Where::Or(vec![
+                    Where::Eq(entity::columns::PR, true.into()),
+                    Where::Eq(entity::columns::WAS_PR, true.into()),
+                ]),
             ]))
             .execute_in(tx)
             .await?;
-        if !update_true_conditions.is_empty() {
-            ActivityStepRepository::update()
-                .set(entity::columns::PR, true.into())
-                .where_(Where::InMultiple(
-                    vec![entity::columns::ACTIVITY, entity::columns::IDX],
-                    update_true_conditions,
-                ))
-                .execute_in(tx)
-                .await?;
+        for (column, keys) in [
+            (entity::columns::WAS_PR, record_keys),
+            (entity::columns::PR, current_keys),
+        ] {
+            if !keys.is_empty() {
+                ActivityStepRepository::update()
+                    .set(column, true.into())
+                    .where_(Where::InMultiple(
+                        vec![entity::columns::ACTIVITY, entity::columns::IDX],
+                        keys,
+                    ))
+                    .execute_in(tx)
+                    .await?;
+            }
         }
 
         Ok(new_prs)

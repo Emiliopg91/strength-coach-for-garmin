@@ -40,6 +40,7 @@ export interface ActivityLapDto {
 // From src-tauri/src/dto/activities.rs
 export interface ActivityListItem {
   activeCalories: number;
+  hadRecord: boolean;
   hasRecord: boolean;
   hasSets: boolean;
   hideStats: boolean;
@@ -68,6 +69,7 @@ export interface ActivityStepDto {
   pr: boolean;
   reps: number | null;
   repsRef: number | null;
+  wasPr: boolean;
   weight: number | null;
   weightRef: number | null;
 }
