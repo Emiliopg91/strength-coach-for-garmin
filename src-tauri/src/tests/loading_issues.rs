@@ -220,3 +220,27 @@ async fn plates_without_a_bar_out_of_reach_tell_the_closest_weights() {
         ]
     );
 }
+
+#[tokio::test]
+async fn adjustable_dumbbells_tell_the_closest_weights_that_can_be_selected() {
+    let app = App::new().await;
+    let adjustable = app.add_adjustable(&[500, 725, 1000]).await;
+    app.load(CRUNCH, Some(adjustable), None, Some(2)).await;
+    app.load(TRICEPS, Some(adjustable), None, Some(1)).await;
+    let workout = app
+        .program(&[
+            &[(CRUNCH, 16.0)],
+            &[(CRUNCH, 30.0)],
+            // A single one of 7.25 kg isn't a weight an exercise can have
+            &[(TRICEPS, 7.0)],
+            // Two of 5 kg and then one of 10 kg, setting it again
+            &[(CRUNCH, 10.0), (TRICEPS, 10.0)],
+        ])
+        .await;
+    let issues = app.issues(workout).await;
+    assert_eq!(issues[0].nearest, [14.5, 20.0]);
+    assert_eq!(issues[0].dumbbells, Some(2));
+    assert_eq!(issues[1].nearest, [20.0]);
+    assert_eq!(issues[2].nearest, [5.0, 10.0]);
+    assert_eq!(issues.len(), 3);
+}

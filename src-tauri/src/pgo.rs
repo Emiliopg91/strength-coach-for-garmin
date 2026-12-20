@@ -388,6 +388,7 @@ async fn equip_gym(app: &App<'_>, exercises_list: &[ExerciseListItem]) {
                 kind,
                 name: name.to_string(),
                 weight,
+                weights: Vec::new(),
                 count,
             }),
         )

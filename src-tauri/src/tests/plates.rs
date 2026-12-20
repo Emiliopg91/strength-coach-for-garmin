@@ -1,7 +1,7 @@
 use std::time::{Duration, Instant};
 
 use crate::logic::workouts::helpers::plates::{
-    Ballast, Bar, BarKind, Inventory, Loading, Plate, PlateError, plate_notes,
+    Ballast, Bar, BarKind, Inventory, Loading, Plate, PlateError, plate_notes, plate_plan,
 };
 use crate::utils::weight::from_kg;
 
@@ -28,6 +28,7 @@ fn home_gym() -> Inventory {
     let bar = |kind, weight, count| Bar {
         kind,
         weight: hundredths(weight),
+        weights: Vec::new(),
         count,
     };
     Inventory {
@@ -343,6 +344,7 @@ fn a_pair_of_dumbbells_that_cant_be_loaded_alike_is_loaded_as_it_fits() {
         bars: vec![Bar {
             kind: BarKind::Dumbbell,
             weight: hundredths(2.0),
+            weights: Vec::new(),
             count: 2,
         }],
         plates: plates(&[(6.0, 1), (3.0, 4), (2.0, 3)]),
@@ -356,4 +358,77 @@ fn a_pair_of_dumbbells_that_cant_be_loaded_alike_is_loaded_as_it_fits() {
 
     let (first, second) = pair_mounts(&notes[0]);
     assert_ne!(first, second);
+}
+
+/// The home gym with a pair of adjustable dumbbells, the fourth of its bars.
+fn with_adjustable() -> Inventory {
+    let mut gym = home_gym();
+    gym.bars.push(Bar {
+        kind: BarKind::AdjustableDumbbell,
+        weight: 0,
+        weights: [2.5, 5.0, 7.5, 10.0].map(hundredths).to_vec(),
+        count: 2,
+    });
+    gym
+}
+
+/// `bars` adjustable dumbbells of `weight` in total.
+fn adjustable(bars: u8, weight: f32) -> Loading {
+    Loading {
+        bars,
+        ..barbell(3, weight)
+    }
+}
+
+#[test]
+fn adjustable_dumbbells_tell_the_weight_to_select() {
+    let vest = Loading {
+        ballast: with_vest(0.0).ballast,
+        ..adjustable(2, 40.0)
+    };
+    let supersets = [
+        vec![adjustable(1, 7.5)],
+        vec![adjustable(2, 15.0)],
+        vec![vest],
+        // Each one with its own weight, along with a bar that keeps the plates
+        vec![
+            adjustable(1, 5.0),
+            adjustable(1, 10.0),
+            barbell(STRAIGHT, 46.0),
+        ],
+        // Shared by the exercises, set again for each one
+        vec![
+            adjustable(2, 10.0),
+            adjustable(1, 10.0),
+            adjustable(2, 15.0),
+        ],
+    ];
+    let notes: Vec<Vec<String>> = plate_notes(&with_adjustable(), &supersets)
+        .into_iter()
+        .map(Result::unwrap)
+        .collect();
+    assert_eq!(notes[0], ["7.5"]);
+    assert_eq!(notes[1], ["2×7.5"]);
+    assert_eq!(notes[2], ["vest + 2×10"]);
+    assert_eq!(notes[3], ["5", "10", "(20)---(20)"]);
+    assert_eq!(notes[4], ["2×5", "10", "2×7.5"]);
+    let plan = plate_plan(&with_adjustable(), &supersets);
+    assert_eq!(plan[4].as_ref().unwrap().1.bars[3], 2);
+}
+
+#[test]
+fn adjustable_dumbbells_are_limited_to_their_weights_and_units() {
+    let supersets = [
+        vec![adjustable(1, 6.0)],
+        vec![adjustable(2, 30.0)],
+        vec![adjustable(3, 15.0), adjustable(1, 10.0)],
+    ];
+    assert_eq!(
+        plate_notes(&with_adjustable(), &supersets),
+        [
+            Err(PlateError::UnreachableWeight),
+            Err(PlateError::UnreachableWeight),
+            Err(PlateError::NotEnoughBars),
+        ]
+    );
 }

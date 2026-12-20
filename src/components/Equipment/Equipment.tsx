@@ -29,6 +29,12 @@ const SECTIONS = [
         count: "equipment_units",
     },
     {
+        kind: EquipmentKind.AdjustableDumbbell,
+        title: "equipment_adjustable_dumbbells",
+        weight: "equipment_selectable_weights",
+        count: "equipment_units",
+    },
+    {
         kind: EquipmentKind.Plate,
         title: "equipment_plates",
         weight: "weight",
@@ -77,6 +83,7 @@ export function Equipment({ onClose }: Props) {
     const { kind, weight, count } = SECTIONS[tab];
     const items = equipment.filter((item) => item.kind == kind);
     const isBallast = kind == EquipmentKind.Ballast;
+    const isAdjustable = kind == EquipmentKind.AdjustableDumbbell;
     const named = hasName(kind);
 
     return (
@@ -102,8 +109,20 @@ export function Equipment({ onClose }: Props) {
                         ) : (
                             <table className="equipment-table">
                                 <colgroup>
-                                    {named && <col />}
-                                    <col className="col-120" />
+                                    {named && (
+                                        <col
+                                            className={
+                                                isAdjustable
+                                                    ? "col-240"
+                                                    : undefined
+                                            }
+                                        />
+                                    )}
+                                    <col
+                                        className={
+                                            isAdjustable ? undefined : "col-120"
+                                        }
+                                    />
                                     <col className="col-100" />
                                     {isBallast && <col className="col-100" />}
                                     <col className="col-100" />

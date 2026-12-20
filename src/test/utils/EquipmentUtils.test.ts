@@ -16,6 +16,28 @@ describe("EquipmentUtils", () => {
         }
     });
 
+    it("reads lists of weights, sorted and without repeated ones", () => {
+        for (const text of [
+            "2.5; 5; 10",
+            "10 5 2,5",
+            "2.5, 5, 10",
+            " 5;2,5;10;5; ",
+        ]) {
+            expect(EquipmentUtils.parseWeights(text)).toEqual([2.5, 5, 10]);
+        }
+        const weights = [2.5, 11.25, 20];
+        expect(EquipmentUtils.displayWeights(weights)).toBe("2.5; 11.25; 20");
+        expect(
+            EquipmentUtils.parseWeights(EquipmentUtils.displayWeights(weights)),
+        ).toEqual(weights);
+    });
+
+    it("rejects lists that are empty or have a wrong weight", () => {
+        for (const text of ["", " ; ", "5; 0", "5; abc", "5,10,15", "5; 601"]) {
+            expect(EquipmentUtils.parseWeights(text)).toBeNull();
+        }
+    });
+
     it("only takes whole units from 1 to 99", () => {
         expect(EquipmentUtils.parseCount("1")).toBe(1);
         expect(EquipmentUtils.parseCount("99")).toBe(99);

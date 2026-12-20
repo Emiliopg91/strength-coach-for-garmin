@@ -29,7 +29,8 @@ export const hasName = (kind: EquipmentKind) =>
 
 /**
  * Editable piece of equipment. Plates and bands have no name, as their weight tells them apart, and
- * ballast is given by its ingots, along with what they add up to.
+ * ballast is given by its ingots, along with what they add up to. Adjustable dumbbells have the list
+ * of weights that can be selected on them.
  */
 export function EquipmentRow({
     kind,
@@ -41,18 +42,29 @@ export function EquipmentRow({
     const { translate, fromKg, toKg, formatNumber } =
         useContext(I18nSettingsContext);
 
-    const initialWeight = item
-        ? String(EquipmentUtils.displayWeight(fromKg(item.weight)))
-        : "";
+    const isBallast = kind == EquipmentKind.Ballast;
+    const isAdjustable = kind == EquipmentKind.AdjustableDumbbell;
+    const displayed = (kg: number) => EquipmentUtils.displayWeight(fromKg(kg));
+    // The list of them for adjustable dumbbells
+    const initialWeight = !item
+        ? ""
+        : isAdjustable
+          ? EquipmentUtils.displayWeights(item.weights.map(fromKg))
+          : String(displayed(item.weight));
     const initialCount = item ? String(item.count) : "";
     const [name, setName] = useState(item?.name ?? "");
     const [weight, setWeight] = useState(initialWeight);
     const [count, setCount] = useState(initialCount);
     const [confirmingDelete, setConfirmingDelete] = useState(false);
 
-    const isBallast = kind == EquipmentKind.Ballast;
     const named = hasName(kind);
-    const parsedWeight = EquipmentUtils.parseWeight(weight);
+    const parsedWeights = isAdjustable
+        ? EquipmentUtils.parseWeights(weight)
+        : null;
+    // The heaviest one for adjustable dumbbells
+    const parsedWeight = isAdjustable
+        ? (parsedWeights?.at(-1) ?? null)
+        : EquipmentUtils.parseWeight(weight);
     const parsedCount = EquipmentUtils.parseCount(count);
     const changed =
         name != (item?.name ?? "") ||
@@ -75,6 +87,11 @@ export function EquipmentRow({
                 item && weight == initialWeight
                     ? item.weight
                     : toKg(parsedWeight),
+            weights: (parsedWeights ?? []).map(
+                (selectable) =>
+                    item?.weights.find((kg) => displayed(kg) == selectable) ??
+                    toKg(selectable),
+            ),
             count: parsedCount,
         }).then(() => {
             if (!item) {
@@ -158,13 +175,32 @@ export function EquipmentRow({
                 </td>
             )}
             <td>
-                {numberField(
-                    isBallast ? "equipment_ingot_weight" : "weight",
-                    weight,
-                    setWeight,
-                    parsedWeight != null,
-                    0.01,
-                    !item && !named,
+                {isAdjustable ? (
+                    <TextField
+                        size="small"
+                        fullWidth
+                        value={weight}
+                        placeholder="2.5; 5; 7.5; 10"
+                        error={showErrors && parsedWeights == null}
+                        onChange={(e) => setWeight(e.target.value)}
+                        onKeyDown={onKeyDown}
+                        slotProps={{
+                            htmlInput: {
+                                "aria-label": translate(
+                                    "equipment_selectable_weights",
+                                ),
+                            },
+                        }}
+                    />
+                ) : (
+                    numberField(
+                        isBallast ? "equipment_ingot_weight" : "weight",
+                        weight,
+                        setWeight,
+                        parsedWeight != null,
+                        0.01,
+                        !item && !named,
+                    )
                 )}
             </td>
             <td>

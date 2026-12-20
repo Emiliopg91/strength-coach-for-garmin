@@ -29,10 +29,14 @@ export function ExerciseEquipmentModal({
 }: Props) {
     const { translate } = useContext(I18nSettingsContext);
 
+    const dumbbells = equipment.filter(
+        (item) =>
+            item.kind == EquipmentKind.Dumbbell ||
+            item.kind == EquipmentKind.AdjustableDumbbell,
+    );
     const bars = equipment.filter(
         (item) =>
-            item.kind == EquipmentKind.Barbell ||
-            item.kind == EquipmentKind.Dumbbell,
+            item.kind == EquipmentKind.Barbell || dumbbells.includes(item),
     );
     const ballasts = equipment.filter(
         (item) => item.kind == EquipmentKind.Ballast,
@@ -44,9 +48,7 @@ export function ExerciseEquipmentModal({
     );
 
     const isDumbbell = (id: number | null) =>
-        equipment.some(
-            (item) => item.id == id && item.kind == EquipmentKind.Dumbbell,
-        );
+        dumbbells.some((item) => item.id == id);
     const usualDumbbells = unilateral ? 1 : 2;
 
     const selector = (

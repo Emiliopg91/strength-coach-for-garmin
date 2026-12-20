@@ -1,6 +1,7 @@
 //! Plate loading of the bars of a workout: which plates go on each bar so every superset can be
 //! done without reloading, with as few plates as possible and, among those, moving as few as
-//! possible from one superset to the next.
+//! possible from one superset to the next. Adjustable dumbbells are the exception: they are quick to
+//! set, so the exercises of a superset share them whatever each one selects.
 //!
 //! Equipment weighs in hundredths of a kg, as there are plates of 1.25 kg, and exercises in tenths, as
 //! they are stored. The same input always gives the same notes.
@@ -13,6 +14,8 @@ pub enum BarKind {
     Barbell,
     /// Sides may carry different plates and differ by up to [`DUMBBELL_IMBALANCE`]
     Dumbbell,
+    /// Takes no plates: it weighs what is selected among [`Bar::weights`]
+    AdjustableDumbbell,
     /// No bar: the plates are held as they are, weighing 0 and with as many as exercises need
     Plates,
 }
@@ -20,8 +23,10 @@ pub enum BarKind {
 #[derive(Debug, Clone)]
 pub struct Bar {
     pub kind: BarKind,
-    /// In hundredths of a kg
+    /// Without plates nor anything selected, in hundredths of a kg
     pub weight: u16,
+    /// Those that can be selected, in hundredths of a kg. Only for adjustable dumbbells
+    pub weights: Vec<u16>,
     pub count: u8,
 }
 
@@ -123,14 +128,14 @@ struct Mount {
     plates: u32,
 }
 
-/// What one bar has to carry: the index of the bar in the inventory and the weight in plates, in
-/// hundredths of a kg.
+/// What one bar has to carry: the index of the bar in the inventory and the weight in plates, or
+/// the one to select on an adjustable dumbbell, in hundredths of a kg.
 type Load = (usize, u16);
 
 /// Mount of each load of a superset, in the order of its loads.
 type Setup = Vec<Mount>;
 
-/// Loads a superset needs mounted at once, and for each exercise the positions of those it uses.
+/// Loads a superset needs mounted at once, or selected by turns on adjustable dumbbells, and for each exercise the positions of those it uses.
 struct Superset {
     loads: Vec<Load>,
     uses: Vec<Vec<usize>>,
@@ -151,6 +156,23 @@ impl Superset {
             }
         }
         twins
+    }
+
+    /// Units in use at once of the bar `idx` of the inventory, which is `bar`. Adjustable dumbbells
+    /// are set again for each exercise, so they are as many as the one using the most holds.
+    fn units_in_use(&self, idx: usize, bar: &Bar) -> usize {
+        let units = |loads: &[usize]| {
+            loads
+                .iter()
+                .filter(|&&load| self.loads[load].0 == idx)
+                .count()
+        };
+        match bar.kind {
+            BarKind::AdjustableDumbbell => {
+                self.uses.iter().map(|used| units(used)).max().unwrap_or(0)
+            }
+            _ => self.loads.iter().filter(|load| load.0 == idx).count(),
+        }
     }
 }
 
@@ -190,7 +212,7 @@ pub fn plate_plan(
             for &load in &superset.loads {
                 mounts
                     .entry(load)
-                    .or_insert_with(|| mounts_for(inventory.bars[load.0].kind, load.1, &plates));
+                    .or_insert_with(|| mounts_for(&inventory.bars[load.0], load.1, &plates));
             }
             let options: Vec<&[Mount]> = superset
                 .loads
@@ -233,19 +255,24 @@ pub fn plate_plan(
                 return Ok((Vec::new(), Gear::default()));
             }
             let setup = chosen.next().expect("a setup per loaded superset");
-            let gear = superset_gear(inventory, &superset.loads, &setup, &plates);
+            let gear = superset_gear(inventory, superset, &setup, &plates);
             let notes = exercises
                 .iter()
                 .zip(&superset.uses)
                 .map(|(exercise, uses)| {
-                    let mounts: Vec<String> = uses
-                        .iter()
-                        .map(|&load| {
-                            let kind = inventory.bars[superset.loads[load].0].kind;
-                            format_mount(kind, &setup[load], &plates)
-                        })
-                        .collect();
-                    let mounts = mounts.join(" ");
+                    let mounts = if inventory.bars[exercise.bar].kind == BarKind::AdjustableDumbbell
+                    {
+                        format_selected(&superset.loads, uses)
+                    } else {
+                        let mounts: Vec<String> = uses
+                            .iter()
+                            .map(|&load| {
+                                let kind = inventory.bars[superset.loads[load].0].kind;
+                                format_mount(kind, &setup[load], &plates)
+                            })
+                            .collect();
+                        mounts.join(" ")
+                    };
                     match &exercise.ballast {
                         Some(ballast) => format!("{} + {mounts}", ballast.name),
                         None => mounts,
@@ -257,15 +284,23 @@ pub fn plate_plan(
         .collect()
 }
 
-/// Bars and plates in use with `setup` mounted on `loads`.
-fn superset_gear(inventory: &Inventory, loads: &[Load], setup: &Setup, plates: &[Plate]) -> Gear {
-    let mut bars = vec![0u8; inventory.bars.len()];
-    for &(bar, _) in loads {
-        // No bar is taken to hold plates on their own
-        if inventory.bars[bar].kind != BarKind::Plates {
-            bars[bar] = bars[bar].saturating_add(1);
-        }
-    }
+/// Bars and plates in use with `setup` mounted on the loads of `superset`.
+fn superset_gear(
+    inventory: &Inventory,
+    superset: &Superset,
+    setup: &Setup,
+    plates: &[Plate],
+) -> Gear {
+    let bars = inventory
+        .bars
+        .iter()
+        .enumerate()
+        .map(|(idx, bar)| match bar.kind {
+            // No bar is taken to hold plates on their own
+            BarKind::Plates => 0,
+            _ => u8::try_from(superset.units_in_use(idx, bar)).unwrap_or(u8::MAX),
+        })
+        .collect();
     let plates = plates
         .iter()
         .enumerate()
@@ -317,14 +352,16 @@ fn superset_loads(inventory: &Inventory, exercises: &[Loading]) -> Result<Supers
         uses.push(used);
     }
 
-    let enough_bars =
-        inventory.bars.iter().enumerate().all(|(idx, bar)| {
-            loads.iter().filter(|load| load.0 == idx).count() <= bar.count.into()
-        });
+    let superset = Superset { loads, uses };
+    let enough_bars = inventory
+        .bars
+        .iter()
+        .enumerate()
+        .all(|(idx, bar)| superset.units_in_use(idx, bar) <= bar.count.into());
     if !enough_bars {
         return Err(PlateError::NotEnoughBars);
     }
-    Ok(Superset { loads, uses })
+    Ok(superset)
 }
 
 /// Weight in plates each bar of the exercise carries, in hundredths of a kg, `None` if it weighs less than what is
@@ -339,9 +376,16 @@ pub(super) fn plates_per_bar(exercise: &Loading, bar: &Bar) -> Option<u16> {
     (weight / bars).checked_sub(bar.weight)
 }
 
-/// Ways to put `weight` in plates on a bar, those with the fewest plates first.
-fn mounts_for(kind: BarKind, weight: u16, plates: &[Plate]) -> Vec<Mount> {
-    let mut mounts = match kind {
+/// Ways to put `weight` in plates on a bar, those with the fewest plates first. An adjustable
+/// dumbbell just has the one without plates, if `weight` can be selected on it.
+fn mounts_for(bar: &Bar, weight: u16, plates: &[Plate]) -> Vec<Mount> {
+    let mut mounts = match bar.kind {
+        BarKind::AdjustableDumbbell => {
+            if !bar.weights.contains(&weight) {
+                return Vec::new();
+            }
+            vec![mount(vec![0; plates.len()], vec![0; plates.len()])]
+        }
         // A single side, the other left empty
         BarKind::Plates => sides_for(weight, plates)
             .into_iter()
@@ -507,7 +551,7 @@ fn collect_sides(
 fn mounting_order(inventory: &Inventory, loads: &[Load]) -> Vec<usize> {
     let priority = |load: &Load| match inventory.bars[load.0].kind {
         BarKind::Plates => 0,
-        BarKind::Dumbbell => 1,
+        BarKind::Dumbbell | BarKind::AdjustableDumbbell => 1,
         BarKind::Barbell => 2,
     };
     let mut order: Vec<usize> = (0..loads.len()).collect();
@@ -764,6 +808,17 @@ fn mount_changes(from: &Mount, to: &Mount) -> u32 {
     let [a, b] = &from.sides;
     let [c, d] = &to.sides;
     (side(a, c) + side(b, d)).min(side(a, d) + side(b, c))
+}
+
+/// Weight to select on the adjustable dumbbells an exercise uses, the same on all, as `2×20`, or as
+/// `20` on a single one.
+fn format_selected(loads: &[Load], uses: &[usize]) -> String {
+    let weight = uses.first().map_or(0, |&load| loads[load].1);
+    let weight = f32::from(weight) / 100.0;
+    match uses.len() {
+        1 => weight.to_string(),
+        count => format!("{count}×{weight}"),
+    }
 }
 
 /// The mount as `(1+10+20)---(20+10+1)`, with the plates as seen along the bar, or as `20+10+1`

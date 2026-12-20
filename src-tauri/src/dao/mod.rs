@@ -7,6 +7,7 @@ pub mod activity_step;
 pub mod body_metric;
 pub mod device;
 pub mod equipment;
+pub mod equipment_weight;
 pub mod exercise;
 pub mod exercise_category;
 pub mod exercise_equipment;

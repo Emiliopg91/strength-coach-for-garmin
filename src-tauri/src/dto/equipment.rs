@@ -12,9 +12,13 @@ pub struct EquipmentItem {
     /// Empty for plates and bands
     pub name: String,
     /// In hundredths of a kg; crosses the IPC in kg. Of each ingot for ballast, the resistance for
-    /// bands
+    /// bands, the heaviest selectable one for adjustable dumbbells
     #[serde(with = "crate::utils::weight::kg_hundredths")]
     pub weight: u16,
+    /// Those that can be selected on adjustable dumbbells, the lightest first, in hundredths of a kg;
+    /// cross the IPC in kg. Empty for the rest
+    #[serde(with = "crate::utils::weight::kg_hundredths_list")]
+    pub weights: Vec<u16>,
     /// Units, not pairs. Ingots for ballast
     pub count: u8,
     /// Exercises using it
@@ -22,12 +26,13 @@ pub struct EquipmentItem {
 }
 
 impl EquipmentItem {
-    pub fn new(equipment: Equipment, exercises: u16) -> Self {
+    pub fn new(equipment: Equipment, weights: Vec<u16>, exercises: u16) -> Self {
         Self {
             id: equipment.id,
             kind: equipment.kind,
             name: equipment.name,
             weight: equipment.weight,
+            weights,
             count: equipment.count,
             exercises,
         }
@@ -46,9 +51,13 @@ pub struct EquipmentUpdate {
     /// Ignored for plates and bands
     pub name: String,
     /// In hundredths of a kg; crosses the IPC in kg. Of each ingot for ballast, the resistance for
-    /// bands
+    /// bands. Ignored for adjustable dumbbells
     #[serde(with = "crate::utils::weight::kg_hundredths")]
     pub weight: u16,
+    /// Those that can be selected on adjustable dumbbells, in any order, in hundredths of a kg; cross
+    /// the IPC in kg. Ignored for the rest
+    #[serde(with = "crate::utils::weight::kg_hundredths_list")]
+    pub weights: Vec<u16>,
     /// Units, not pairs. Ingots for ballast
     pub count: u8,
 }

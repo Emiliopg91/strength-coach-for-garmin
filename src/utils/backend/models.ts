@@ -144,12 +144,14 @@ export interface EquipmentItem {
   kind: EquipmentKind;
   name: string;
   weight: number;
+  weights: number[];
 }
 
 // From src-tauri/src/dao/equipment.rs
 export enum EquipmentKind {
 	Barbell = "Barbell",
 	Dumbbell = "Dumbbell",
+	AdjustableDumbbell = "AdjustableDumbbell",
 	Plate = "Plate",
 	Ballast = "Ballast",
 	Band = "Band",
@@ -162,6 +164,7 @@ export interface EquipmentUpdate {
   kind: EquipmentKind;
   name: string;
   weight: number;
+  weights: number[];
 }
 
 // From src-tauri/src/dao/exercise.rs

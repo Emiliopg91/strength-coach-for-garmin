@@ -8,6 +8,7 @@ use rusqlite_orm::rusqlite::{Connection, Transaction};
 use crate::{
     dao::{
         equipment::{Equipment, EquipmentKind},
+        equipment_weight::EquipmentWeight,
         exercise::Exercise,
         exercise_equipment::ExerciseEquipment,
         workout::Workout,
@@ -144,6 +145,7 @@ impl Gym {
             .collect();
         Ok(Self::new(
             Equipment::get_all(conn).await?,
+            EquipmentWeight::get_all(conn).await?,
             loadings,
             exercises,
         ))
@@ -151,6 +153,7 @@ impl Gym {
 
     fn new(
         equipment: Vec<Equipment>,
+        mut weights: HashMap<u16, Vec<u16>>,
         loadings: HashMap<(u16, u16), ExerciseEquipment>,
         exercises: HashMap<(u16, u16), Exercise>,
     ) -> Self {
@@ -171,6 +174,7 @@ impl Gym {
             let kind = match item.kind {
                 EquipmentKind::Barbell => BarKind::Barbell,
                 EquipmentKind::Dumbbell => BarKind::Dumbbell,
+                EquipmentKind::AdjustableDumbbell => BarKind::AdjustableDumbbell,
                 EquipmentKind::Plate => {
                     gym.inventory.plates.push(Plate {
                         weight: item.weight,
@@ -194,7 +198,13 @@ impl Gym {
             gym.bar_names.push(item.name);
             gym.inventory.bars.push(Bar {
                 kind,
-                weight: item.weight,
+                // All of it is selected
+                weight: if kind == BarKind::AdjustableDumbbell {
+                    0
+                } else {
+                    item.weight
+                },
+                weights: weights.remove(&item.id).unwrap_or_default(),
                 count: item.count,
             });
         }
@@ -204,6 +214,7 @@ impl Gym {
         gym.inventory.bars.push(Bar {
             kind: BarKind::Plates,
             weight: 0,
+            weights: Vec::new(),
             count: u8::MAX,
         });
         gym
@@ -380,7 +391,7 @@ impl Gym {
         };
         let bars = match self.inventory.bars[bar].kind {
             BarKind::Barbell | BarKind::Plates => 1,
-            BarKind::Dumbbell => equipment
+            BarKind::Dumbbell | BarKind::AdjustableDumbbell => equipment
                 .dumbbells
                 .unwrap_or(if unilateral { 1 } else { 2 }),
         };

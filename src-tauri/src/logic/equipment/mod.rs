@@ -9,6 +9,7 @@ use crate::{
     ConnectHandle, MtpLock, SettingsLock,
     dao::{
         equipment::{Equipment, EquipmentKind},
+        equipment_weight::EquipmentWeight,
         exercise_equipment::ExerciseEquipment,
     },
     dto::equipment::{EquipmentItem, EquipmentUpdate, ExerciseLoading},
@@ -30,12 +31,14 @@ pub async fn get_equipment(
                 *uses.entry(id).or_default() += 1;
             }
         }
+        let mut weights = EquipmentWeight::get_all(conn).await?;
         Ok(Equipment::get_all(conn)
             .await?
             .into_iter()
             .map(|equipment| {
                 let exercises = uses.get(&equipment.id).copied().unwrap_or_default();
-                EquipmentItem::new(equipment, exercises)
+                let weights = weights.remove(&equipment.id).unwrap_or_default();
+                EquipmentItem::new(equipment, weights, exercises)
             })
             .collect::<Vec<_>>())
     })
@@ -77,7 +80,14 @@ pub async fn save_equipment(
 }
 
 fn validate(equipment: &EquipmentUpdate) -> Result<(), &'static str> {
-    if equipment.weight == 0 {
+    if equipment.kind == EquipmentKind::AdjustableDumbbell {
+        if equipment.weights.is_empty() {
+            return Err("The selectable weights are missing");
+        }
+        if equipment.weights.contains(&0) {
+            return Err("The selectable weights must be greater than 0");
+        }
+    } else if equipment.weight == 0 {
         return Err("The weight must be greater than 0");
     }
     if equipment.count == 0 {
@@ -100,9 +110,17 @@ async fn store_equipment(
                 id,
                 kind,
                 name,
-                weight,
+                mut weight,
+                mut weights,
                 count,
             } = equipment.clone();
+            if kind == EquipmentKind::AdjustableDumbbell {
+                weights.sort_unstable();
+                weights.dedup();
+                weight = weights.last().copied().unwrap_or_default();
+            } else {
+                weights.clear();
+            }
             let name = if kind.has_name() {
                 name.trim().to_string()
             } else {
@@ -117,6 +135,7 @@ async fn store_equipment(
                     count,
                 };
                 equipment.insert(tx).await?;
+                EquipmentWeight::replace(tx, equipment.id, &weights).await?;
                 return Ok(Some(refresh_plate_notes(tx, Vec::new()).await?));
             };
             // The exercises using it rely on its kind
@@ -124,6 +143,7 @@ async fn store_equipment(
                 return Ok(None);
             }
             Equipment::update(tx, id, name, weight, count).await?;
+            EquipmentWeight::replace(tx, id, &weights).await?;
             Ok(Some(refresh_plate_notes(tx, Vec::new()).await?))
         })
         .await
@@ -192,7 +212,7 @@ pub async fn set_exercise_loading(
                 None => None,
             };
             if let Some(dumbbells) = loading.dumbbells
-                && (bar_kind != Some(EquipmentKind::Dumbbell) || !matches!(dumbbells, 1 | 2))
+                && (!bar_kind.is_some_and(|kind| kind.is_dumbbell()) || !matches!(dumbbells, 1 | 2))
             {
                 return Ok(None);
             }

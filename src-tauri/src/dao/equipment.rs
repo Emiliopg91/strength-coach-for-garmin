@@ -19,7 +19,8 @@ pub struct Equipment {
     pub kind: EquipmentKind,
     /// Empty for plates and bands, told apart by their weight
     pub name: String,
-    /// In hundredths of a kg. Of each ingot for ballast, the resistance for bands
+    /// In hundredths of a kg. Of each ingot for ballast, the resistance for bands, the heaviest
+    /// selectable one for adjustable dumbbells
     pub weight: u16,
     /// Units, not pairs. Ingots for ballast
     pub count: u8,
@@ -84,7 +85,10 @@ impl Equipment {
 pub enum EquipmentKind {
     /// Bar with the same plates on both sides, straight or EZ
     Barbell,
+    /// Handle that plates are put on
     Dumbbell,
+    /// Dumbbell whose weight is selected among those it offers, without plates
+    AdjustableDumbbell,
     Plate,
     /// Load worn, such as a weight vest, made of equal ingots
     Ballast,
@@ -98,6 +102,7 @@ impl EquipmentKind {
         match self {
             EquipmentKind::Barbell => "Barbell",
             EquipmentKind::Dumbbell => "Dumbbell",
+            EquipmentKind::AdjustableDumbbell => "AdjustableDumbbell",
             EquipmentKind::Plate => "Plate",
             EquipmentKind::Ballast => "Ballast",
             EquipmentKind::Band => "Band",
@@ -109,9 +114,17 @@ impl EquipmentKind {
         !matches!(self, EquipmentKind::Plate | EquipmentKind::Band)
     }
 
-    /// Whether plates go on it.
+    /// Whether an exercise can have it as its bar.
     pub fn is_bar(&self) -> bool {
-        matches!(self, EquipmentKind::Barbell | EquipmentKind::Dumbbell)
+        matches!(self, EquipmentKind::Barbell) || self.is_dumbbell()
+    }
+
+    /// Whether an exercise holds one or two of them.
+    pub fn is_dumbbell(&self) -> bool {
+        matches!(
+            self,
+            EquipmentKind::Dumbbell | EquipmentKind::AdjustableDumbbell
+        )
     }
 }
 
@@ -126,6 +139,7 @@ impl FromSql for EquipmentKind {
         match value.as_str()? {
             "Barbell" => Ok(EquipmentKind::Barbell),
             "Dumbbell" => Ok(EquipmentKind::Dumbbell),
+            "AdjustableDumbbell" => Ok(EquipmentKind::AdjustableDumbbell),
             "Plate" => Ok(EquipmentKind::Plate),
             "Ballast" => Ok(EquipmentKind::Ballast),
             "Band" => Ok(EquipmentKind::Band),

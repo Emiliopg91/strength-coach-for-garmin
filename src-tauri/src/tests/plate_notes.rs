@@ -7,6 +7,7 @@ use crate::{
     ConnectHandle, MtpLock, SettingsLock,
     dao::{
         equipment::{Equipment, EquipmentKind},
+        equipment_weight::EquipmentWeight,
         workout::Workout,
         workout_device::WorkoutDevice,
         workout_step::{StepType, WorkoutStep},
@@ -112,6 +113,22 @@ impl App {
         )
         .await
         .unwrap();
+    }
+
+    /// Adds a pair of adjustable dumbbells with those `weights`, in hundredths of a kg, and returns
+    /// its id.
+    pub async fn add_adjustable(&self, weights: &[u16]) -> u16 {
+        let weights = weights.to_vec();
+        self.pool
+            .run_in_transaction(async move |tx| {
+                let heaviest = weights.iter().copied().max().unwrap_or_default();
+                let kind = EquipmentKind::AdjustableDumbbell;
+                let id = add(tx, kind, "Adjustable", heaviest, 2).await?;
+                EquipmentWeight::replace(tx, id, &weights).await?;
+                Ok(id)
+            })
+            .await
+            .unwrap()
     }
 
     /// Adds bands of each resistance, in kg, and loads the exercise with them.

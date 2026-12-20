@@ -90,6 +90,7 @@ fn piece(kind: EquipmentKind, name: &str, weight: u16, count: u8) -> EquipmentUp
         kind,
         name: name.to_string(),
         weight,
+        weights: Vec::new(),
         count,
     }
 }
@@ -124,6 +125,7 @@ async fn equipment_is_added_listed_by_weight_and_changed() {
         kind,
         name: name.to_string(),
         weight,
+        weights: Vec::new(),
         count,
         exercises: 0,
     };
@@ -287,20 +289,24 @@ async fn deleting_equipment_updates_the_exercises_using_it() {
 #[test]
 fn equipment_weight_travels_in_kg() {
     let update: EquipmentUpdate = serde_json::from_value(
-        json!({ "id": null, "kind": "Plate", "name": "", "weight": 1.25, "count": 4 }),
+        json!({ "id": null, "kind": "Plate", "name": "", "weight": 1.25, "weights": [2.5, 1.25], "count": 4 }),
     )
     .unwrap();
     assert_eq!(update.weight, 125);
+    assert_eq!(update.weights, [250, 125]);
 
     let item = EquipmentItem {
         id: 1,
         kind: EquipmentKind::Plate,
         name: String::new(),
         weight: 125,
+        weights: vec![125, 250],
         count: 4,
         exercises: 0,
     };
-    assert_eq!(serde_json::to_value(item).unwrap()["weight"], 1.25);
+    let item = serde_json::to_value(item).unwrap();
+    assert_eq!(item["weight"], 1.25);
+    assert_eq!(item["weights"], json!([1.25, 2.5]));
 }
 
 fn with_bands() -> ExerciseLoading {
@@ -326,6 +332,7 @@ async fn bands_have_no_name_and_load_exercises_alone() {
             kind: EquipmentKind::Band,
             name: String::new(),
             weight: 1500,
+            weights: Vec::new(),
             count: 2,
             exercises: 0,
         }
@@ -404,4 +411,57 @@ async fn plates_without_a_bar_go_with_ballast_but_no_bar_nor_bands() {
     };
     gym.load(SQUAT, Some(with_vest.clone())).await.unwrap();
     assert_eq!(gym.loading(SQUAT).await, Some(with_vest));
+}
+
+fn adjustable(weights: &[u16], count: u8) -> EquipmentUpdate {
+    EquipmentUpdate {
+        weights: weights.to_vec(),
+        ..piece(EquipmentKind::AdjustableDumbbell, "Adjustable", 0, count)
+    }
+}
+
+#[tokio::test]
+async fn adjustable_dumbbells_keep_their_selectable_weights() {
+    let gym = Gym::new().await;
+    gym.save(adjustable(&[1000, 250, 500, 250], 2))
+        .await
+        .unwrap();
+    let item = gym.list().await.remove(0);
+    assert_eq!(item.weights, [250, 500, 1000]);
+    assert_eq!((item.weight, item.count), (1000, 2));
+
+    gym.save(EquipmentUpdate {
+        id: Some(item.id),
+        ..adjustable(&[500, 750], 1)
+    })
+    .await
+    .unwrap();
+    let item = gym.list().await.remove(0);
+    assert_eq!(item.weights, [500, 750]);
+    assert_eq!((item.weight, item.count), (750, 1));
+
+    assert!(gym.save(adjustable(&[], 2)).await.is_err());
+    assert!(gym.save(adjustable(&[0, 500], 2)).await.is_err());
+
+    gym.delete(item.id).await;
+    assert!(gym.list().await.is_empty());
+}
+
+#[tokio::test]
+async fn exercises_hold_one_or_two_adjustable_dumbbells() {
+    let gym = Gym::new().await;
+    gym.save(adjustable(&[500, 1000], 2)).await.unwrap();
+    let id = gym.list().await[0].id;
+
+    let single = ExerciseLoading {
+        dumbbells: Some(1),
+        ..on(id)
+    };
+    gym.load(CURL, Some(single.clone())).await.unwrap();
+    assert_eq!(gym.loading(CURL).await, Some(single));
+    let three = ExerciseLoading {
+        dumbbells: Some(3),
+        ..on(id)
+    };
+    assert!(gym.load(CURL, Some(three)).await.is_err());
 }

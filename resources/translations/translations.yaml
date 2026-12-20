@@ -1033,6 +1033,12 @@ equipment_barbells:
 equipment_dumbbells:
   en: Dumbbells
   es: Mancuernas
+equipment_adjustable_dumbbells:
+  en: Adjustable dumbbells
+  es: Mancuernas ajustables
+equipment_selectable_weights:
+  en: Selectable weights
+  es: Pesos seleccionables
 equipment_plates:
   en: Plates
   es: Discos

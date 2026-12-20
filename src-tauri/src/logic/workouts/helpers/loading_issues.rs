@@ -139,7 +139,10 @@ impl Gym {
                         vec![step.idx],
                     )),
                     PlateError::UnreachableWeight | PlateError::NotEnoughPlates => {
-                        let dumbbell = self.inventory.bars[loading.bar].kind == BarKind::Dumbbell;
+                        let dumbbell = matches!(
+                            self.inventory.bars[loading.bar].kind,
+                            BarKind::Dumbbell | BarKind::AdjustableDumbbell
+                        );
                         Some(LoadingIssue {
                             kind: LoadingIssueKind::Weight,
                             exercises,
@@ -184,6 +187,9 @@ impl Gym {
         // Plates only add up to multiples of their common divisor, twice that on a barbell, which
         // takes the same on both sides. Ruling the rest out first spares solving most weights
         let bar = &self.inventory.bars[loading.bar];
+        if bar.kind == BarKind::AdjustableDumbbell {
+            return nearest_selectable(loading, &bar.weights);
+        }
         let unit = sorted_plates(&self.inventory.plates)
             .iter()
             .fold(0, |unit, p| gcd(unit, p.weight));
@@ -269,6 +275,22 @@ impl Gym {
             steps: vec![step.idx],
         })
     }
+}
+
+/// Closest weights below and above the one of `loading` it could have by selecting one of `weights`,
+/// in hundredths of a kg, the lightest first, on its adjustable dumbbells. In kg.
+fn nearest_selectable(loading: &Loading, weights: &[u16]) -> Vec<f32> {
+    let ballast = loading.ballast.as_ref().map_or(0, |b| u32::from(b.weight));
+    // Those an exercise can weigh, in tenths of a kg
+    let totals: Vec<u16> = weights
+        .iter()
+        .map(|&weight| u32::from(weight) * u32::from(loading.bars) + ballast)
+        .filter(|total| total.is_multiple_of(10))
+        .filter_map(|total| u16::try_from(total / 10).ok())
+        .collect();
+    let below = totals.iter().rfind(|&&total| total < loading.weight);
+    let above = totals.iter().find(|&&total| total > loading.weight);
+    below.into_iter().chain(above).copied().map(to_kg).collect()
 }
 
 fn loaded_exercise(step: &WorkoutStep) -> Option<LoadedExercise> {

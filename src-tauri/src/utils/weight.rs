@@ -39,6 +39,23 @@ pub mod kg_hundredths {
     }
 }
 
+/// Serde adapter for a list of `u16` in hundredths of a kg that travels as kg.
+pub mod kg_hundredths_list {
+    use serde::{Deserialize, Deserializer, Serialize, Serializer};
+
+    #[derive(Serialize, Deserialize)]
+    struct Weight(#[serde(with = "super::kg_hundredths")] u16);
+
+    pub fn serialize<S: Serializer>(value: &[u16], serializer: S) -> Result<S::Ok, S::Error> {
+        serializer.collect_seq(value.iter().map(|&weight| Weight(weight)))
+    }
+
+    pub fn deserialize<'de, D: Deserializer<'de>>(deserializer: D) -> Result<Vec<u16>, D::Error> {
+        let weights = Vec::<Weight>::deserialize(deserializer)?;
+        Ok(weights.into_iter().map(|weight| weight.0).collect())
+    }
+}
+
 /// Serde adapter for an `Option<u16>` in tenths of a kg that travels as kg.
 pub mod kg_opt {
     use serde::{Deserialize, Deserializer, Serializer};
