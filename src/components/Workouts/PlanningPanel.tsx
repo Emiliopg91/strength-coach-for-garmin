@@ -153,12 +153,59 @@ export function PlanningPanel({
     const canExport = plans.some((p) => !isPast(p) && !isDone(p));
 
     // Name of a planned workout with its average duration and workload and when it was last done
-    const planItemBody = (workout: WorkoutListItem | undefined) => (
+    // Signed difference of a done plan's stat from the workout average
+    const signed = (diff: number, format: (abs: number) => string) =>
+        `${diff < 0 ? "−" : "+"}${format(Math.abs(diff))}`;
+
+    // A stat with its difference from the workout average, when there are others to compare with
+    const resultStat = (
+        label: string,
+        value: number,
+        avg: number,
+        count: number,
+        format: (n: number) => string,
+    ) => (
+        <span>
+            {translate(label)}: <b>{format(value)}</b>
+            {count > 1 && avg > 0 && (
+                <span className="planning-card-diff">
+                    {" "}
+                    ({translate("vs_average", [signed(value - avg, format)])})
+                </span>
+            )}
+        </span>
+    );
+
+    // Name of a planned workout and, below, the stats of the activity that fulfilled it when done,
+    // else its average duration and workload and when it was last done
+    const planItemBody = (
+        plan: WorkoutPlanListItem,
+        workout: WorkoutListItem | undefined,
+    ) => (
         <div className="planning-card-body">
             <span className="planning-item-name" title={workout?.name}>
                 {workout?.name}
             </span>
-            {workout && (
+            {workout && plan.result && (
+                <div className="planning-card-stats">
+                    {resultStat(
+                        "time",
+                        plan.result.time,
+                        workout.avgTime,
+                        workout.activities,
+                        formatDuration,
+                    )}
+                    {plan.result.load > 0 &&
+                        resultStat(
+                            "workload",
+                            plan.result.load,
+                            workout.avgLoad,
+                            workout.activities,
+                            (n) => formatNumber(n, 0),
+                        )}
+                </div>
+            )}
+            {workout && !plan.result && (
                 <div className="planning-card-stats">
                     {workout.avgTime > 0 && (
                         <span>
@@ -290,7 +337,7 @@ export function PlanningPanel({
                                 <span
                                     className={`planning-item-dot ${dotClass(plan)}`}
                                 />
-                                {planItemBody(workouts.get(plan.workout))}
+                                {planItemBody(plan, workouts.get(plan.workout))}
                                 {!isPast(plan) && !isDone(plan) && (
                                     <IconButton
                                         size="small"

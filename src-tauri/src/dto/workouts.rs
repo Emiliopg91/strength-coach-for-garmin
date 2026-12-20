@@ -87,6 +87,28 @@ pub struct WorkoutPlanListItem {
     pub date: u32,
     pub workout: u16,
     pub activity: Option<u32>,
+    /// Stats of the activity that fulfilled the plan; `None` while not done, and from
+    /// `get_next_planned_workout`, which only returns plans not done
+    pub result: Option<PlanResult>,
+}
+
+/// Stats of the activity that fulfilled a plan.
+#[derive(Clone)]
+#[tauri_rs_ts_ipc::model(serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct PlanResult {
+    /// Time the activity timer ran, in seconds
+    pub time: u32,
+    pub load: f32,
+}
+
+impl From<&Activity> for PlanResult {
+    fn from(value: &Activity) -> Self {
+        Self {
+            time: value.timer_time,
+            load: value.training_load,
+        }
+    }
 }
 
 impl From<&WorkoutPlanning> for WorkoutPlanListItem {
@@ -95,6 +117,7 @@ impl From<&WorkoutPlanning> for WorkoutPlanListItem {
             date: value.date,
             workout: value.workout,
             activity: value.activity,
+            result: None,
         }
     }
 }

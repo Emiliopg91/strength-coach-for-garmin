@@ -48,7 +48,7 @@ use crate::{
             import::{notify_workout_import, parse_workout_files, store_imported_workouts},
             loading_issues::loading_issues,
             plate_notes::{refresh_loads, refresh_plate_notes, refresh_workout_plate_notes},
-            queries::{workout_details, workout_list},
+            queries::{planned_workouts, workout_details, workout_list},
             sync::spawn_workout_sync,
         },
     },
@@ -511,12 +511,9 @@ pub async fn get_percent_load_bases(
 
 pub async fn get_planned_workouts(pool: &DatabasePool) -> Result<Vec<WorkoutPlanListItem>, String> {
     Ok(pool
-        .run_in_connection(async |conn| Ok(WorkoutPlanning::get_all(conn).await?))
+        .run_in_connection(async |conn| Ok(planned_workouts(conn).await?))
         .await
-        .unwrap_or_default()
-        .iter()
-        .map(WorkoutPlanListItem::from)
-        .collect())
+        .unwrap_or_default())
 }
 
 /// Deletes a future plan not done yet, then in the background sends the new schedule to the

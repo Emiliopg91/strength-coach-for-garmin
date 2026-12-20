@@ -304,6 +304,12 @@ export interface PercentLoadBase {
   oneRm: number;
 }
 
+// From src-tauri/src/dto/workouts.rs
+export interface PlanResult {
+  load: number;
+  time: number;
+}
+
 // From src-tauri/src/dto/exercises.rs
 export interface ProgressionSuggestion {
   reps: number;
@@ -462,6 +468,7 @@ export interface WorkoutLoadingIssues {
 export interface WorkoutPlanListItem {
   activity: number | null;
   date: number;
+  result: PlanResult | null;
   workout: number;
 }
 

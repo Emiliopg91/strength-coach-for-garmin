@@ -1,16 +1,18 @@
 use std::collections::HashMap;
 
-use rusqlite_orm::rusqlite::Connection;
+use rusqlite_orm::{rusqlite::Connection, types::value::Value};
 use tauri_plugin_log::log::info;
 
 use crate::{
     dao::{
         activity::Activity, activity_step::ActivityStep, exercise::Exercise, workout::Workout,
-        workout_step::WorkoutStep,
+        workout_planning::WorkoutPlanning, workout_step::WorkoutStep,
     },
     dto::{
         split_muscles,
-        workouts::{WorkoutActivity, WorkoutDetails, WorkoutListItem},
+        workouts::{
+            PlanResult, WorkoutActivity, WorkoutDetails, WorkoutListItem, WorkoutPlanListItem,
+        },
     },
     logic::workouts::helpers::loading_issues::loading_issues,
 };
@@ -144,4 +146,33 @@ pub(in crate::logic::workouts) async fn workout_details(
     };
 
     Ok(details)
+}
+
+/// Every plan, with the stats of the activity that fulfilled it when done.
+pub(in crate::logic::workouts) async fn planned_workouts(
+    conn: &Connection,
+) -> rusqlite_orm::errors::Result<Vec<WorkoutPlanListItem>> {
+    let plans = WorkoutPlanning::get_all(conn).await?;
+
+    let dates: Vec<Value> = plans
+        .iter()
+        .filter_map(|plan| plan.activity.map(Into::into))
+        .collect();
+    let results: HashMap<u32, PlanResult> = if dates.is_empty() {
+        HashMap::new()
+    } else {
+        Activity::get_by_dates(conn, &dates)
+            .await?
+            .iter()
+            .map(|a| (a.date, PlanResult::from(a)))
+            .collect()
+    };
+
+    Ok(plans
+        .iter()
+        .map(|plan| WorkoutPlanListItem {
+            result: plan.activity.and_then(|a| results.get(&a).cloned()),
+            ..WorkoutPlanListItem::from(plan)
+        })
+        .collect())
 }

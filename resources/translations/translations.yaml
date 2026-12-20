@@ -1228,3 +1228,6 @@ create_workout_hint:
 recent_activity:
   en: Recent activity
   es: Actividad reciente
+vs_average:
+  en: "{} vs. average"
+  es: "{} respecto a la media"
