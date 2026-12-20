@@ -84,23 +84,12 @@ export function Heatmap({ data }: HeatmapProps) {
     );
     const seconds = (date: Date) => date.getTime() / 1000;
 
-    // Each month with its 1st day in the year, from the week holding that day to its last one
+    // Each month with its 1st day in the year, and the week holding that day
     const months = weeks.flatMap((week, idx) => {
         const first = week.find(
             (day) => day !== null && day.date.getDate() === 1,
         );
-        if (!first) {
-            return [];
-        }
-        let last = idx;
-        while (
-            weeks[last + 1]?.some(
-                (day) => day?.date.getMonth() === first.date.getMonth(),
-            )
-        ) {
-            last++;
-        }
-        return [{ idx, last, date: first.date }];
+        return first ? [{ idx, date: first.date }] : [];
     });
     // Weekday names, from a whole week
     const fullWeek = weeks.find((week) => week.every((day) => day !== null))!;
@@ -115,14 +104,19 @@ export function Heatmap({ data }: HeatmapProps) {
     const height = MONTHS_HEIGHT + 7 * step;
     const cx = (week: number) => LABELS_WIDTH + week * step + step / 2;
     const cy = (weekday: number) => MONTHS_HEIGHT + weekday * step + step / 2;
+    const weekdayOf = (week: number, date: Date) =>
+        weeks[week].findIndex((day) => day?.date === date);
+    // Top of the boundary before a month's 1st day: right of its week unless the 1st starts it
+    const boundaryTop = (week: number, date: Date) =>
+        LABELS_WIDTH + (weekdayOf(week, date) > 0 ? week + 1 : week) * step;
     // Boundary before each month's 1st day: down the left of its week from the 1st's weekday on, and
     // of the next week above it. None before the first week, which has nothing on its left
     const monthLines = months
         .filter(({ idx }) => idx > 0)
         .map(({ idx, date }) => {
-            const weekday = weeks[idx].findIndex((day) => day?.date === date);
+            const weekday = weekdayOf(idx, date);
             const left = LABELS_WIDTH + idx * step;
-            return `M ${left + (weekday > 0 ? step : 0)} ${MONTHS_HEIGHT} V ${MONTHS_HEIGHT + weekday * step} H ${left} V ${MONTHS_HEIGHT + 7 * step}`;
+            return `M ${boundaryTop(idx, date)} ${MONTHS_HEIGHT} V ${MONTHS_HEIGHT + weekday * step} H ${left} V ${MONTHS_HEIGHT + 7 * step}`;
         });
 
     // Placed in the viewport, so the container's overflow never cuts it off
@@ -195,15 +189,14 @@ export function Heatmap({ data }: HeatmapProps) {
                         height={height}
                         onMouseLeave={() => setHover(undefined)}
                     >
-                        {months.map(({ idx, last, date }) => (
+                        {months.map(({ idx, date }) => (
                             <text
                                 key={idx}
-                                // Centered over the month's weeks, never past the right edge
+                                // Starts at the line before the month, never past the right edge
                                 x={Math.min(
-                                    (cx(idx) + cx(last)) / 2,
-                                    width - MONTH_LABEL_WIDTH / 2,
+                                    boundaryTop(idx, date),
+                                    width - MONTH_LABEL_WIDTH,
                                 )}
-                                textAnchor="middle"
                                 y={MONTHS_HEIGHT - 5}
                                 className="heatmap-label"
                             >
