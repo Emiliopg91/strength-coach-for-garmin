@@ -389,10 +389,10 @@ async fn workouts_without_automatic_notes_keep_theirs() {
     let workout = app
         .program(&[&[(DEADLIFT, 86.0), (HAMMER_CURL, 42.0)]])
         .await;
-    // The bar takes both 20 kg plates and two of the 10 kg ones
+    // The dumbbell picks its plates before the bar, so it takes both 20 kg plates
     let notes = app.notes(workout).await;
     let curl = notes[1].clone().unwrap();
-    assert!(!curl.contains("20"), "{curl}");
+    assert_eq!(curl, "(20)---(20)");
     let summary = app.workout_notes(workout).await;
     assert!(summary.is_some());
 

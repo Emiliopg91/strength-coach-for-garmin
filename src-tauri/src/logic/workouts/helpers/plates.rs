@@ -202,10 +202,11 @@ pub fn plate_plan(
             }
             // Alike if the plates allow it, even with more of them; otherwise as they fit
             let twins = superset.twins();
-            let mut setups = lightest_setups(&superset.loads, &options, &plates, &twins);
+            let order = mounting_order(inventory, &superset.loads);
+            let mut setups = lightest_setups_in(&order, &superset.loads, &options, &plates, &twins);
             if setups.is_empty() && twins.iter().any(Option::is_some) {
                 let free = vec![None; superset.loads.len()];
-                setups = lightest_setups(&superset.loads, &options, &plates, &free);
+                setups = lightest_setups_in(&order, &superset.loads, &options, &plates, &free);
             }
             if setups.is_empty() {
                 return Err(PlateError::NotEnoughPlates);
@@ -498,6 +499,47 @@ fn collect_sides(
         );
         side.pop();
     }
+}
+
+/// Positions of `loads` in the order their plates are picked, so the first ones get their choice
+/// among setups with as many plates: plates without a bar, then dumbbells, then barbells, each
+/// kind in the order of its loads.
+fn mounting_order(inventory: &Inventory, loads: &[Load]) -> Vec<usize> {
+    let priority = |load: &Load| match inventory.bars[load.0].kind {
+        BarKind::Plates => 0,
+        BarKind::Dumbbell => 1,
+        BarKind::Barbell => 2,
+    };
+    let mut order: Vec<usize> = (0..loads.len()).collect();
+    order.sort_by_key(|&idx| priority(&loads[idx]));
+    order
+}
+
+/// Like [`lightest_setups`], picking the plates of the loads in `order`, a permutation of their
+/// positions, while the setups keep them in their order.
+fn lightest_setups_in(
+    order: &[usize],
+    loads: &[Load],
+    options: &[&[Mount]],
+    plates: &[Plate],
+    twins: &[Option<usize>],
+) -> Vec<Setup> {
+    let mut position = vec![0; order.len()];
+    for (at, &idx) in order.iter().enumerate() {
+        position[idx] = at;
+    }
+    let loads: Vec<Load> = order.iter().map(|&idx| loads[idx]).collect();
+    let options: Vec<&[Mount]> = order.iter().map(|&idx| options[idx]).collect();
+    // A twin is on the same bar as its load, so it stays after it
+    let twins: Vec<Option<usize>> = order
+        .iter()
+        .map(|&idx| twins[idx].map(|twin| position[twin]))
+        .collect();
+
+    lightest_setups(&loads, &options, plates, &twins)
+        .into_iter()
+        .map(|setup| position.iter().map(|&at| setup[at].clone()).collect())
+        .collect()
 }
 
 /// Setups that mount every load at once with the fewest plates, up to [`MAX_TIES`], each load with a

@@ -78,12 +78,15 @@ use crate::{
         report::commands::{get_report_data, load_report, report_ready},
         settings::commands::{get_settings, update_settings_value},
         user::commands::{get_user, update_user_value},
-        workouts::commands::{
-            add_planned_workout, delete_planned_workout, export_planning, export_workout,
-            get_loading_issues, get_next_planned_workout, get_percent_load_bases,
-            get_planned_workouts, get_workout_details, get_workout_list, import_workouts,
-            load_workout_page, recalculate_workout_notes, save_workout, set_workout_progression,
-            set_workout_status, workout_print_ready,
+        workouts::{
+            commands::{
+                add_planned_workout, delete_planned_workout, export_planning, export_workout,
+                get_loading_issues, get_next_planned_workout, get_percent_load_bases,
+                get_planned_workouts, get_workout_details, get_workout_list, import_workouts,
+                load_workout_page, recalculate_workout_notes, save_workout,
+                set_workout_progression, set_workout_status, workout_print_ready,
+            },
+            helpers::plate_notes::refresh_plate_notes,
         },
     },
     utils::events::{
@@ -156,16 +159,26 @@ fn initialize<R: Runtime>(
                 .await
                 .unwrap();
 
-                // Sets leave the 1RM window as days go by: the queued workouts reach USB devices
-                // on their next push and Connect with the pending uploads retried once logged in
-                if let Err(e) = database
+                // Sets leave the 1RM window as days go by, and an update may change how the notes are
+                // generated. Only the workouts that change are queued: they reach USB devices on
+                // their next push and Connect with the pending uploads retried once logged in
+                match database
                     .run_in_transaction(async |tx| {
-                        WorkoutStep::refresh_percent_loads(tx, None, utils::time::now()).await?;
-                        Ok(())
+                        let refreshed =
+                            WorkoutStep::refresh_percent_loads(tx, None, utils::time::now())
+                                .await?;
+                        Ok(refresh_plate_notes(tx, refreshed).await?)
                     })
                     .await
                 {
-                    warn!("Could not refresh percentage loads: {}", e);
+                    Ok(changed) => info!(
+                        "Refreshed the loads and notes of the workouts, {} changed",
+                        changed.len()
+                    ),
+                    Err(e) => warn!(
+                        "Could not refresh the loads and notes of the workouts: {}",
+                        e
+                    ),
                 }
 
                 #[cfg(debug_assertions)]
