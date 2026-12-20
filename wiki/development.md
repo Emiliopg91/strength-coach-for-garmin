@@ -47,7 +47,7 @@ On Windows, use `pnpm tauri dev` and `cargo test --lib` instead. The bindings an
 5. `just bindings`
 6. React UI and translations
 
-- **Schema**: add `resources/ddl/NNN_name.sql`. Unreleased changes are grouped into the first migration after the last release.
+- **Schema**: add `resources/ddl/NNN_name.sql`. Unreleased changes are grouped into the first migration after the last release. The first line of the file is a brief, self-contained comment, used as the description of the migration.
 - **DAO**: rusqlite_orm query builder only, no raw SQL. If it can't express a query, extend the ORM.
 - **Logic** only sees Tauri through the `AppHandle<R>` it emits events with: it takes the state it uses as parameters, runs database work through `run_in_connection` / `run_in_transaction` and reports errors with `report_error`.
 - **Commands** extract the state, handle dialogs and windows, and call the logic.

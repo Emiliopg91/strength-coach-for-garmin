@@ -40,7 +40,8 @@ Extra entry points: `workout.html`/`src/workout.tsx` (printable workout) and
 
 ## How a feature flows end to end
 
-1. **Schema** — add `resources/ddl/<next number>_<name>.sql`. If the migration needs Rust code
+1. **Schema** — add `resources/ddl/<next number>_<name>.sql`. Its first line is a brief,
+   self-contained comment, used as the description of the migration. If the migration needs Rust code
    (data rewrites), register an `update_fn` for that version in `schema_ddls()` in `lib.rs`.
 2. **DAO** — extend the entity/repository in `dao/`. Use the rusqlite_orm query builder only, no
    raw SQL strings. If the builder can't express a query, the fix belongs in the ORM (the

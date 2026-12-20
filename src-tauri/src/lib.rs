@@ -209,16 +209,17 @@ fn initialize<R: Runtime>(
     }
 }
 
-/// Migration that adds `was_pr`, filled in for the existing activities right after it.
-const WAS_PR_DDL_VERSION: u16 = 10;
-
 /// Schema DDLs sorted by version.
 fn schema_ddls() -> Vec<DdlVersion> {
     let mut ddls = ddls!("../resources/ddl").to_vec();
     ddls.sort_by_key(|ddl| ddl.version);
     for ddl in &mut ddls {
-        if ddl.version == WAS_PR_DDL_VERSION {
-            ddl.update_fn = Some(|tx| Box::pin(update_all_prs(tx)));
+        match ddl.version {
+            10 => {
+                (ddl.pre_fn, ddl.update_fn) =
+                    rusqlite_orm::migration_hooks!(update = update_all_prs)
+            }
+            _ => (),
         }
     }
     ddls

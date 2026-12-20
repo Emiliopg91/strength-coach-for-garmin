@@ -47,7 +47,7 @@ reqwest = { version = "^0.13", default-features = false, features = [
     "multipart",
 ] }
 #rusqlite_orm = { path = "../rusqlite_orm/orm",  features = ["derive" ,"bundled", "serialize"] }
-rusqlite_orm = { version = "^3.6.1", features = [
+rusqlite_orm = { version = "^4.0.0", features = [
     "derive",
     "bundled",
     "serialize",
