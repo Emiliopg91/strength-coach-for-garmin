@@ -842,8 +842,8 @@ in_n_days:
   en: In {} days
   es: En {} días
 sets_per_week:
-  en: "{} sets/week"
-  es: "{} series/sem"
+  en: "{} weekly sets"
+  es: "{} series semanales"
 worked_as_primary:
   en: Primary
   es: Primario
