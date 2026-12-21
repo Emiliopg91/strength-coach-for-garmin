@@ -234,9 +234,6 @@ export function WorkoutsList() {
                             <th>{translate("latest_activity")}</th>
                             <th>{translate("next_plan")}</th>
                             <th className="num">
-                                {translate("activity_count")}
-                            </th>
-                            <th className="num">
                                 {translate("average_duration")}
                             </th>
                             <th className="num">{translate("avg_workload")}</th>

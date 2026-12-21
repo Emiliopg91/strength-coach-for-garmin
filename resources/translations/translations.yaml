@@ -247,9 +247,6 @@ total:
 enabled:
   en: Enabled
   es: Activado
-activity_count:
-  en: Activity count
-  es: Número de actividades
 average_duration:
   en: Average duration
   es: Duración media

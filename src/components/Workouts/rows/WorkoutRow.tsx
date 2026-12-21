@@ -43,7 +43,6 @@ export function WorkoutRow({
                     formatTimeDate(workout.latestActivity)}
             </td>
             <td>{nextPlan !== undefined && formatDate(nextPlan)}</td>
-            <td className="num">{formatNumber(workout.activities, 0)}</td>
             <td className="num">
                 {workout.avgTime > 0 && formatDuration(workout.avgTime)}
             </td>
