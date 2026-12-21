@@ -12,6 +12,7 @@ use rusqlite_orm::database::DatabasePool;
 use serde::{Deserialize, Serialize};
 
 use crate::{
+    SettingsLock,
     dao::{
         activity::Activity, body_metric::BodyMetric, equipment::Equipment, exercise::Exercise,
         user::User, workout::Workout,
@@ -46,7 +47,8 @@ const DAY: u32 = 24 * 60 * 60;
 #[derive(Clone)]
 pub(super) struct CoachServer {
     pool: DatabasePool,
-    units: Units,
+    /// The settings of the app, which give the language and units of the answers
+    settings: SettingsLock,
     tool_router: ToolRouter<Self>,
 }
 
@@ -87,12 +89,16 @@ pub(super) struct WorkoutParams {
 }
 
 impl CoachServer {
-    pub fn new(pool: DatabasePool, units: Units) -> Self {
+    pub fn new(pool: DatabasePool, settings: SettingsLock) -> Self {
         Self {
             pool,
-            units,
+            settings,
             tool_router: Self::tool_router(),
         }
+    }
+
+    fn units(&self) -> Units {
+        Units::new(&self.settings.read().unwrap())
     }
 }
 
@@ -109,7 +115,7 @@ impl CoachServer {
             .run_in_connection(async |conn| Ok(Equipment::get_all(conn).await?))
             .await
             .map_err(internal)?;
-        let units = self.units;
+        let units = self.units();
         json(&ProfileOut {
             weight_unit: units.weight_unit(),
             language: format!("{:?}", units.lang),
@@ -146,7 +152,7 @@ impl CoachServer {
             })
             .await
             .map_err(internal)?;
-        let units = self.units;
+        let units = self.units();
         json(
             &activities
                 .iter()
@@ -185,7 +191,7 @@ impl CoachServer {
             .await
             .map_err(internal)?
             .ok_or_else(|| McpError::invalid_params(format!("No activity with id {id}"), None))?;
-        let units = self.units;
+        let units = self.units();
         json(&ActivityOut {
             id: details.timestamp,
             date: date_time(details.timestamp),
@@ -217,7 +223,7 @@ impl CoachServer {
             .run_in_connection(async |conn| Ok(exercise_list(conn).await?))
             .await
             .map_err(internal)?;
-        let units = self.units;
+        let units = self.units();
         json(
             &exercises
                 .iter()
@@ -264,7 +270,7 @@ impl CoachServer {
             .ok_or_else(|| {
                 McpError::invalid_params(format!("No exercise with id {}", params.id), None)
             })?;
-        let units = self.units;
+        let units = self.units();
 
         // Keyed by "<workout>\n<activity>"
         let mut sessions: Vec<ExerciseSessionOut> = details
@@ -315,7 +321,7 @@ impl CoachServer {
             .run_in_connection(async |conn| Ok(progression_suggestions(conn).await?))
             .await
             .map_err(internal)?;
-        let units = self.units;
+        let units = self.units();
         let mut out: Vec<ProgressionOut> = suggestions
             .iter()
             .map(|(&(category, id), s)| ProgressionOut {
@@ -344,7 +350,7 @@ impl CoachServer {
             .run_in_connection(async move |conn| Ok(BodyMetric::get_by_range(conn, None).await?))
             .await
             .map_err(internal)?;
-        let units = self.units;
+        let units = self.units();
         let positive = |v: f32| (v > 0.0).then_some(v);
         let mut out: Vec<BodyMetricOut> = metrics
             .iter()
@@ -375,7 +381,7 @@ impl CoachServer {
             None => now().saturating_sub(28 * DAY),
         };
         let sets = muscle_sets(&self.pool, since).await.map_err(internal)?;
-        let units = self.units;
+        let units = self.units();
         json(
             &sets
                 .iter()
@@ -441,7 +447,7 @@ impl CoachServer {
             .await
             .map_err(internal)?
             .ok_or_else(|| McpError::invalid_params(format!("No workout with id {id}"), None))?;
-        let units = self.units;
+        let units = self.units();
         let mut sessions: Vec<WorkoutSessionOut> = details
             .activities
             .iter()

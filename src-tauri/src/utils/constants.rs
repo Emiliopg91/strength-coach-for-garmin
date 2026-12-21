@@ -230,7 +230,7 @@ fn env_dir(name: &str) -> PathBuf {
 
 /// Folder for the files that only matter while the app runs. Windows has none, so they are kept
 /// with the data.
-fn runtime_dir() -> PathBuf {
+pub(crate) fn runtime_dir() -> PathBuf {
     if cfg!(windows) {
         DATA_LOCAL_DIR.clone()
     } else {

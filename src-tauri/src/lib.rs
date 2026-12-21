@@ -486,8 +486,10 @@ pub fn run(log_level: LevelFilter) {
             }
 
             app.manage(prompts);
+            let settings = SettingsLock::new(RwLock::new(settings));
+            mcp::listen(database.clone(), settings.clone());
             app.manage(database);
-            app.manage(SettingsLock::new(RwLock::new(settings)));
+            app.manage(settings);
             app.manage(ConnectHandle::new(connect));
             app.manage(MtpLock::new(tokio::sync::Mutex::new(MtpClient::default())));
             app.manage(Assistant::default());
