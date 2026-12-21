@@ -214,12 +214,9 @@ fn schema_ddls() -> Vec<DdlVersion> {
     let mut ddls = ddls!("../resources/ddl").to_vec();
     ddls.sort_by_key(|ddl| ddl.version);
     for ddl in &mut ddls {
-        match ddl.version {
-            10 => {
-                (ddl.pre_fn, ddl.update_fn) =
-                    rusqlite_orm::migration_hooks!(update = update_all_records)
-            }
-            _ => (),
+        if ddl.version == 10 {
+            (ddl.pre_fn, ddl.update_fn) =
+                rusqlite_orm::migration_hooks!(update = update_all_records)
         }
     }
     ddls
