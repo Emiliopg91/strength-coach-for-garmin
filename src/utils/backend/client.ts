@@ -2,7 +2,7 @@
 
 import { invoke, InvokeArgs } from "@tauri-apps/api/core";
 
-import { ActivityDetails, ActivityListItem, ActivityUpdate, AppEnvironment, BodyMetricListItem, CatalogExercise, DeviceListItem, EquipmentItem, EquipmentUpdate, ExerciseDetails, ExerciseListItem, ExerciseLoading, LoadingIssue, MuscleSets, PercentLoadBase, ProgressionSuggestion, ReportData, SettingKey, Settings, UserData, UserKey, Workout, WorkoutDetails, WorkoutListItem, WorkoutLoadingIssues, WorkoutPlanListItem, WorkoutStep } from "./models";
+import { ActivityDetails, ActivityListItem, ActivityUpdate, AiProviderInfo, AppEnvironment, AssistantReply, BodyMetricListItem, CatalogExercise, DeviceListItem, EquipmentItem, EquipmentUpdate, ExerciseDetails, ExerciseListItem, ExerciseLoading, LoadingIssue, MuscleSets, PercentLoadBase, ProgressionSuggestion, ProviderId, ReportData, SettingKey, Settings, UserData, UserKey, Workout, WorkoutDetails, WorkoutListItem, WorkoutLoadingIssues, WorkoutPlanListItem, WorkoutStep } from "./models";
 
 export class BackendClient {
 
@@ -32,6 +32,12 @@ export class BackendClient {
 	}
 	
 
+	// From src-tauri/src/logic/assistant/commands.rs
+	public static askAssistant(question: string): Promise<AssistantReply> {
+	  return BackendClient.inner_invoke("ask_assistant", { question }); 
+	}
+	
+
 	// From src-tauri/src/logic/exercises/commands.rs
 	public static availableAnyProgressionSuggestions(): Promise<boolean> {
 	  return BackendClient.inner_invoke("available_any_progression_suggestions"); 
@@ -41,6 +47,12 @@ export class BackendClient {
 	// From src-tauri/src/logic/app/commands.rs
 	public static backupProfile(): Promise<void> {
 	  return BackendClient.inner_invoke("backup_profile"); 
+	}
+	
+
+	// From src-tauri/src/logic/assistant/commands.rs
+	public static cancelAssistant(): Promise<void> {
+	  return BackendClient.inner_invoke("cancel_assistant"); 
 	}
 	
 
@@ -131,6 +143,12 @@ export class BackendClient {
 	// From src-tauri/src/logic/activities/commands.rs
 	public static getActivityDetails(timestamp: number): Promise<ActivityDetails> {
 	  return BackendClient.inner_invoke("get_activity_details", { timestamp }); 
+	}
+	
+
+	// From src-tauri/src/logic/assistant/commands.rs
+	public static getAiProviders(): Promise<AiProviderInfo[]> {
+	  return BackendClient.inner_invoke("get_ai_providers"); 
 	}
 	
 
@@ -344,6 +362,12 @@ export class BackendClient {
 	}
 	
 
+	// From src-tauri/src/logic/assistant/commands.rs
+	public static resetAssistant(): Promise<void> {
+	  return BackendClient.inner_invoke("reset_assistant"); 
+	}
+	
+
 	// From src-tauri/src/logic/app/commands.rs
 	public static restoreProfile(): Promise<void> {
 	  return BackendClient.inner_invoke("restore_profile"); 
@@ -413,6 +437,12 @@ export class BackendClient {
 	// From src-tauri/src/logic/activities/commands.rs
 	public static setActivityRpe(timestamp: number, rpe: number | null): Promise<void> {
 	  return BackendClient.inner_invoke("set_activity_rpe", { timestamp, rpe }); 
+	}
+	
+
+	// From src-tauri/src/logic/assistant/commands.rs
+	public static setAiApiKey(provider: ProviderId, key: string): Promise<void> {
+	  return BackendClient.inner_invoke("set_ai_api_key", { provider, key }); 
 	}
 	
 

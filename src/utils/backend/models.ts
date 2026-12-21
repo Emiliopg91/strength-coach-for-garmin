@@ -86,11 +86,32 @@ export interface ActivityUpdate {
   timestamp: number;
 }
 
+// From src-tauri/src/dto/assistant.rs
+export interface AiProviderInfo {
+  hasKey: boolean;
+  id: ProviderId;
+  models: string[];
+}
+
 // From src-tauri/src/dto/app.rs
 export enum AppEnvironment {
 	Debug = "Debug",
 	Release = "Release",
 	AppImage = "AppImage",
+}
+
+// From src-tauri/src/dto/assistant.rs
+export interface AssistantReply {
+  end: AssistantReplyEnd;
+  text: string;
+}
+
+// From src-tauri/src/dto/assistant.rs
+export enum AssistantReplyEnd {
+	Complete = "Complete",
+	Refused = "Refused",
+	Truncated = "Truncated",
+	Cancelled = "Cancelled",
 }
 
 // From src-tauri/src/dto/body_metrics.rs
@@ -134,6 +155,13 @@ export interface DeviceListItem {
 export enum DistanceUnit {
 	Kilometers = "Kilometers",
 	Miles = "Miles",
+}
+
+// From src-tauri/src/ai/types.rs
+export enum Effort {
+	Low = "Low",
+	Medium = "Medium",
+	High = "High",
 }
 
 // From src-tauri/src/dto/equipment.rs
@@ -343,6 +371,11 @@ export interface PromptRequest {
   prefill: string | null;
 }
 
+// From src-tauri/src/ai/types.rs
+export enum ProviderId {
+	Claude = "Claude",
+}
+
 // From src-tauri/src/dto/report.rs
 export interface ReportData {
   activities: ActivityDetails[];
@@ -361,6 +394,9 @@ export interface ReportUser {
 
 // From src-tauri/src/dao/settings.rs
 export enum SettingKey {
+	AiProvider = "AiProvider",
+	AiModel = "AiModel",
+	AiEffort = "AiEffort",
 	DistanceUnit = "DistanceUnit",
 	Language = "Language",
 	StartOnBoot = "StartOnBoot",
@@ -371,6 +407,9 @@ export enum SettingKey {
 
 // From src-tauri/src/dto/app.rs
 export interface Settings {
+  aiEffort: Effort;
+  aiModel: string;
+  aiProvider: ProviderId | null;
   distanceUnit: DistanceUnit;
   language: Languages;
   startBoot: boolean;

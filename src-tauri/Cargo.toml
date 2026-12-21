@@ -27,6 +27,8 @@ phf_codegen = "=0.11.3"
 noyalib = "^0"
 
 [dependencies]
+# The AI assistant, Claude's provider
+anthropic = { version = "^0.3", default-features = false, features = ["rustls", "rt-tokio"] }
 base64 = "^0.23"
 bytes = "^1"
 chrono = { version = "^0", features = ["serde"] }
@@ -112,10 +114,6 @@ lto = false
 codegen-units = 256
 incremental = true
 strip = false
-
-# The bundled SQLite is C code: unoptimized, every query in dev runs and tests is several times slower
-[profile.dev.package.libsqlite3-sys]
-opt-level = 3
 
 [profile.dev]
 opt-level = 0

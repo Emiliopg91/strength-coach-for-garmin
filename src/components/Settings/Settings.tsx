@@ -10,7 +10,7 @@ import {
     SettingKey,
 } from "@/utils/backend/models";
 import { useContext, useState } from "react";
-import { Button, MenuItem, Select, Switch } from "@mui/material";
+import { MenuItem, Select } from "@mui/material";
 import { Modal } from "@/components/Dialogs/Modal";
 
 type Props = {
@@ -18,7 +18,7 @@ type Props = {
 };
 
 export function Settings({ onClose }: Props) {
-    const { environment, connectUser } = useContext(AppContext);
+    const { environment } = useContext(AppContext);
     const withLoading = useLoadingTask();
     const { settings, updateSettings, translate, refreshTranslations } =
         useContext(I18nSettingsContext);
@@ -26,9 +26,7 @@ export function Settings({ onClose }: Props) {
     const [weightUnit, setWeightUnit] = useState(settings.weightUnit);
     const [distanceUnit, setDistanceUnit] = useState(settings.distanceUnit);
     const [startOnBoot, setStartOnBoot] = useState(settings.startBoot);
-    const [syncOnStart, setSyncOnStart] = useState(settings.syncOnStart);
     const [language, setLanguage] = useState(settings.language);
-
     const updateWeightUnit = (value: WeightUnit) => {
         withLoading(
             BackendClient.updateSettingsValue(SettingKey.WeightUnit, value),
@@ -59,18 +57,6 @@ export function Settings({ onClose }: Props) {
         });
     };
 
-    const updateSyncOnStart = (value: boolean) => {
-        withLoading(
-            BackendClient.updateSettingsValue(
-                SettingKey.SyncOnStart,
-                value ? "true" : "false",
-            ),
-        ).then(() => {
-            setSyncOnStart(value);
-            updateSettings({ syncOnStart: value });
-        });
-    };
-
     const updateLanguage = (value: Languages) => {
         withLoading(
             BackendClient.updateSettingsValue(SettingKey.Language, value),
@@ -79,14 +65,6 @@ export function Settings({ onClose }: Props) {
             updateSettings({ language: value });
             refreshTranslations();
         });
-    };
-
-    const connectLogin = () => {
-        withLoading(BackendClient.connectLogin());
-    };
-
-    const connectLogout = () => {
-        withLoading(BackendClient.connectLogout());
     };
 
     return (
@@ -240,63 +218,6 @@ export function Settings({ onClose }: Props) {
                                                     )}
                                                 </MenuItem>
                                             </Select>
-                                        </td>
-                                    </tr>
-                                </tbody>
-                            </table>
-                        </fieldset>
-                        <br />
-                        <fieldset>
-                            <legend>Garmin Connect</legend>
-                            <table>
-                                <colgroup>
-                                    <col className="col-250"></col>
-                                    <col className="col-200"></col>
-                                </colgroup>
-                                <tbody>
-                                    <tr>
-                                        <td>
-                                            {connectUser ??
-                                                translate("account")}
-                                        </td>
-                                        <td>
-                                            <Button
-                                                variant="contained"
-                                                className="full-width-button"
-                                                onClick={
-                                                    connectUser
-                                                        ? connectLogout
-                                                        : connectLogin
-                                                }
-                                            >
-                                                {translate(
-                                                    connectUser
-                                                        ? "logout"
-                                                        : "login",
-                                                )}
-                                            </Button>
-                                        </td>
-                                    </tr>
-                                    <tr>
-                                        <td>{translate("sync_on_start")}</td>
-                                        <td>
-                                            <Switch
-                                                checked={syncOnStart}
-                                                disabled={!connectUser}
-                                                onChange={(e) =>
-                                                    updateSyncOnStart(
-                                                        e.target.checked,
-                                                    )
-                                                }
-                                                slotProps={{
-                                                    input: {
-                                                        "aria-label":
-                                                            translate(
-                                                                "sync_on_start",
-                                                            ),
-                                                    },
-                                                }}
-                                            />
                                         </td>
                                     </tr>
                                 </tbody>

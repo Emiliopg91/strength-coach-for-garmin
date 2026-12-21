@@ -2,20 +2,31 @@ import { AppContext } from "@/context/AppContext";
 import { I18nSettingsContext } from "@/context/I18nSettingsContext";
 import { useLoadingTask } from "@/hooks/useLoadingTask";
 import {
+    AiProviderInfo,
     DailyActivity,
+    Effort,
     Gender,
+    ProviderId,
+    SettingKey,
     UserKey,
     WeightGoal,
 } from "@/utils/backend/models";
 import { BodyMetricsUtils } from "@/utils/BodyMetricsUtils";
 import { BackendClient } from "@/utils/backend/client";
-import { KeyboardEvent, useContext, useEffect, useState } from "react";
+import {
+    KeyboardEvent,
+    useContext,
+    useEffect,
+    useEffectEvent,
+    useState,
+} from "react";
 import {
     Button,
     FormHelperText,
     InputAdornment,
     MenuItem,
     Select,
+    Switch,
     TextField,
 } from "@mui/material";
 import { DatePicker } from "@mui/x-date-pickers/DatePicker";
@@ -36,10 +47,90 @@ const MAX_HEIGHT = 2.5;
 const PROFILE_NAME_PATTERN = /^[A-Za-z0-9_-][A-Za-z0-9._-]*$/;
 
 export function Profiles({ onClose }: Props) {
-    const { translate, formatNumber, getWeightUnit, settings } =
+    const { translate, formatNumber, getWeightUnit, settings, updateSettings } =
         useContext(I18nSettingsContext);
-    const { user, updateUser } = useContext(AppContext);
+    const { user, updateUser, connectUser } = useContext(AppContext);
     const withLoading = useLoadingTask();
+
+    const [syncOnStart, setSyncOnStart] = useState(settings.syncOnStart);
+    const [aiProvider, setAiProvider] = useState(settings.aiProvider);
+    const [aiModel, setAiModel] = useState(settings.aiModel);
+    const [aiEffort, setAiEffort] = useState(settings.aiEffort);
+    const [aiProviders, setAiProviders] = useState<AiProviderInfo[]>([]);
+    const [apiKey, setApiKey] = useState("");
+
+    const aiProviderInfo = aiProviders.find((p) => p.id === aiProvider);
+    // A model the provider doesn't offer stands for its default one, the first
+    const shownAiModel = aiProviderInfo?.models.includes(aiModel)
+        ? aiModel
+        : (aiProviderInfo?.models[0] ?? "");
+
+    const loadAiProviders = useEffectEvent(() => {
+        void BackendClient.getAiProviders().then(setAiProviders);
+    });
+
+    useEffect(() => {
+        loadAiProviders();
+    }, []);
+
+    const updateSyncOnStart = (value: boolean) => {
+        withLoading(
+            BackendClient.updateSettingsValue(
+                SettingKey.SyncOnStart,
+                value ? "true" : "false",
+            ),
+        ).then(() => {
+            setSyncOnStart(value);
+            updateSettings({ syncOnStart: value });
+        });
+    };
+
+    const updateAiProvider = (value: ProviderId | null) => {
+        withLoading(
+            BackendClient.updateSettingsValue(
+                SettingKey.AiProvider,
+                value ?? "",
+            ),
+        ).then(() => {
+            setAiProvider(value);
+            updateSettings({ aiProvider: value });
+        });
+    };
+
+    const updateAiModel = (value: string) => {
+        withLoading(
+            BackendClient.updateSettingsValue(SettingKey.AiModel, value),
+        ).then(() => {
+            setAiModel(value);
+            updateSettings({ aiModel: value });
+        });
+    };
+
+    const updateAiEffort = (value: Effort) => {
+        withLoading(
+            BackendClient.updateSettingsValue(SettingKey.AiEffort, value),
+        ).then(() => {
+            setAiEffort(value);
+            updateSettings({ aiEffort: value });
+        });
+    };
+
+    const saveApiKey = (provider: ProviderId) => {
+        withLoading(BackendClient.setAiApiKey(provider, apiKey))
+            .then(() => {
+                setApiKey("");
+                return BackendClient.getAiProviders();
+            })
+            .then(setAiProviders);
+    };
+
+    const connectLogin = () => {
+        withLoading(BackendClient.connectLogin());
+    };
+
+    const connectLogout = () => {
+        withLoading(BackendClient.connectLogout());
+    };
 
     const [birthDate, setBirthDate] = useState<Date | null>(() =>
         user.birthDate ? parseISO(user.birthDate) : null,
@@ -512,6 +603,230 @@ export function Profiles({ onClose }: Props) {
                                         </Select>
                                     </td>
                                 </tr>
+                            </tbody>
+                        </table>
+                    </fieldset>
+                    <br />
+                    <fieldset>
+                        <legend>Garmin Connect</legend>
+                        <table>
+                            <colgroup>
+                                <col className="col-250"></col>
+                                <col className="col-280"></col>
+                            </colgroup>
+                            <tbody>
+                                <tr>
+                                    <td>
+                                        {connectUser ?? translate("account")}
+                                    </td>
+                                    <td>
+                                        <Button
+                                            variant="contained"
+                                            className="full-width-button"
+                                            onClick={
+                                                connectUser
+                                                    ? connectLogout
+                                                    : connectLogin
+                                            }
+                                        >
+                                            {translate(
+                                                connectUser
+                                                    ? "logout"
+                                                    : "login",
+                                            )}
+                                        </Button>
+                                    </td>
+                                </tr>
+                                <tr>
+                                    <td>{translate("sync_on_start")}</td>
+                                    <td>
+                                        <Switch
+                                            checked={syncOnStart}
+                                            disabled={!connectUser}
+                                            onChange={(e) =>
+                                                updateSyncOnStart(
+                                                    e.target.checked,
+                                                )
+                                            }
+                                            slotProps={{
+                                                input: {
+                                                    "aria-label":
+                                                        translate(
+                                                            "sync_on_start",
+                                                        ),
+                                                },
+                                            }}
+                                        />
+                                    </td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </fieldset>
+                    <br />
+                    <fieldset>
+                        <legend>{translate("assistant")}</legend>
+                        <table>
+                            <colgroup>
+                                <col className="col-250"></col>
+                                <col className="col-280"></col>
+                            </colgroup>
+                            <tbody>
+                                <tr>
+                                    <td>{translate("ai_provider")}</td>
+                                    <td>
+                                        <Select
+                                            size="small"
+                                            fullWidth
+                                            value={aiProvider ?? ""}
+                                            displayEmpty
+                                            onChange={(e) => {
+                                                const value: string =
+                                                    e.target.value;
+                                                updateAiProvider(
+                                                    value === ""
+                                                        ? null
+                                                        : (value as ProviderId),
+                                                );
+                                            }}
+                                        >
+                                            <MenuItem value="">
+                                                {translate("ai_provider_off")}
+                                            </MenuItem>
+                                            {aiProviders.map((p) => (
+                                                <MenuItem
+                                                    key={p.id}
+                                                    value={p.id}
+                                                >
+                                                    {p.id}
+                                                </MenuItem>
+                                            ))}
+                                        </Select>
+                                    </td>
+                                </tr>
+                                {aiProvider && aiProviderInfo && (
+                                    <>
+                                        <tr>
+                                            <td>{translate("ai_api_key")}</td>
+                                            <td>
+                                                <TextField
+                                                    size="small"
+                                                    fullWidth
+                                                    type="password"
+                                                    autoComplete="off"
+                                                    value={apiKey}
+                                                    placeholder={
+                                                        aiProviderInfo.hasKey
+                                                            ? translate(
+                                                                  "ai_api_key_stored",
+                                                              )
+                                                            : ""
+                                                    }
+                                                    onChange={(e) =>
+                                                        setApiKey(
+                                                            e.target.value,
+                                                        )
+                                                    }
+                                                />
+                                            </td>
+                                        </tr>
+                                        <tr>
+                                            <td></td>
+                                            <td>
+                                                <Button
+                                                    variant="contained"
+                                                    className="full-width-button"
+                                                    disabled={
+                                                        apiKey.trim() === "" &&
+                                                        !aiProviderInfo.hasKey
+                                                    }
+                                                    onClick={() =>
+                                                        saveApiKey(aiProvider)
+                                                    }
+                                                >
+                                                    {translate(
+                                                        apiKey.trim() === "" &&
+                                                            aiProviderInfo.hasKey
+                                                            ? "delete"
+                                                            : "save",
+                                                    )}
+                                                </Button>
+                                            </td>
+                                        </tr>
+                                        <tr>
+                                            <td>{translate("model")}</td>
+                                            <td>
+                                                <Select
+                                                    size="small"
+                                                    fullWidth
+                                                    value={shownAiModel}
+                                                    onChange={(e) =>
+                                                        updateAiModel(
+                                                            e.target.value,
+                                                        )
+                                                    }
+                                                >
+                                                    {aiProviderInfo.models.map(
+                                                        (m) => (
+                                                            <MenuItem
+                                                                key={m}
+                                                                value={m}
+                                                            >
+                                                                {m}
+                                                            </MenuItem>
+                                                        ),
+                                                    )}
+                                                </Select>
+                                            </td>
+                                        </tr>
+                                        <tr>
+                                            <td>{translate("ai_effort")}</td>
+                                            <td>
+                                                <Select
+                                                    size="small"
+                                                    fullWidth
+                                                    value={aiEffort}
+                                                    onChange={(e) =>
+                                                        updateAiEffort(
+                                                            e.target
+                                                                .value as Effort,
+                                                        )
+                                                    }
+                                                >
+                                                    <MenuItem
+                                                        value={Effort.Low}
+                                                    >
+                                                        {translate(
+                                                            "ai_effort_low",
+                                                        )}
+                                                    </MenuItem>
+                                                    <MenuItem
+                                                        value={Effort.Medium}
+                                                    >
+                                                        {translate(
+                                                            "ai_effort_medium",
+                                                        )}
+                                                    </MenuItem>
+                                                    <MenuItem
+                                                        value={Effort.High}
+                                                    >
+                                                        {translate(
+                                                            "ai_effort_high",
+                                                        )}
+                                                    </MenuItem>
+                                                </Select>
+                                            </td>
+                                        </tr>
+                                        <tr>
+                                            <td colSpan={2}>
+                                                <small>
+                                                    {translate(
+                                                        "ai_privacy_notice",
+                                                    )}
+                                                </small>
+                                            </td>
+                                        </tr>
+                                    </>
+                                )}
                             </tbody>
                         </table>
                     </fieldset>

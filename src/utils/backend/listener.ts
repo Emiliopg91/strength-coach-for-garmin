@@ -17,6 +17,10 @@ export class BackendListener {
 	  return BackendListener.inner_listen<number[]>("added_workout_steps", callback);
 	}
 
+	public static onAssistantDelta(callback: (payload: string) => void): () => void {
+	  return BackendListener.inner_listen<string>("assistant_delta", callback);
+	}
+
 	public static onBodyMetricsAdded(callback: () => void): () => void {
 	  return BackendListener.inner_listen<undefined>("body_metrics_added", callback);
 	}

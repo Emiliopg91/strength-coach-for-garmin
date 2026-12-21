@@ -57,3 +57,8 @@ pub struct UserChanged;
 /// The logic waits for the input described by the request (see `answer_prompt`).
 #[derive(TsEvent)]
 pub struct PromptRequested(pub PromptRequest);
+
+/// More text of the reply the assistant is writing. If the provider retries with another model,
+/// the final reply may not contain the text sent before.
+#[derive(TsEvent)]
+pub struct AssistantDelta(pub String);

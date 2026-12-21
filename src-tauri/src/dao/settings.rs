@@ -13,12 +13,20 @@ use rusqlite_orm::{
 use semver::Version;
 use serde::{Deserialize, Serialize};
 
-use crate::utils::{constants, translations::Languages};
+use crate::{
+    ai::types::{Effort, ProviderId},
+    utils::{constants, translations::Languages},
+};
 
 /// Name of a setting.
 #[tauri_rs_ts_ipc::model]
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum SettingKey {
+    /// AI provider of the assistant, empty if it's off
+    AiProvider,
+    /// Model of the AI provider, empty for its default one
+    AiModel,
+    AiEffort,
     DistanceUnit,
     Language,
     StartOnBoot,
@@ -31,6 +39,9 @@ impl SettingKey {
     /// Text the key is stored as.
     pub fn as_str(&self) -> &'static str {
         match self {
+            SettingKey::AiProvider => "AiProvider",
+            SettingKey::AiModel => "AiModel",
+            SettingKey::AiEffort => "AiEffort",
             SettingKey::DistanceUnit => "DistanceUnit",
             SettingKey::Language => "Language",
             SettingKey::StartOnBoot => "StartOnBoot",
@@ -46,6 +57,9 @@ impl TryFrom<&str> for SettingKey {
 
     fn try_from(value: &str) -> Result<Self, Self::Error> {
         match value {
+            "AiProvider" => Ok(SettingKey::AiProvider),
+            "AiModel" => Ok(SettingKey::AiModel),
+            "AiEffort" => Ok(SettingKey::AiEffort),
             "DistanceUnit" => Ok(SettingKey::DistanceUnit),
             "Language" => Ok(SettingKey::Language),
             "StartOnBoot" => Ok(SettingKey::StartOnBoot),
@@ -140,6 +154,28 @@ impl Settings {
     /// Reads whether Garmin Connect is imported when the app starts, defaulting to `false` if unset.
     pub async fn get_sync_on_start(db: &DatabasePool) -> bool {
         Self::flag(db, SettingKey::SyncOnStart).await
+    }
+
+    /// Reads the AI provider of the assistant, `None` if it's off or unset.
+    pub async fn get_ai_provider(db: &DatabasePool) -> Option<ProviderId> {
+        Self::value(db, SettingKey::AiProvider)
+            .await
+            .and_then(|v| ProviderId::try_from(v.as_str()).ok())
+    }
+
+    /// Reads the model of the AI provider, empty for its default one.
+    pub async fn get_ai_model(db: &DatabasePool) -> String {
+        Self::value(db, SettingKey::AiModel)
+            .await
+            .unwrap_or_default()
+    }
+
+    /// Reads how much the AI model thinks, defaulting to the least.
+    pub async fn get_ai_effort(db: &DatabasePool) -> Effort {
+        Self::value(db, SettingKey::AiEffort)
+            .await
+            .and_then(|v| Effort::try_from(v.as_str()).ok())
+            .unwrap_or_default()
     }
 
     /// Boolean setting `name`, `false` if unset/invalid.

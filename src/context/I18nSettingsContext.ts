@@ -1,5 +1,6 @@
 import {
     DistanceUnit,
+    Effort,
     Languages,
     Settings,
     WeightUnit,
@@ -15,6 +16,9 @@ export const DEFAULT_SETTINGS: Settings = {
     startBoot: false,
     syncOnStart: false,
     language: Languages.English,
+    aiProvider: null,
+    aiModel: "",
+    aiEffort: Effort.Low,
 };
 
 interface I18nSettingsContextType {

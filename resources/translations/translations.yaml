@@ -1258,3 +1258,60 @@ recent_activity:
 vs_average:
   en: "{} vs. average"
   es: "{} respecto a la media"
+assistant:
+  en: AI assistant
+  es: Asistente IA
+ai_provider:
+  en: Provider
+  es: Proveedor
+ai_provider_off:
+  en: "Off"
+  es: Desactivado
+ai_api_key:
+  en: API key
+  es: Clave de API
+ai_api_key_stored:
+  en: Stored in the system keyring
+  es: Guardada en el llavero del sistema
+ai_effort:
+  en: Thinking effort
+  es: Esfuerzo de razonamiento
+ai_effort_low:
+  en: Low (faster, cheaper)
+  es: Bajo (más rápido y barato)
+ai_effort_medium:
+  en: Medium
+  es: Medio
+ai_effort_high:
+  en: High (slower, costlier)
+  es: Alto (más lento y caro)
+ai_privacy_notice:
+  en: Your questions and the conversation are sent to the provider to answer them
+  es: Tus preguntas y la conversación se envían al proveedor para responderlas
+assistant_intro:
+  en: Ask about training, progression, recovery or nutrition. The conversation is forgotten when the app closes.
+  es: Pregunta sobre entrenamiento, progresión, recuperación o nutrición. La conversación se olvida al cerrar la app.
+assistant_placeholder:
+  en: Write your question
+  es: Escribe tu pregunta
+assistant_send:
+  en: Send
+  es: Enviar
+assistant_stop:
+  en: Stop
+  es: Detener
+assistant_new_conversation:
+  en: New conversation
+  es: Nueva conversación
+assistant_refused:
+  en: The assistant declined to answer this question
+  es: El asistente ha rehusado responder a esta pregunta
+assistant_truncated:
+  en: The reply was cut off for being too long
+  es: La respuesta se ha cortado por ser demasiado larga
+assistant_cancelled:
+  en: Stopped
+  es: Detenida
+error_assistant:
+  en: Error with the AI assistant
+  es: Error con el asistente IA

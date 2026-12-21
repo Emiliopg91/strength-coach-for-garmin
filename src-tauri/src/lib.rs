@@ -1,3 +1,4 @@
+mod ai;
 mod dao;
 #[cfg(debug_assertions)]
 pub mod debug;
@@ -55,6 +56,12 @@ use crate::{
             get_translations, notify_frontend_ready, rename_profile, restore_profile,
             switch_profile, take_first_run,
         },
+        assistant::{
+            commands::{
+                ask_assistant, cancel_assistant, get_ai_providers, reset_assistant, set_ai_api_key,
+            },
+            helpers::state::Assistant,
+        },
         body_metrics::commands::{add_body_measures, delete_body_metric, get_body_measures},
         equipment::commands::{
             delete_equipment, get_equipment, save_equipment, set_exercise_loading,
@@ -94,9 +101,9 @@ use crate::{
         },
     },
     utils::events::{
-        ActivitiesAdded, ActivityLocationUpdate, AddedWorkoutSteps, BodyMetricsAdded,
-        ConnectLogged, DeviceConnected, DeviceDisconnected, DeviceDiscovered, FinishLoading,
-        ProgressionsAvailable, PromptRequested, StartLoading, UserChanged,
+        ActivitiesAdded, ActivityLocationUpdate, AddedWorkoutSteps, AssistantDelta,
+        BodyMetricsAdded, ConnectLogged, DeviceConnected, DeviceDisconnected, DeviceDiscovered,
+        FinishLoading, ProgressionsAvailable, PromptRequested, StartLoading, UserChanged,
     },
     utils::{constants, single_instance::SingleInstance},
 };
@@ -365,11 +372,18 @@ tauri_rs_ts_ipc::ipc! {
         connect_logout,
         connect_login,
         send_to_connect,
+        //Assistant
+        get_ai_providers,
+        set_ai_api_key,
+        ask_assistant,
+        cancel_assistant,
+        reset_assistant,
     ],
     events: [
         ActivitiesAdded,
         ActivityLocationUpdate,
         AddedWorkoutSteps,
+        AssistantDelta,
         BodyMetricsAdded,
         ConnectLogged,
         DeviceConnected,
@@ -478,6 +492,7 @@ pub fn run(log_level: LevelFilter) {
             app.manage(SettingsLock::new(RwLock::new(settings)));
             app.manage(ConnectHandle::new(connect));
             app.manage(MtpLock::new(tokio::sync::Mutex::new(MtpClient::default())));
+            app.manage(Assistant::default());
 
             debug!("Setup finished");
             Ok(())

@@ -22,6 +22,9 @@ import { PromptDialog } from "../Dialogs/PromptDialog";
 import FitnessCenterIcon from "@mui/icons-material/FitnessCenter";
 import WatchIcon from "@mui/icons-material/Watch";
 import PersonIcon from "@mui/icons-material/Person";
+import AutoAwesomeIcon from "@mui/icons-material/AutoAwesome";
+import { Assistant } from "../Assistant/Assistant";
+import { ProviderId } from "@/utils/backend/models";
 
 // Only Home is bundled eagerly; the rest is fetched in background once Home is shown
 const loadActivitiesList = () => import("../Activities/ActivityList");
@@ -58,13 +61,18 @@ const Profiles = lazy(() =>
 
 export function App(): JSX.Element {
     const { appReady, progressionsAvailable } = useContext(AppContext);
-    const { translate } = useContext(I18nSettingsContext);
+    const { translate, settings } = useContext(I18nSettingsContext);
 
     const [settingsOpened, setSettingsOpened] = useState(false);
     const [equipmentOpened, setEquipmentOpened] = useState(false);
     const [devicesOpened, setDevicesOpened] = useState(false);
     const [profilesOpened, setProfilesOpened] = useState(false);
     const [tab, setTabState] = useState(Tabs.HOME);
+    const [assistantOpened, setAssistantOpened] = useState(false);
+    const [providersWithKey, setProvidersWithKey] = useState<ProviderId[]>([]);
+    const assistantAvailable =
+        settings.aiProvider !== null &&
+        providersWithKey.includes(settings.aiProvider);
 
     useEffect(() => {
         if (!appReady) return;
@@ -130,6 +138,19 @@ export function App(): JSX.Element {
         if (appReady) openProfilesOnFirstRun();
     }, [appReady]);
 
+    // The keys change in the profile dialog, so they are read again once closed
+    const refreshAssistant = useEffectEvent(() => {
+        void BackendClient.getAiProviders().then((providers) =>
+            setProvidersWithKey(
+                providers.filter((p) => p.hasKey).map((p) => p.id),
+            ),
+        );
+    });
+
+    useEffect(() => {
+        if (appReady && !profilesOpened) refreshAssistant();
+    }, [appReady, profilesOpened]);
+
     const leftNavBarItems: NavBarItem[] = [
         {
             label: <span>{translate("home")}</span>,
@@ -176,6 +197,21 @@ export function App(): JSX.Element {
     ];
 
     const rightNavBarItems: NavBarItem[] = [
+        ...(assistantAvailable
+            ? [
+                  {
+                      label: (
+                          <span title={translate("assistant")}>
+                              <AutoAwesomeIcon />
+                          </span>
+                      ),
+                      onSelected: () => {
+                          setAssistantOpened(true);
+                      },
+                      selected: assistantOpened,
+                  },
+              ]
+            : []),
         {
             label: (
                 <span>
@@ -234,6 +270,13 @@ export function App(): JSX.Element {
                             leftItems={leftNavBarItems}
                             rightItems={rightNavBarItems}
                         />
+
+                        {assistantAvailable && (
+                            <Assistant
+                                open={assistantOpened}
+                                onClose={() => setAssistantOpened(false)}
+                            />
+                        )}
 
                         <div className="list-layer">
                             <Suspense fallback={null}>

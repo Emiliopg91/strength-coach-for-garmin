@@ -1,0 +1,32 @@
+use crate::ai::types::ProviderId;
+
+/// An AI provider the assistant can use.
+#[tauri_rs_ts_ipc::model(serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AiProviderInfo {
+    pub id: ProviderId,
+    /// Models it offers, the default one first
+    pub models: Vec<String>,
+    /// Whether the profile has an API key for it
+    pub has_key: bool,
+}
+
+/// How the reply of the assistant ended.
+#[tauri_rs_ts_ipc::model(serialize)]
+pub enum AssistantReplyEnd {
+    Complete,
+    /// The model declined to answer; the question is left out of the conversation
+    Refused,
+    /// The reply reached its length limit
+    Truncated,
+    /// The user cancelled it; the question is left out of the conversation
+    Cancelled,
+}
+
+/// The reply of the assistant to a question.
+#[tauri_rs_ts_ipc::model(serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AssistantReply {
+    pub text: String,
+    pub end: AssistantReplyEnd,
+}
