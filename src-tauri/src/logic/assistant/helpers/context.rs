@@ -29,8 +29,8 @@ pub(in crate::logic::assistant) fn system_prompt(settings: &Settings) -> String 
          You talk with its user about strength training, their progression, recovery and \
          nutrition. Give practical, evidence-based advice and be concise. {data}\n\n\
          Always answer in {language}. Give weights in {weight} and distances in {distance}. \
-         Format the answer as plain text with short paragraphs and simple lists, without tables \
-         or headings.",
+         Format the answer in Markdown: short paragraphs, lists, bold for the key figures and \
+         small tables to compare numbers. Keep headings for long answers only, and no links.",
         app = *constants::APP_NAME,
         data = "Your tools read their data in the app: activities and their sets, exercises \
                 with their history and records, progression suggestions, workouts and their \

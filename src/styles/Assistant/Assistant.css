@@ -32,12 +32,110 @@
   opacity: 0.7;
 }
 
-/* The replies come as plain text with line breaks */
 .assistant-question,
 .assistant-answer {
-  white-space: pre-wrap;
   overflow-wrap: anywhere;
   line-height: 1.45;
+}
+
+/* The question is plain text with its line breaks; the reply is Markdown */
+.assistant-question {
+  white-space: pre-wrap;
+}
+
+.assistant-answer > :first-child {
+  margin-top: 0;
+}
+
+.assistant-answer > :last-child {
+  margin-bottom: 0;
+}
+
+.assistant-answer p,
+.assistant-answer ul,
+.assistant-answer ol,
+.assistant-answer pre,
+.assistant-answer blockquote,
+.assistant-answer table {
+  margin: 0 0 8px;
+}
+
+.assistant-answer ul,
+.assistant-answer ol {
+  padding-left: 22px;
+}
+
+.assistant-answer li + li {
+  margin-top: 2px;
+}
+
+.assistant-answer h1,
+.assistant-answer h2,
+.assistant-answer h3,
+.assistant-answer h4 {
+  margin: 12px 0 6px;
+  font-size: 1rem;
+  font-weight: 600;
+}
+
+.assistant-answer h1,
+.assistant-answer h2 {
+  font-size: 1.1rem;
+}
+
+.assistant-answer code {
+  padding: 1px 4px;
+  border-radius: 4px;
+  background-color: rgba(255, 255, 255, 0.08);
+  font-size: 0.9em;
+}
+
+.assistant-answer pre {
+  padding: 8px;
+  border-radius: 6px;
+  background-color: rgba(255, 255, 255, 0.08);
+  overflow-x: auto;
+}
+
+.assistant-answer pre code {
+  padding: 0;
+  background: none;
+}
+
+.assistant-answer blockquote {
+  padding-left: 10px;
+  border-left: 3px solid rgba(255, 255, 255, 0.24);
+  opacity: 0.85;
+}
+
+/* Wide tables scroll instead of widening the panel */
+.assistant-answer table {
+  display: block;
+  max-width: 100%;
+  overflow-x: auto;
+  border-collapse: collapse;
+  font-size: 0.9rem;
+}
+
+.assistant-answer th,
+.assistant-answer td {
+  padding: 4px 8px;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  text-align: left;
+  white-space: nowrap;
+}
+
+.assistant-answer th {
+  background-color: rgba(255, 255, 255, 0.06);
+}
+
+.assistant-answer hr {
+  border: none;
+  border-top: 1px solid rgba(255, 255, 255, 0.12);
+}
+
+.assistant-link {
+  text-decoration: underline;
 }
 
 .assistant-question {

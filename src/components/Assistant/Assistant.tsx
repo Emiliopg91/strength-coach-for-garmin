@@ -15,6 +15,8 @@ import CloseIcon from "@mui/icons-material/Close";
 import SendIcon from "@mui/icons-material/Send";
 import StopIcon from "@mui/icons-material/Stop";
 import { KeyboardEvent, useContext, useEffect, useRef, useState } from "react";
+import Markdown, { Components } from "react-markdown";
+import remarkGfm from "remark-gfm";
 import "@/styles/Assistant/Assistant.css";
 
 type Props = {
@@ -27,6 +29,24 @@ type Exchange = {
     answer: string;
     end: AssistantReplyEnd;
 };
+
+// A link would take the app's window away from it, so it only shows its text
+const markdownComponents: Components = {
+    a: ({ children, href }) => (
+        <span className="assistant-link" title={href}>
+            {children}
+        </span>
+    ),
+};
+
+/** A reply of the assistant, which writes Markdown. */
+function Answer({ text }: { text: string }) {
+    return (
+        <Markdown remarkPlugins={[remarkGfm]} components={markdownComponents}>
+            {text}
+        </Markdown>
+    );
+}
 
 /**
  * Side panel to talk with the AI assistant. It stays mounted while closed, so the conversation is
@@ -146,7 +166,7 @@ export function Assistant({ open, onClose }: Props) {
                                 </div>
                                 {exchange.answer !== "" && (
                                     <div className="assistant-answer">
-                                        {exchange.answer}
+                                        <Answer text={exchange.answer} />
                                     </div>
                                 )}
                                 {note && (
@@ -162,7 +182,7 @@ export function Assistant({ open, onClose }: Props) {
                                 {streamed === "" ? (
                                     <CircularProgress size={18} />
                                 ) : (
-                                    streamed
+                                    <Answer text={streamed} />
                                 )}
                             </div>
                         </div>
