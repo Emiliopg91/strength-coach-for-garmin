@@ -15,15 +15,15 @@ const MIN_SCALE = 0.4;
 // Each set counts fully for its primary muscles and half for its secondary ones
 const PRIMARY_WEIGHT = 1;
 const SECONDARY_WEIGHT = 0.3;
-// Weighted sets per week a muscle should get; past it, whatever the excess, it shows as one
-const TARGET_SETS = 20;
+
+const SETS_COUNTS = [0, 16, 19, 25];
 // Sets per week of each color stop, a CSS variable, from none to the target; the colors between two
 // stops are blended in hue
 const COLOR_STOPS: [number, string][] = [
-    [0, "--muscle-sets-low"],
-    [15, "--muscle-sets-good"],
-    [17, "--muscle-sets-near-limit"],
-    [TARGET_SETS, "--muscle-sets-excess"],
+    [SETS_COUNTS[0], "--muscle-sets-low"],
+    [SETS_COUNTS[1], "--muscle-sets-good"],
+    [SETS_COUNTS[2], "--muscle-sets-near-limit"],
+    [SETS_COUNTS[3], "--muscle-sets-excess"],
 ];
 
 /// Color of a muscle with `sets` weighted sets per week (0 to the target): blended in HSL between the
@@ -40,13 +40,13 @@ const setsColor = (sets: number): string => {
 };
 
 // Color of each whole number of sets per week, from none to the target
-const SETS_COLORS = Array.from({ length: TARGET_SETS + 1 }, (_, i) =>
+const SETS_COLORS = Array.from({ length: SETS_COUNTS[3] + 1 }, (_, i) =>
     setsColor(i),
 );
 
 /// Index in `SETS_COLORS` of `sets` weighted sets per week, the target's past it
 const setsLevel = (sets: number): number =>
-    Math.min(Math.max(0, sets), TARGET_SETS);
+    Math.min(Math.max(0, sets), SETS_COUNTS[3]);
 
 // Legend of the colors: one gradient of every level, from none to past the target
 const LEGEND_GRADIENT = `linear-gradient(to right, ${SETS_COLORS.join(", ")})`;
@@ -196,7 +196,7 @@ export function MuscleMap({ data, strengthWeeks }: MuscleMapProps) {
                                             <span className="muscle-bar-track">
                                                 <span
                                                     style={{
-                                                        width: `${Math.min(1, sets / TARGET_SETS) * 100}%`,
+                                                        width: `${Math.min(1, sets / SETS_COUNTS[3]) * 100}%`,
                                                         background:
                                                             SETS_COLORS[
                                                                 setsLevel(sets)
@@ -222,7 +222,7 @@ export function MuscleMap({ data, strengthWeeks }: MuscleMapProps) {
                         className="legend-gradient"
                         style={{ background: LEGEND_GRADIENT }}
                     />
-                    +{TARGET_SETS}
+                    +{SETS_COUNTS[3]}
                 </span>
             </div>
             {hover && (
