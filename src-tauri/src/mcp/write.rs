@@ -18,32 +18,45 @@ use tauri_rs_ts_ipc::TsEvent;
 use crate::{
     ConnectHandle, MtpLock,
     dao::{
-        activity::Activity,
         body_metric::BodyMetric,
         exercise::Exercise,
+        user::{DailyActivity, Gender, User, UserKey, WeightGoal, parse_birth_date, parse_height},
         workout::Workout,
         workout_planning::WorkoutPlanning,
         workout_step::{StepType, WorkoutStep},
     },
-    dto::{body_metrics::BodyMetricListItem, prompts::PromptKind},
+    dto::{
+        activities::{ActivityStepDto, ActivityUpdate},
+        body_metrics::BodyMetricListItem,
+        exercises::ProgressionSuggestion,
+        prompts::{CONFIRM_ALL, DECLINE_ALL, PromptKind},
+    },
     logic::{
-        activities, body_metrics,
+        activities,
+        assistant::helpers::state::Assistant,
+        body_metrics,
         exercises::{self, helpers::progressions::progression_suggestions},
         garmin,
         prompts::helpers::requests::{Prompts, request_prompt},
-        workouts,
+        user,
+        workouts::{self, helpers::queries::workout_details},
     },
     mcp::{
+        audit::{self, Approval},
+        confirm::{Change, NONE, activity_set, bold, detail, load, workout_sets},
         output::{Units, date, date_time, parse_date},
-        server::{CoachServer, internal, invalid, json, parse_exercise_id},
+        server::{
+            CoachServer, fetch_activities_details_checked, internal, invalid, json,
+            parse_exercise_id,
+        },
     },
     utils::{
         events::{
             ActivitiesAdded, BodyMetricsAdded, DataChanged, FinishLoading, ProgressionsAvailable,
-            StartLoading,
+            StartLoading, UserChanged,
         },
         time::today_local_midnight,
-        translations::translate_and_replace,
+        translations::{translate, translate_and_replace},
         weight::{from_kg, to_kg},
     },
 };
@@ -132,6 +145,60 @@ pub(super) struct ActivityEditParams {
 
 #[derive(Deserialize, schemars::JsonSchema)]
 #[serde(rename_all = "camelCase")]
+pub(super) struct ActivitySetsParams {
+    /// The `id` of the activity, as `list_activities` gives it
+    id: u32,
+    /// The sets to change; the others stay as they are
+    sets: Vec<SetEditParams>,
+}
+
+#[derive(Deserialize, schemars::JsonSchema)]
+#[serde(rename_all = "camelCase")]
+pub(super) struct SetEditParams {
+    /// The `index` of the set, as `get_activity` gives it
+    index: u8,
+    /// The exercise done, as "category:id", if it was another one. Find ids with
+    /// `search_exercises`
+    exercise_id: Option<String>,
+    /// Reps done
+    reps: Option<u16>,
+    /// Load lifted, in the weight unit of the profile
+    weight: Option<f32>,
+}
+
+#[derive(Deserialize, schemars::JsonSchema)]
+#[serde(rename_all = "camelCase")]
+pub(super) struct ExerciseProgressionParams {
+    /// The id of the exercise, as "category:id", e.g. "4:21"
+    exercise_id: String,
+    /// Whether the app suggests load progressions for it
+    enabled: Option<bool>,
+    /// Range of reps it progresses through, increasing, e.g. "8-10-12": once the top is reached
+    /// with a load, the next one starts back at the bottom
+    reps: Option<String>,
+    /// Load added on each progression, in the weight unit of the profile
+    increment: Option<f32>,
+}
+
+#[derive(Deserialize, schemars::JsonSchema)]
+#[serde(rename_all = "camelCase")]
+pub(super) struct UserParams {
+    /// Male or Female
+    gender: Option<String>,
+    /// As YYYY-MM-DD; empty clears it
+    birth_date: Option<String>,
+    /// In centimeters, 50-250; 0 clears it
+    height_cm: Option<u16>,
+    /// Sedentary (sitting most of the day), Light (on foot at times), Active (on foot most of the
+    /// day) or Physical (physical job)
+    daily_activity: Option<String>,
+    /// Change of body weight a week aimed at: LoseHalf, LoseQuarter, LoseEighth, Maintain,
+    /// GainEighth, GainQuarter or GainHalf. A half is 0.5 kg, or 1 lb with the weight in pounds
+    weight_goal: Option<String>,
+}
+
+#[derive(Deserialize, schemars::JsonSchema)]
+#[serde(rename_all = "camelCase")]
 pub(super) struct SyncParams {
     /// Whether to import the activities. Defaults to true
     activities: Option<bool>,
@@ -180,21 +247,31 @@ impl CoachServer {
                 ))
             })?;
 
+        let current = exercises::get_progression_status(&self.pool, category, id)
+            .await
+            .map_err(internal)?;
+
         let units = self.units();
         let weight = units.weight(to_kg(suggestion.weight));
         let reps = suggestion.reps;
-        let detail = translate_and_replace(
+        let as_load = |s: &ProgressionSuggestion| load(&units, Some(to_kg(s.weight)), Some(s.reps));
+        let header = translate_and_replace(
             if suggestion.stall {
                 "confirm_progression_deload"
             } else {
                 "confirm_progression_increase"
             },
-            &[
-                &units.exercise(category, id),
-                &format!("{weight} {}", units.weight_unit()),
-                &reps.to_string(),
-            ],
+            &[&bold(&units.exercise(category, id))],
             units.lang,
+        );
+        let detail = detail(
+            &units,
+            header,
+            &[Change::new(
+                units.text("progression"),
+                current.as_ref().map_or(NONE.to_string(), as_load),
+                as_load(&suggestion),
+            )],
         );
         let Some(app) = self.confirm(detail).await else {
             return Ok(declined());
@@ -243,8 +320,15 @@ impl CoachServer {
         let (stored, missing) = self
             .pool
             .run_in_connection(async move |conn| {
+                // With its steps, to show what changes
                 let stored = match edit_id {
-                    Some(id) => Workout::get(conn, id).await?,
+                    Some(id) => match Workout::get(conn, id).await? {
+                        Some(workout) => Some(Workout {
+                            steps: workout_details(conn, id).await?.steps,
+                            ..workout
+                        }),
+                        None => None,
+                    },
                     None => None,
                 };
                 let mut missing = Vec::new();
@@ -263,6 +347,7 @@ impl CoachServer {
                 missing.join(", ")
             )));
         }
+        let before = stored.clone();
         let workout = match (edit_id, stored) {
             (Some(id), None) => return Err(invalid(format!("No workout with id {id}"))),
             (Some(_), Some(stored)) => Workout {
@@ -285,19 +370,7 @@ impl CoachServer {
             },
         };
 
-        let detail = translate_and_replace(
-            if edit_id.is_some() {
-                "confirm_workout_edit"
-            } else {
-                "confirm_workout_create"
-            },
-            &[
-                &name,
-                &workout.steps.len().to_string(),
-                &workout_exercises(&units, &workout.steps),
-            ],
-            units.lang,
-        );
+        let detail = workout_detail(&units, &workout, before.as_ref());
         let Some(app) = self.confirm(detail).await else {
             return Ok(declined());
         };
@@ -350,7 +423,7 @@ impl CoachServer {
         let days: Vec<String> = dates.iter().map(|&d| date(d)).collect();
         let detail = translate_and_replace(
             "confirm_schedule",
-            &[&workout, &days.join(", ")],
+            &[&bold(&workout), &bold(&days.join(", "))],
             units.lang,
         );
         let Some(app) = self.confirm(detail).await else {
@@ -403,8 +476,11 @@ impl CoachServer {
         let workout = self.workout_name(workout_id).await?;
 
         let units = self.units();
-        let detail =
-            translate_and_replace("confirm_unschedule", &[&workout, &date(day)], units.lang);
+        let detail = translate_and_replace(
+            "confirm_unschedule",
+            &[&bold(&workout), &bold(&date(day))],
+            units.lang,
+        );
         let Some(app) = self.confirm(detail).await else {
             return Ok(declined());
         };
@@ -449,41 +525,56 @@ impl CoachServer {
             return Err(invalid("Nothing to change".into()));
         }
         let id = params.id;
-        let name = self
+        let details = self
             .pool
-            .run_in_connection(async move |conn| Ok(Activity::get_name(conn, id).await?))
+            .run_in_connection(async move |conn| {
+                Ok(fetch_activities_details_checked(conn, id).await?)
+            })
             .await
             .map_err(internal)?
             .ok_or_else(|| invalid(format!("No activity with id {id}")))?;
+        let name = details.name.clone();
 
         let units = self.units();
+        let rpe_text = |rpe: Option<u8>| rpe.map_or(NONE.to_string(), |r| r.to_string());
+        let feeling_text = |feeling: Option<u8>| {
+            feeling.map_or(NONE.to_string(), |f| units.text(&format!("feeling_{f}")))
+        };
+        let notes_text = |notes: &str| {
+            if notes.trim().is_empty() {
+                NONE.to_string()
+            } else {
+                notes.to_string()
+            }
+        };
         let mut changes = Vec::new();
         if let Some(rpe) = rpe {
-            changes.push(format!(
-                "{}: {}",
+            changes.push(Change::new(
                 units.text("rpe"),
-                rpe.map_or("-".to_string(), |r| r.to_string())
+                rpe_text(details.rpe),
+                rpe_text(rpe),
             ));
         }
         if let Some(feeling) = feeling {
-            changes.push(format!(
-                "{}: {}",
+            changes.push(Change::new(
                 units.text("feeling"),
-                feeling.map_or("-".to_string(), |f| units.text(&format!("feeling_{f}")))
+                feeling_text(details.feeling),
+                feeling_text(feeling),
             ));
         }
         if let Some(notes) = &notes {
-            changes.push(format!(
-                "{}: {}",
+            changes.push(Change::new(
                 units.text("notes"),
-                if notes.is_empty() { "-" } else { notes }
+                notes_text(&details.notes),
+                notes_text(notes),
             ));
         }
-        let detail = translate_and_replace(
+        let header = translate_and_replace(
             "confirm_activity",
-            &[&name, &date_time(id), &changes.join("; ")],
+            &[&bold(&name), &bold(&date_time(id))],
             units.lang,
         );
+        let detail = detail(&units, header, &changes);
         let Some(app) = self.confirm(detail).await else {
             return Ok(declined());
         };
@@ -513,6 +604,329 @@ impl CoachServer {
         }
         self.changed(&app).await;
         json(&value!({ "updated": true, "activity": name }))
+    }
+
+    #[tool(
+        description = "Corrects sets of an activity already done: the exercise, reps or load of \
+                       each set, by its `index` from `get_activity`; what is left out stays as it \
+                       is. Records, 1RM and progression suggestions are recalculated, and the \
+                       changes go to Garmin Connect and the watch. The user confirms them in the \
+                       app first."
+    )]
+    async fn update_activity_sets(
+        &self,
+        Parameters(params): Parameters<ActivitySetsParams>,
+    ) -> Result<CallToolResult, McpError> {
+        if params.sets.is_empty() {
+            return Err(invalid("Nothing to change".into()));
+        }
+        let id = params.id;
+        let details = self
+            .pool
+            .run_in_connection(async move |conn| {
+                Ok(fetch_activities_details_checked(conn, id).await?)
+            })
+            .await
+            .map_err(internal)?
+            .ok_or_else(|| invalid(format!("No activity with id {id}")))?;
+
+        let units = self.units();
+        let mut sets: Vec<ActivityStepDto> = Vec::with_capacity(params.sets.len());
+        let mut changes = Vec::with_capacity(params.sets.len());
+        for edit in &params.sets {
+            let index = edit.index;
+            let error = |msg: &str| Err(invalid(format!("Set {index}: {msg}")));
+            if sets.iter().any(|s| s.idx == index) {
+                return error("changed twice");
+            }
+            let Some(current) = details.steps.iter().find(|s| s.idx == index) else {
+                return error("no such set");
+            };
+            if current.ex_cat.is_none() && current.kind != StepType::Exercise {
+                return error("not a working set");
+            }
+            let mut set = current.clone();
+            if let Some(exercise) = &edit.exercise_id {
+                let (category, ex_id) = parse_exercise_id(exercise)?;
+                let known = self
+                    .pool
+                    .run_in_connection(async move |conn| {
+                        Ok(Exercise::get(conn, category, ex_id).await?.is_some())
+                    })
+                    .await
+                    .map_err(internal)?;
+                if !known {
+                    return error(&format!("no exercise with id {exercise}"));
+                }
+                set.ex_cat = Some(category);
+                set.ex_id = Some(ex_id);
+            }
+            if let Some(reps) = edit.reps {
+                set.reps = Some(reps);
+            }
+            match edit.weight {
+                Some(w) if w < 0.0 => return error("weight can't be negative"),
+                // Stored in tenths of a kg, as the app does
+                Some(w) => set.weight = Some(to_kg(from_kg(units.kg(w)))),
+                None => {}
+            }
+            if set.ex_cat == current.ex_cat
+                && set.ex_id == current.ex_id
+                && set.reps == current.reps
+                && set.weight == current.weight
+            {
+                continue;
+            }
+            // Numbered as the sets table of the activity does
+            let number = details
+                .steps
+                .iter()
+                .filter(|s| s.ex_cat.is_some() || s.kind == StepType::Exercise)
+                .position(|s| s.idx == index)
+                .map_or(index.into(), |p| p + 1);
+            changes.push(Change::new(
+                format!("{} {number}", units.text("set")),
+                activity_set(&units, current),
+                activity_set(&units, &set),
+            ));
+            sets.push(set);
+        }
+        if sets.is_empty() {
+            return Err(invalid("The sets already are like that".into()));
+        }
+
+        let header = translate_and_replace(
+            "confirm_activity_sets",
+            &[&bold(&details.name), &bold(&date_time(id))],
+            units.lang,
+        );
+        let detail = detail(&units, header, &changes);
+        let Some(app) = self.confirm(detail).await else {
+            return Ok(declined());
+        };
+
+        let changed = sets.len();
+        activities::save_activity_sets(
+            &self.pool,
+            &self.settings,
+            &app.state::<ConnectHandle>(),
+            &app.state::<MtpLock>(),
+            &app,
+            ActivityUpdate {
+                timestamp: id,
+                sets,
+            },
+        )
+        .await
+        .map_err(failed)?;
+        self.changed(&app).await;
+        json(&value!({ "updated": true, "activity": details.name, "sets": changed }))
+    }
+
+    #[tool(
+        description = "Changes the progression settings of an exercise: whether the app suggests \
+                       load progressions for it, its range of reps and the load added on each \
+                       progression; what is left out stays as it is. Read them first with \
+                       `get_exercise_history`. The workouts with percentage loads are sent again \
+                       to the watch. The user confirms it in the app first."
+    )]
+    async fn set_exercise_progression(
+        &self,
+        Parameters(params): Parameters<ExerciseProgressionParams>,
+    ) -> Result<CallToolResult, McpError> {
+        let (category, id) = parse_exercise_id(&params.exercise_id)?;
+        let reps = params
+            .reps
+            .as_deref()
+            .map(|r| {
+                parse_reps_range(r).ok_or_else(|| {
+                    invalid(format!(
+                        "Invalid reps range '{r}', expected increasing reps as \"8-10-12\""
+                    ))
+                })
+            })
+            .transpose()?;
+        if params.increment.is_some_and(|w| w <= 0.0) {
+            return Err(invalid("The increment must be over 0".into()));
+        }
+        let exercise = self
+            .pool
+            .run_in_connection(async move |conn| Ok(Exercise::get(conn, category, id).await?))
+            .await
+            .map_err(internal)?
+            .ok_or_else(|| invalid(format!("No exercise with id {}", params.exercise_id)))?;
+
+        let units = self.units();
+        let unit = units.weight_unit();
+        let enabled = params.enabled.filter(|&e| e != exercise.progression);
+        let old_increment = units.weight(to_kg(exercise.weight));
+        // Stored in tenths of a kg, as the app does
+        let increment = params
+            .increment
+            .map(|w| from_kg(units.kg(w)))
+            .filter(|&w| w != exercise.weight);
+        let reps = reps.filter(|r| *r != exercise.reps);
+
+        let on_off = |on: bool| units.text(if on { "enabled" } else { "disabled" });
+        let mut changes = Vec::new();
+        if let Some(enabled) = enabled {
+            changes.push(Change::new(
+                units.text("progression"),
+                on_off(exercise.progression),
+                on_off(enabled),
+            ));
+        }
+        if let Some(reps) = &reps {
+            changes.push(Change::new(
+                units.text("reps_range"),
+                exercise.reps.clone(),
+                reps.clone(),
+            ));
+        }
+        if let Some(increment) = increment {
+            changes.push(Change::new(
+                units.text("progression_increment"),
+                format!("{old_increment} {unit}"),
+                format!("{} {unit}", units.weight(to_kg(increment))),
+            ));
+        }
+        if changes.is_empty() {
+            return Err(invalid("The progression already is like that".into()));
+        }
+        let name = units.exercise(category, id);
+        let header =
+            translate_and_replace("confirm_exercise_progression", &[&bold(&name)], units.lang);
+        let detail = detail(&units, header, &changes);
+        let Some(app) = self.confirm(detail).await else {
+            return Ok(declined());
+        };
+
+        if let Some(enabled) = enabled {
+            exercises::set_exercise_progression(&self.pool, &self.settings, category, id, enabled)
+                .await
+                .map_err(failed)?;
+        }
+        if reps.is_some() || increment.is_some() {
+            exercises::set_exercise_progression_parameters(
+                &self.pool,
+                &self.settings,
+                &app.state::<ConnectHandle>(),
+                &app.state::<MtpLock>(),
+                (category, id),
+                reps.as_deref().unwrap_or(&exercise.reps),
+                to_kg(increment.unwrap_or(exercise.weight)),
+            )
+            .await
+            .map_err(failed)?;
+        }
+        self.changed(&app).await;
+        json(&value!({
+            "updated": true,
+            "exercise": name,
+            "enabled": enabled.unwrap_or(exercise.progression),
+            "reps": reps.unwrap_or(exercise.reps),
+            "increment": units.weight(to_kg(increment.unwrap_or(exercise.weight))),
+        }))
+    }
+
+    #[tool(
+        description = "Changes the data of the user that `get_profile` gives: gender, birth date, \
+                       height, daily activity and weight goal, which set the target calories; \
+                       what is left out stays as it is. The user confirms it in the app first."
+    )]
+    async fn update_user(
+        &self,
+        Parameters(params): Parameters<UserParams>,
+    ) -> Result<CallToolResult, McpError> {
+        let current = User::get(&self.pool).await;
+        let units = self.units();
+        let mut values: Vec<(UserKey, String)> = Vec::new();
+        let mut changes = Vec::new();
+
+        if let Some(value) = &params.gender {
+            let gender = Gender::try_from(value.trim()).map_err(invalid)?;
+            if current.gender != Some(gender) {
+                changes.push(Change::new(
+                    units.text("gender"),
+                    current
+                        .gender
+                        .map_or(NONE.to_string(), |g| gender_text(&units, g)),
+                    gender_text(&units, gender),
+                ));
+                values.push((UserKey::Gender, gender.to_string()));
+            }
+        }
+        if let Some(value) = &params.birth_date {
+            let birth_date = parse_birth_date(value.trim()).map_err(invalid)?;
+            if current.birth_date != birth_date {
+                changes.push(Change::new(
+                    units.text("birth_date"),
+                    current.birth_date.clone().unwrap_or(NONE.to_string()),
+                    birth_date.clone().unwrap_or(NONE.to_string()),
+                ));
+                values.push((UserKey::BirthDate, birth_date.unwrap_or_default()));
+            }
+        }
+        if let Some(cm) = params.height_cm {
+            let height = match cm {
+                0 => None,
+                cm => parse_height(&cm.to_string()).map_err(invalid)?,
+            };
+            if current.height != height {
+                let text = |h: Option<u16>| h.map_or(NONE.to_string(), |h| format!("{h} cm"));
+                changes.push(Change::new(
+                    units.text("height"),
+                    text(current.height),
+                    text(height),
+                ));
+                values.push((
+                    UserKey::Height,
+                    height.map(|h| h.to_string()).unwrap_or_default(),
+                ));
+            }
+        }
+        if let Some(value) = &params.daily_activity {
+            let activity = DailyActivity::try_from(value.trim()).map_err(invalid)?;
+            if current.daily_activity != activity {
+                let text = |a: DailyActivity| {
+                    units.text(&format!("daily_activity_{}", a.to_string().to_lowercase()))
+                };
+                changes.push(Change::new(
+                    units.text("daily_activity"),
+                    text(current.daily_activity),
+                    text(activity),
+                ));
+                values.push((UserKey::DailyActivity, activity.to_string()));
+            }
+        }
+        if let Some(value) = &params.weight_goal {
+            let goal = WeightGoal::try_from(value.trim()).map_err(invalid)?;
+            if current.weight_goal != goal {
+                changes.push(Change::new(
+                    units.text("weight_goal"),
+                    goal_text(&units, current.weight_goal),
+                    goal_text(&units, goal),
+                ));
+                values.push((UserKey::WeightGoal, goal.to_string()));
+            }
+        }
+        if values.is_empty() {
+            return Err(invalid("Nothing to change".into()));
+        }
+
+        let header = translate("confirm_user", units.lang);
+        let detail = detail(&units, header, &changes);
+        let Some(app) = self.confirm(detail).await else {
+            return Ok(declined());
+        };
+
+        let values: Vec<(UserKey, &str)> = values.iter().map(|(k, v)| (*k, v.as_str())).collect();
+        user::update_user_values(&self.pool, &self.settings, &values)
+            .await
+            .map_err(failed)?;
+        let _ = UserChanged.emit(&app);
+        self.changed(&app).await;
+        json(&value!({ "updated": true, "changed": values.len() }))
     }
 
     #[tool(
@@ -557,25 +971,27 @@ impl CoachServer {
 
         let units = self.units();
         let unit = units.weight_unit();
-        let mut values = vec![format!(
-            "{}: {} {unit}",
+        let mut values = vec![Change::added(
             units.text("weight"),
-            params.weight
+            format!("{} {unit}", params.weight),
         )];
         if let Some(fat) = params.fat_pct {
-            values.push(format!("{}: {fat}", units.text("fat_ratio")));
+            values.push(Change::added(units.text("fat_ratio"), format!("{fat} %")));
         }
         if let Some(muscle) = params.muscle_mass {
-            values.push(format!("{}: {muscle} {unit}", units.text("muscle_mass")));
+            values.push(Change::added(
+                units.text("muscle_mass"),
+                format!("{muscle} {unit}"),
+            ));
         }
         if let Some(water) = params.water_pct {
-            values.push(format!("{}: {water}", units.text("water_ratio")));
+            values.push(Change::added(
+                units.text("water_ratio"),
+                format!("{water} %"),
+            ));
         }
-        let detail = translate_and_replace(
-            "confirm_body_metric",
-            &[&date(day), &values.join("; ")],
-            units.lang,
-        );
+        let header = translate_and_replace("confirm_body_metric", &[&bold(&date(day))], units.lang);
+        let detail = detail(&units, header, &values);
         let Some(app) = self.confirm(detail).await else {
             return Ok(declined());
         };
@@ -671,16 +1087,42 @@ impl CoachServer {
 impl CoachServer {
     /// Asks the user to approve the change `detail` describes, returning the app to make it with if
     /// they do.
+    /// Approved without asking if the user accepted every change of the question.
     async fn confirm(&self, detail: String) -> Option<AppHandle> {
         let app = self.app.clone();
-        request_prompt(
+        let assistant = app.state::<Assistant>();
+        match assistant.answer_all() {
+            Some(true) => {
+                audit::confirmation(Approval::ApprovedWithAll, &detail);
+                return Some(app);
+            }
+            Some(false) => {
+                audit::confirmation(Approval::DeclinedWithAll, &detail);
+                return None;
+            }
+            None => {}
+        }
+        let answer = request_prompt(
             &app.state::<Prompts>(),
             &app,
             PromptKind::Confirm,
             None,
-            Some(detail),
+            Some(detail.clone()),
         )
-        .await?;
+        .await;
+        let Some(answer) = answer else {
+            audit::confirmation(Approval::Declined, &detail);
+            return None;
+        };
+        if answer.iter().any(|a| a == DECLINE_ALL) {
+            assistant.set_answer_all(false);
+            audit::confirmation(Approval::Declined, &detail);
+            return None;
+        }
+        audit::confirmation(Approval::Approved, &detail);
+        if answer.iter().any(|a| a == CONFIRM_ALL) {
+            assistant.set_answer_all(true);
+        }
         Some(app)
     }
 
@@ -803,16 +1245,134 @@ pub(crate) fn build_steps(
     Ok(steps)
 }
 
-/// The exercises of a workout in order, for the user to recognize it.
-fn workout_exercises(units: &Units, steps: &[WorkoutStep]) -> String {
-    let mut seen = BTreeSet::new();
-    let names: Vec<String> = steps
-        .iter()
-        .filter_map(|s| s.ex_cat.zip(s.ex_id))
-        .filter(|key| seen.insert(*key))
-        .map(|(category, id)| units.exercise(category, id))
-        .collect();
-    names.join(", ")
+/// A range of reps as "8-10-12": at least two, each over the one before; `None` if it isn't one.
+pub(crate) fn parse_reps_range(range: &str) -> Option<String> {
+    let reps: Vec<u16> = range
+        .split('-')
+        .map(|r| r.trim().parse().ok())
+        .collect::<Option<_>>()?;
+    (reps.len() >= 2 && reps[0] > 0 && reps.windows(2).all(|w| w[1] > w[0])).then(|| {
+        reps.iter()
+            .map(u16::to_string)
+            .collect::<Vec<_>>()
+            .join("-")
+    })
+}
+
+/// What saving `workout` changes: everything for a new one, else what differs from `before`, the
+/// workout as stored, the sets of each exercise among it.
+fn workout_detail(units: &Units, workout: &Workout, before: Option<&Workout>) -> String {
+    let exercise = |key: (u16, u16)| units.exercise(key.0, key.1);
+    let notes = |notes: &Option<String>| {
+        notes
+            .as_deref()
+            .map(str::trim)
+            .filter(|n| !n.is_empty())
+            .unwrap_or(NONE)
+            .to_string()
+    };
+    let on_off = |on: bool| units.text(if on { "enabled" } else { "disabled" });
+    let sets = workout_sets(units, &workout.steps);
+    let Some(before) = before else {
+        let header = translate_and_replace(
+            "confirm_workout_create",
+            &[&bold(&workout.name)],
+            units.lang,
+        );
+        let mut changes: Vec<Change> = sets
+            .into_iter()
+            .map(|(key, sets)| Change::added(exercise(key), sets))
+            .collect();
+        if workout.notes.is_some() {
+            changes.push(Change::added(units.text("notes"), notes(&workout.notes)));
+        }
+        changes.push(Change::added(
+            units.text("progression"),
+            on_off(workout.progression),
+        ));
+        return detail(units, header, &changes);
+    };
+
+    let header = translate_and_replace("confirm_workout_edit", &[&bold(&before.name)], units.lang);
+    let mut changes = Vec::new();
+    if workout.name != before.name {
+        changes.push(Change::new(
+            units.text("name"),
+            before.name.clone(),
+            workout.name.clone(),
+        ));
+    }
+    if notes(&workout.notes) != notes(&before.notes) {
+        changes.push(Change::new(
+            units.text("notes"),
+            notes(&before.notes),
+            notes(&workout.notes),
+        ));
+    }
+    if workout.progression != before.progression {
+        changes.push(Change::new(
+            units.text("progression"),
+            on_off(before.progression),
+            on_off(workout.progression),
+        ));
+    }
+    let old_sets = workout_sets(units, &before.steps);
+    let find = |list: &[((u16, u16), String)], key| {
+        list.iter()
+            .find(|(k, _)| *k == key)
+            .map_or(NONE.to_string(), |(_, s)| s.clone())
+    };
+    // In the new order, then those taken out
+    let keys = sets.iter().map(|(k, _)| *k).chain(
+        old_sets
+            .iter()
+            .map(|(k, _)| *k)
+            .filter(|k| !sets.iter().any(|(n, _)| n == k)),
+    );
+    for key in keys {
+        let (old, new) = (find(&old_sets, key), find(&sets, key));
+        if old != new {
+            changes.push(Change::new(exercise(key), old, new));
+        }
+    }
+    // Only rests, notes or order changed: nothing above shows it
+    if changes.is_empty() {
+        changes.push(Change::new(
+            units.text("steps"),
+            before.steps.len().to_string(),
+            workout.steps.len().to_string(),
+        ));
+    }
+    detail(units, header, &changes)
+}
+
+/// A gender as the app shows it.
+fn gender_text(units: &Units, gender: Gender) -> String {
+    units.text(&format!("gender_{}", gender.to_string().to_lowercase()))
+}
+
+/// A weight goal as the app shows it: what changes a week, in the weight unit of the profile.
+fn goal_text(units: &Units, goal: WeightGoal) -> String {
+    // A half is 0.5 kg or 1 lb
+    let halves: f32 = match goal {
+        WeightGoal::LoseHalf => -1.0,
+        WeightGoal::LoseQuarter => -0.5,
+        WeightGoal::LoseEighth => -0.25,
+        WeightGoal::Maintain => return units.text("weight_goal_maintain"),
+        WeightGoal::GainEighth => 0.25,
+        WeightGoal::GainQuarter => 0.5,
+        WeightGoal::GainHalf => 1.0,
+    };
+    let amount = if units.pounds() { halves } else { halves / 2.0 };
+    translate_and_replace(
+        if amount < 0.0 {
+            "weight_goal_lose"
+        } else {
+            "weight_goal_gain"
+        },
+        &[&format!("{} {}", amount.abs(), units.weight_unit())],
+        units.lang,
+    )
 }
 
 /// The error of a change the app could not make; it also notified the user.

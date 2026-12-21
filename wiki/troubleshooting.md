@@ -30,7 +30,7 @@ The installer is not signed: choose **More info** and then **Run anyway**.
 
 ### Where are the logs?
 
-In the `logs/` folder of the data folder (see [Where the data lives](profiles.md#where-the-data-lives)).
+In the `logs/` folder of each profile, `profiles/<name>/logs/` in the data folder (see [Where the data lives](profiles.md#where-the-data-lives)). Next to the app log, `mcp-audit.log` records every tool the assistant used and every change you approved or declined.
 
 ---
 

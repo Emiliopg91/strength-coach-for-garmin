@@ -2,8 +2,9 @@ import { I18nSettingsContext } from "@/context/I18nSettingsContext";
 import { useBackendEvent } from "@/hooks/useBackendEvent";
 import { BackendClient } from "@/utils/backend/client";
 import { BackendListener } from "@/utils/backend/listener";
-import { AssistantReplyEnd } from "@/utils/backend/models";
+import { AiProviderInfo, AssistantReplyEnd } from "@/utils/backend/models";
 import {
+    Chip,
     CircularProgress,
     Drawer,
     IconButton,
@@ -12,39 +13,78 @@ import {
 } from "@mui/material";
 import AddCommentIcon from "@mui/icons-material/AddComment";
 import CloseIcon from "@mui/icons-material/Close";
+import SettingsIcon from "@mui/icons-material/Settings";
 import SendIcon from "@mui/icons-material/Send";
 import StopIcon from "@mui/icons-material/Stop";
-import { KeyboardEvent, useContext, useEffect, useRef, useState } from "react";
-import Markdown, { Components } from "react-markdown";
-import remarkGfm from "remark-gfm";
+import DirectionsRunIcon from "@mui/icons-material/DirectionsRun";
+import FitnessCenterIcon from "@mui/icons-material/FitnessCenter";
+import ListAltIcon from "@mui/icons-material/ListAlt";
+import {
+    AssistantSubject,
+    AssistantSubjectKind,
+    assistantQuestion,
+} from "@/utils/AssistantUtils";
+import {
+    JSX,
+    KeyboardEvent,
+    PointerEvent,
+    useContext,
+    useEffect,
+    useRef,
+    useState,
+} from "react";
+import { MarkdownText } from "../Markdown/MarkdownText";
+import { AssistantSettings } from "./modals/AssistantSettings";
 import "@/styles/Assistant/Assistant.css";
 
 type Props = {
     open: boolean;
     onClose: () => void;
+    /** Activity, exercise or workout attached to the next question. */
+    subject: AssistantSubject | null;
+    onSubjectChange: (subject: AssistantSubject | null) => void;
+    /** Providers the assistant can use. */
+    providers: AiProviderInfo[];
 };
 
 type Exchange = {
     question: string;
+    subject: AssistantSubject | null;
     answer: string;
     end: AssistantReplyEnd;
 };
 
-// A link would take the app's window away from it, so it only shows its text
-const markdownComponents: Components = {
-    a: ({ children, href }) => (
-        <span className="assistant-link" title={href}>
-            {children}
-        </span>
-    ),
+/** Narrowest the panel gets, as it opens, as a share of the window. */
+const MIN_WIDTH_RATIO = 0.5;
+/** Widest the panel gets, as a share of the window. */
+const MAX_WIDTH_RATIO = 0.9;
+
+const subjectIcons: Record<AssistantSubjectKind, JSX.Element> = {
+    activity: <DirectionsRunIcon />,
+    exercise: <FitnessCenterIcon />,
+    workout: <ListAltIcon />,
 };
 
-/** A reply of the assistant, which writes Markdown. */
-function Answer({ text }: { text: string }) {
+/** A question of the user, with what it is about. */
+function Question({
+    text,
+    subject,
+}: {
+    text: string;
+    subject: AssistantSubject | null;
+}) {
     return (
-        <Markdown remarkPlugins={[remarkGfm]} components={markdownComponents}>
+        <div className="assistant-question">
+            {subject && (
+                <Chip
+                    size="small"
+                    className="assistant-question-subject"
+                    icon={subjectIcons[subject.kind]}
+                    label={subject.label}
+                />
+            )}
             {text}
-        </Markdown>
+        </div>
     );
 }
 
@@ -52,15 +92,36 @@ function Answer({ text }: { text: string }) {
  * Side panel to talk with the AI assistant. It stays mounted while closed, so the conversation is
  * kept until a new one starts or the app closes, as in the backend.
  */
-export function Assistant({ open, onClose }: Props) {
-    const { translate } = useContext(I18nSettingsContext);
+export function Assistant({
+    open,
+    onClose,
+    subject,
+    onSubjectChange,
+    providers,
+}: Props) {
+    const { translate, settings } = useContext(I18nSettingsContext);
+    const [settingsOpened, setSettingsOpened] = useState(false);
     const [exchanges, setExchanges] = useState<Exchange[]>([]);
     const [question, setQuestion] = useState("");
-    // Question being answered, and the reply as it arrives
-    const [pending, setPending] = useState<string | null>(null);
+    // Question being answered with its subject, and the reply as it arrives
+    const [pending, setPending] = useState<{
+        question: string;
+        subject: AssistantSubject | null;
+    } | null>(null);
     const [streamed, setStreamed] = useState("");
+    // Width of the panel, widened by dragging its left edge
+    // in pixels; `null` until dragged, the narrowest, which follows the window
+    const [width, setWidth] = useState<number | null>(null);
     const bottomRef = useRef<HTMLDivElement>(null);
+    const inputRef = useRef<HTMLTextAreaElement>(null);
 
+    const providerInfo = providers.find((p) => p.id === settings.aiProvider);
+    // Why questions can't be asked, if they can't
+    const unavailable = !providerInfo
+        ? translate("assistant_off")
+        : !providerInfo.ready
+          ? translate("ai_claude_code_missing")
+          : null;
     useBackendEvent(BackendListener.onAssistantDelta, (text) => {
         setStreamed((current) => current + text);
     });
@@ -71,24 +132,36 @@ export function Assistant({ open, onClose }: Props) {
 
     const ask = () => {
         const asked = question.trim();
-        if (asked === "" || pending !== null) return;
+        if (asked === "" || pending !== null || unavailable) return;
+        const about = subject;
+        // Gives the question and its subject back to the field
+        const restore = () => {
+            setQuestion(asked);
+            onSubjectChange(about);
+        };
         setQuestion("");
-        setPending(asked);
+        onSubjectChange(null);
+        setPending({ question: asked, subject: about });
         setStreamed("");
-        BackendClient.askAssistant(asked)
+        BackendClient.askAssistant(assistantQuestion(asked, about))
             .then((reply) => {
                 // A stopped question is forgotten: it goes back to the field
                 if (reply.end === AssistantReplyEnd.Cancelled) {
-                    setQuestion(asked);
+                    restore();
                 } else {
                     setExchanges((current) => [
                         ...current,
-                        { question: asked, answer: reply.text, end: reply.end },
+                        {
+                            question: asked,
+                            subject: about,
+                            answer: reply.text,
+                            end: reply.end,
+                        },
                     ]);
                 }
             })
             // The backend already notified the error; the question is kept to retry it
-            .catch(() => setQuestion(asked))
+            .catch(restore)
             .finally(() => {
                 setPending(null);
                 setStreamed("");
@@ -99,7 +172,36 @@ export function Assistant({ open, onClose }: Props) {
         void BackendClient.cancelAssistant();
     };
 
+    // The pointer is captured, so the drag goes on outside the edge until it is released
+    const startResize = (e: PointerEvent<HTMLDivElement>) => {
+        e.preventDefault();
+        const edge = e.currentTarget;
+        edge.setPointerCapture(e.pointerId);
+        const move = (ev: globalThis.PointerEvent) => {
+            const min = window.innerWidth * MIN_WIDTH_RATIO;
+            const max = window.innerWidth * MAX_WIDTH_RATIO;
+            setWidth(
+                Math.round(
+                    Math.min(
+                        max,
+                        Math.max(min, window.innerWidth - ev.clientX),
+                    ),
+                ),
+            );
+        };
+        const end = () => {
+            edge.removeEventListener("pointermove", move);
+            edge.removeEventListener("pointerup", end);
+            edge.removeEventListener("pointercancel", end);
+        };
+        edge.addEventListener("pointermove", move);
+        edge.addEventListener("pointerup", end);
+        edge.addEventListener("pointercancel", end);
+    };
+
     const newConversation = () => {
+        // Ready to type the first question
+        inputRef.current?.focus();
         void BackendClient.resetAssistant().then(() => setExchanges([]));
     };
 
@@ -122,12 +224,42 @@ export function Assistant({ open, onClose }: Props) {
     };
 
     return (
-        <Drawer anchor="right" open={open} onClose={onClose} keepMounted>
-            <div className="assistant">
+        <Drawer
+            anchor="right"
+            open={open}
+            onClose={onClose}
+            keepMounted
+            // Ready to type as soon as it is open, once the focus trap of the drawer has settled
+            slotProps={{
+                transition: { onEntered: () => inputRef.current?.focus() },
+            }}
+        >
+            <div
+                className="assistant"
+                // The limits also hold when the window is resized afterwards
+                style={{
+                    width: width ?? `${MIN_WIDTH_RATIO * 100}vw`,
+                    minWidth: `${MIN_WIDTH_RATIO * 100}vw`,
+                    maxWidth: `${MAX_WIDTH_RATIO * 100}vw`,
+                }}
+            >
+                <div
+                    className="assistant-resize"
+                    onPointerDown={startResize}
+                    aria-hidden
+                />
                 <div className="assistant-header">
                     <span className="assistant-title">
                         {translate("assistant")}
                     </span>
+                    <Tooltip title={translate("assistant_settings")}>
+                        <IconButton
+                            onClick={() => setSettingsOpened(true)}
+                            aria-label={translate("assistant_settings")}
+                        >
+                            <SettingsIcon />
+                        </IconButton>
+                    </Tooltip>
                     <Tooltip title={translate("assistant_new_conversation")}>
                         <span>
                             <IconButton
@@ -154,20 +286,22 @@ export function Assistant({ open, onClose }: Props) {
                 <div className="assistant-messages">
                     {exchanges.length === 0 && pending === null && (
                         <p className="assistant-intro">
-                            {translate("assistant_intro")}
+                            {unavailable ?? translate("assistant_intro")}
                         </p>
                     )}
                     {exchanges.map((exchange, idx) => {
                         const note = endNote(exchange.end);
                         return (
                             <div key={idx}>
-                                <div className="assistant-question">
-                                    {exchange.question}
-                                </div>
+                                <Question
+                                    text={exchange.question}
+                                    subject={exchange.subject}
+                                />
                                 {exchange.answer !== "" && (
-                                    <div className="assistant-answer">
-                                        <Answer text={exchange.answer} />
-                                    </div>
+                                    <MarkdownText
+                                        className="assistant-answer"
+                                        text={exchange.answer}
+                                    />
                                 )}
                                 {note && (
                                     <div className="assistant-note">{note}</div>
@@ -177,12 +311,15 @@ export function Assistant({ open, onClose }: Props) {
                     })}
                     {pending !== null && (
                         <div>
-                            <div className="assistant-question">{pending}</div>
+                            <Question
+                                text={pending.question}
+                                subject={pending.subject}
+                            />
                             <div className="assistant-answer">
                                 {streamed === "" ? (
                                     <CircularProgress size={18} />
                                 ) : (
-                                    <Answer text={streamed} />
+                                    <MarkdownText text={streamed} />
                                 )}
                             </div>
                         </div>
@@ -190,13 +327,25 @@ export function Assistant({ open, onClose }: Props) {
                     <div ref={bottomRef} />
                 </div>
 
+                {subject && (
+                    <div className="assistant-subject">
+                        <Chip
+                            size="small"
+                            icon={subjectIcons[subject.kind]}
+                            label={subject.label}
+                            onDelete={() => onSubjectChange(null)}
+                        />
+                    </div>
+                )}
                 <div className="assistant-input">
                     <TextField
+                        inputRef={inputRef}
                         fullWidth
                         multiline
                         maxRows={6}
                         size="small"
                         placeholder={translate("assistant_placeholder")}
+                        disabled={unavailable !== null}
                         value={question}
                         onChange={(e) => setQuestion(e.target.value)}
                         onKeyDown={onKeyDown}
@@ -205,7 +354,9 @@ export function Assistant({ open, onClose }: Props) {
                         <IconButton
                             color="primary"
                             onClick={ask}
-                            disabled={question.trim() === ""}
+                            disabled={
+                                question.trim() === "" || unavailable !== null
+                            }
                             aria-label={translate("assistant_send")}
                         >
                             <SendIcon />
@@ -220,6 +371,12 @@ export function Assistant({ open, onClose }: Props) {
                     )}
                 </div>
             </div>
+            {settingsOpened && (
+                <AssistantSettings
+                    providers={providers}
+                    onClose={() => setSettingsOpened(false)}
+                />
+            )}
         </Drawer>
     );
 }

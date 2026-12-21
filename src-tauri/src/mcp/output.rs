@@ -38,6 +38,11 @@ impl Units {
         if self.pounds { value / KG_TO_LB } else { value }
     }
 
+    /// Whether loads are in pounds.
+    pub fn pounds(&self) -> bool {
+        self.pounds
+    }
+
     pub fn weight_unit(&self) -> &'static str {
         if self.pounds { "lb" } else { "kg" }
     }
@@ -61,6 +66,7 @@ impl Units {
     /// The set or step `step` of an activity.
     pub fn set(&self, step: &ActivityStepDto) -> SetOut {
         SetOut {
+            index: step.idx,
             exercise: step
                 .ex_cat
                 .zip(step.ex_id)
@@ -127,6 +133,8 @@ pub(super) fn minutes(seconds: u32) -> u32 {
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
 pub(crate) struct SetOut {
+    /// Position of the step in the activity, which `update_activity_sets` takes
+    pub index: u8,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub exercise: Option<String>,
     pub kind: &'static str,

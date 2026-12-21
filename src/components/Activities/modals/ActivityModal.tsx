@@ -5,6 +5,8 @@ import { lazy, Suspense, useContext, useState } from "react";
 import { Button, IconButton, TextField, Tooltip } from "@mui/material";
 import DeleteIcon from "@mui/icons-material/Delete";
 import DownloadIcon from "@mui/icons-material/Download";
+import AutoAwesomeIcon from "@mui/icons-material/AutoAwesome";
+import { AssistantContext } from "@/context/AssistantContext";
 import { ActivityFrontDetails } from "@/utils/ActivityUtils";
 import { ActivityDetailsTable } from "../tables/ActivityDetailsTable";
 import { ActivityHeartRateChart } from "../charts/ActivityHeartRateChart";
@@ -38,8 +40,9 @@ type Props = {
 
 export function ActivityModal({ activity, onClose, onUpdate }: Props) {
     const withLoading = useLoadingTask();
-    const { translate, toKg } = useContext(I18nSettingsContext);
+    const { translate, toKg, formatDate } = useContext(I18nSettingsContext);
     const { connectUser } = useContext(AppContext);
+    const assistant = useContext(AssistantContext);
     const [confirmDelete, setConfirmDelete] = useState(false);
     // What is stored, updated as the sets or the notes are saved
     const [originalActivity, setOriginalActivity] = useState(activity);
@@ -151,28 +154,45 @@ export function ActivityModal({ activity, onClose, onUpdate }: Props) {
         );
     };
 
+    const title =
+        localActivity.name.length > 0
+            ? localActivity.name
+            : translate("sport_" + localActivity.sport) +
+              " - " +
+              translate(
+                  "subsport_" +
+                      localActivity.sport +
+                      "_" +
+                      localActivity.subSport,
+              );
+
+    // The panel of the assistant opens under the dialogs, so this one closes
+    const askAssistant = () => {
+        assistant.askAbout({
+            kind: "activity",
+            id: String(localActivity.timestamp),
+            label: `${title} · ${formatDate(localActivity.timestamp)}`,
+        });
+        onClose();
+    };
+
     return (
         <Modal
             size="sm"
             onClose={onClose}
-            header={
-                localActivity.name.length > 0 ? (
-                    <span>{localActivity.name}</span>
-                ) : (
-                    <span>
-                        {translate("sport_" + localActivity.sport) +
-                            " - " +
-                            translate(
-                                "subsport_" +
-                                    localActivity.sport +
-                                    "_" +
-                                    localActivity.subSport,
-                            )}
-                    </span>
-                )
-            }
+            header={<span>{title}</span>}
             actions={
                 <>
+                    {assistant.available && (
+                        <Tooltip title={translate("assistant_ask_about")}>
+                            <IconButton
+                                aria-label={translate("assistant_ask_about")}
+                                onClick={askAssistant}
+                            >
+                                <AutoAwesomeIcon />
+                            </IconButton>
+                        </Tooltip>
+                    )}
                     <Tooltip title={translate("delete_activity")}>
                         <IconButton
                             aria-label={translate("delete_activity")}

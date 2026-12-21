@@ -16,6 +16,7 @@ import {
 import { FormEvent, useContext, useState } from "react";
 import { closeUnlessBackdrop } from "@/utils/DialogUtils";
 import "@/styles/Dialogs/Dialogs.css";
+import { MarkdownText } from "../Markdown/MarkdownText";
 
 type Field = { key: string; type: "text" | "email" | "password" };
 
@@ -36,6 +37,11 @@ const TITLES: Record<PromptKind, string> = {
     [PromptKind.Confirm]: "prompt_confirm",
 };
 
+/** Answer of a confirmation that approves every change of the assistant's current question. */
+const CONFIRM_ALL = "all";
+/** Answer of a confirmation that declines every change of the assistant's current question. */
+const DECLINE_ALL = "none";
+
 // Shows, one at a time, the inputs the backend asks for and sends back the answers
 export function PromptDialog() {
     const [queue, setQueue] = useState<PromptRequest[]>([]);
@@ -49,23 +55,52 @@ export function PromptDialog() {
         return null;
     }
 
-    const answer = (values: string[] | null) => {
-        setQueue((previous) => previous.filter((r) => r.id !== current.id));
-        BackendClient.answerPrompt(current.id, values).catch((err) =>
-            console.error("Could not answer prompt " + current.id, err),
+    const send = (id: number, values: string[] | null) => {
+        BackendClient.answerPrompt(id, values).catch((err) =>
+            console.error("Could not answer prompt " + id, err),
         );
     };
 
+    const answer = (values: string[] | null) => {
+        setQueue((previous) => previous.filter((r) => r.id !== current.id));
+        send(current.id, values);
+    };
+
+    // The backend approves, or declines, the changes still to come; those already waiting are
+    // answered the same here
+    const answerAll = (approve: boolean) => {
+        const waiting = queue.filter((r) => r.kind == PromptKind.Confirm);
+        setQueue((previous) =>
+            previous.filter((r) => r.kind != PromptKind.Confirm),
+        );
+        send(current.id, [approve ? CONFIRM_ALL : DECLINE_ALL]);
+        waiting
+            .filter((r) => r.id !== current.id)
+            .forEach((r) => send(r.id, approve ? [] : null));
+    };
+
     // Keyed so every request starts with its own fresh fields
-    return <PromptForm key={current.id} request={current} onAnswer={answer} />;
+    return (
+        <PromptForm
+            key={current.id}
+            request={current}
+            onAnswer={answer}
+            onAnswerAll={answerAll}
+        />
+    );
 }
 
 type FormProps = {
     request: PromptRequest;
     onAnswer: (values: string[] | null) => void;
+    /** Approves, or declines, this confirmation and every other one of the same question. */
+    onAnswerAll: (approve: boolean) => void;
 };
 
-function PromptForm({ request, onAnswer }: FormProps) {
+function PromptForm({ request, onAnswer, onAnswerAll }: FormProps) {
+    const confirm = request.kind == PromptKind.Confirm;
+    // Escape too: a change to confirm is declined with the rest of the question
+    const cancel = () => (confirm ? onAnswerAll(false) : onAnswer(null));
     const { translate } = useContext(I18nSettingsContext);
     const fields = FIELDS[request.kind];
 
@@ -122,21 +157,29 @@ function PromptForm({ request, onAnswer }: FormProps) {
     return (
         <Dialog
             open={true}
-            onClose={closeUnlessBackdrop(() => onAnswer(null))}
-            className="prompt-dialog"
-            fullWidth
-            maxWidth="xs"
+            onClose={closeUnlessBackdrop(cancel)}
+            // The changes to confirm, with their table of values, size it to fit them
+            className={
+                request.kind == PromptKind.Confirm
+                    ? "prompt-dialog prompt-dialog-fit"
+                    : "prompt-dialog"
+            }
+            fullWidth={request.kind != PromptKind.Confirm}
+            maxWidth={request.kind == PromptKind.Confirm ? false : "xs"}
         >
             <form onSubmit={submit}>
                 <DialogTitle>{translate(TITLES[request.kind])}</DialogTitle>
                 <DialogContent dividers>
                     <div className="dialog-fields">
                         {message && <Typography>{message}</Typography>}
-                        {request.kind == PromptKind.Confirm && (
-                            <Typography sx={{ fontWeight: "bold" }}>
-                                {request.detail}
-                            </Typography>
-                        )}
+                        {/* The change, in Markdown: what is done and a table of the values */}
+                        {request.kind == PromptKind.Confirm &&
+                            request.detail && (
+                                <MarkdownText
+                                    className="prompt-confirm-detail"
+                                    text={request.detail}
+                                />
+                            )}
                         {error && <Alert severity="error">{error}</Alert>}
                         {fields.map((field, i) => (
                             <TextField
@@ -160,9 +203,31 @@ function PromptForm({ request, onAnswer }: FormProps) {
                     </div>
                 </DialogContent>
                 <DialogActions>
-                    <Button onClick={() => onAnswer(null)}>
+                    {/* A change can be declined alone; cancel stops all of the question */}
+                    <Button
+                        onClick={cancel}
+                        title={
+                            confirm ? translate("cancel_all_hint") : undefined
+                        }
+                    >
                         {translate("cancel")}
                     </Button>
+                    {confirm && (
+                        <Button
+                            onClick={() => onAnswer(null)}
+                            title={translate("reject_hint")}
+                        >
+                            {translate("reject")}
+                        </Button>
+                    )}
+                    {confirm && (
+                        <Button
+                            onClick={() => onAnswerAll(true)}
+                            title={translate("accept_all_hint")}
+                        >
+                            {translate("accept_all")}
+                        </Button>
+                    )}
                     <Button
                         type="submit"
                         variant="contained"

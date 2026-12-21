@@ -137,7 +137,9 @@ For a quicker loop: `npx tsc --noEmit -p .`, `npx prettier --check <file>`,
   release bundle.
 - On Windows the data is in `%LOCALAPPDATA%\strength-coach-for-garmin`, with the same layout.
 - Data: `~/.local/share/strength-coach-for-garmin/profiles/<profile>/database.db` (SQLite), with
-  `logs/` and `latestProfile` (the profile last used) in `~/.local/share/strength-coach-for-garmin/`.
+  the profile's logs beside it in `logs/` (the app log and `mcp-audit.log`, the MCP tool calls and
+  confirmations, target `mcp_audit`), and `latestProfile` (the profile last used) in
+  `~/.local/share/strength-coach-for-garmin/`.
   The profiles hold real training data — read them freely, but never write to them, delete them
   or run migrations against them outside the app. It runs in WAL mode, so the latest commits may
   only be in `database.db-wal`: to experiment, snapshot it into the scratchpad with

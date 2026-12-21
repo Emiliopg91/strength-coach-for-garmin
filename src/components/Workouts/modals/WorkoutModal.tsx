@@ -124,6 +124,8 @@ export function WorkoutModal({
                 workout.name.length > 0 && workout.steps.length > 0 ? (
                     <WorkoutActionsMenu
                         workoutId={workout.id}
+                        workoutName={workout.name}
+                        onAskedAssistant={onClose}
                         onOpenEdit={() => onOpenEdit(workout)}
                         onOpenDuplicate={
                             onOpenDuplicate && (() => onOpenDuplicate(workout))

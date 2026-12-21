@@ -2,34 +2,18 @@ import { AppContext } from "@/context/AppContext";
 import { I18nSettingsContext } from "@/context/I18nSettingsContext";
 import { useLoadingTask } from "@/hooks/useLoadingTask";
 import {
-    AiProviderInfo,
-    AssistantMemoryItem,
     DailyActivity,
-    Effort,
     Gender,
-    ProviderId,
     SettingKey,
     UserKey,
     WeightGoal,
 } from "@/utils/backend/models";
 import { BodyMetricsUtils } from "@/utils/BodyMetricsUtils";
 import { BackendClient } from "@/utils/backend/client";
+import { KeyboardEvent, useContext, useEffect, useState } from "react";
 import {
-    KeyboardEvent,
-    useContext,
-    useEffect,
-    useEffectEvent,
-    useState,
-} from "react";
-import DeleteIcon from "@mui/icons-material/Delete";
-import ExpandMoreIcon from "@mui/icons-material/ExpandMore";
-import {
-    Accordion,
-    AccordionDetails,
-    AccordionSummary,
     Button,
     FormHelperText,
-    IconButton,
     InputAdornment,
     MenuItem,
     Select,
@@ -60,34 +44,6 @@ export function Profiles({ onClose }: Props) {
     const withLoading = useLoadingTask();
 
     const [syncOnStart, setSyncOnStart] = useState(settings.syncOnStart);
-    const [aiProvider, setAiProvider] = useState(settings.aiProvider);
-    const [aiModel, setAiModel] = useState(settings.aiModel);
-    const [aiEffort, setAiEffort] = useState(settings.aiEffort);
-    const [aiProviders, setAiProviders] = useState<AiProviderInfo[]>([]);
-    const [memories, setMemories] = useState<AssistantMemoryItem[]>([]);
-
-    const aiProviderInfo = aiProviders.find((p) => p.id === aiProvider);
-    // A model the provider doesn't offer stands for its default one, the first
-    const shownAiModel = aiProviderInfo?.models.includes(aiModel)
-        ? aiModel
-        : (aiProviderInfo?.models[0] ?? "");
-
-    const loadAiProviders = useEffectEvent(() => {
-        void BackendClient.getAiProviders().then(setAiProviders);
-        BackendClient.getAssistantMemories()
-            .then(setMemories)
-            .catch(() => console.warn("Could not load the assistant memories"));
-    });
-
-    const forgetMemory = (id: number) => {
-        withLoading(BackendClient.deleteAssistantMemory(id)).then(() =>
-            setMemories((previous) => previous.filter((m) => m.id !== id)),
-        );
-    };
-
-    useEffect(() => {
-        loadAiProviders();
-    }, []);
 
     const updateSyncOnStart = (value: boolean) => {
         withLoading(
@@ -98,36 +54,6 @@ export function Profiles({ onClose }: Props) {
         ).then(() => {
             setSyncOnStart(value);
             updateSettings({ syncOnStart: value });
-        });
-    };
-
-    const updateAiProvider = (value: ProviderId | null) => {
-        withLoading(
-            BackendClient.updateSettingsValue(
-                SettingKey.AiProvider,
-                value ?? "",
-            ),
-        ).then(() => {
-            setAiProvider(value);
-            updateSettings({ aiProvider: value });
-        });
-    };
-
-    const updateAiModel = (value: string) => {
-        withLoading(
-            BackendClient.updateSettingsValue(SettingKey.AiModel, value),
-        ).then(() => {
-            setAiModel(value);
-            updateSettings({ aiModel: value });
-        });
-    };
-
-    const updateAiEffort = (value: Effort) => {
-        withLoading(
-            BackendClient.updateSettingsValue(SettingKey.AiEffort, value),
-        ).then(() => {
-            setAiEffort(value);
-            updateSettings({ aiEffort: value });
         });
     };
 
@@ -668,176 +594,6 @@ export function Profiles({ onClose }: Props) {
                                 </tr>
                             </tbody>
                         </table>
-                    </fieldset>
-                    <br />
-                    <fieldset>
-                        <legend>{translate("assistant")}</legend>
-                        <table>
-                            <colgroup>
-                                <col className="col-250"></col>
-                                <col className="col-280"></col>
-                            </colgroup>
-                            <tbody>
-                                <tr>
-                                    <td>{translate("ai_provider")}</td>
-                                    <td>
-                                        <Select
-                                            size="small"
-                                            fullWidth
-                                            value={aiProvider ?? ""}
-                                            displayEmpty
-                                            onChange={(e) => {
-                                                const value: string =
-                                                    e.target.value;
-                                                updateAiProvider(
-                                                    value === ""
-                                                        ? null
-                                                        : (value as ProviderId),
-                                                );
-                                            }}
-                                        >
-                                            <MenuItem value="">
-                                                {translate("ai_provider_off")}
-                                            </MenuItem>
-                                            {aiProviders.map((p) => (
-                                                <MenuItem
-                                                    key={p.id}
-                                                    value={p.id}
-                                                >
-                                                    {p.name}
-                                                </MenuItem>
-                                            ))}
-                                        </Select>
-                                    </td>
-                                </tr>
-                                {aiProvider && aiProviderInfo && (
-                                    <>
-                                        {!aiProviderInfo.ready && (
-                                            <tr>
-                                                <td colSpan={2}>
-                                                    <small>
-                                                        {translate(
-                                                            "ai_claude_code_missing",
-                                                        )}
-                                                    </small>
-                                                </td>
-                                            </tr>
-                                        )}
-                                        <tr>
-                                            <td>{translate("model")}</td>
-                                            <td>
-                                                <Select
-                                                    size="small"
-                                                    fullWidth
-                                                    value={shownAiModel}
-                                                    onChange={(e) =>
-                                                        updateAiModel(
-                                                            e.target.value,
-                                                        )
-                                                    }
-                                                >
-                                                    {aiProviderInfo.models.map(
-                                                        (m) => (
-                                                            <MenuItem
-                                                                key={m}
-                                                                value={m}
-                                                            >
-                                                                {m}
-                                                            </MenuItem>
-                                                        ),
-                                                    )}
-                                                </Select>
-                                            </td>
-                                        </tr>
-                                        <tr>
-                                            <td>{translate("ai_effort")}</td>
-                                            <td>
-                                                <Select
-                                                    size="small"
-                                                    fullWidth
-                                                    value={aiEffort}
-                                                    onChange={(e) =>
-                                                        updateAiEffort(
-                                                            e.target
-                                                                .value as Effort,
-                                                        )
-                                                    }
-                                                >
-                                                    <MenuItem
-                                                        value={Effort.Low}
-                                                    >
-                                                        {translate(
-                                                            "ai_effort_low",
-                                                        )}
-                                                    </MenuItem>
-                                                    <MenuItem
-                                                        value={Effort.Medium}
-                                                    >
-                                                        {translate(
-                                                            "ai_effort_medium",
-                                                        )}
-                                                    </MenuItem>
-                                                    <MenuItem
-                                                        value={Effort.High}
-                                                    >
-                                                        {translate(
-                                                            "ai_effort_high",
-                                                        )}
-                                                    </MenuItem>
-                                                </Select>
-                                            </td>
-                                        </tr>
-                                    </>
-                                )}
-                            </tbody>
-                        </table>
-                        {aiProvider && (
-                            <Accordion
-                                disableGutters
-                                className="collapsible-panel profiles-memory-panel"
-                            >
-                                <AccordionSummary
-                                    expandIcon={<ExpandMoreIcon />}
-                                    className="collapsible-summary"
-                                >
-                                    <b>
-                                        {translate("assistant_memory")} (
-                                        {memories.length})
-                                    </b>
-                                </AccordionSummary>
-                                <AccordionDetails>
-                                    {memories.length == 0 && (
-                                        <small>
-                                            {translate(
-                                                "assistant_memory_empty",
-                                            )}
-                                        </small>
-                                    )}
-                                    {memories.map((memory) => (
-                                        <div
-                                            key={memory.id}
-                                            className="profiles-memory"
-                                        >
-                                            <span>{memory.text}</span>
-                                            <IconButton
-                                                size="small"
-                                                aria-label={translate(
-                                                    "assistant_memory_forget",
-                                                )}
-                                                title={translate(
-                                                    "assistant_memory_forget",
-                                                )}
-                                                onClick={() =>
-                                                    forgetMemory(memory.id)
-                                                }
-                                            >
-                                                <DeleteIcon fontSize="small" />
-                                            </IconButton>
-                                        </div>
-                                    ))}
-                                </AccordionDetails>
-                            </Accordion>
-                        )}
                     </fieldset>
                     <br />
                     <fieldset>

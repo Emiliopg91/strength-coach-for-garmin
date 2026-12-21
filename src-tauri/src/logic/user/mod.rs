@@ -25,19 +25,37 @@ pub async fn update_user_value(
     key: UserKey,
     value: &str,
 ) -> Result<(), String> {
+    update_user_values(pool, settings, &[(key, value)]).await
+}
+
+/// Persists each value of the data of the user, all or none, notifying how it went once. Values
+/// are given as text, as [`update_user_value`] takes them.
+pub async fn update_user_values(
+    pool: &DatabasePool,
+    settings: &SettingsLock,
+    values: &[(UserKey, &str)],
+) -> Result<(), String> {
     let res: Result<(), String> = async {
-        let mut data = UserData::default();
-        match key {
-            UserKey::Gender => data.gender = Some(value.try_into()?),
-            UserKey::BirthDate => data.birth_date = parse_birth_date(value)?,
-            UserKey::DailyActivity => data.daily_activity = value.try_into()?,
-            UserKey::Height => data.height = parse_height(value)?,
-            UserKey::WeightGoal => data.weight_goal = value.try_into()?,
+        let mut stored = Vec::with_capacity(values.len());
+        for &(key, value) in values {
+            let mut data = UserData::default();
+            match key {
+                UserKey::Gender => data.gender = Some(value.try_into()?),
+                UserKey::BirthDate => data.birth_date = parse_birth_date(value)?,
+                UserKey::DailyActivity => data.daily_activity = value.try_into()?,
+                UserKey::Height => data.height = parse_height(value)?,
+                UserKey::WeightGoal => data.weight_goal = value.try_into()?,
+            }
+            stored.push((key, data.value(key).unwrap_or_default()));
         }
-        let value = data.value(key).unwrap_or_default();
-        pool.run_in_transaction(async move |tx| Ok(User::set(tx, key, value).await?))
-            .await
-            .map_err(|e| e.to_string())
+        pool.run_in_transaction(async move |tx| {
+            for (key, value) in stored {
+                User::set(tx, key, value).await?;
+            }
+            Ok(())
+        })
+        .await
+        .map_err(|e| e.to_string())
     }
     .await;
 

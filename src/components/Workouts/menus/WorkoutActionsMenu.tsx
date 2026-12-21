@@ -16,10 +16,13 @@ import MenuIcon from "@mui/icons-material/Menu";
 import MoreHorizIcon from "@mui/icons-material/MoreHoriz";
 import ChevronRightIcon from "@mui/icons-material/ChevronRight";
 import { DeviceContext } from "@/context/DeviceContext";
+import { AssistantContext } from "@/context/AssistantContext";
 import "@/styles/Workouts/WorkoutLists.css";
 
 type Props = {
     workoutId: number;
+    /** Shown to the user when the assistant is asked about it. */
+    workoutName: string;
     dense?: boolean;
     /** Shows a "…" instead of the menu icon. */
     more?: boolean;
@@ -28,20 +31,25 @@ type Props = {
     onOpenDuplicate?: () => void;
     /** Called once the notes of the steps have been recalculated. */
     onNotesRecalculated?: () => void;
+    /** Called after the assistant opens to be asked about it, e.g. to close a dialog over it. */
+    onAskedAssistant?: () => void;
 };
 
 export function WorkoutActionsMenu({
     workoutId,
+    workoutName,
     send,
     onOpenEdit,
     onOpenDuplicate = undefined,
     onNotesRecalculated = undefined,
+    onAskedAssistant = undefined,
     dense = false,
     more = false,
 }: Props) {
     const withLoading = useLoadingTask();
     const { translate } = useContext(I18nSettingsContext);
     const { devices } = useContext(DeviceContext);
+    const assistant = useContext(AssistantContext);
     const [menuAnchor, setMenuAnchor] = useState<HTMLElement | null>(null);
     const [sendMenuAnchor, setSendMenuAnchor] = useState<HTMLElement | null>(
         null,
@@ -186,6 +194,23 @@ export function WorkoutActionsMenu({
                 >
                     <ListItemText>{translate("export_as_fit")}</ListItemText>
                 </MenuItem>
+                {assistant.available && (
+                    <MenuItem
+                        onClick={() => {
+                            closeMenus();
+                            assistant.askAbout({
+                                kind: "workout",
+                                id: String(workoutId),
+                                label: workoutName,
+                            });
+                            onAskedAssistant?.();
+                        }}
+                    >
+                        <ListItemText>
+                            {translate("assistant_ask_about")}
+                        </ListItemText>
+                    </MenuItem>
+                )}
                 {onOpenDuplicate && (
                     <MenuItem
                         onClick={() => {

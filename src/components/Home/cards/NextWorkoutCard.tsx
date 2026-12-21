@@ -63,6 +63,7 @@ export function NextWorkoutCard({ workout, rest, onOpen, onOpenEdit }: Props) {
                 {!showRest && details?.hasSteps && (
                     <WorkoutActionsMenu
                         workoutId={details.id}
+                        workoutName={details.name}
                         onOpenEdit={() => onOpenEdit(details.id)}
                         send={true}
                         dense

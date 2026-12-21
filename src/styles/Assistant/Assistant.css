@@ -1,9 +1,26 @@
+/* Its width and limits are set from the component, as the left edge is dragged */
 .assistant {
+  position: relative;
   display: flex;
   flex-direction: column;
-  width: 460px;
-  max-width: 100vw;
   height: 100%;
+}
+
+/* Left edge, dragged to widen the panel */
+.assistant-resize {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  width: 6px;
+  z-index: 1;
+  cursor: ew-resize;
+  touch-action: none;
+}
+
+.assistant-resize:hover,
+.assistant-resize:active {
+  background-color: rgba(255, 255, 255, 0.12);
 }
 
 .assistant-header {
@@ -43,101 +60,6 @@
   white-space: pre-wrap;
 }
 
-.assistant-answer > :first-child {
-  margin-top: 0;
-}
-
-.assistant-answer > :last-child {
-  margin-bottom: 0;
-}
-
-.assistant-answer p,
-.assistant-answer ul,
-.assistant-answer ol,
-.assistant-answer pre,
-.assistant-answer blockquote,
-.assistant-answer table {
-  margin: 0 0 8px;
-}
-
-.assistant-answer ul,
-.assistant-answer ol {
-  padding-left: 22px;
-}
-
-.assistant-answer li + li {
-  margin-top: 2px;
-}
-
-.assistant-answer h1,
-.assistant-answer h2,
-.assistant-answer h3,
-.assistant-answer h4 {
-  margin: 12px 0 6px;
-  font-size: 1rem;
-  font-weight: 600;
-}
-
-.assistant-answer h1,
-.assistant-answer h2 {
-  font-size: 1.1rem;
-}
-
-.assistant-answer code {
-  padding: 1px 4px;
-  border-radius: 4px;
-  background-color: rgba(255, 255, 255, 0.08);
-  font-size: 0.9em;
-}
-
-.assistant-answer pre {
-  padding: 8px;
-  border-radius: 6px;
-  background-color: rgba(255, 255, 255, 0.08);
-  overflow-x: auto;
-}
-
-.assistant-answer pre code {
-  padding: 0;
-  background: none;
-}
-
-.assistant-answer blockquote {
-  padding-left: 10px;
-  border-left: 3px solid rgba(255, 255, 255, 0.24);
-  opacity: 0.85;
-}
-
-/* Wide tables scroll instead of widening the panel */
-.assistant-answer table {
-  display: block;
-  max-width: 100%;
-  overflow-x: auto;
-  border-collapse: collapse;
-  font-size: 0.9rem;
-}
-
-.assistant-answer th,
-.assistant-answer td {
-  padding: 4px 8px;
-  border: 1px solid rgba(255, 255, 255, 0.16);
-  text-align: left;
-  white-space: nowrap;
-}
-
-.assistant-answer th {
-  background-color: rgba(255, 255, 255, 0.06);
-}
-
-.assistant-answer hr {
-  border: none;
-  border-top: 1px solid rgba(255, 255, 255, 0.12);
-}
-
-.assistant-link {
-  text-decoration: underline;
-}
-
 .assistant-question {
   margin-left: 40px;
   margin-bottom: 8px;
@@ -158,4 +80,37 @@
   gap: 4px;
   padding: 8px;
   border-top: 1px solid rgba(255, 255, 255, 0.12);
+}
+
+.assistant-subject {
+  padding: 8px 8px 0;
+  border-top: 1px solid rgba(255, 255, 255, 0.12);
+}
+
+.assistant-subject + .assistant-input {
+  border-top: none;
+}
+
+.assistant-question-subject {
+  display: flex;
+  width: fit-content;
+  max-width: 100%;
+  margin-bottom: 6px;
+}
+
+/* What the assistant remembers, in its settings */
+.assistant-memory-panel {
+  margin-top: 8px;
+}
+
+.assistant-memory {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+  overflow-wrap: anywhere;
+
+  & + & {
+    border-top: 1px solid #e4e4e420;
+  }
 }

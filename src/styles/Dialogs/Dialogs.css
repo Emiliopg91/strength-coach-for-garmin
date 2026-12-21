@@ -18,6 +18,12 @@
   z-index: 1400;
 }
 
+/* As wide as its content, between the width of the other prompts and most of the window */
+.prompt-dialog-fit .MuiDialog-paper {
+  min-width: 400px;
+  max-width: 90vw;
+}
+
 .dialog-fields {
   display: flex;
   flex-direction: column;
@@ -27,4 +33,10 @@
 /* Room for the label of the first field, which sits over its border */
 .dialog-fields-labelled {
   padding-top: 8px;
+}
+
+/* Long values, such as notes, wrap instead of widening the table of changes */
+.prompt-confirm-detail td {
+  white-space: normal;
+  overflow-wrap: anywhere;
 }

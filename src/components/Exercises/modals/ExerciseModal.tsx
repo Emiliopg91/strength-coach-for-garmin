@@ -1,7 +1,10 @@
 import { I18nSettingsContext } from "@/context/I18nSettingsContext";
 import { ExerciseDetails, ProgressionSuggestion } from "@/utils/backend/models";
 import { CSSProperties, MouseEvent, useContext, useState } from "react";
-import { Button, Switch, TextField } from "@mui/material";
+import { Button, IconButton, Switch, TextField, Tooltip } from "@mui/material";
+import AutoAwesomeIcon from "@mui/icons-material/AutoAwesome";
+import { AssistantContext } from "@/context/AssistantContext";
+import { exerciseSubjectId } from "@/utils/AssistantUtils";
 import { ExerciseVolumeChart } from "../charts/ExerciseVolumeChart";
 import { ExerciseRepsChart } from "../charts/ExerciseRepsChart";
 import { ActivityUtils } from "@/utils/ActivityUtils";
@@ -38,6 +41,17 @@ export function ExerciseModal({
         useContext(I18nSettingsContext);
     const { updateExerciseNotes, exerciseName, categoryName } =
         useContext(AppContext);
+    const assistant = useContext(AssistantContext);
+
+    // The panel of the assistant opens under the dialogs, so this one closes
+    const askAssistant = () => {
+        assistant.askAbout({
+            kind: "exercise",
+            id: exerciseSubjectId(exercise.category, exercise.id),
+            label: exerciseName(exercise.category, exercise.id),
+        });
+        onClose();
+    };
 
     const [unilateral, setUnilateral] = useState(exercise.unilateral);
     const [hoveredMuscle, setHoveredMuscle] = useState<
@@ -117,11 +131,23 @@ export function ExerciseModal({
             onClose={onClose}
             header={<span>{exerciseName(exercise.category, exercise.id)}</span>}
             actions={
-                <ExerciseEquipmentButton
-                    exercise={exercise}
-                    unilateral={unilateral}
-                    onChange={() => setEquipmentChanges((prev) => prev + 1)}
-                />
+                <>
+                    {assistant.available && (
+                        <Tooltip title={translate("assistant_ask_about")}>
+                            <IconButton
+                                aria-label={translate("assistant_ask_about")}
+                                onClick={askAssistant}
+                            >
+                                <AutoAwesomeIcon />
+                            </IconButton>
+                        </Tooltip>
+                    )}
+                    <ExerciseEquipmentButton
+                        exercise={exercise}
+                        unilateral={unilateral}
+                        onChange={() => setEquipmentChanges((prev) => prev + 1)}
+                    />
+                </>
             }
             body={
                 <>

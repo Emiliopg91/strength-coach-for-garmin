@@ -7,22 +7,26 @@ use crate::{
     dao::workout_step::StepType,
     dto::app::Settings,
     mcp::{
+        confirm::{Change, detail, escape, workout_sets},
         output::Units,
         serve,
         server::CoachServer,
-        write::{StepParams, build_steps},
+        write::{StepParams, build_steps, parse_reps_range},
     },
     tests::common::test_db,
 };
 
-const WRITE_TOOLS: [&str; 7] = [
+const WRITE_TOOLS: [&str; 10] = [
     "add_body_metric",
     "apply_progression_suggestion",
     "save_workout",
     "schedule_workout",
+    "set_exercise_progression",
     "sync_from_connect",
     "unschedule_workout",
     "update_activity",
+    "update_activity_sets",
+    "update_user",
 ];
 
 fn steps(value: serde_json::Value) -> Vec<StepParams> {
@@ -183,4 +187,64 @@ async fn rejects_invalid_steps() {
             "{case} accepted"
         );
     }
+}
+
+#[test]
+fn reads_a_reps_range() {
+    assert_eq!(parse_reps_range("8-10-12").as_deref(), Some("8-10-12"));
+    assert_eq!(parse_reps_range(" 6 - 8 ").as_deref(), Some("6-8"));
+    for range in ["8", "12-10", "8-8", "0-5", "8-x", "", "8--10"] {
+        assert_eq!(parse_reps_range(range), None, "{range} accepted");
+    }
+}
+
+#[test]
+fn escapes_what_markdown_would_format() {
+    assert_eq!(escape("Día *A* | B_2"), "Día \\*A\\* \\| B\\_2");
+    assert_eq!(escape("one\n two "), "one / two");
+}
+
+#[tokio::test]
+async fn details_a_change_as_a_table() {
+    let units = units().await;
+    let table = detail(
+        &units,
+        "Change:".into(),
+        &[Change::new("RPE", "7", "8"), Change::added("Notes", "a|b")],
+    );
+    let lines: Vec<&str> = table.lines().collect();
+    assert_eq!(lines[0], "Change:");
+    assert_eq!(lines[1], "");
+    assert_eq!(lines[3], "|---|---|---|");
+    assert_eq!(lines[4], "| RPE | 7 | **8** |");
+    assert_eq!(lines[5], "| Notes | - | **a\\|b** |");
+
+    let added = detail(&units, "New:".into(), &[Change::added("Weight", "80 kg")]);
+    assert!(added.contains("|---|---|\n| Weight | **80 kg** |"));
+    assert_eq!(detail(&units, "Only this.".into(), &[]), "Only this.");
+}
+
+#[tokio::test]
+async fn sums_up_the_sets_of_a_workout() {
+    let units = units().await;
+    let built = build_steps(
+        &units,
+        &steps(json!([
+            { "kind": "warmup", "exerciseId": "28:6", "reps": 15 },
+            { "kind": "exercise", "exerciseId": "28:6", "reps": 8, "weight": 90 },
+            { "kind": "rest", "seconds": 120 },
+            { "kind": "repeat", "repeatFrom": 1, "reps": 3 },
+            { "kind": "exercise", "exerciseId": "28:6", "reps": 6, "weight": 95 },
+            { "kind": "exercise", "exerciseId": "4:21", "reps": 5, "oneRmPct": 80 },
+        ])),
+    )
+    .unwrap();
+    let unit = units.weight_unit();
+    assert_eq!(
+        workout_sets(&units, &built),
+        vec![
+            ((28, 6), format!("3 x 8 · 90 {unit}, 1 x 6 · 95 {unit}")),
+            ((4, 21), "1 x 5 · 80% 1RM".to_string()),
+        ]
+    );
 }

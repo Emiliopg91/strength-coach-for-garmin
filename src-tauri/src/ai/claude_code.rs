@@ -94,6 +94,8 @@ impl ClaudeCodeProvider {
             // Neither the user's settings (hooks, plugins…) nor commands apply here
             .args(["--setting-sources", ""])
             .arg("--disable-slash-commands")
+            // Nor the connectors of the claude.ai account (Garmin and others)
+            .env("ENABLE_CLAUDEAI_MCP_SERVERS", "false")
             // Away from any project, whose CLAUDE.md it would read
             .current_dir(std::env::temp_dir())
             .stdin(Stdio::piped())

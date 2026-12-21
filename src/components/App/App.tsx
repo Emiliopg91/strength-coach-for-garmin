@@ -24,7 +24,9 @@ import WatchIcon from "@mui/icons-material/Watch";
 import PersonIcon from "@mui/icons-material/Person";
 import AutoAwesomeIcon from "@mui/icons-material/AutoAwesome";
 import { Assistant } from "../Assistant/Assistant";
-import { ProviderId } from "@/utils/backend/models";
+import { AiProviderInfo } from "@/utils/backend/models";
+import { AssistantContext } from "@/context/AssistantContext";
+import { AssistantSubject } from "@/utils/AssistantUtils";
 
 // Only Home is bundled eagerly; the rest is fetched in background once Home is shown
 const loadActivitiesList = () => import("../Activities/ActivityList");
@@ -69,10 +71,13 @@ export function App(): JSX.Element {
     const [profilesOpened, setProfilesOpened] = useState(false);
     const [tab, setTabState] = useState(Tabs.HOME);
     const [assistantOpened, setAssistantOpened] = useState(false);
-    const [readyProviders, setReadyProviders] = useState<ProviderId[]>([]);
-    const assistantAvailable =
-        settings.aiProvider !== null &&
-        readyProviders.includes(settings.aiProvider);
+    const [aiProviders, setAiProviders] = useState<AiProviderInfo[]>([]);
+    // What the next question is about, attached from the screen that shows it
+    const [assistantSubject, setAssistantSubject] =
+        useState<AssistantSubject | null>(null);
+    const assistantAvailable = aiProviders.some(
+        (p) => p.id === settings.aiProvider && p.ready,
+    );
 
     useEffect(() => {
         if (!appReady) return;
@@ -138,18 +143,15 @@ export function App(): JSX.Element {
         if (appReady) openProfilesOnFirstRun();
     }, [appReady]);
 
-    // The keys change in the profile dialog, so they are read again once closed
+    // Whether each provider is ready is checked again each time the assistant opens, so one
+    // installed meanwhile can be used
     const refreshAssistant = useEffectEvent(() => {
-        void BackendClient.getAiProviders().then((providers) =>
-            setReadyProviders(
-                providers.filter((p) => p.ready).map((p) => p.id),
-            ),
-        );
+        void BackendClient.getAiProviders().then(setAiProviders);
     });
 
     useEffect(() => {
-        if (appReady && !profilesOpened) refreshAssistant();
-    }, [appReady, profilesOpened]);
+        if (appReady) refreshAssistant();
+    }, [appReady, assistantOpened]);
 
     const leftNavBarItems: NavBarItem[] = [
         {
@@ -197,21 +199,17 @@ export function App(): JSX.Element {
     ];
 
     const rightNavBarItems: NavBarItem[] = [
-        ...(assistantAvailable
-            ? [
-                  {
-                      label: (
-                          <span title={translate("assistant")}>
-                              <AutoAwesomeIcon />
-                          </span>
-                      ),
-                      onSelected: () => {
-                          setAssistantOpened(true);
-                      },
-                      selected: assistantOpened,
-                  },
-              ]
-            : []),
+        {
+            label: (
+                <span title={translate("assistant")}>
+                    <AutoAwesomeIcon />
+                </span>
+            ),
+            onSelected: () => {
+                setAssistantOpened(true);
+            },
+            selected: assistantOpened,
+        },
         {
             label: (
                 <span>
@@ -265,18 +263,27 @@ export function App(): JSX.Element {
                 <PromptDialog />
 
                 {appReady && (
-                    <>
+                    <AssistantContext
+                        value={{
+                            available: assistantAvailable,
+                            askAbout: (subject) => {
+                                setAssistantSubject(subject);
+                                setAssistantOpened(true);
+                            },
+                        }}
+                    >
                         <NavBar
                             leftItems={leftNavBarItems}
                             rightItems={rightNavBarItems}
                         />
 
-                        {assistantAvailable && (
-                            <Assistant
-                                open={assistantOpened}
-                                onClose={() => setAssistantOpened(false)}
-                            />
-                        )}
+                        <Assistant
+                            open={assistantOpened}
+                            onClose={() => setAssistantOpened(false)}
+                            subject={assistantSubject}
+                            onSubjectChange={setAssistantSubject}
+                            providers={aiProviders}
+                        />
 
                         <div className="list-layer">
                             <Suspense fallback={null}>
@@ -299,7 +306,7 @@ export function App(): JSX.Element {
                                 )}
                             </Suspense>
                         </div>
-                    </>
+                    </AssistantContext>
                 )}
             </div>
         </>

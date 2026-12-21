@@ -244,6 +244,9 @@ week_of:
 total:
   en: Total
   es: Total
+disabled:
+  en: Disabled
+  es: Desactivado
 enabled:
   en: Enabled
   es: Activado
@@ -379,6 +382,9 @@ distance_unit_kilometers:
 distance_unit_miles:
   en: Miles
   es: Millas
+steps:
+  en: Steps
+  es: Pasos
 name:
   en: Name
   es: Nombre
@@ -754,6 +760,9 @@ export_as_fit:
 save_as_pdf:
   en: Save as PDF
   es: Guardar como PDF
+progression_increment:
+  en: Weight increment
+  es: Incremento de peso
 progression:
   en: Progression
   es: Progresión
@@ -799,6 +808,21 @@ close:
 accept:
   en: Accept
   es: Aceptar
+accept_all:
+  en: Accept all
+  es: Aceptar todo
+accept_all_hint:
+  en: Also accepts, without asking, the rest of the changes the assistant makes while answering this question
+  es: Acepta también, sin preguntar, el resto de cambios que haga el asistente mientras responde a esta pregunta
+cancel_all_hint:
+  en: Declines this change and, without asking, the rest of the changes the assistant asks for while answering this question
+  es: Rechaza este cambio y, sin preguntar, el resto de cambios que pida el asistente mientras responde a esta pregunta
+reject:
+  en: Reject
+  es: Rechazar
+reject_hint:
+  en: Declines only this change; the assistant may still ask for others
+  es: Rechaza solo este cambio; el asistente puede pedir otros
 prompt_connect_credentials:
   en: Sign in to Garmin Connect
   es: Inicia sesión en Garmin Connect
@@ -827,17 +851,17 @@ prompt_confirm_msg:
   en: "The assistant, or another program connected to the app, asks to:"
   es: "El asistente, u otro programa conectado a la app, pide:"
 confirm_progression_increase:
-  en: "Apply the progression of {}: {} x {} reps in its workouts, which will be sent to the watch."
-  es: "Aplicar la progresión de {}: {} x {} reps en sus entrenamientos, que se enviarán al reloj."
+  en: "Apply the progression of {} in its workouts, which will be sent to the watch:"
+  es: "Aplicar la progresión de {} en sus entrenamientos, que se enviarán al reloj:"
 confirm_progression_deload:
-  en: "Apply the deload of {}: {} x {} reps in its workouts, which will be sent to the watch."
-  es: "Aplicar la descarga de {}: {} x {} reps en sus entrenamientos, que se enviarán al reloj."
+  en: "Apply the deload of {} in its workouts, which will be sent to the watch:"
+  es: "Aplicar la descarga de {} en sus entrenamientos, que se enviarán al reloj:"
 confirm_workout_create:
-  en: "Create the workout {} with {} steps, which will be sent to the watch: {}."
-  es: "Crear el entrenamiento {} con {} pasos, que se enviará al reloj: {}."
+  en: "Create the workout {}, which will be sent to the watch:"
+  es: "Crear el entrenamiento {}, que se enviará al reloj:"
 confirm_workout_edit:
-  en: "Replace the workout {} with {} steps, which will be sent to the watch: {}."
-  es: "Reemplazar el entrenamiento {} por {} pasos, que se enviará al reloj: {}."
+  en: "Change the workout {}, which will be sent to the watch:"
+  es: "Cambiar el entrenamiento {}, que se enviará al reloj:"
 confirm_schedule:
   en: "Schedule {} on {}."
   es: "Programar {} el {}."
@@ -845,11 +869,32 @@ confirm_unschedule:
   en: "Remove {} from the schedule on {}."
   es: "Quitar {} de la programación del {}."
 confirm_activity:
-  en: "Change the activity {} of {}: {}."
-  es: "Cambiar la actividad {} del {}: {}."
+  en: "Change the activity {} of {}:"
+  es: "Cambiar la actividad {} del {}:"
+confirm_activity_sets:
+  en: "Change the sets of the activity {} of {}:"
+  es: "Cambiar las series de la actividad {} del {}:"
+confirm_exercise_progression:
+  en: "Change the progression of {}:"
+  es: "Cambiar la progresión de {}:"
 confirm_body_metric:
-  en: "Record the body measures of {}: {}."
-  es: "Registrar las medidas corporales del {}: {}."
+  en: "Record the body measures of {}:"
+  es: "Registrar las medidas corporales del {}:"
+confirm_user:
+  en: "Change your data:"
+  es: "Cambiar tus datos:"
+confirm_field:
+  en: Field
+  es: Dato
+confirm_current:
+  en: Current
+  es: Actual
+confirm_new:
+  en: New
+  es: Nuevo
+confirm_value:
+  en: Value
+  es: Valor
 plan_workout:
   en: Plan workout
   es: Planificar entrenamiento
@@ -1300,6 +1345,12 @@ ai_provider_off:
 ai_claude_code_missing:
   en: Claude Code is not installed on this computer. Install it and sign in with your Claude account to use it here
   es: Claude Code no está instalado en este ordenador. Instálalo e inicia sesión con tu cuenta de Claude para usarlo aquí
+assistant_off:
+  en: The assistant is off. Choose a provider in its settings to use it.
+  es: El asistente está desactivado. Elige un proveedor en sus ajustes para usarlo.
+assistant_settings:
+  en: Assistant settings
+  es: Ajustes del asistente
 ai_effort:
   en: Thinking effort
   es: Esfuerzo de razonamiento
@@ -1312,6 +1363,9 @@ ai_effort_medium:
 ai_effort_high:
   en: High (slower, costlier)
   es: Alto (más lento y caro)
+assistant_ask_about:
+  en: Ask the assistant
+  es: Preguntar al asistente
 assistant_intro:
   en: Ask about training, progression, recovery or nutrition. The conversation is forgotten when the app closes.
   es: Pregunta sobre entrenamiento, progresión, recuperación o nutrición. La conversación se olvida al cerrar la app.

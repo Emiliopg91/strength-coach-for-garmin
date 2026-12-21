@@ -161,7 +161,12 @@ pub static DB_FILE: LazyLock<PathBuf> = LazyLock::new(|| {
 });
 
 // Logs block
-pub static LOGS_DIR: LazyLock<PathBuf> = LazyLock::new(|| ensure_dir(DATA_LOCAL_DIR.join("logs")));
+// Each profile keeps its own logs, with its data. Those before were in the data folder, shared
+// by every profile, and are deleted on start
+pub static OLD_LOGS_DIR: LazyLock<PathBuf> = LazyLock::new(|| DATA_LOCAL_DIR.join("logs"));
+pub static LOGS_DIR: LazyLock<PathBuf> = LazyLock::new(|| ensure_dir(PROFILE_DIR.join("logs")));
+/// Name of the log files of the MCP audit, beside the app log.
+pub const AUDIT_LOG_FILE_NAME: &str = "mcp-audit";
 pub static LOG_FILE_MAX_SIZE: u128 = 1_024 * 1_024;
 pub static LOG_FILE_ROTATION_STRATEGY: RotationStrategy = RotationStrategy::KeepSome(3);
 

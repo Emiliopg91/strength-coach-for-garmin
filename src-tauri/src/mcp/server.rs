@@ -1,13 +1,18 @@
 //! The tools Claude can call to read the database of the profile. Those that change it are in
 //! [`super::write`].
 
-use std::collections::HashMap;
+use std::{collections::HashMap, time::Instant};
 
 use rmcp::{
-    ErrorData as McpError, ServerHandler,
-    handler::server::{router::tool::ToolRouter, wrapper::Parameters},
-    model::{CallToolResult, ContentBlock, Implementation, ServerCapabilities, ServerConfig},
-    schemars, tool, tool_handler, tool_router,
+    ErrorData as McpError, RoleServer, ServerHandler,
+    handler::server::{router::tool::ToolRouter, tool::ToolCallContext, wrapper::Parameters},
+    model::{
+        CallToolRequestParams, CallToolResponse, CallToolResult, ContentBlock, Implementation,
+        ServerCapabilities, ServerConfig,
+    },
+    schemars,
+    service::RequestContext,
+    tool, tool_handler, tool_router,
 };
 use rusqlite_orm::database::DatabasePool;
 use serde::{Deserialize, Serialize};
@@ -27,6 +32,7 @@ use crate::{
         },
         workouts::helpers::queries::{planned_workouts, workout_details, workout_list},
     },
+    mcp::audit,
     mcp::output::{
         ActivityOut, ActivitySummaryOut, BodyMetricOut, CatalogExerciseOut, EquipmentOut,
         ExerciseHistoryOut, ExerciseSessionOut, ExerciseSummaryOut, MuscleSetsOut, PlanOut,
@@ -599,6 +605,29 @@ impl CoachServer {
 
 #[tool_handler(router = self.tool_router)]
 impl ServerHandler for CoachServer {
+    /// Calls the tool through the router, as the macro would, logging the call for the audit.
+    async fn call_tool(
+        &self,
+        request: CallToolRequestParams,
+        context: RequestContext<RoleServer>,
+    ) -> Result<CallToolResponse, McpError> {
+        let tool = request.name.to_string();
+        let arguments = request
+            .arguments
+            .as_ref()
+            .and_then(|a| serde_json::to_string(a).ok())
+            .unwrap_or_default();
+        let call = audit::next_call();
+        audit::tool_started(call, &tool, &arguments);
+        let started = Instant::now();
+        let result = self
+            .tool_router
+            .call(ToolCallContext::new(self, request, context))
+            .await;
+        audit::tool_finished(call, &tool, &result, started.elapsed());
+        result
+    }
+
     fn get_info(&self) -> ServerConfig {
         ServerConfig::new(ServerCapabilities::builder().enable_tools().build())
             .with_server_info(Implementation::new(
@@ -610,7 +639,7 @@ impl ServerHandler for CoachServer {
 }
 
 /// The activity `id`, `None` if there is none.
-async fn fetch_activities_details_checked(
+pub(super) async fn fetch_activities_details_checked(
     conn: &rusqlite_orm::rusqlite::Connection,
     id: u32,
 ) -> rusqlite_orm::errors::Result<Option<crate::dto::activities::ActivityDetails>> {

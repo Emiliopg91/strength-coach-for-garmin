@@ -38,7 +38,7 @@ Several people can share an install. Each profile has its own database, files an
 | Linux | `~/.local/share/strength-coach-for-garmin` |
 | Windows | `%LOCALAPPDATA%\strength-coach-for-garmin` |
 
-Inside it, each profile has a folder `profiles/<name>/` with its SQLite database, `database.db`, and the files still pending. Logs are in `logs/`.
+Inside it, each profile has a folder `profiles/<name>/` with its SQLite database, `database.db`, the files still pending and its logs, in `logs/`: the app log and `mcp-audit.log`, what the assistant read and changed.
 
 ---
 

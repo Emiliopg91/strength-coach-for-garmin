@@ -1,0 +1,42 @@
+/** What the assistant can be asked about from the screen that shows it. */
+export type AssistantSubjectKind = "activity" | "exercise" | "workout";
+
+/** An activity, exercise or workout attached to the next question to the assistant. */
+export type AssistantSubject = {
+    kind: AssistantSubjectKind;
+    /** Its id as the MCP tools take it: an activity's timestamp, `"cat:id"` for an exercise. */
+    id: string;
+    /** What the user sees: its name, and the date for an activity. */
+    label: string;
+};
+
+// The tool of the MCP server that reads each kind
+const TOOLS: Record<AssistantSubjectKind, string> = {
+    activity: "get_activity",
+    exercise: "get_exercise_history",
+    workout: "get_workout",
+};
+
+/** Id of an exercise for the assistant's tools. */
+export function exerciseSubjectId(category: number, id: number): string {
+    return `${category}:${id}`;
+}
+
+/**
+ * Line put before the question, which tells the model what it is about and how to read it. It is
+ * for the model, so it is in English whatever the language of the app.
+ */
+export function subjectPrompt(subject: AssistantSubject): string {
+    return (
+        `About the ${subject.kind} with id ${subject.id} ` +
+        `(${JSON.stringify(subject.label)}): read it with ${TOOLS[subject.kind]}.`
+    );
+}
+
+/** What is sent to the assistant: the question, after the subject it is about if any. */
+export function assistantQuestion(
+    question: string,
+    subject: AssistantSubject | null,
+): string {
+    return subject ? `${subjectPrompt(subject)}\n\n${question}` : question;
+}

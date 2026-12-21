@@ -11,9 +11,17 @@ pub enum PromptKind {
     #[cfg_attr(windows, allow(dead_code))]
     SudoPassword,
     /// Approval of a change to the data asked from outside the UI, such as by the assistant, with
-    /// the change described in `detail`. Answered with `[]`.
+    /// the change described in `detail`. Answered with `[]`, or with `[CONFIRM_ALL]` to approve
+    /// as well the rest of the changes the assistant asks for while answering the same question,
+    /// or `[DECLINE_ALL]` to decline it and the rest of them.
     Confirm,
 }
+
+/// Answer of a [`PromptKind::Confirm`] that approves every change until the question ends.
+pub const CONFIRM_ALL: &str = "all";
+
+/// Answer of a [`PromptKind::Confirm`] that declines every change until the question ends.
+pub const DECLINE_ALL: &str = "none";
 
 /// Payload of the `prompt_requested` event. The frontend answers it through `answer_prompt` with
 /// the same `id`.

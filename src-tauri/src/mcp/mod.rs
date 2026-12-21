@@ -5,6 +5,8 @@
 //! must carry the token made at start. Both only reach Claude Code through the config file of
 //! [`config_file`], which only the user can read.
 
+pub(crate) mod audit;
+pub(crate) mod confirm;
 pub(crate) mod memory;
 pub(crate) mod output;
 pub(crate) mod server;

@@ -6,19 +6,3 @@
   display: flex;
   gap: 8px;
 }
-
-.profiles-memory-panel {
-  margin-top: 8px;
-}
-
-.profiles-memory {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 8px;
-  overflow-wrap: anywhere;
-
-  & + & {
-    border-top: 1px solid #e4e4e420;
-  }
-}

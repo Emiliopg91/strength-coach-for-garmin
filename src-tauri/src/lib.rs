@@ -415,11 +415,24 @@ pub fn run(log_level: LevelFilter) {
                 .level_for(constants::LIB_NAME.clone(), log_level)
                 .level_for("command", log_level)
                 .level_for("rusqlite_orm", log_level)
+                // The audit of the MCP server is always kept, with or without -v
+                .level_for(mcp::audit::TARGET, LevelFilter::Info)
                 .clear_targets()
-                .target(Target::new(TargetKind::Folder {
-                    path: constants::LOGS_DIR.clone(),
-                    file_name: None,
-                }))
+                // The audit of the MCP server goes to a file of its own, apart from the app log
+                .target(
+                    Target::new(TargetKind::Folder {
+                        path: constants::LOGS_DIR.clone(),
+                        file_name: None,
+                    })
+                    .filter(|metadata| metadata.target() != mcp::audit::TARGET),
+                )
+                .target(
+                    Target::new(TargetKind::Folder {
+                        path: constants::LOGS_DIR.clone(),
+                        file_name: Some(constants::AUDIT_LOG_FILE_NAME.to_string()),
+                    })
+                    .filter(|metadata| metadata.target() == mcp::audit::TARGET),
+                )
                 .target(
                     Target::new(TargetKind::Stdout).format(|out, message, _record| {
                         let message = message.to_string();
@@ -461,6 +474,19 @@ pub fn run(log_level: LevelFilter) {
                 *constants::APP_VERSION,
                 *constants::PID
             );
+            // The profile was picked before the log, which lives in its folder, was open
+            info!(
+                "Profile '{}' at {}",
+                *constants::PROFILE_NAME,
+                constants::PROFILE_DIR.display()
+            );
+            // Shared by every profile, so they can't be moved to one
+            if constants::OLD_LOGS_DIR.exists() {
+                match std::fs::remove_dir_all(&*constants::OLD_LOGS_DIR) {
+                    Ok(()) => info!("Deleted the logs from before profiles kept their own"),
+                    Err(e) => warn!("Could not delete the old logs folder: {e}"),
+                }
+            }
 
             let prompts = Prompts::default();
             // Opening the database creates it, so it is only missing on the first start

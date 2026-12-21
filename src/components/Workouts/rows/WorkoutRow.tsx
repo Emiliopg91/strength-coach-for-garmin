@@ -54,6 +54,7 @@ export function WorkoutRow({
                 {workout.hasSteps && (
                     <WorkoutActionsMenu
                         workoutId={workout.id}
+                        workoutName={workout.name}
                         onOpenEdit={() => onOpenEdit(workout.id)}
                         onOpenDuplicate={() => onOpenDuplicate(workout.id)}
                         send={workout.enabled}
