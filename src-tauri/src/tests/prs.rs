@@ -313,6 +313,50 @@ async fn correcting_a_weight_clears_its_past_record() {
 }
 
 #[tokio::test]
+async fn a_record_moved_to_an_exercise_with_its_own_record() {
+    let db = common::test_db().await;
+    insert_and_update(
+        &db,
+        vec![
+            (1, vec![common::set(1, 0, SQUAT, 5, 100.0)]),
+            (
+                2,
+                vec![
+                    common::set(2, 0, BENCH, 5, 80.0),
+                    common::set(2, 1, SQUAT, 5, 120.0),
+                ],
+            ),
+        ],
+    )
+    .await;
+    assert_eq!(
+        pr_sets(&db).await,
+        vec![(2, 0, BENCH.0, BENCH.1), (2, 1, SQUAT.0, SQUAT.1)]
+    );
+
+    // The squat record was a bench set: it can't keep its flag while BENCH has its own
+    db.run_in_transaction(async move |tx| {
+        ActivityStep::update_set(
+            tx,
+            2,
+            1,
+            (Some(BENCH.0), Some(BENCH.1)),
+            (Some(5), None),
+            (Some(1200), None),
+        )
+        .await?;
+        ActivityStep::update_prs(tx, &HashSet::from([SQUAT, BENCH]), &[]).await?;
+        Ok(())
+    })
+    .await
+    .unwrap();
+    assert_eq!(
+        pr_sets(&db).await,
+        vec![(2, 1, BENCH.0, BENCH.1), (1, 0, SQUAT.0, SQUAT.1)]
+    );
+}
+
+#[tokio::test]
 async fn warmups_and_hidden_activities_never_were_records() {
     let db = common::test_db().await;
     let mut first = non_exercise_sets();

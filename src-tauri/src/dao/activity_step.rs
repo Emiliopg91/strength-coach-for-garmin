@@ -302,7 +302,8 @@ impl ActivityStep {
 
     /// Overwrites the exercise, reps and weight, done and targeted, of the step `idx` of the
     /// activity. Its intensity and performance are cleared until `update_percentages` computes
-    /// the new ones.
+    /// the new ones, and its record flags until `update_prs` does: a record moved to another
+    /// exercise would clash with the record of that one (`ACTIVITY_STEP_EXERCISE_PR`).
     pub async fn update_set(
         tx: &Transaction<'_>,
         activity: u32,
@@ -320,6 +321,8 @@ impl ActivityStep {
             .set(entity::columns::EX_ID, exercise.1.into())
             .set(entity::columns::INTENSITY, None::<u16>.into())
             .set(entity::columns::PERFORMANCE, None::<u16>.into())
+            .set(entity::columns::PR, false.into())
+            .set(entity::columns::WAS_PR, false.into())
             .where_(Where::And(vec![
                 Where::Eq(entity::columns::ACTIVITY, activity.into()),
                 Where::Eq(entity::columns::IDX, idx.into()),
