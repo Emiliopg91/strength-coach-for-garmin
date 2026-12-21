@@ -33,6 +33,9 @@ chrono = { version = "^0", features = ["serde"] }
 embedded-io-adapters = { version = "^0", features = ["std"] }
 futures-util = "^0"
 hmac = "^0.13"
+http-body-util = "^0.1"
+hyper = { version = "^1", features = ["server", "http1"] }
+hyper-util = { version = "^0.1", features = ["tokio"] }
 mtp-rs = "^0"
 ouroboros = "^0"
 percent-encoding = "^2"
@@ -46,8 +49,12 @@ reqwest = { version = "^0.13", default-features = false, features = [
     "query",
     "multipart",
 ] }
-# The read-only MCP server of `--mcp`
-rmcp = { version = "^3", default-features = false, features = ["macros", "server", "transport-io"] }
+# The MCP server the assistant reads and changes the data of the profile through
+rmcp = { version = "^3", default-features = false, features = [
+    "macros",
+    "server",
+    "transport-streamable-http-server",
+] }
 #rusqlite_orm = { path = "../rusqlite_orm/orm",  features = ["derive" ,"bundled", "serialize"] }
 rusqlite_orm = { version = "^4.0.0", features = [
     "derive",
@@ -67,9 +74,9 @@ tauri-plugin-log = "^2"
 #tauri-rs-ts-ipc = { path = "../tauri-rs-ts-ipc" }
 tauri-rs-ts-ipc = { version = "0.3" }
 thiserror = "^2"
+tower-service = "^0.3"
 url = "^2"
 tokio = { version = "^1", features = [
-    "io-std",
     "io-util",
     "net",
     "process",

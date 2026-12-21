@@ -1,6 +1,6 @@
 //! Claude through Claude Code, the `claude` command installed on the computer: it answers with the
 //! sign-in of that command (such as a Claude subscription), and reads the data of the profile
-//! through the MCP server of this same binary (`--mcp`).
+//! through the MCP server the app serves ([`crate::mcp`]).
 //!
 //! A conversation is one `claude -p` process, kept open between questions and fed in stream-json,
 //! so it holds the conversation in memory, tool results included, and nothing is saved to disk.
@@ -26,11 +26,9 @@ use crate::{
             AiError, ChatRequest, Effort, Part, ProviderId, Role, StopReason, StreamEvent, Turn,
         },
     },
+    mcp,
     utils::constants,
 };
-
-/// Name the MCP server of the profile gets in Claude Code, which prefixes its tools.
-const MCP_SERVER: &str = "strength-coach";
 
 pub struct ClaudeCodeProvider {
     program: PathBuf,
@@ -60,16 +58,9 @@ impl ClaudeCodeProvider {
 
     /// Starts a `claude` process for `request`.
     fn spawn(&self, request: &ChatRequest) -> Result<Session, AiError> {
-        let exe = std::env::current_exe()
-            .map_err(|e| AiError::Other(format!("Can't find the app binary: {e}")))?;
-        let mcp = json!({
-            "mcpServers": {
-                MCP_SERVER: {
-                    "command": exe,
-                    "args": ["--mcp", "--profile", *constants::PROFILE_NAME],
-                }
-            }
-        });
+        // A file, so the token in it isn't in the command line other users can see
+        let mcp = mcp::config_file()
+            .ok_or_else(|| AiError::Other("The data of the profile can't be served".into()))?;
         let effort = match request.effort {
             Effort::Low => "low",
             Effort::Medium => "medium",
@@ -96,8 +87,9 @@ impl ClaudeCodeProvider {
             // Only the tools of the profile's data: no shell, files or web
             .args(["--tools", ""])
             .arg("--strict-mcp-config")
-            .args(["--mcp-config", &mcp.to_string()])
-            .args(["--allowedTools", &format!("mcp__{MCP_SERVER}")])
+            .arg("--mcp-config")
+            .arg(mcp)
+            .args(["--allowedTools", &format!("mcp__{}", mcp::SERVER_NAME)])
             .args(["--permission-mode", "dontAsk"])
             // Neither the user's settings (hooks, plugins…) nor commands apply here
             .args(["--setting-sources", ""])

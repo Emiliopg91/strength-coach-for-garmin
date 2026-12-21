@@ -3,6 +3,7 @@ mod activity_queue;
 mod additional_data;
 #[cfg(target_os = "linux")]
 mod appimage;
+mod assistant_memory;
 mod backup;
 mod batch_queries;
 // On Windows the generator names the sources with backslashes
@@ -27,6 +28,7 @@ mod home;
 mod import;
 mod intensity;
 mod loading_issues;
+mod mcp;
 mod mtp;
 mod notes;
 mod parser;

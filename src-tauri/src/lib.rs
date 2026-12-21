@@ -6,7 +6,7 @@ mod dto;
 mod fit;
 mod garmin;
 mod logic;
-pub mod mcp;
+mod mcp;
 pub mod pgo;
 #[cfg(target_os = "linux")]
 mod udev;
@@ -58,7 +58,10 @@ use crate::{
             switch_profile, take_first_run,
         },
         assistant::{
-            commands::{ask_assistant, cancel_assistant, get_ai_providers, reset_assistant},
+            commands::{
+                ask_assistant, cancel_assistant, delete_assistant_memory, get_ai_providers,
+                get_assistant_memories, reset_assistant,
+            },
             helpers::state::Assistant,
         },
         body_metrics::commands::{add_body_measures, delete_body_metric, get_body_measures},
@@ -101,8 +104,9 @@ use crate::{
     },
     utils::events::{
         ActivitiesAdded, ActivityLocationUpdate, AddedWorkoutSteps, AssistantDelta,
-        BodyMetricsAdded, ConnectLogged, DeviceConnected, DeviceDisconnected, DeviceDiscovered,
-        FinishLoading, ProgressionsAvailable, PromptRequested, StartLoading, UserChanged,
+        BodyMetricsAdded, ConnectLogged, DataChanged, DeviceConnected, DeviceDisconnected,
+        DeviceDiscovered, FinishLoading, ProgressionsAvailable, PromptRequested, StartLoading,
+        UserChanged,
     },
     utils::{constants, single_instance::SingleInstance},
 };
@@ -373,6 +377,8 @@ tauri_rs_ts_ipc::ipc! {
         send_to_connect,
         //Assistant
         get_ai_providers,
+        get_assistant_memories,
+        delete_assistant_memory,
         ask_assistant,
         cancel_assistant,
         reset_assistant,
@@ -384,6 +390,7 @@ tauri_rs_ts_ipc::ipc! {
         AssistantDelta,
         BodyMetricsAdded,
         ConnectLogged,
+        DataChanged,
         DeviceConnected,
         DeviceDisconnected,
         DeviceDiscovered,
@@ -487,12 +494,12 @@ pub fn run(log_level: LevelFilter) {
 
             app.manage(prompts);
             let settings = SettingsLock::new(RwLock::new(settings));
-            mcp::listen(database.clone(), settings.clone());
             app.manage(database);
             app.manage(settings);
             app.manage(ConnectHandle::new(connect));
             app.manage(MtpLock::new(tokio::sync::Mutex::new(MtpClient::default())));
             app.manage(Assistant::default());
+            mcp::listen(app.handle().clone());
 
             debug!("Setup finished");
             Ok(())
@@ -508,6 +515,7 @@ pub fn run(log_level: LevelFilter) {
                 // Tauri ends the process without dropping the managed state: closing the pool lets
                 // SQLite checkpoint the WAL and remove the -wal and -shm files
                 tauri::async_runtime::block_on(app.state::<DatabasePool>().close());
+                mcp::remove_config_file();
                 info!(
                     "Stopped {} v{}",
                     *constants::APP_NAME,

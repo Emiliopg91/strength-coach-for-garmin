@@ -10,6 +10,9 @@ pub enum PromptKind {
     /// `[password]`.
     #[cfg_attr(windows, allow(dead_code))]
     SudoPassword,
+    /// Approval of a change to the data asked from outside the UI, such as by the assistant, with
+    /// the change described in `detail`. Answered with `[]`.
+    Confirm,
 }
 
 /// Payload of the `prompt_requested` event. The frontend answers it through `answer_prompt` with
@@ -23,6 +26,6 @@ pub struct PromptRequest {
     /// Value to prefill the first field with (e.g. the last used email).
     pub prefill: Option<String>,
     /// Kind-specific detail: the error of the previous attempt for `ConnectCredentials` and
-    /// `SudoPassword`, the MFA method for `ConnectMfa`.
+    /// `SudoPassword`, the MFA method for `ConnectMfa`, the change to approve for `Confirm`.
     pub detail: Option<String>,
 }

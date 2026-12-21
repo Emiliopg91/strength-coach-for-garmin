@@ -20,7 +20,6 @@ import { LoadingIssues } from "../views/LoadingIssues";
 import { WorkoutStructure } from "../views/WorkoutStructure";
 import { Modal } from "@/components/Dialogs/Modal";
 import { WorkoutUtils } from "@/utils/WorkoutUtils";
-import "@/styles/Workouts/WorkoutModal.css";
 
 type Props = {
     workout: WorkoutDetails;
@@ -299,11 +298,11 @@ export function WorkoutModal({
                             disableGutters
                             onChange={onStructureToggle}
                             slotProps={{ transition: { unmountOnExit: true } }}
-                            className="workout-structure-panel"
+                            className="collapsible-panel"
                         >
                             <AccordionSummary
                                 expandIcon={<ExpandMoreIcon />}
-                                className="workout-structure-summary"
+                                className="collapsible-summary"
                             >
                                 <b>{translate("workout_structure")}</b>
                             </AccordionSummary>

@@ -2,9 +2,12 @@ use std::sync::{Arc, Mutex};
 
 use tokio::sync::watch;
 
-use crate::ai::{
-    LlmProvider, registry,
-    types::{Message, ProviderId},
+use crate::{
+    ai::{
+        LlmProvider, registry,
+        types::{Message, ProviderId},
+    },
+    dao::assistant_memory::AssistantMemory,
 };
 
 /// The assistant of the app: its conversation lives in memory, until it's reset or the app closes.
@@ -13,6 +16,9 @@ pub struct Assistant {
     /// Messages of the conversation, as the model sees them. Held for the whole of a question, so
     /// questions go one at a time
     pub(in crate::logic::assistant) conversation: tokio::sync::Mutex<Vec<Message>>,
+    /// The memories of the user as the conversation started: those saved since are in the
+    /// conversation, and changing the instructions would restart the model
+    pub(in crate::logic::assistant) memories: Mutex<Vec<AssistantMemory>>,
     /// Client of the provider last used, built again when the provider changes
     provider: Mutex<Option<Arc<dyn LlmProvider>>>,
     /// Cancels the question being answered

@@ -29,6 +29,10 @@ export class BackendListener {
 	  return BackendListener.inner_listen<string | null>("connect_logged", callback);
 	}
 
+	public static onDataChanged(callback: () => void): () => void {
+	  return BackendListener.inner_listen<undefined>("data_changed", callback);
+	}
+
 	public static onDeviceConnected(callback: (payload: DeviceListItem) => void): () => void {
 	  return BackendListener.inner_listen<DeviceListItem>("device_connected", callback);
 	}

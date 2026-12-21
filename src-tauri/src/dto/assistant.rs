@@ -32,3 +32,13 @@ pub struct AssistantReply {
     pub text: String,
     pub end: AssistantReplyEnd,
 }
+
+/// A fact about the user the assistant remembers between conversations.
+#[tauri_rs_ts_ipc::model(serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AssistantMemoryItem {
+    pub id: u32,
+    pub text: String,
+    /// UTC timestamp in seconds
+    pub created: u32,
+}

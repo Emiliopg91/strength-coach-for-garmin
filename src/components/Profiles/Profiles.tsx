@@ -3,6 +3,7 @@ import { I18nSettingsContext } from "@/context/I18nSettingsContext";
 import { useLoadingTask } from "@/hooks/useLoadingTask";
 import {
     AiProviderInfo,
+    AssistantMemoryItem,
     DailyActivity,
     Effort,
     Gender,
@@ -20,9 +21,15 @@ import {
     useEffectEvent,
     useState,
 } from "react";
+import DeleteIcon from "@mui/icons-material/Delete";
+import ExpandMoreIcon from "@mui/icons-material/ExpandMore";
 import {
+    Accordion,
+    AccordionDetails,
+    AccordionSummary,
     Button,
     FormHelperText,
+    IconButton,
     InputAdornment,
     MenuItem,
     Select,
@@ -57,6 +64,7 @@ export function Profiles({ onClose }: Props) {
     const [aiModel, setAiModel] = useState(settings.aiModel);
     const [aiEffort, setAiEffort] = useState(settings.aiEffort);
     const [aiProviders, setAiProviders] = useState<AiProviderInfo[]>([]);
+    const [memories, setMemories] = useState<AssistantMemoryItem[]>([]);
 
     const aiProviderInfo = aiProviders.find((p) => p.id === aiProvider);
     // A model the provider doesn't offer stands for its default one, the first
@@ -66,7 +74,16 @@ export function Profiles({ onClose }: Props) {
 
     const loadAiProviders = useEffectEvent(() => {
         void BackendClient.getAiProviders().then(setAiProviders);
+        BackendClient.getAssistantMemories()
+            .then(setMemories)
+            .catch(() => console.warn("Could not load the assistant memories"));
     });
+
+    const forgetMemory = (id: number) => {
+        withLoading(BackendClient.deleteAssistantMemory(id)).then(() =>
+            setMemories((previous) => previous.filter((m) => m.id !== id)),
+        );
+    };
 
     useEffect(() => {
         loadAiProviders();
@@ -695,17 +712,17 @@ export function Profiles({ onClose }: Props) {
                                 </tr>
                                 {aiProvider && aiProviderInfo && (
                                     <>
-                                        <tr>
-                                            <td colSpan={2}>
-                                                <small>
-                                                    {translate(
-                                                        aiProviderInfo.ready
-                                                            ? "ai_claude_code_notice"
-                                                            : "ai_claude_code_missing",
-                                                    )}
-                                                </small>
-                                            </td>
-                                        </tr>
+                                        {!aiProviderInfo.ready && (
+                                            <tr>
+                                                <td colSpan={2}>
+                                                    <small>
+                                                        {translate(
+                                                            "ai_claude_code_missing",
+                                                        )}
+                                                    </small>
+                                                </td>
+                                            </tr>
+                                        )}
                                         <tr>
                                             <td>{translate("model")}</td>
                                             <td>
@@ -770,19 +787,57 @@ export function Profiles({ onClose }: Props) {
                                                 </Select>
                                             </td>
                                         </tr>
-                                        <tr>
-                                            <td colSpan={2}>
-                                                <small>
-                                                    {translate(
-                                                        "ai_privacy_notice",
-                                                    )}
-                                                </small>
-                                            </td>
-                                        </tr>
                                     </>
                                 )}
                             </tbody>
                         </table>
+                        {aiProvider && (
+                            <Accordion
+                                disableGutters
+                                className="collapsible-panel profiles-memory-panel"
+                            >
+                                <AccordionSummary
+                                    expandIcon={<ExpandMoreIcon />}
+                                    className="collapsible-summary"
+                                >
+                                    <b>
+                                        {translate("assistant_memory")} (
+                                        {memories.length})
+                                    </b>
+                                </AccordionSummary>
+                                <AccordionDetails>
+                                    {memories.length == 0 && (
+                                        <small>
+                                            {translate(
+                                                "assistant_memory_empty",
+                                            )}
+                                        </small>
+                                    )}
+                                    {memories.map((memory) => (
+                                        <div
+                                            key={memory.id}
+                                            className="profiles-memory"
+                                        >
+                                            <span>{memory.text}</span>
+                                            <IconButton
+                                                size="small"
+                                                aria-label={translate(
+                                                    "assistant_memory_forget",
+                                                )}
+                                                title={translate(
+                                                    "assistant_memory_forget",
+                                                )}
+                                                onClick={() =>
+                                                    forgetMemory(memory.id)
+                                                }
+                                            >
+                                                <DeleteIcon fontSize="small" />
+                                            </IconButton>
+                                        </div>
+                                    ))}
+                                </AccordionDetails>
+                            </Accordion>
+                        )}
                     </fieldset>
                     <br />
                     <fieldset>

@@ -1,8 +1,9 @@
+use rusqlite_orm::database::DatabasePool;
 use tauri::{AppHandle, State};
 
 use crate::{
     SettingsLock,
-    dto::assistant::{AiProviderInfo, AssistantReply},
+    dto::assistant::{AiProviderInfo, AssistantMemoryItem, AssistantReply},
     logic::assistant::{self, helpers::state::Assistant},
 };
 
@@ -18,11 +19,12 @@ pub async fn get_ai_providers() -> Result<Vec<AiProviderInfo>, String> {
 #[tauri_rs_ts_ipc::command(log_payload = false)]
 pub async fn ask_assistant(
     app: AppHandle,
+    pool: State<'_, DatabasePool>,
     assistant: State<'_, Assistant>,
     settings: State<'_, SettingsLock>,
     question: String,
 ) -> Result<AssistantReply, String> {
-    assistant::ask_assistant(&assistant, &settings, &app, question).await
+    assistant::ask_assistant(&pool, &assistant, &settings, &app, question).await
 }
 
 /// Stops the question being answered, whose reply ends as cancelled.
@@ -37,4 +39,25 @@ pub async fn cancel_assistant(assistant: State<'_, Assistant>) -> Result<(), Str
 pub async fn reset_assistant(assistant: State<'_, Assistant>) -> Result<(), String> {
     assistant::reset_assistant(&assistant).await;
     Ok(())
+}
+
+/// What the assistant remembers about the user between conversations, the oldest first. On
+/// failure, shows a persistent error notification and rejects with the message.
+#[tauri_rs_ts_ipc::command]
+pub async fn get_assistant_memories(
+    pool: State<'_, DatabasePool>,
+    settings: State<'_, SettingsLock>,
+) -> Result<Vec<AssistantMemoryItem>, String> {
+    assistant::get_assistant_memories(&pool, &settings).await
+}
+
+/// Makes the assistant forget the memory `id`, from its next conversation on. On failure, shows a
+/// persistent error notification and rejects with the message.
+#[tauri_rs_ts_ipc::command]
+pub async fn delete_assistant_memory(
+    pool: State<'_, DatabasePool>,
+    settings: State<'_, SettingsLock>,
+    id: u32,
+) -> Result<(), String> {
+    assistant::delete_assistant_memory(&pool, &settings, id).await
 }

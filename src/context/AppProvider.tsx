@@ -136,6 +136,10 @@ export function AppProvider({
                 // Sent whenever the recorded sets change, and the time per rep with them
                 loadCatalog();
             });
+        // The assistant or another MCP client changed the data
+        const unregisterDataChanged = BackendListener.onDataChanged(() => {
+            setActivitiesVersion((previous) => previous + 1);
+        });
         // An import or Connect may fill what the user hadn't set
         const unregisterUserChanged = BackendListener.onUserChanged(loadUser);
         const unregisterConnectLogged =
@@ -145,6 +149,7 @@ export function AppProvider({
 
         return () => {
             unregisterActivitiesAdded();
+            unregisterDataChanged();
             unregisterConnectLogged();
             unregisterUserChanged();
             unregisterProgressionAvailable();

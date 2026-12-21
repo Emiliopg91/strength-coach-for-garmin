@@ -54,6 +54,10 @@ pub struct ActivityLocationUpdate(pub ActivityLocation);
 #[derive(TsEvent)]
 pub struct UserChanged;
 
+/// The data changed outside the UI, as through the MCP server: the views reload it.
+#[derive(TsEvent)]
+pub struct DataChanged;
+
 /// The logic waits for the input described by the request (see `answer_prompt`).
 #[derive(TsEvent)]
 pub struct PromptRequested(pub PromptRequest);

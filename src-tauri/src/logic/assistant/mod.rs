@@ -7,15 +7,17 @@ use futures_util::future::{Either, select};
 use tauri::{AppHandle, Runtime};
 use tauri_rs_ts_ipc::TsEvent;
 
+use rusqlite_orm::database::DatabasePool;
+
 use crate::{
     SettingsLock,
     ai::{
         registry,
         types::{AiError, ChatRequest, Message, Part, ProviderId, Role, StopReason, StreamEvent},
     },
-    dto::assistant::{AiProviderInfo, AssistantReply, AssistantReplyEnd},
+    dto::assistant::{AiProviderInfo, AssistantMemoryItem, AssistantReply, AssistantReplyEnd},
     logic::{
-        assistant::helpers::{context, state::Assistant},
+        assistant::helpers::{context, memory, state::Assistant},
         report_error,
     },
     utils::events::AssistantDelta,
@@ -38,16 +40,18 @@ pub fn get_ai_providers() -> Vec<AiProviderInfo> {
 /// frontend of `app` while it arrives. The question and its reply join the conversation only if
 /// the reply is complete or truncated.
 pub async fn ask_assistant<R: Runtime>(
+    pool: &DatabasePool,
     assistant: &Assistant,
     settings: &SettingsLock,
     app: &AppHandle<R>,
     question: String,
 ) -> Result<AssistantReply, String> {
-    let res = ask(assistant, settings, app, question).await;
+    let res = ask(pool, assistant, settings, app, question).await;
     res.map_err(|e| report_error(e, settings, "error_assistant", "Error asking the assistant"))
 }
 
 async fn ask<R: Runtime>(
+    pool: &DatabasePool,
     assistant: &Assistant,
     settings: &SettingsLock,
     app: &AppHandle<R>,
@@ -64,11 +68,16 @@ async fn ask<R: Runtime>(
     // Taken before the conversation, so a question waiting for another one can be cancelled
     let mut cancelled = assistant.start();
     let mut conversation = assistant.conversation.lock().await;
+    if conversation.is_empty() {
+        *assistant.memories.lock().unwrap() =
+            memory::memories(pool).await.map_err(AiError::Other)?;
+    }
+    let system = context::system_prompt(&settings, &assistant.memories.lock().unwrap());
     let mut messages = conversation.clone();
     messages.push(Message::user(vec![Part::Text(question)]));
     let request = ChatRequest {
         model: id.model_or_default(&settings.ai_model).to_string(),
-        system: context::system_prompt(&settings),
+        system,
         context: context::context(),
         messages,
         effort: settings.ai_effort,
@@ -128,4 +137,43 @@ pub fn cancel_assistant(assistant: &Assistant) {
 pub async fn reset_assistant(assistant: &Assistant) {
     assistant.cancel();
     assistant.conversation.lock().await.clear();
+}
+
+/// What the assistant remembers about the user, the oldest first.
+pub async fn get_assistant_memories(
+    pool: &DatabasePool,
+    settings: &SettingsLock,
+) -> Result<Vec<AssistantMemoryItem>, String> {
+    let memories = memory::memories(pool).await.map_err(|e| {
+        report_error(
+            e,
+            settings,
+            "error_assistant_memory",
+            "Error reading the assistant memories",
+        )
+    })?;
+    Ok(memories
+        .into_iter()
+        .map(|m| AssistantMemoryItem {
+            id: m.id,
+            text: m.text,
+            created: m.created,
+        })
+        .collect())
+}
+
+/// Makes the assistant forget the memory `id`, from its next conversation on.
+pub async fn delete_assistant_memory(
+    pool: &DatabasePool,
+    settings: &SettingsLock,
+    id: u32,
+) -> Result<(), String> {
+    memory::forget(pool, id).await.map(|_| ()).map_err(|e| {
+        report_error(
+            e,
+            settings,
+            "error_assistant_memory",
+            "Error deleting an assistant memory",
+        )
+    })
 }

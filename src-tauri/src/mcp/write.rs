@@ -1,0 +1,828 @@
+//! The tools that change the data of the profile. Each one asks the user to confirm the change in
+//! the app, then makes it through the same logic as the UI, so the affected workouts are synced to
+//! the watches, and tells the views to reload.
+
+use std::collections::BTreeSet;
+
+use rmcp::{
+    ErrorData as McpError,
+    handler::server::wrapper::Parameters,
+    model::{CallToolResult, ContentBlock},
+    schemars, tool, tool_router,
+};
+use serde::Deserialize;
+use serde_json::json as value;
+use tauri::{AppHandle, Manager};
+use tauri_rs_ts_ipc::TsEvent;
+
+use crate::{
+    ConnectHandle, MtpLock,
+    dao::{
+        activity::Activity,
+        body_metric::BodyMetric,
+        exercise::Exercise,
+        workout::Workout,
+        workout_planning::WorkoutPlanning,
+        workout_step::{StepType, WorkoutStep},
+    },
+    dto::{body_metrics::BodyMetricListItem, prompts::PromptKind},
+    logic::{
+        activities, body_metrics,
+        exercises::{self, helpers::progressions::progression_suggestions},
+        garmin,
+        prompts::helpers::requests::{Prompts, request_prompt},
+        workouts,
+    },
+    mcp::{
+        output::{Units, date, date_time, parse_date},
+        server::{CoachServer, internal, invalid, json, parse_exercise_id},
+    },
+    utils::{
+        events::{
+            ActivitiesAdded, BodyMetricsAdded, DataChanged, FinishLoading, ProgressionsAvailable,
+            StartLoading,
+        },
+        time::today_local_midnight,
+        translations::translate_and_replace,
+        weight::{from_kg, to_kg},
+    },
+};
+
+/// Longest a rest or timed step may last, in seconds, as in the workout editor.
+const MAX_STEP_SECONDS: u32 = 60 * 60;
+
+#[derive(Deserialize, schemars::JsonSchema)]
+#[serde(rename_all = "camelCase")]
+pub(super) struct ProgressionParams {
+    /// The id of the exercise, as "category:id", e.g. "4:21"
+    exercise_id: String,
+}
+
+#[derive(Deserialize, schemars::JsonSchema)]
+#[serde(rename_all = "camelCase")]
+pub(super) struct SaveWorkoutParams {
+    /// The `id` of the workout to replace, as `list_workouts` gives it; leave it out to create one
+    id: Option<u16>,
+    /// The name of the workout, unique among the workouts
+    name: String,
+    /// Notes of the workout. Left out, an edited workout keeps its own
+    notes: Option<String>,
+    /// Whether the app suggests load progressions from its sessions. Defaults to true for a new
+    /// workout; left out, an edited workout keeps its own
+    progression: Option<bool>,
+    /// Every step, in order: they replace those of an edited workout. Their indexes are their
+    /// positions, from 0
+    steps: Vec<StepParams>,
+}
+
+#[derive(Deserialize, schemars::JsonSchema)]
+#[serde(rename_all = "camelCase")]
+pub(crate) struct StepParams {
+    /// One of exercise, warmup, recovery, cooldown, rest, other or repeat
+    kind: String,
+    /// The exercise, as "category:id": required by an exercise step, optional for warmup,
+    /// recovery, cooldown and other. Find ids with `search_exercises`
+    exercise_id: Option<String>,
+    /// Reps of the set. For a repeat step, how many times its block is done in all
+    reps: Option<u16>,
+    /// Duration in seconds, instead of reps. A rest without it lasts until the lap button
+    seconds: Option<u32>,
+    /// Load, in the weight unit of the profile
+    weight: Option<f32>,
+    /// Load as a percentage (1-100) of the estimated 1RM of the exercise, instead of `weight`
+    one_rm_pct: Option<u8>,
+    /// For a repeat step: the index of the first step of the block it repeats, which ends right
+    /// before the repeat step
+    repeat_from: Option<u16>,
+    /// Notes shown on the watch. The app writes those of the exercises loaded with the gym
+    /// equipment itself (plates per side)
+    notes: Option<String>,
+}
+
+#[derive(Deserialize, schemars::JsonSchema)]
+#[serde(rename_all = "camelCase")]
+pub(super) struct ScheduleParams {
+    /// The `id` of the workout, as `list_workouts` gives it
+    workout_id: u16,
+    /// The days, as YYYY-MM-DD, from today on
+    dates: Vec<String>,
+}
+
+#[derive(Deserialize, schemars::JsonSchema)]
+#[serde(rename_all = "camelCase")]
+pub(super) struct UnscheduleParams {
+    /// The `id` of the workout, as `list_workouts` gives it
+    workout_id: u16,
+    /// The day it is scheduled on, as YYYY-MM-DD, from today on
+    date: String,
+}
+
+#[derive(Deserialize, schemars::JsonSchema)]
+#[serde(rename_all = "camelCase")]
+pub(super) struct ActivityEditParams {
+    /// The `id` of the activity, as `list_activities` gives it
+    id: u32,
+    /// Perceived effort of the session, 1-10; 0 clears it
+    rpe: Option<u8>,
+    /// How the user felt: 0 very weak, 1 weak, 2 normal, 3 strong, 4 very strong; -1 clears it
+    feeling: Option<i8>,
+    /// Notes of the activity, replacing the current ones; empty clears them
+    notes: Option<String>,
+}
+
+#[derive(Deserialize, schemars::JsonSchema)]
+#[serde(rename_all = "camelCase")]
+pub(super) struct SyncParams {
+    /// Whether to import the activities. Defaults to true
+    activities: Option<bool>,
+    /// Whether to import the body measures. Defaults to true
+    body_metrics: Option<bool>,
+}
+
+#[derive(Deserialize, schemars::JsonSchema)]
+#[serde(rename_all = "camelCase")]
+pub(super) struct BodyMetricParams {
+    /// The day, as YYYY-MM-DD. Defaults to today
+    date: Option<String>,
+    /// Body weight, in the weight unit of the profile
+    weight: f32,
+    /// Body fat, in percent
+    fat_pct: Option<f32>,
+    /// Muscle mass, in the weight unit of the profile
+    muscle_mass: Option<f32>,
+    /// Body water, in percent
+    water_pct: Option<f32>,
+}
+
+#[tool_router(router = write_router, vis = "pub(crate)")]
+impl CoachServer {
+    #[tool(
+        description = "Applies the pending progression suggestion of an exercise, as \
+                       `get_progression_suggestions` gives it: the workouts with progression get \
+                       that load and reps, and are sent to the watch. The user confirms it in the \
+                       app first."
+    )]
+    async fn apply_progression_suggestion(
+        &self,
+        Parameters(params): Parameters<ProgressionParams>,
+    ) -> Result<CallToolResult, McpError> {
+        let (category, id) = parse_exercise_id(&params.exercise_id)?;
+        let suggestion = self
+            .pool
+            .run_in_connection(async |conn| Ok(progression_suggestions(conn).await?))
+            .await
+            .map_err(internal)?
+            .remove(&(category, id))
+            .ok_or_else(|| {
+                invalid(format!(
+                    "The exercise {} has no progression suggestion pending",
+                    params.exercise_id
+                ))
+            })?;
+
+        let units = self.units();
+        let weight = units.weight(to_kg(suggestion.weight));
+        let reps = suggestion.reps;
+        let detail = translate_and_replace(
+            if suggestion.stall {
+                "confirm_progression_deload"
+            } else {
+                "confirm_progression_increase"
+            },
+            &[
+                &units.exercise(category, id),
+                &format!("{weight} {}", units.weight_unit()),
+                &reps.to_string(),
+            ],
+            units.lang,
+        );
+        let Some(app) = self.confirm(detail).await else {
+            return Ok(declined());
+        };
+
+        exercises::apply_progression_suggestion(
+            &self.pool,
+            &self.settings,
+            &app.state::<ConnectHandle>(),
+            &app.state::<MtpLock>(),
+            category,
+            id,
+            suggestion,
+        )
+        .await
+        .map_err(failed)?;
+        self.changed(&app).await;
+        json(&value!({
+            "applied": true,
+            "exercise": units.exercise(category, id),
+            "weight": weight,
+            "reps": reps,
+        }))
+    }
+
+    #[tool(
+        description = "Creates a workout, or replaces the name, notes and steps of one, and sends \
+                       it to the watch. Read the workout with `get_workout` before editing it, and \
+                       send all its steps, changed or not. Sets are usually an exercise step and a \
+                       rest step wrapped by a repeat step. The user confirms it in the app first."
+    )]
+    async fn save_workout(
+        &self,
+        Parameters(params): Parameters<SaveWorkoutParams>,
+    ) -> Result<CallToolResult, McpError> {
+        let units = self.units();
+        let name = params.name.trim().to_string();
+        if name.is_empty() {
+            return Err(invalid("The workout needs a name".into()));
+        }
+        let steps = build_steps(&units, &params.steps)?;
+        let exercises: BTreeSet<(u16, u16)> =
+            steps.iter().filter_map(|s| s.ex_cat.zip(s.ex_id)).collect();
+
+        let edit_id = params.id;
+        let (stored, missing) = self
+            .pool
+            .run_in_connection(async move |conn| {
+                let stored = match edit_id {
+                    Some(id) => Workout::get(conn, id).await?,
+                    None => None,
+                };
+                let mut missing = Vec::new();
+                for &(category, id) in &exercises {
+                    if Exercise::get(conn, category, id).await?.is_none() {
+                        missing.push(format!("{category}:{id}"));
+                    }
+                }
+                Ok((stored, missing))
+            })
+            .await
+            .map_err(internal)?;
+        if !missing.is_empty() {
+            return Err(invalid(format!(
+                "Unknown exercises: {}. Find them with `search_exercises`",
+                missing.join(", ")
+            )));
+        }
+        let workout = match (edit_id, stored) {
+            (Some(id), None) => return Err(invalid(format!("No workout with id {id}"))),
+            (Some(_), Some(stored)) => Workout {
+                name: name.clone(),
+                notes: params.notes.clone().or(stored.notes.clone()),
+                progression: params.progression.unwrap_or(stored.progression),
+                steps,
+                ..stored
+            },
+            (None, _) => Workout {
+                id: 0,
+                name: name.clone(),
+                enabled: true,
+                notes: params.notes.clone(),
+                connect_id: None,
+                connect_created_time: None,
+                progression: params.progression.unwrap_or(true),
+                auto_notes: true,
+                steps,
+            },
+        };
+
+        let detail = translate_and_replace(
+            if edit_id.is_some() {
+                "confirm_workout_edit"
+            } else {
+                "confirm_workout_create"
+            },
+            &[
+                &name,
+                &workout.steps.len().to_string(),
+                &workout_exercises(&units, &workout.steps),
+            ],
+            units.lang,
+        );
+        let Some(app) = self.confirm(detail).await else {
+            return Ok(declined());
+        };
+
+        workouts::save_workout(
+            &self.pool,
+            &self.settings,
+            &app.state::<ConnectHandle>(),
+            &app.state::<MtpLock>(),
+            edit_id.is_some(),
+            workout,
+        )
+        .await
+        .map_err(failed)?;
+        self.changed(&app).await;
+
+        let lookup = name.clone();
+        let id = self
+            .pool
+            .run_in_connection(async move |conn| Ok(Workout::get_id(conn, &lookup).await?))
+            .await
+            .map_err(internal)?;
+        json(&value!({ "saved": true, "id": id, "name": name }))
+    }
+
+    #[tool(
+        description = "Schedules a workout on some days, which are sent to the watch and Garmin \
+                       Connect. Days that already have it are skipped. The user confirms it in the \
+                       app first."
+    )]
+    async fn schedule_workout(
+        &self,
+        Parameters(params): Parameters<ScheduleParams>,
+    ) -> Result<CallToolResult, McpError> {
+        let today = today_local_midnight().unwrap_or_default();
+        let mut dates = BTreeSet::new();
+        for day in &params.dates {
+            let date = parse_date(day).map_err(invalid)?;
+            if date < today {
+                return Err(invalid(format!("{day} is in the past")));
+            }
+            dates.insert(date);
+        }
+        if dates.is_empty() {
+            return Err(invalid("No days given".into()));
+        }
+        let workout = self.workout_name(params.workout_id).await?;
+
+        let units = self.units();
+        let days: Vec<String> = dates.iter().map(|&d| date(d)).collect();
+        let detail = translate_and_replace(
+            "confirm_schedule",
+            &[&workout, &days.join(", ")],
+            units.lang,
+        );
+        let Some(app) = self.confirm(detail).await else {
+            return Ok(declined());
+        };
+
+        workouts::add_planned_workout(
+            &self.pool,
+            &self.settings,
+            &app.state::<ConnectHandle>(),
+            &app.state::<MtpLock>(),
+            dates.into_iter().collect(),
+            params.workout_id,
+        )
+        .await
+        .map_err(failed)?;
+        self.changed(&app).await;
+        json(&value!({ "scheduled": true, "workout": workout, "dates": days }))
+    }
+
+    #[tool(
+        description = "Removes a workout from the schedule on a day from today on, not done yet; \
+                       the watch and Garmin Connect are updated. The user confirms it in the app \
+                       first."
+    )]
+    async fn unschedule_workout(
+        &self,
+        Parameters(params): Parameters<UnscheduleParams>,
+    ) -> Result<CallToolResult, McpError> {
+        let day = parse_date(&params.date).map_err(invalid)?;
+        let workout_id = params.workout_id;
+        let entry = self
+            .pool
+            .run_in_connection(async move |conn| {
+                Ok(WorkoutPlanning::get(conn, day, workout_id).await?)
+            })
+            .await
+            .map_err(internal)?
+            .ok_or_else(|| {
+                invalid(format!(
+                    "The workout {workout_id} is not scheduled on {}",
+                    params.date
+                ))
+            })?;
+        if entry.activity.is_some() || day < today_local_midnight().unwrap_or_default() {
+            return Err(invalid(
+                "Past or done scheduled workouts are kept as a record".into(),
+            ));
+        }
+        let workout = self.workout_name(workout_id).await?;
+
+        let units = self.units();
+        let detail =
+            translate_and_replace("confirm_unschedule", &[&workout, &date(day)], units.lang);
+        let Some(app) = self.confirm(detail).await else {
+            return Ok(declined());
+        };
+
+        workouts::remove_planned_workout(
+            &self.pool,
+            &self.settings,
+            &app.state::<ConnectHandle>(),
+            &app.state::<MtpLock>(),
+            day,
+            workout_id,
+        )
+        .await
+        .map_err(failed)?;
+        self.changed(&app).await;
+        json(&value!({ "unscheduled": true, "workout": workout, "date": date(day) }))
+    }
+
+    #[tool(
+        description = "Sets the perceived effort (RPE), the feeling or the notes of an activity; \
+                       what is left out stays as it is. The changes go to Garmin Connect too. The \
+                       user confirms them in the app first."
+    )]
+    async fn update_activity(
+        &self,
+        Parameters(params): Parameters<ActivityEditParams>,
+    ) -> Result<CallToolResult, McpError> {
+        let rpe = match params.rpe {
+            None => None,
+            Some(0) => Some(None),
+            Some(rpe @ 1..=10) => Some(Some(rpe)),
+            Some(rpe) => return Err(invalid(format!("RPE {rpe} out of 1-10"))),
+        };
+        let feeling = match params.feeling {
+            None => None,
+            Some(-1) => Some(None),
+            Some(feeling @ 0..=4) => Some(Some(feeling as u8)),
+            Some(feeling) => return Err(invalid(format!("Feeling {feeling} out of 0-4"))),
+        };
+        let notes = params.notes.map(|n| n.trim().to_string());
+        if rpe.is_none() && feeling.is_none() && notes.is_none() {
+            return Err(invalid("Nothing to change".into()));
+        }
+        let id = params.id;
+        let name = self
+            .pool
+            .run_in_connection(async move |conn| Ok(Activity::get_name(conn, id).await?))
+            .await
+            .map_err(internal)?
+            .ok_or_else(|| invalid(format!("No activity with id {id}")))?;
+
+        let units = self.units();
+        let mut changes = Vec::new();
+        if let Some(rpe) = rpe {
+            changes.push(format!(
+                "{}: {}",
+                units.text("rpe"),
+                rpe.map_or("-".to_string(), |r| r.to_string())
+            ));
+        }
+        if let Some(feeling) = feeling {
+            changes.push(format!(
+                "{}: {}",
+                units.text("feeling"),
+                feeling.map_or("-".to_string(), |f| units.text(&format!("feeling_{f}")))
+            ));
+        }
+        if let Some(notes) = &notes {
+            changes.push(format!(
+                "{}: {}",
+                units.text("notes"),
+                if notes.is_empty() { "-" } else { notes }
+            ));
+        }
+        let detail = translate_and_replace(
+            "confirm_activity",
+            &[&name, &date_time(id), &changes.join("; ")],
+            units.lang,
+        );
+        let Some(app) = self.confirm(detail).await else {
+            return Ok(declined());
+        };
+
+        let connect = app.state::<ConnectHandle>();
+        if let Some(rpe) = rpe {
+            activities::set_activity_rpe(&self.pool, &connect, &self.settings, id, rpe)
+                .await
+                .map_err(failed)?;
+        }
+        if let Some(feeling) = feeling {
+            activities::set_activity_feeling(&self.pool, &connect, &self.settings, id, feeling)
+                .await
+                .map_err(failed)?;
+        }
+        if let Some(notes) = notes {
+            activities::save_activity_notes(
+                &self.pool,
+                &self.settings,
+                &connect,
+                &app.state::<MtpLock>(),
+                id,
+                Some(notes),
+            )
+            .await
+            .map_err(failed)?;
+        }
+        self.changed(&app).await;
+        json(&value!({ "updated": true, "activity": name }))
+    }
+
+    #[tool(
+        description = "Records the body weight of a day, with the body composition if known. A \
+                       day holds one record: one already there is not replaced. The user confirms \
+                       it in the app first."
+    )]
+    async fn add_body_metric(
+        &self,
+        Parameters(params): Parameters<BodyMetricParams>,
+    ) -> Result<CallToolResult, McpError> {
+        let day = match &params.date {
+            Some(day) => parse_date(day).map_err(invalid)?,
+            None => today_local_midnight().unwrap_or_default(),
+        };
+        if day > today_local_midnight().unwrap_or(u32::MAX) {
+            return Err(invalid("The day is in the future".into()));
+        }
+        let percent = |name: &str, value: Option<f32>| match value {
+            Some(v) if !(0.0..100.0).contains(&v) => {
+                Err(invalid(format!("{name} {v} out of 0-100")))
+            }
+            v => Ok(v.unwrap_or(0.0)),
+        };
+        let fat = percent("Body fat", params.fat_pct)?;
+        let water = percent("Body water", params.water_pct)?;
+        if params.weight <= 0.0 || params.muscle_mass.is_some_and(|m| m <= 0.0) {
+            return Err(invalid("Weights must be positive".into()));
+        }
+        let exists = self
+            .pool
+            .run_in_connection(async |conn| Ok(BodyMetric::get_dates(conn).await?))
+            .await
+            .map_err(internal)?
+            .contains(&day);
+        if exists {
+            return Err(invalid(format!(
+                "There is a record on {} already",
+                date(day)
+            )));
+        }
+
+        let units = self.units();
+        let unit = units.weight_unit();
+        let mut values = vec![format!(
+            "{}: {} {unit}",
+            units.text("weight"),
+            params.weight
+        )];
+        if let Some(fat) = params.fat_pct {
+            values.push(format!("{}: {fat}", units.text("fat_ratio")));
+        }
+        if let Some(muscle) = params.muscle_mass {
+            values.push(format!("{}: {muscle} {unit}", units.text("muscle_mass")));
+        }
+        if let Some(water) = params.water_pct {
+            values.push(format!("{}: {water}", units.text("water_ratio")));
+        }
+        let detail = translate_and_replace(
+            "confirm_body_metric",
+            &[&date(day), &values.join("; ")],
+            units.lang,
+        );
+        let Some(app) = self.confirm(detail).await else {
+            return Ok(declined());
+        };
+
+        // Rounded as stored, in tenths of a kg
+        let kg = |value: f32| to_kg(from_kg(units.kg(value)));
+        body_metrics::add_body_measures(
+            &self.pool,
+            &self.settings,
+            BodyMetricListItem {
+                date: day,
+                weight: kg(params.weight),
+                fat_ratio: fat,
+                muscle_mass: params.muscle_mass.map(kg).unwrap_or(0.0),
+                water_ratio: water,
+            },
+        )
+        .await
+        .map_err(failed)?;
+        self.changed(&app).await;
+        json(&value!({ "added": true, "date": date(day) }))
+    }
+
+    #[tool(
+        description = "Imports from Garmin Connect the recent activities and the body measures not \
+                       stored yet, as the sync buttons of the app do. It only adds what is new, so \
+                       it doesn't ask the user to confirm. Needs the user logged in to Connect in \
+                       the app."
+    )]
+    async fn sync_from_connect(
+        &self,
+        Parameters(params): Parameters<SyncParams>,
+    ) -> Result<CallToolResult, McpError> {
+        let (activities, body_metrics) = (
+            params.activities.unwrap_or(true),
+            params.body_metrics.unwrap_or(true),
+        );
+        if !activities && !body_metrics {
+            return Err(invalid("Nothing to sync".into()));
+        }
+        let connect = self.app.state::<ConnectHandle>();
+        if connect.logged_user().is_none() {
+            return Err(invalid(
+                "The user is not logged in to Garmin Connect: they log in from their profile in \
+                 the app"
+                    .into(),
+            ));
+        }
+
+        let app = &self.app;
+        let _ = StartLoading.emit(app);
+        let imported_activities = if activities {
+            Some(
+                garmin::import_from_connect(
+                    &self.pool,
+                    &self.settings,
+                    &connect,
+                    &app.state::<MtpLock>(),
+                    app,
+                )
+                .await,
+            )
+        } else {
+            None
+        };
+        let imported_metrics = if body_metrics {
+            Some(garmin::import_weight_from_connect(&self.pool, &self.settings, &connect).await)
+        } else {
+            None
+        };
+        let _ = FinishLoading.emit(app);
+
+        if let Some(Ok(1..)) = imported_activities {
+            let _ = ActivitiesAdded.emit(app);
+        }
+        if let Some(Ok(1..)) = imported_metrics {
+            let _ = BodyMetricsAdded.emit(app);
+        }
+        self.changed(app).await;
+        // Each import failed on its own, which the app notified
+        let outcome = |res: Option<Result<usize, String>>| match res {
+            None => value!(null),
+            Some(Ok(count)) => value!({ "imported": count }),
+            Some(Err(e)) => value!({ "error": e }),
+        };
+        json(&value!({
+            "activities": outcome(imported_activities),
+            "bodyMetrics": outcome(imported_metrics),
+        }))
+    }
+}
+
+impl CoachServer {
+    /// Asks the user to approve the change `detail` describes, returning the app to make it with if
+    /// they do.
+    async fn confirm(&self, detail: String) -> Option<AppHandle> {
+        let app = self.app.clone();
+        request_prompt(
+            &app.state::<Prompts>(),
+            &app,
+            PromptKind::Confirm,
+            None,
+            Some(detail),
+        )
+        .await?;
+        Some(app)
+    }
+
+    /// Tells the views of `app` to reload the data, after a change.
+    async fn changed(&self, app: &AppHandle) {
+        let any_progression = exercises::available_any_progression_suggestions(&self.pool).await;
+        let _ = ProgressionsAvailable(any_progression).emit(app);
+        let _ = DataChanged.emit(app);
+    }
+
+    async fn workout_name(&self, id: u16) -> Result<String, McpError> {
+        self.pool
+            .run_in_connection(async move |conn| Ok(Workout::get(conn, id).await?))
+            .await
+            .map_err(internal)?
+            .map(|w| w.name)
+            .ok_or_else(|| invalid(format!("No workout with id {id}")))
+    }
+}
+
+/// The steps of a workout from those of `save_workout`, checked as the workout editor does.
+pub(crate) fn build_steps(
+    units: &Units,
+    params: &[StepParams],
+) -> Result<Vec<WorkoutStep>, McpError> {
+    if params.is_empty() {
+        return Err(invalid("The workout needs some step".into()));
+    }
+    let mut steps = Vec::with_capacity(params.len());
+    for (idx, p) in params.iter().enumerate() {
+        let idx = idx as u16;
+        let error = |msg: &str| Err(invalid(format!("Step {idx}: {msg}")));
+        let kind = match p.kind.trim().to_lowercase().as_str() {
+            "exercise" => StepType::Exercise,
+            "warmup" => StepType::Warmup,
+            "recovery" => StepType::Recovery,
+            "cooldown" => StepType::Cooldown,
+            "rest" => StepType::Rest,
+            "other" => StepType::Other,
+            "repeat" => StepType::Repeat,
+            other => return error(&format!("unknown kind '{other}'")),
+        };
+        if p.seconds.is_some_and(|s| s == 0 || s > MAX_STEP_SECONDS) {
+            return error(&format!("seconds must be 1-{MAX_STEP_SECONDS}"));
+        }
+        let notes = p
+            .notes
+            .as_deref()
+            .map(str::trim)
+            .filter(|n| !n.is_empty())
+            .map(str::to_string);
+        let mut step = WorkoutStep {
+            workout: 0,
+            idx,
+            kind: kind.clone(),
+            ex_cat: None,
+            ex_id: None,
+            reps: None,
+            weight: None,
+            one_rm_pct: None,
+            time: None,
+            begin_idx: None,
+            notes: None,
+            exercise: None,
+        };
+        match kind {
+            StepType::Repeat => {
+                let Some(from) = p.repeat_from.filter(|&from| from < idx) else {
+                    return error("a repeat needs `repeatFrom`, a step before it");
+                };
+                if steps
+                    .get(usize::from(from))
+                    .is_some_and(|s: &WorkoutStep| s.kind == StepType::Repeat)
+                {
+                    return error("`repeatFrom` can't be a repeat step");
+                }
+                let Some(times) = p.reps.filter(|&r| r >= 1) else {
+                    return error("a repeat needs `reps`, the times its block is done");
+                };
+                step.begin_idx = Some(from);
+                step.reps = Some(Some(times));
+            }
+            StepType::Rest => {
+                step.time = p.seconds.map(Some);
+                step.notes = notes;
+            }
+            _ => {
+                match &p.exercise_id {
+                    Some(id) => {
+                        let (category, id) = parse_exercise_id(id)?;
+                        step.ex_cat = Some(category);
+                        step.ex_id = Some(id);
+                    }
+                    None if kind == StepType::Exercise => return error("needs `exerciseId`"),
+                    None => {}
+                }
+                if p.reps == Some(0) {
+                    return error("reps must be at least 1");
+                }
+                step.reps = p.reps.map(Some);
+                step.time = p.seconds.map(Some);
+                match (p.one_rm_pct, p.weight) {
+                    (Some(pct), _) if !(1..=100).contains(&pct) => {
+                        return error("oneRmPct must be 1-100");
+                    }
+                    (Some(_), _) if step.ex_cat.is_none() => {
+                        return error("oneRmPct needs an exercise");
+                    }
+                    // Resolved by the app from the 1RM when saved
+                    (Some(pct), _) => step.one_rm_pct = Some(pct),
+                    (None, Some(w)) if w < 0.0 => return error("weight can't be negative"),
+                    (None, Some(w)) if w > 0.0 => step.weight = Some(from_kg(units.kg(w))),
+                    (None, _) => {}
+                }
+                step.notes = notes;
+            }
+        }
+        steps.push(step);
+    }
+    Ok(steps)
+}
+
+/// The exercises of a workout in order, for the user to recognize it.
+fn workout_exercises(units: &Units, steps: &[WorkoutStep]) -> String {
+    let mut seen = BTreeSet::new();
+    let names: Vec<String> = steps
+        .iter()
+        .filter_map(|s| s.ex_cat.zip(s.ex_id))
+        .filter(|key| seen.insert(*key))
+        .map(|(category, id)| units.exercise(category, id))
+        .collect();
+    names.join(", ")
+}
+
+/// The error of a change the app could not make; it also notified the user.
+fn failed(e: String) -> McpError {
+    McpError::internal_error(e, None)
+}
+
+/// The answer when the user does not approve a change.
+fn declined() -> CallToolResult {
+    CallToolResult::error(vec![ContentBlock::text(
+        "The user declined the change in the app: nothing was changed.",
+    )])
+}

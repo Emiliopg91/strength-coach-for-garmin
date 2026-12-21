@@ -2,7 +2,7 @@
 
 import { invoke, InvokeArgs } from "@tauri-apps/api/core";
 
-import { ActivityDetails, ActivityListItem, ActivityUpdate, AiProviderInfo, AppEnvironment, AssistantReply, BodyMetricListItem, CatalogExercise, DeviceListItem, EquipmentItem, EquipmentUpdate, ExerciseDetails, ExerciseListItem, ExerciseLoading, LoadingIssue, MuscleSets, PercentLoadBase, ProgressionSuggestion, ReportData, SettingKey, Settings, UserData, UserKey, Workout, WorkoutDetails, WorkoutListItem, WorkoutLoadingIssues, WorkoutPlanListItem, WorkoutStep } from "./models";
+import { ActivityDetails, ActivityListItem, ActivityUpdate, AiProviderInfo, AppEnvironment, AssistantMemoryItem, AssistantReply, BodyMetricListItem, CatalogExercise, DeviceListItem, EquipmentItem, EquipmentUpdate, ExerciseDetails, ExerciseListItem, ExerciseLoading, LoadingIssue, MuscleSets, PercentLoadBase, ProgressionSuggestion, ReportData, SettingKey, Settings, UserData, UserKey, Workout, WorkoutDetails, WorkoutListItem, WorkoutLoadingIssues, WorkoutPlanListItem, WorkoutStep } from "./models";
 
 export class BackendClient {
 
@@ -86,6 +86,12 @@ export class BackendClient {
 	}
 	
 
+	// From src-tauri/src/logic/assistant/commands.rs
+	public static deleteAssistantMemory(id: number): Promise<void> {
+	  return BackendClient.inner_invoke("delete_assistant_memory", { id }); 
+	}
+	
+
 	// From src-tauri/src/logic/body_metrics/commands.rs
 	public static deleteBodyMetric(date: number): Promise<void> {
 	  return BackendClient.inner_invoke("delete_body_metric", { date }); 
@@ -149,6 +155,12 @@ export class BackendClient {
 	// From src-tauri/src/logic/assistant/commands.rs
 	public static getAiProviders(): Promise<AiProviderInfo[]> {
 	  return BackendClient.inner_invoke("get_ai_providers"); 
+	}
+	
+
+	// From src-tauri/src/logic/assistant/commands.rs
+	public static getAssistantMemories(): Promise<AssistantMemoryItem[]> {
+	  return BackendClient.inner_invoke("get_assistant_memories"); 
 	}
 	
 

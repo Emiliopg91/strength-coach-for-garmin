@@ -26,12 +26,14 @@ const FIELDS: Record<PromptKind, Field[]> = {
     ],
     [PromptKind.ConnectMfa]: [{ key: "prompt_connect_mfa", type: "text" }],
     [PromptKind.SudoPassword]: [{ key: "password", type: "password" }],
+    [PromptKind.Confirm]: [],
 };
 
 const TITLES: Record<PromptKind, string> = {
     [PromptKind.ConnectCredentials]: "prompt_connect_credentials",
     [PromptKind.ConnectMfa]: "prompt_connect_mfa",
     [PromptKind.SudoPassword]: "prompt_sudo_password",
+    [PromptKind.Confirm]: "prompt_confirm",
 };
 
 // Shows, one at a time, the inputs the backend asks for and sends back the answers
@@ -88,6 +90,8 @@ function PromptForm({ request, onAnswer }: FormProps) {
                 ]);
             case PromptKind.SudoPassword:
                 return translate("prompt_sudo_password_msg");
+            case PromptKind.Confirm:
+                return translate("prompt_confirm_msg");
             default:
                 return null;
         }
@@ -128,6 +132,11 @@ function PromptForm({ request, onAnswer }: FormProps) {
                 <DialogContent dividers>
                     <div className="dialog-fields">
                         {message && <Typography>{message}</Typography>}
+                        {request.kind == PromptKind.Confirm && (
+                            <Typography sx={{ fontWeight: "bold" }}>
+                                {request.detail}
+                            </Typography>
+                        )}
                         {error && <Alert severity="error">{error}</Alert>}
                         {fields.map((field, i) => (
                             <TextField

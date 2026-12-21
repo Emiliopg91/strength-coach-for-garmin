@@ -1,16 +1,24 @@
 //! What the model knows about the app and the profile. It never gets paths or files: it reads
 //! the data of the profile through the tools of the MCP server.
 
-use chrono::Local;
+use chrono::{Local, TimeZone};
 
 use crate::{
-    dao::settings::{DistanceUnit, WeightUnit},
+    dao::{
+        assistant_memory::AssistantMemory,
+        settings::{DistanceUnit, WeightUnit},
+    },
     dto::app::Settings,
     utils::{constants, translations::Languages},
 };
 
-/// Instructions that don't change while the settings don't, so providers can cache them.
-pub(in crate::logic::assistant) fn system_prompt(settings: &Settings) -> String {
+/// Instructions that don't change while the settings don't, so providers can cache them, with the
+/// `memories` of the user as the conversation started.
+pub(in crate::logic::assistant) fn system_prompt(
+    settings: &Settings,
+    memories: &[AssistantMemory],
+) -> String {
+    let app = &*constants::APP_NAME;
     let language = match settings.language {
         Languages::Spanish => "Spanish",
         Languages::English => "English",
@@ -23,6 +31,18 @@ pub(in crate::logic::assistant) fn system_prompt(settings: &Settings) -> String 
         DistanceUnit::Kilometers => "kilometers",
         DistanceUnit::Miles => "miles",
     };
+    let memory = memory(memories, language);
+    let data = "Your tools read their data in the app: activities and their sets, exercises \
+                with their history and records, progression suggestions, workouts and their \
+                schedule, and body metrics. When an answer depends on their data, read it \
+                instead of asking them for it, and base the advice on it. Other tools change \
+                that data: apply progression suggestions, create, edit and schedule workouts, \
+                set the effort, feeling and notes of activities and record body measures. Use \
+                them only when the user asks for the change, or after offering it and getting \
+                their yes. The app asks them to confirm each change; if they decline, say \
+                nothing was changed. `sync_from_connect` imports from Garmin Connect the \
+                activities and body measures not in the app yet: use it when they mention a \
+                session or a weigh-in the data doesn't show yet.";
     format!(
         "You are the coach inside {app}, a desktop app that imports strength training activities \
          from Garmin watches, suggests load progressions and sends workouts back to the watch. \
@@ -30,12 +50,38 @@ pub(in crate::logic::assistant) fn system_prompt(settings: &Settings) -> String 
          nutrition. Give practical, evidence-based advice and be concise. {data}\n\n\
          Always answer in {language}. Give weights in {weight} and distances in {distance}. \
          Format the answer in Markdown: short paragraphs, lists, bold for the key figures and \
-         small tables to compare numbers. Keep headings for long answers only, and no links.",
-        app = *constants::APP_NAME,
-        data = "Your tools read their data in the app: activities and their sets, exercises \
-                with their history and records, progression suggestions, workouts and their \
-                schedule, and body metrics. When an answer depends on their data, read it \
-                instead of asking them for it, and base the advice on it.",
+         small tables to compare numbers. Keep headings for long answers only, and no links.\n\n\
+         {memory}"
+    )
+}
+
+/// What the model is told about its memory, with what it holds.
+fn memory(memories: &[AssistantMemory], language: &str) -> String {
+    let known = if memories.is_empty() {
+        "Nothing yet.".to_string()
+    } else {
+        memories
+            .iter()
+            .map(|m| {
+                let day = Local
+                    .timestamp_opt(m.created.into(), 0)
+                    .single()
+                    .map(|d| d.format("%Y-%m-%d").to_string())
+                    .unwrap_or_default();
+                format!("- [{}] ({day}) {}", m.id, m.text)
+            })
+            .collect::<Vec<_>>()
+            .join("\n")
+    };
+    format!(
+        "You have a memory that lasts between conversations, unlike the conversation itself. \
+         When you learn something about the user that will still matter in later conversations \
+         and their data in the app doesn't hold (injuries and limitations, goals, preferences, \
+         schedule and availability, equipment outside the app, how they respond to training), \
+         save it with `remember`, without asking: one fact per call, short and self-contained, \
+         in {language}. Don't save what only matters today. When a memory stops being true, \
+         remove it with `forget`, and save the new fact if there is one. The user can see and \
+         delete the memories in the app. What you remember:\n{known}"
     )
 }
 

@@ -9,11 +9,6 @@ use tauri_plugin_log::log::LevelFilter;
 fn main() {
     let args: Vec<_> = std::env::args().collect();
 
-    // Read-only MCP server over stdio, run by MCP clients such as Claude Code or Claude Desktop
-    if args.get(1).map(String::as_str) == Some("--mcp") {
-        exit(strength_coach_for_garmin_lib::mcp::run_from_cli(&args[2..]));
-    }
-
     // Run by `just pgo` on an instrumented release build
     if args.get(1).map(String::as_str) == Some("--pgo-workload") {
         exit(strength_coach_for_garmin_lib::pgo::run_from_cli(

@@ -820,6 +820,36 @@ prompt_sudo_password_msg:
 prompt_sudo_wrong_password:
   en: Incorrect password, try again
   es: Contraseña incorrecta, inténtalo de nuevo
+prompt_confirm:
+  en: Confirm the change
+  es: Confirma el cambio
+prompt_confirm_msg:
+  en: "The assistant, or another program connected to the app, asks to:"
+  es: "El asistente, u otro programa conectado a la app, pide:"
+confirm_progression_increase:
+  en: "Apply the progression of {}: {} x {} reps in its workouts, which will be sent to the watch."
+  es: "Aplicar la progresión de {}: {} x {} reps en sus entrenamientos, que se enviarán al reloj."
+confirm_progression_deload:
+  en: "Apply the deload of {}: {} x {} reps in its workouts, which will be sent to the watch."
+  es: "Aplicar la descarga de {}: {} x {} reps en sus entrenamientos, que se enviarán al reloj."
+confirm_workout_create:
+  en: "Create the workout {} with {} steps, which will be sent to the watch: {}."
+  es: "Crear el entrenamiento {} con {} pasos, que se enviará al reloj: {}."
+confirm_workout_edit:
+  en: "Replace the workout {} with {} steps, which will be sent to the watch: {}."
+  es: "Reemplazar el entrenamiento {} por {} pasos, que se enviará al reloj: {}."
+confirm_schedule:
+  en: "Schedule {} on {}."
+  es: "Programar {} el {}."
+confirm_unschedule:
+  en: "Remove {} from the schedule on {}."
+  es: "Quitar {} de la programación del {}."
+confirm_activity:
+  en: "Change the activity {} of {}: {}."
+  es: "Cambiar la actividad {} del {}: {}."
+confirm_body_metric:
+  en: "Record the body measures of {}: {}."
+  es: "Registrar las medidas corporales del {}: {}."
 plan_workout:
   en: Plan workout
   es: Planificar entrenamiento
@@ -1270,9 +1300,6 @@ ai_provider_off:
 ai_claude_code_missing:
   en: Claude Code is not installed on this computer. Install it and sign in with your Claude account to use it here
   es: Claude Code no está instalado en este ordenador. Instálalo e inicia sesión con tu cuenta de Claude para usarlo aquí
-ai_claude_code_notice:
-  en: Uses Claude Code installed on this computer, with its sign-in, such as your Claude subscription. It can read the data of this profile, but not change it
-  es: Usa Claude Code instalado en este ordenador, con su sesión, como tu suscripción de Claude. Puede leer los datos de este perfil, pero no modificarlos
 ai_effort:
   en: Thinking effort
   es: Esfuerzo de razonamiento
@@ -1285,9 +1312,6 @@ ai_effort_medium:
 ai_effort_high:
   en: High (slower, costlier)
   es: Alto (más lento y caro)
-ai_privacy_notice:
-  en: Your questions, the conversation and the data of the profile that Claude reads are sent to Anthropic to answer them
-  es: Tus preguntas, la conversación y los datos del perfil que Claude consulta se envían a Anthropic para responderlas
 assistant_intro:
   en: Ask about training, progression, recovery or nutrition. The conversation is forgotten when the app closes.
   es: Pregunta sobre entrenamiento, progresión, recuperación o nutrición. La conversación se olvida al cerrar la app.
@@ -1315,3 +1339,15 @@ assistant_cancelled:
 error_assistant:
   en: Error with the AI assistant
   es: Error con el asistente IA
+error_assistant_memory:
+  en: Error with the memory of the assistant
+  es: Error con la memoria del asistente
+assistant_memory:
+  en: What the assistant remembers
+  es: Lo que recuerda el asistente
+assistant_memory_empty:
+  en: Nothing yet. The assistant saves here what it learns about you that matters in later conversations.
+  es: Nada todavía. El asistente guarda aquí lo que aprende de ti que importa en conversaciones posteriores.
+assistant_memory_forget:
+  en: Forget
+  es: Olvidar

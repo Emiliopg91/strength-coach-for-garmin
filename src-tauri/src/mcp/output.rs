@@ -14,7 +14,7 @@ const KG_TO_LB: f32 = 2.20462;
 
 /// Names and units of the profile, to turn the data of the app into output.
 #[derive(Clone, Copy)]
-pub(super) struct Units {
+pub(crate) struct Units {
     pub lang: Languages,
     pounds: bool,
 }
@@ -31,6 +31,11 @@ impl Units {
     pub fn weight(&self, kg: f32) -> f32 {
         let value = if self.pounds { kg * KG_TO_LB } else { kg };
         (value * 10.0).round() / 10.0
+    }
+
+    /// `value`, in the weight unit of the profile, in kg.
+    pub fn kg(&self, value: f32) -> f32 {
+        if self.pounds { value / KG_TO_LB } else { value }
     }
 
     pub fn weight_unit(&self) -> &'static str {
@@ -121,7 +126,7 @@ pub(super) fn minutes(seconds: u32) -> u32 {
 
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
-pub(super) struct SetOut {
+pub(crate) struct SetOut {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub exercise: Option<String>,
     pub kind: &'static str,
@@ -353,6 +358,8 @@ pub(super) struct WorkoutStepOut {
     pub index: u16,
     pub kind: &'static str,
     #[serde(skip_serializing_if = "Option::is_none")]
+    pub exercise_id: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub exercise: Option<String>,
     /// For a repeat step, how many times it repeats from `repeatFrom`
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -368,6 +375,17 @@ pub(super) struct WorkoutStepOut {
     pub repeat_from: Option<u16>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub notes: Option<String>,
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub(super) struct CatalogExerciseOut {
+    pub id: String,
+    pub name: String,
+    pub primary_muscles: Vec<String>,
+    pub secondary_muscles: Vec<String>,
+    /// Whether it is loaded with the gym equipment (bars, plates…), which gets plate notes
+    pub equipped: bool,
 }
 
 #[derive(Serialize)]

@@ -1,4 +1,5 @@
-//! The tools Claude can call: read-only queries on the database of the profile.
+//! The tools Claude can call to read the database of the profile. Those that change it are in
+//! [`super::write`].
 
 use std::collections::HashMap;
 
@@ -10,6 +11,7 @@ use rmcp::{
 };
 use rusqlite_orm::database::DatabasePool;
 use serde::{Deserialize, Serialize};
+use tauri::{AppHandle, Manager};
 
 use crate::{
     SettingsLock,
@@ -21,34 +23,43 @@ use crate::{
         activities::helpers::queries::{fetch_activities, fetch_activity_details, muscle_sets},
         exercises::helpers::{
             progressions::progression_suggestions,
-            queries::{exercise_list, fetch_exercise_details},
+            queries::{exercise_list, exercises_catalog, fetch_exercise_details},
         },
         workouts::helpers::queries::{planned_workouts, workout_details, workout_list},
     },
     mcp::output::{
-        ActivityOut, ActivitySummaryOut, BodyMetricOut, EquipmentOut, ExerciseHistoryOut,
-        ExerciseSessionOut, ExerciseSummaryOut, MuscleSetsOut, PlanOut, ProfileOut, ProgressionOut,
-        RecordOut, Units, WorkoutOut, WorkoutSessionOut, WorkoutStepOut, WorkoutSummaryOut, date,
-        date_time, minutes, parse_date, step_kind,
+        ActivityOut, ActivitySummaryOut, BodyMetricOut, CatalogExerciseOut, EquipmentOut,
+        ExerciseHistoryOut, ExerciseSessionOut, ExerciseSummaryOut, MuscleSetsOut, PlanOut,
+        ProfileOut, ProgressionOut, RecordOut, Units, WorkoutOut, WorkoutSessionOut,
+        WorkoutStepOut, WorkoutSummaryOut, date, date_time, minutes, parse_date, step_kind,
     },
-    utils::{constants, time::now, weight::to_kg},
+    utils::{
+        constants,
+        time::now,
+        translations::{Languages, translate},
+        weight::to_kg,
+    },
 };
 
 const INSTRUCTIONS: &str = "Strength training data of one profile of Strength Coach for Garmin: \
     the activities imported from Garmin watches with their sets, the exercises with their history \
     and personal records, the load progression suggestions, the workouts and their schedule, and \
-    the body metrics. Read only. Loads are in the weight unit `get_profile` gives, dates in local \
-    time. Exercise ids look like \"4:21\"; get them from `list_exercises` or the activities.";
+    the body metrics, and tools to change them: the user confirms each change in the app before it \
+    is made. Loads are in the weight unit `get_profile` gives, dates in local \
+    time. Exercise ids look like \"4:21\"; get them from `list_exercises`, \
+    `search_exercises` or the activities.";
 
 /// Days of activities listed when no range is given.
 const DEFAULT_ACTIVITY_DAYS: u32 = 30;
 const DAY: u32 = 24 * 60 * 60;
 
 #[derive(Clone)]
-pub(super) struct CoachServer {
-    pool: DatabasePool,
+pub(crate) struct CoachServer {
+    pub(super) pool: DatabasePool,
     /// The settings of the app, which give the language and units of the answers
-    settings: SettingsLock,
+    pub(super) settings: SettingsLock,
+    /// The app, which asks the user to confirm the changes and tells its views to reload
+    pub(super) app: AppHandle,
     tool_router: ToolRouter<Self>,
 }
 
@@ -75,6 +86,16 @@ pub(super) struct ExerciseParams {
 }
 
 #[derive(Deserialize, schemars::JsonSchema)]
+pub(super) struct SearchParams {
+    /// Words of the name of the exercise, in the language of the profile or in English, e.g.
+    /// "bench press". Every word must match
+    query: String,
+}
+
+/// Exercises a search returns at most.
+const MAX_SEARCH_RESULTS: usize = 40;
+
+#[derive(Deserialize, schemars::JsonSchema)]
 pub(super) struct SinceParams {
     /// First day, as YYYY-MM-DD. Defaults to 28 days ago
     since: Option<String>,
@@ -89,20 +110,22 @@ pub(super) struct WorkoutParams {
 }
 
 impl CoachServer {
-    pub fn new(pool: DatabasePool, settings: SettingsLock) -> Self {
+    /// The server of the tools on the data of `app`, which must manage its states already.
+    pub(crate) fn new(app: AppHandle) -> Self {
         Self {
-            pool,
-            settings,
-            tool_router: Self::tool_router(),
+            pool: app.state::<DatabasePool>().inner().clone(),
+            settings: app.state::<SettingsLock>().inner().clone(),
+            app,
+            tool_router: Self::read_router() + Self::write_router() + Self::memory_router(),
         }
     }
 
-    fn units(&self) -> Units {
+    pub(super) fn units(&self) -> Units {
         Units::new(&self.settings.read().unwrap())
     }
 }
 
-#[tool_router]
+#[tool_router(router = read_router, vis = "pub(crate)")]
 impl CoachServer {
     #[tool(
         description = "The user of the profile (gender, birth date, height, daily activity, weight \
@@ -242,6 +265,57 @@ impl CoachServer {
                 })
                 .collect::<Vec<_>>(),
         )
+    }
+
+    #[tool(
+        description = "Searches the whole exercise catalog of the watches by name, done or not, to \
+                       find the id of an exercise to program in a workout."
+    )]
+    async fn search_exercises(
+        &self,
+        Parameters(params): Parameters<SearchParams>,
+    ) -> Result<CallToolResult, McpError> {
+        let words: Vec<String> = fold(&params.query)
+            .split_whitespace()
+            .map(str::to_string)
+            .collect();
+        if words.is_empty() {
+            return Err(McpError::invalid_params("Empty query", None));
+        }
+        let catalog = self
+            .pool
+            .run_in_connection(async |conn| Ok(exercises_catalog(conn).await?))
+            .await
+            .map_err(internal)?;
+        let units = self.units();
+        let mut out: Vec<CatalogExerciseOut> = catalog
+            .iter()
+            .flat_map(|(&category, exercises)| exercises.iter().map(move |e| (category, e)))
+            .filter_map(|(category, e)| {
+                let name = units.exercise(category, e.id);
+                let english =
+                    translate(&format!("exercise_{category}_{}", e.id), Languages::English);
+                let names = fold(&format!("{name} {english}"));
+                words
+                    .iter()
+                    .all(|w| names.contains(w.as_str()))
+                    .then(|| CatalogExerciseOut {
+                        id: format!("{category}:{}", e.id),
+                        name,
+                        primary_muscles: units.muscles(&e.primary_muscles),
+                        secondary_muscles: units.muscles(&e.secondary_muscles),
+                        equipped: e.equipped,
+                    })
+            })
+            .collect();
+        out.sort_by(|a, b| {
+            a.name
+                .len()
+                .cmp(&b.name.len())
+                .then_with(|| a.name.cmp(&b.name))
+        });
+        out.truncate(MAX_SEARCH_RESULTS);
+        json(&out)
     }
 
     #[tool(
@@ -477,6 +551,7 @@ impl CoachServer {
                 .map(|s| WorkoutStepOut {
                     index: s.idx,
                     kind: step_kind(&s.kind),
+                    exercise_id: s.ex_cat.zip(s.ex_id).map(|(c, i)| format!("{c}:{i}")),
                     exercise: s.ex_cat.zip(s.ex_id).map(|(c, i)| units.exercise(c, i)),
                     reps: s.reps.flatten(),
                     weight: s.weight.map(|w| units.weight(to_kg(w))),
@@ -563,7 +638,22 @@ fn range(
     Ok((from, to))
 }
 
-fn parse_exercise_id(id: &str) -> Result<(u16, u16), McpError> {
+/// `text` in lower case and without accents, to compare names.
+fn fold(text: &str) -> String {
+    text.to_lowercase()
+        .chars()
+        .map(|c| match c {
+            'á' | 'à' | 'ä' | 'â' => 'a',
+            'é' | 'è' | 'ë' | 'ê' => 'e',
+            'í' | 'ì' | 'ï' | 'î' => 'i',
+            'ó' | 'ò' | 'ö' | 'ô' => 'o',
+            'ú' | 'ù' | 'ü' | 'û' => 'u',
+            c => c,
+        })
+        .collect()
+}
+
+pub(super) fn parse_exercise_id(id: &str) -> Result<(u16, u16), McpError> {
     id.split_once(':')
         .and_then(|(c, i)| Some((c.trim().parse().ok()?, i.trim().parse().ok()?)))
         .ok_or_else(|| {
@@ -574,14 +664,14 @@ fn parse_exercise_id(id: &str) -> Result<(u16, u16), McpError> {
         })
 }
 
-fn json<T: Serialize>(value: &T) -> Result<CallToolResult, McpError> {
+pub(super) fn json<T: Serialize>(value: &T) -> Result<CallToolResult, McpError> {
     Ok(CallToolResult::success(vec![ContentBlock::json(value)?]))
 }
 
-fn internal(e: impl std::fmt::Display) -> McpError {
+pub(super) fn internal(e: impl std::fmt::Display) -> McpError {
     McpError::internal_error(e.to_string(), None)
 }
 
-fn invalid(e: String) -> McpError {
+pub(super) fn invalid(e: String) -> McpError {
     McpError::invalid_params(e, None)
 }

@@ -1,0 +1,186 @@
+use std::net::{Ipv4Addr, TcpListener as StdTcpListener};
+
+use rmcp::ServerHandler;
+use serde_json::json;
+
+use crate::{
+    dao::workout_step::StepType,
+    dto::app::Settings,
+    mcp::{
+        output::Units,
+        serve,
+        server::CoachServer,
+        write::{StepParams, build_steps},
+    },
+    tests::common::test_db,
+};
+
+const WRITE_TOOLS: [&str; 7] = [
+    "add_body_metric",
+    "apply_progression_suggestion",
+    "save_workout",
+    "schedule_workout",
+    "sync_from_connect",
+    "unschedule_workout",
+    "update_activity",
+];
+
+fn steps(value: serde_json::Value) -> Vec<StepParams> {
+    serde_json::from_value(value).unwrap()
+}
+
+async fn units() -> Units {
+    Units::new(&Settings::load(&test_db().await).await)
+}
+
+/// A server with no tools, to test the transport.
+struct EmptyServer;
+impl ServerHandler for EmptyServer {}
+
+const INITIALIZE: &str = r#"{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"test","version":"1"}}}"#;
+
+#[tokio::test]
+async fn http_server_requires_the_token() {
+    let listener = StdTcpListener::bind((Ipv4Addr::LOCALHOST, 0)).unwrap();
+    listener.set_nonblocking(true).unwrap();
+    let url = format!(
+        "http://127.0.0.1:{}/mcp",
+        listener.local_addr().unwrap().port()
+    );
+    tokio::spawn(serve(listener, "secret".into(), || EmptyServer));
+
+    let client = reqwest::Client::new();
+    let post = |authorization: Option<&str>| {
+        let mut request = client
+            .post(&url)
+            .header("Content-Type", "application/json")
+            .header("Accept", "application/json, text/event-stream")
+            .body(INITIALIZE);
+        if let Some(value) = authorization {
+            request = request.header("Authorization", value);
+        }
+        request.send()
+    };
+
+    assert_eq!(post(None).await.unwrap().status(), 401);
+    assert_eq!(post(Some("Bearer wrong")).await.unwrap().status(), 401);
+    let response = post(Some("Bearer secret")).await.unwrap();
+    assert_eq!(response.status(), 200);
+    assert!(response.text().await.unwrap().contains("protocolVersion"));
+}
+
+#[test]
+fn read_and_write_tools_are_apart() {
+    let read: Vec<String> = CoachServer::read_router()
+        .list_all()
+        .into_iter()
+        .map(|t| t.name.to_string())
+        .collect();
+    assert!(read.contains(&"search_exercises".to_string()));
+    for tool in WRITE_TOOLS {
+        assert!(
+            !read.contains(&tool.to_string()),
+            "{tool} among the read tools"
+        );
+    }
+}
+
+#[test]
+fn write_router_has_only_the_write_tools() {
+    let mut names: Vec<String> = CoachServer::write_router()
+        .list_all()
+        .into_iter()
+        .map(|t| t.name.to_string())
+        .collect();
+    names.sort();
+    assert_eq!(names, WRITE_TOOLS);
+}
+
+#[tokio::test]
+async fn builds_a_block_of_sets() {
+    let built = build_steps(
+        &units().await,
+        &steps(json!([
+            { "kind": "warmup", "exerciseId": "28:61", "reps": 15 },
+            { "kind": "exercise", "exerciseId": "28:6", "reps": 8, "weight": 90 },
+            { "kind": "rest", "seconds": 120 },
+            { "kind": "repeat", "repeatFrom": 1, "reps": 3 },
+            { "kind": "exercise", "exerciseId": "4:21", "reps": 5, "oneRmPct": 80 },
+            { "kind": "rest" },
+        ])),
+    )
+    .unwrap();
+
+    assert_eq!(built.len(), 6);
+    assert_eq!(
+        built.iter().map(|s| s.idx).collect::<Vec<_>>(),
+        [0, 1, 2, 3, 4, 5]
+    );
+    assert_eq!((built[1].ex_cat, built[1].ex_id), (Some(28), Some(6)));
+    assert_eq!(built[1].weight, Some(900));
+    assert_eq!(built[1].reps, Some(Some(8)));
+    assert_eq!(built[2].time, Some(Some(120)));
+    assert_eq!(built[3].kind, StepType::Repeat);
+    assert_eq!(
+        (built[3].begin_idx, built[3].reps),
+        (Some(1), Some(Some(3)))
+    );
+    // The app resolves the load of a percentage itself
+    assert_eq!((built[4].one_rm_pct, built[4].weight), (Some(80), None));
+    // Until the lap button
+    assert_eq!(built[5].time, None);
+}
+
+#[tokio::test]
+async fn rejects_invalid_steps() {
+    let units = units().await;
+    for (case, value) in [
+        ("no steps", json!([])),
+        ("unknown kind", json!([{ "kind": "jump" }])),
+        (
+            "exercise without id",
+            json!([{ "kind": "exercise", "reps": 8 }]),
+        ),
+        (
+            "bad exercise id",
+            json!([{ "kind": "exercise", "exerciseId": "bench" }]),
+        ),
+        (
+            "zero reps",
+            json!([{ "kind": "exercise", "exerciseId": "4:21", "reps": 0 }]),
+        ),
+        (
+            "negative weight",
+            json!([{ "kind": "exercise", "exerciseId": "4:21", "weight": -5 }]),
+        ),
+        (
+            "percentage over 100",
+            json!([{ "kind": "exercise", "exerciseId": "4:21", "oneRmPct": 120 }]),
+        ),
+        ("zero seconds", json!([{ "kind": "rest", "seconds": 0 }])),
+        (
+            "repeat first",
+            json!([{ "kind": "repeat", "repeatFrom": 0, "reps": 3 }]),
+        ),
+        (
+            "repeat without times",
+            json!([
+                { "kind": "exercise", "exerciseId": "4:21" },
+                { "kind": "repeat", "repeatFrom": 0 },
+            ]),
+        ),
+        (
+            "repeat of a repeat",
+            json!([
+                { "kind": "exercise", "exerciseId": "4:21" },
+                { "kind": "repeat", "repeatFrom": 0, "reps": 2 },
+                { "kind": "repeat", "repeatFrom": 1, "reps": 2 },
+            ]),
+        ),
+    ] {
+        assert!(
+            build_steps(&units, &steps(value)).is_err(),
+            "{case} accepted"
+        );
+    }
+}

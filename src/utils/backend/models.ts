@@ -102,6 +102,13 @@ export enum AppEnvironment {
 }
 
 // From src-tauri/src/dto/assistant.rs
+export interface AssistantMemoryItem {
+  created: number;
+  id: number;
+  text: string;
+}
+
+// From src-tauri/src/dto/assistant.rs
 export interface AssistantReply {
   end: AssistantReplyEnd;
   text: string;
@@ -362,6 +369,7 @@ export enum PromptKind {
 	ConnectCredentials = "ConnectCredentials",
 	ConnectMfa = "ConnectMfa",
 	SudoPassword = "SudoPassword",
+	Confirm = "Confirm",
 }
 
 // From src-tauri/src/dto/prompts.rs
