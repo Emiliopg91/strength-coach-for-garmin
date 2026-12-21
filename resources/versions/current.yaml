@@ -26,7 +26,9 @@ node:
   prettier: 3.10.3
   react: 19.3.1
   react-dom: 19.3.1
+  react-markdown: 10.1.0
   recharts: 3.11.3
+  remark-gfm: 4.0.1
   typescript: 5.8.3
   typescript-eslint: 8.76.0
   vite: 7.3.8
@@ -40,6 +42,9 @@ rust:
   futures-util: 0.3.34
   gtk: 0.19.0
   hmac: 0.13.0
+  http-body-util: 0.1.5
+  hyper: 1.13.1
+  hyper-util: 0.1.22
   keyring: 3.6.3
   libc: 0.2.192
   mtp-rs: 0.43.1
@@ -51,6 +56,7 @@ rust:
   rand: 0.10.5
   rayon: 1.12.0
   reqwest: 0.13.5
+  rmcp: 3.16.0
   rusqlite_orm: 4.0.0
   rustyfit: 0.11.3
   semver: 1.0.28
@@ -66,6 +72,7 @@ rust:
   tauri-winrt-notification: 0.8.1
   thiserror: 2.0.21
   tokio: 1.55.0
+  tower-service: 0.3.3
   url: 2.5.9
   webkit2gtk: 3.1.0
   webview2-com: 0.39.1
