@@ -48,6 +48,8 @@ reqwest = { version = "^0.13", default-features = false, features = [
     "query",
     "multipart",
 ] }
+# The read-only MCP server of `--mcp`
+rmcp = { version = "^3", default-features = false, features = ["macros", "server", "transport-io"] }
 #rusqlite_orm = { path = "../rusqlite_orm/orm",  features = ["derive" ,"bundled", "serialize"] }
 rusqlite_orm = { version = "^4.0.0", features = [
     "derive",

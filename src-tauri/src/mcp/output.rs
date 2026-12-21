@@ -1,0 +1,392 @@
+//! What the tools return: compact JSON for a model to read, with names instead of ids, dates as
+//! text and loads in the weight unit of the profile.
+
+use chrono::{Local, LocalResult, NaiveDate, TimeZone};
+use serde::Serialize;
+
+use crate::{
+    dao::{settings::WeightUnit, workout_step::StepType},
+    dto::{activities::ActivityStepDto, app::Settings},
+    utils::translations::{Languages, translate},
+};
+
+const KG_TO_LB: f32 = 2.20462;
+
+/// Names and units of the profile, to turn the data of the app into output.
+#[derive(Clone, Copy)]
+pub(super) struct Units {
+    pub lang: Languages,
+    pounds: bool,
+}
+
+impl Units {
+    pub fn new(settings: &Settings) -> Self {
+        Self {
+            lang: settings.language,
+            pounds: matches!(settings.weight_unit, WeightUnit::Pounds),
+        }
+    }
+
+    /// `kg` in the weight unit of the profile, to one decimal.
+    pub fn weight(&self, kg: f32) -> f32 {
+        let value = if self.pounds { kg * KG_TO_LB } else { kg };
+        (value * 10.0).round() / 10.0
+    }
+
+    pub fn weight_unit(&self) -> &'static str {
+        if self.pounds { "lb" } else { "kg" }
+    }
+
+    pub fn exercise(&self, category: u16, id: u16) -> String {
+        translate(&format!("exercise_{category}_{id}"), self.lang)
+    }
+
+    pub fn muscle(&self, name: &str) -> String {
+        translate(&format!("muscle_{name}"), self.lang)
+    }
+
+    pub fn muscles(&self, names: &[String]) -> Vec<String> {
+        names.iter().map(|m| self.muscle(m)).collect()
+    }
+
+    pub fn text(&self, key: &str) -> String {
+        translate(key, self.lang)
+    }
+
+    /// The set or step `step` of an activity.
+    pub fn set(&self, step: &ActivityStepDto) -> SetOut {
+        SetOut {
+            exercise: step
+                .ex_cat
+                .zip(step.ex_id)
+                .map(|(c, i)| self.exercise(c, i)),
+            kind: step_kind(&step.kind),
+            reps: step.reps,
+            weight: step.weight.map(|w| self.weight(w)),
+            planned_reps: step.reps_ref,
+            planned_weight: step.weight_ref.map(|w| self.weight(w)),
+            seconds: step.duration,
+            intensity_pct: step.intensity,
+            record: step.pr.then_some(true),
+            was_record: (step.was_pr && !step.pr).then_some(true),
+        }
+    }
+}
+
+pub(super) fn step_kind(kind: &StepType) -> &'static str {
+    match kind {
+        StepType::Exercise => "exercise",
+        StepType::Warmup => "warmup",
+        StepType::Recovery => "recovery",
+        StepType::Cooldown => "cooldown",
+        StepType::Rest => "rest",
+        StepType::Other => "other",
+        StepType::Repeat => "repeat",
+    }
+}
+
+/// `timestamp` as local date and time.
+pub(super) fn date_time(timestamp: u32) -> String {
+    Local
+        .timestamp_opt(timestamp.into(), 0)
+        .single()
+        .map(|d| d.format("%Y-%m-%d %H:%M").to_string())
+        .unwrap_or_default()
+}
+
+/// `timestamp` as local date.
+pub(super) fn date(timestamp: u32) -> String {
+    Local
+        .timestamp_opt(timestamp.into(), 0)
+        .single()
+        .map(|d| d.format("%Y-%m-%d").to_string())
+        .unwrap_or_default()
+}
+
+/// Local midnight of `date`, given as `YYYY-MM-DD`.
+pub(super) fn parse_date(date: &str) -> Result<u32, String> {
+    let day = NaiveDate::parse_from_str(date.trim(), "%Y-%m-%d")
+        .map_err(|_| format!("Invalid date '{date}', expected YYYY-MM-DD"))?;
+    let midnight = match Local.from_local_datetime(&day.and_hms_opt(0, 0, 0).unwrap()) {
+        LocalResult::Single(d) | LocalResult::Ambiguous(d, _) => d,
+        LocalResult::None => return Err(format!("Invalid date '{date}'")),
+    };
+    u32::try_from(midnight.timestamp()).map_err(|_| format!("Date out of range '{date}'"))
+}
+
+/// Minutes in `seconds`, rounded.
+pub(super) fn minutes(seconds: u32) -> u32 {
+    (seconds + 30) / 60
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub(super) struct SetOut {
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub exercise: Option<String>,
+    pub kind: &'static str,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub reps: Option<u16>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub weight: Option<f32>,
+    /// What the workout programmed, when it differs from what was done
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub planned_reps: Option<u16>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub planned_weight: Option<f32>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub seconds: Option<u32>,
+    /// Load as a percentage of the estimated 1RM of the exercise at the time
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub intensity_pct: Option<u16>,
+    /// Current personal record of the exercise
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub record: Option<bool>,
+    /// Personal record when performed, beaten since
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub was_record: Option<bool>,
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub(super) struct ProfileOut {
+    pub weight_unit: &'static str,
+    pub language: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub gender: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub birth_date: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub height_cm: Option<u16>,
+    pub daily_activity: String,
+    pub weight_goal: String,
+    pub equipment: Vec<EquipmentOut>,
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub(super) struct EquipmentOut {
+    pub kind: String,
+    #[serde(skip_serializing_if = "String::is_empty")]
+    pub name: String,
+    /// Of each one; of each ingot for ballast, the resistance for bands, the heaviest selectable one
+    /// for adjustable dumbbells
+    pub weight: f32,
+    /// Units, not pairs
+    pub count: u8,
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub(super) struct ActivitySummaryOut {
+    /// What `get_activity` takes
+    pub id: u32,
+    pub date: String,
+    pub name: String,
+    pub sport: String,
+    pub minutes: u32,
+    pub calories: u16,
+    pub training_load: f32,
+    pub has_sets: bool,
+    /// Whether any set is a current personal record
+    pub has_record: bool,
+    /// Average load of its sets as a percentage of the estimated 1RM of each exercise
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub avg_intensity_pct: Option<u32>,
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub(super) struct ActivityOut {
+    pub id: u32,
+    pub date: String,
+    pub name: String,
+    pub sport: String,
+    pub minutes: u32,
+    pub active_minutes: u32,
+    pub calories: u16,
+    pub training_load: f32,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub aerobic_effect: Option<f32>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub anaerobic_effect: Option<f32>,
+    /// Perceived effort, 1-10
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub rpe: Option<u8>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub feeling: Option<String>,
+    #[serde(skip_serializing_if = "String::is_empty")]
+    pub notes: String,
+    pub primary_muscles: Vec<String>,
+    pub secondary_muscles: Vec<String>,
+    pub sets: Vec<SetOut>,
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub(super) struct ExerciseSummaryOut {
+    /// What `get_exercise_history` takes
+    pub id: String,
+    pub name: String,
+    /// Personal record, if it was ever done
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub record: Option<RecordOut>,
+    pub unilateral: bool,
+    /// Whether some enabled workout programs it
+    pub in_active_workout: bool,
+    /// Whether it has a load progression suggestion pending
+    pub progression_pending: bool,
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub(super) struct RecordOut {
+    pub weight: f32,
+    pub reps: u16,
+    pub date: String,
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub(super) struct ExerciseHistoryOut {
+    pub id: String,
+    pub name: String,
+    pub unilateral: bool,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub record: Option<RecordOut>,
+    pub progression_enabled: bool,
+    /// Range of reps of its progression, e.g. "8-12"
+    #[serde(skip_serializing_if = "String::is_empty")]
+    pub progression_reps: String,
+    /// Load added on each progression step
+    pub progression_increment: f32,
+    pub primary_muscles: Vec<String>,
+    pub secondary_muscles: Vec<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub notes: Option<String>,
+    /// Newest first
+    pub sessions: Vec<ExerciseSessionOut>,
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub(super) struct ExerciseSessionOut {
+    pub date: String,
+    pub activity_id: u32,
+    pub workout: String,
+    /// Body weight at the time, if measured
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub body_weight: Option<f32>,
+    pub sets: Vec<SetOut>,
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub(super) struct ProgressionOut {
+    pub exercise_id: String,
+    pub exercise: String,
+    /// "increase" the load or "deload" after a stall
+    pub kind: &'static str,
+    pub weight: f32,
+    pub reps: u16,
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub(super) struct BodyMetricOut {
+    pub date: String,
+    pub weight: f32,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub fat_pct: Option<f32>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub muscle_mass: Option<f32>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub water_pct: Option<f32>,
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub(super) struct MuscleSetsOut {
+    pub muscle: String,
+    /// Sets where it is a primary muscle of the exercise
+    pub primary_sets: u32,
+    /// Sets where it is a secondary one
+    pub secondary_sets: u32,
+    /// Weeks of the period in which it was worked
+    pub weeks_worked: u32,
+    pub exercises: Vec<String>,
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub(super) struct WorkoutSummaryOut {
+    /// What `get_workout` takes
+    pub id: u16,
+    pub name: String,
+    /// Whether it is on the watch and progresses
+    pub enabled: bool,
+    pub sessions: u32,
+    pub avg_minutes: u32,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub last_session: Option<String>,
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub(super) struct WorkoutOut {
+    pub id: u16,
+    pub name: String,
+    pub enabled: bool,
+    pub progression: bool,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub notes: Option<String>,
+    pub primary_muscles: Vec<String>,
+    pub secondary_muscles: Vec<String>,
+    pub steps: Vec<WorkoutStepOut>,
+    /// The latest ones, newest first
+    pub recent_sessions: Vec<WorkoutSessionOut>,
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub(super) struct WorkoutStepOut {
+    pub index: u16,
+    pub kind: &'static str,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub exercise: Option<String>,
+    /// For a repeat step, how many times it repeats from `repeatFrom`
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub reps: Option<u16>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub weight: Option<f32>,
+    /// Load as a percentage of the estimated 1RM, `weight` being what it resolves to now
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub one_rm_pct: Option<u8>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub seconds: Option<u32>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub repeat_from: Option<u16>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub notes: Option<String>,
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub(super) struct WorkoutSessionOut {
+    pub date: String,
+    pub activity_id: u32,
+    pub minutes: u32,
+    /// Weight times reps of every set
+    pub volume: f32,
+    pub reps: u32,
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub(super) struct PlanOut {
+    pub date: String,
+    pub workout_id: u16,
+    pub workout: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub done_activity_id: Option<u32>,
+}

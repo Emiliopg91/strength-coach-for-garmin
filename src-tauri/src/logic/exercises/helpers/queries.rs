@@ -145,7 +145,7 @@ pub(crate) async fn exercises_catalog(
 
 /// The exercises with a personal record, annotated with it, plus those planned in some workout
 /// step that have none yet.
-pub(in crate::logic::exercises) async fn exercise_list(
+pub(crate) async fn exercise_list(
     conn: &Connection,
 ) -> rusqlite_orm::errors::Result<Vec<ExerciseListItem>> {
     // Only exercise sets can hold a record; the filter just keeps the unwraps below safe

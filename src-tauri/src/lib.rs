@@ -6,6 +6,7 @@ mod dto;
 mod fit;
 mod garmin;
 mod logic;
+pub mod mcp;
 pub mod pgo;
 #[cfg(target_os = "linux")]
 mod udev;

@@ -27,7 +27,7 @@ struct WorkoutStats {
 }
 
 /// Every workout with its activity stats (count, average time and load, latest date), by name.
-pub(in crate::logic::workouts) async fn workout_list(
+pub(crate) async fn workout_list(
     conn: &Connection,
 ) -> rusqlite_orm::errors::Result<Vec<WorkoutListItem>> {
     let workouts = Workout::get_all(conn).await?;
@@ -77,7 +77,7 @@ pub(in crate::logic::workouts) async fn workout_list(
 }
 
 /// The workout with its steps, worked muscles and every activity with its volume.
-pub(in crate::logic::workouts) async fn workout_details(
+pub(crate) async fn workout_details(
     conn: &Connection,
     id: u16,
 ) -> rusqlite_orm::errors::Result<WorkoutDetails> {
@@ -149,7 +149,7 @@ pub(in crate::logic::workouts) async fn workout_details(
 }
 
 /// Every plan, with the stats of the activity that fulfilled it when done.
-pub(in crate::logic::workouts) async fn planned_workouts(
+pub(crate) async fn planned_workouts(
     conn: &Connection,
 ) -> rusqlite_orm::errors::Result<Vec<WorkoutPlanListItem>> {
     let plans = WorkoutPlanning::get_all(conn).await?;

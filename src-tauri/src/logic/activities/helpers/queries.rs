@@ -13,7 +13,7 @@ use crate::{
 
 /// Lists activities newest first (within `[from, to]` and of the sport given, if any), flagged
 /// with whether they have sets and records and with the intensity and performance of those sets.
-pub(in crate::logic::activities) async fn fetch_activities(
+pub(crate) async fn fetch_activities(
     conn: &Connection,
     from: Option<i32>,
     to: Option<i32>,
