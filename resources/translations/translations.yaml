@@ -1267,12 +1267,12 @@ ai_provider:
 ai_provider_off:
   en: "Off"
   es: Desactivado
-ai_api_key:
-  en: API key
-  es: Clave de API
-ai_api_key_stored:
-  en: Stored in the system keyring
-  es: Guardada en el llavero del sistema
+ai_claude_code_missing:
+  en: Claude Code is not installed on this computer. Install it and sign in with your Claude account to use it here
+  es: Claude Code no está instalado en este ordenador. Instálalo e inicia sesión con tu cuenta de Claude para usarlo aquí
+ai_claude_code_notice:
+  en: Uses Claude Code installed on this computer, with its sign-in, such as your Claude subscription. It can read the data of this profile, but not change it
+  es: Usa Claude Code instalado en este ordenador, con su sesión, como tu suscripción de Claude. Puede leer los datos de este perfil, pero no modificarlos
 ai_effort:
   en: Thinking effort
   es: Esfuerzo de razonamiento
@@ -1286,8 +1286,8 @@ ai_effort_high:
   en: High (slower, costlier)
   es: Alto (más lento y caro)
 ai_privacy_notice:
-  en: Your questions and the conversation are sent to the provider to answer them
-  es: Tus preguntas y la conversación se envían al proveedor para responderlas
+  en: Your questions, the conversation and the data of the profile that Claude reads are sent to Anthropic to answer them
+  es: Tus preguntas, la conversación y los datos del perfil que Claude consulta se envían a Anthropic para responderlas
 assistant_intro:
   en: Ask about training, progression, recovery or nutrition. The conversation is forgotten when the app closes.
   es: Pregunta sobre entrenamiento, progresión, recuperación o nutrición. La conversación se olvida al cerrar la app.

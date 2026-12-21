@@ -2,30 +2,14 @@ use tauri::{AppHandle, State};
 
 use crate::{
     SettingsLock,
-    ai::types::ProviderId,
     dto::assistant::{AiProviderInfo, AssistantReply},
     logic::assistant::{self, helpers::state::Assistant},
 };
 
-/// The AI providers the assistant can use, with their models and whether the profile has an API
-/// key for each.
+/// The AI providers the assistant can use, with their models and whether each is ready.
 #[tauri_rs_ts_ipc::command]
-pub async fn get_ai_providers(
-    settings: State<'_, SettingsLock>,
-) -> Result<Vec<AiProviderInfo>, String> {
-    assistant::get_ai_providers(&settings).await
-}
-
-/// Stores `key` as the API key of `provider` for the profile, in the system keyring, or deletes
-/// it if empty.
-#[tauri_rs_ts_ipc::command(log_payload = false)]
-pub async fn set_ai_api_key(
-    assistant: State<'_, Assistant>,
-    settings: State<'_, SettingsLock>,
-    provider: ProviderId,
-    key: String,
-) -> Result<(), String> {
-    assistant::set_ai_api_key(&assistant, &settings, provider, key).await
+pub async fn get_ai_providers() -> Result<Vec<AiProviderInfo>, String> {
+    Ok(assistant::get_ai_providers())
 }
 
 /// Asks `question` to the assistant, with the provider, model and effort of the settings. The

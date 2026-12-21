@@ -3,29 +3,36 @@
 
 use std::fmt;
 
-use serde_json::Value;
-
 /// An AI provider the assistant can use.
 #[tauri_rs_ts_ipc::model]
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum ProviderId {
-    Claude,
+    /// Claude Code installed on the computer, with its own sign-in
+    ClaudeCode,
 }
 
 impl ProviderId {
-    pub const ALL: [ProviderId; 1] = [ProviderId::Claude];
+    pub const ALL: [ProviderId; 1] = [ProviderId::ClaudeCode];
 
     /// Text the provider is stored as.
     pub fn as_str(&self) -> &'static str {
         match self {
-            ProviderId::Claude => "Claude",
+            ProviderId::ClaudeCode => "ClaudeCode",
+        }
+    }
+
+    /// Name shown to the user.
+    pub fn name(&self) -> &'static str {
+        match self {
+            ProviderId::ClaudeCode => "Claude Code",
         }
     }
 
     /// Models it offers, the default one first.
     pub fn models(&self) -> &'static [&'static str] {
         match self {
-            ProviderId::Claude => &["claude-opus-5-5", "claude-sonnet-5-5", "claude-haiku-5-5"],
+            // Aliases of Claude Code for the latest model of each family
+            ProviderId::ClaudeCode => &["opus", "sonnet", "haiku"],
         }
     }
 
@@ -45,7 +52,7 @@ impl TryFrom<&str> for ProviderId {
 
     fn try_from(value: &str) -> Result<Self, Self::Error> {
         match value {
-            "Claude" => Ok(ProviderId::Claude),
+            "ClaudeCode" => Ok(ProviderId::ClaudeCode),
             other => Err(format!("Invalid ProviderId '{other}'")),
         }
     }
@@ -103,21 +110,10 @@ pub enum Part {
     Text(String),
 }
 
-/// The provider that wrote a message, and the message as it sent it.
-#[derive(Clone, Debug)]
-pub struct Origin {
-    pub provider: ProviderId,
-    /// What the provider needs back intact, such as its thinking blocks. Only that provider reads
-    /// it: the others go by the parts.
-    pub state: Option<Value>,
-}
-
 #[derive(Clone, Debug)]
 pub struct Message {
     pub role: Role,
     pub parts: Vec<Part>,
-    /// `None` for the user's messages
-    pub origin: Option<Origin>,
 }
 
 impl Message {
@@ -125,7 +121,6 @@ impl Message {
         Self {
             role: Role::User,
             parts,
-            origin: None,
         }
     }
 }
@@ -145,8 +140,7 @@ pub struct ChatRequest {
 /// Something that happened while the reply arrives.
 #[derive(Clone, Debug)]
 pub enum StreamEvent {
-    /// More text of the reply. If the provider retries with another model, the final reply may
-    /// not contain the text sent before.
+    /// More text of the reply
     TextDelta(String),
 }
 
@@ -165,16 +159,10 @@ pub enum StopReason {
 pub struct Turn {
     pub parts: Vec<Part>,
     pub stop: StopReason,
-    /// See [`Origin::state`]
-    pub state: Option<Value>,
 }
 
 #[derive(Debug, thiserror::Error)]
 pub enum AiError {
-    #[error("The API key is not valid")]
-    Auth,
-    #[error("Too many requests, try again later")]
-    RateLimit,
     #[error("Could not reach the AI provider: {0}")]
     Connection(String),
     #[error("{0}")]

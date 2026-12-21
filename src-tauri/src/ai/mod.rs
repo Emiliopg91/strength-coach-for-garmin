@@ -1,7 +1,7 @@
 //! AI providers behind one interface, so the assistant works the same with any of them. Adding one
 //! takes its adapter, its entry in [`ProviderId`] and its case in [`registry::build`].
 
-mod claude;
+mod claude_code;
 pub mod registry;
 pub mod types;
 

@@ -5,10 +5,12 @@ use crate::ai::types::ProviderId;
 #[serde(rename_all = "camelCase")]
 pub struct AiProviderInfo {
     pub id: ProviderId,
+    /// Name shown to the user
+    pub name: String,
     /// Models it offers, the default one first
     pub models: Vec<String>,
-    /// Whether the profile has an API key for it
-    pub has_key: bool,
+    /// Whether it can be used, as it's installed
+    pub ready: bool,
 }
 
 /// How the reply of the assistant ended.

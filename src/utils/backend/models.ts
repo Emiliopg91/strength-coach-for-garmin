@@ -88,9 +88,10 @@ export interface ActivityUpdate {
 
 // From src-tauri/src/dto/assistant.rs
 export interface AiProviderInfo {
-  hasKey: boolean;
   id: ProviderId;
   models: string[];
+  name: string;
+  ready: boolean;
 }
 
 // From src-tauri/src/dto/app.rs
@@ -373,7 +374,7 @@ export interface PromptRequest {
 
 // From src-tauri/src/ai/types.rs
 export enum ProviderId {
-	Claude = "Claude",
+	ClaudeCode = "ClaudeCode",
 }
 
 // From src-tauri/src/dto/report.rs

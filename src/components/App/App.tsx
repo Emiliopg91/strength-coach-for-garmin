@@ -69,10 +69,10 @@ export function App(): JSX.Element {
     const [profilesOpened, setProfilesOpened] = useState(false);
     const [tab, setTabState] = useState(Tabs.HOME);
     const [assistantOpened, setAssistantOpened] = useState(false);
-    const [providersWithKey, setProvidersWithKey] = useState<ProviderId[]>([]);
+    const [readyProviders, setReadyProviders] = useState<ProviderId[]>([]);
     const assistantAvailable =
         settings.aiProvider !== null &&
-        providersWithKey.includes(settings.aiProvider);
+        readyProviders.includes(settings.aiProvider);
 
     useEffect(() => {
         if (!appReady) return;
@@ -141,8 +141,8 @@ export function App(): JSX.Element {
     // The keys change in the profile dialog, so they are read again once closed
     const refreshAssistant = useEffectEvent(() => {
         void BackendClient.getAiProviders().then((providers) =>
-            setProvidersWithKey(
-                providers.filter((p) => p.hasKey).map((p) => p.id),
+            setReadyProviders(
+                providers.filter((p) => p.ready).map((p) => p.id),
             ),
         );
     });

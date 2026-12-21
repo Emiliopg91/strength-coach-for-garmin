@@ -1,0 +1,361 @@
+//! Claude through Claude Code, the `claude` command installed on the computer: it answers with the
+//! sign-in of that command (such as a Claude subscription), and reads the data of the profile
+//! through the MCP server of this same binary (`--mcp`).
+//!
+//! A conversation is one `claude -p` process, kept open between questions and fed in stream-json,
+//! so it holds the conversation in memory, tool results included, and nothing is saved to disk.
+
+use std::{
+    path::{Path, PathBuf},
+    process::Stdio,
+    sync::Arc,
+};
+
+use serde_json::{Value, json};
+use tauri_plugin_log::log::{debug, warn};
+use tokio::{
+    io::{AsyncBufReadExt, AsyncWriteExt, BufReader, Lines},
+    process::{Child, ChildStdin, ChildStdout, Command},
+    sync::{Mutex, OwnedMutexGuard},
+};
+
+use crate::{
+    ai::{
+        LlmProvider, TurnFuture,
+        types::{
+            AiError, ChatRequest, Effort, Part, ProviderId, Role, StopReason, StreamEvent, Turn,
+        },
+    },
+    utils::constants,
+};
+
+/// Name the MCP server of the profile gets in Claude Code, which prefixes its tools.
+const MCP_SERVER: &str = "strength-coach";
+
+pub struct ClaudeCodeProvider {
+    program: PathBuf,
+    session: Arc<Mutex<Option<Session>>>,
+}
+
+/// An open `claude` process and what it was started with.
+struct Session {
+    /// Killed when dropped
+    _child: Child,
+    stdin: ChildStdin,
+    stdout: Lines<BufReader<ChildStdout>>,
+    /// Model, effort and instructions, fixed for the life of the process
+    config: (String, Effort, String),
+    /// Messages of the conversation the process has seen
+    seen: usize,
+}
+
+impl ClaudeCodeProvider {
+    /// The provider, `None` if Claude Code is not installed.
+    pub fn find() -> Option<Self> {
+        program().map(|program| Self {
+            program,
+            session: Arc::default(),
+        })
+    }
+
+    /// Starts a `claude` process for `request`.
+    fn spawn(&self, request: &ChatRequest) -> Result<Session, AiError> {
+        let exe = std::env::current_exe()
+            .map_err(|e| AiError::Other(format!("Can't find the app binary: {e}")))?;
+        let mcp = json!({
+            "mcpServers": {
+                MCP_SERVER: {
+                    "command": exe,
+                    "args": ["--mcp", "--profile", *constants::PROFILE_NAME],
+                }
+            }
+        });
+        let effort = match request.effort {
+            Effort::Low => "low",
+            Effort::Medium => "medium",
+            Effort::High => "high",
+        };
+        let system = format!("{}\n\n{}", request.system, request.context);
+
+        debug!(
+            "Starting Claude Code ({}) with {}",
+            self.program.display(),
+            request.model
+        );
+        let mut child = Command::new(&self.program)
+            .args(["-p", "--verbose", "--no-session-persistence"])
+            .args([
+                "--input-format",
+                "stream-json",
+                "--output-format",
+                "stream-json",
+            ])
+            .arg("--include-partial-messages")
+            .args(["--model", &request.model, "--effort", effort])
+            .args(["--system-prompt", &system])
+            // Only the tools of the profile's data: no shell, files or web
+            .args(["--tools", ""])
+            .arg("--strict-mcp-config")
+            .args(["--mcp-config", &mcp.to_string()])
+            .args(["--allowedTools", &format!("mcp__{MCP_SERVER}")])
+            .args(["--permission-mode", "dontAsk"])
+            // Neither the user's settings (hooks, plugins…) nor commands apply here
+            .args(["--setting-sources", ""])
+            .arg("--disable-slash-commands")
+            // Away from any project, whose CLAUDE.md it would read
+            .current_dir(std::env::temp_dir())
+            .stdin(Stdio::piped())
+            .stdout(Stdio::piped())
+            .stderr(Stdio::piped())
+            .kill_on_drop(true)
+            .spawn()
+            .map_err(|e| AiError::Connection(format!("Can't run Claude Code: {e}")))?;
+
+        let stdin = child.stdin.take().expect("Piped stdin");
+        let stdout = BufReader::new(child.stdout.take().expect("Piped stdout")).lines();
+        let mut stderr = BufReader::new(child.stderr.take().expect("Piped stderr")).lines();
+        tokio::spawn(async move {
+            while let Ok(Some(line)) = stderr.next_line().await {
+                warn!("Claude Code: {line}");
+            }
+        });
+        Ok(Session {
+            _child: child,
+            stdin,
+            stdout,
+            config: (request.model.clone(), request.effort, system),
+            seen: 0,
+        })
+    }
+}
+
+impl LlmProvider for ClaudeCodeProvider {
+    fn id(&self) -> ProviderId {
+        ProviderId::ClaudeCode
+    }
+
+    fn stream_turn<'a>(
+        &'a self,
+        request: &'a ChatRequest,
+        sink: &'a (dyn Fn(StreamEvent) + Sync),
+    ) -> TurnFuture<'a> {
+        Box::pin(async move {
+            let mut slot = SessionSlot::new(self.session.clone().lock_owned().await);
+            let config = (
+                request.model.clone(),
+                request.effort,
+                format!("{}\n\n{}", request.system, request.context),
+            );
+            let previous = request.messages.len().saturating_sub(1);
+            // The process goes on with the conversation if it has seen just the messages before
+            // the question, with the same settings; else another one starts.
+            let reuse = slot
+                .session()
+                .is_some_and(|s| s.config == config && s.seen == previous);
+            let prompt = if reuse {
+                question(request)
+            } else {
+                slot.set(self.spawn(request)?);
+                with_history(request)
+            };
+
+            let session = slot.session().expect("Session just set");
+            let line = json!({"type": "user", "message": {"role": "user", "content": prompt}});
+            write_line(&mut session.stdin, &line).await?;
+            let turn = read_turn(&mut session.stdout, sink).await?;
+            session.seen = request.messages.len() + 1;
+            slot.finish();
+            Ok(turn)
+        })
+    }
+}
+
+/// The session while a question is answered: if the answer doesn't finish, as when it's
+/// cancelled, the process is left mid-answer, so it's killed.
+struct SessionSlot {
+    guard: OwnedMutexGuard<Option<Session>>,
+    finished: bool,
+}
+
+impl SessionSlot {
+    fn new(guard: OwnedMutexGuard<Option<Session>>) -> Self {
+        Self {
+            guard,
+            finished: false,
+        }
+    }
+
+    fn session(&mut self) -> Option<&mut Session> {
+        self.guard.as_mut()
+    }
+
+    fn set(&mut self, session: Session) {
+        *self.guard = Some(session);
+    }
+
+    fn finish(&mut self) {
+        self.finished = true;
+    }
+}
+
+impl Drop for SessionSlot {
+    fn drop(&mut self) {
+        if !self.finished {
+            *self.guard = None;
+        }
+    }
+}
+
+/// Text of the last message of `request`, the question.
+fn question(request: &ChatRequest) -> String {
+    request.messages.last().map(text).unwrap_or_default()
+}
+
+/// The question, after the messages before it, for a process that hasn't seen them.
+fn with_history(request: &ChatRequest) -> String {
+    let Some((last, previous)) = request.messages.split_last() else {
+        return String::new();
+    };
+    if previous.is_empty() {
+        return text(last);
+    }
+    let history = previous
+        .iter()
+        .map(|m| {
+            let who = match m.role {
+                Role::User => "User",
+                Role::Assistant => "Assistant",
+            };
+            format!("{who}: {}", text(m))
+        })
+        .collect::<Vec<_>>()
+        .join("\n\n");
+    format!(
+        "Earlier in this conversation:\n\n{history}\n\nThe user now says:\n\n{}",
+        text(last)
+    )
+}
+
+fn text(message: &crate::ai::types::Message) -> String {
+    message
+        .parts
+        .iter()
+        .map(|part| match part {
+            Part::Text(text) => text.as_str(),
+        })
+        .collect::<Vec<_>>()
+        .join("\n\n")
+}
+
+async fn write_line(stdin: &mut ChildStdin, value: &Value) -> Result<(), AiError> {
+    let mut line = value.to_string();
+    line.push('\n');
+    stdin
+        .write_all(line.as_bytes())
+        .await
+        .map_err(|e| AiError::Connection(format!("Claude Code closed: {e}")))?;
+    stdin
+        .flush()
+        .await
+        .map_err(|e| AiError::Connection(format!("Claude Code closed: {e}")))
+}
+
+/// Reads the output of the process until the answer ends, passing `sink` its text as it arrives.
+/// The text of every block of the answer is kept, also the ones between tool calls.
+async fn read_turn(
+    stdout: &mut Lines<BufReader<ChildStdout>>,
+    sink: &(dyn Fn(StreamEvent) + Sync),
+) -> Result<Turn, AiError> {
+    let mut text = String::new();
+    loop {
+        let line = stdout
+            .next_line()
+            .await
+            .map_err(|e| AiError::Connection(format!("Can't read Claude Code: {e}")))?
+            .ok_or_else(|| {
+                AiError::Connection("Claude Code stopped, see the log for why".into())
+            })?;
+        let Ok(message) = serde_json::from_str::<Value>(&line) else {
+            continue;
+        };
+        match message["type"].as_str() {
+            Some("stream_event") => {
+                let event = &message["event"];
+                match event["type"].as_str() {
+                    // Blocks of text apart, like paragraphs
+                    Some("content_block_start")
+                        if event["content_block"]["type"] == "text" && !text.is_empty() =>
+                    {
+                        text.push_str("\n\n");
+                        sink(StreamEvent::TextDelta("\n\n".into()));
+                    }
+                    Some("content_block_delta") if event["delta"]["type"] == "text_delta" => {
+                        if let Some(delta) = event["delta"]["text"].as_str() {
+                            text.push_str(delta);
+                            sink(StreamEvent::TextDelta(delta.to_string()));
+                        }
+                    }
+                    _ => {}
+                }
+            }
+            Some("result") => return result(&message, text),
+            _ => {}
+        }
+    }
+}
+
+/// The turn a `result` message ends, with the `text` read.
+fn result(message: &Value, text: String) -> Result<Turn, AiError> {
+    if message["is_error"].as_bool().unwrap_or(false) || message["subtype"] != "success" {
+        let reason = message["result"]
+            .as_str()
+            .map(str::to_string)
+            .or_else(|| message["errors"].as_array().map(|e| format!("{e:?}")))
+            .unwrap_or_else(|| format!("{}", message["subtype"]));
+        return Err(AiError::Other(format!("Claude Code: {reason}")));
+    }
+    let stop = match message["stop_reason"].as_str() {
+        Some("end_turn") => StopReason::EndTurn,
+        Some("max_tokens") => StopReason::MaxTokens,
+        Some("refusal") => StopReason::Refusal,
+        _ => StopReason::Other,
+    };
+    let text = if text.trim().is_empty() {
+        message["result"].as_str().unwrap_or_default().to_string()
+    } else {
+        text
+    };
+    let parts = if text.trim().is_empty() {
+        Vec::new()
+    } else {
+        vec![Part::Text(text)]
+    };
+    Ok(Turn { parts, stop })
+}
+
+/// Path of the `claude` command: in the `PATH`, or where its installer puts it, as an app opened
+/// from the desktop may not have the `PATH` of the shell.
+fn program() -> Option<PathBuf> {
+    let name = if cfg!(windows) {
+        "claude.exe"
+    } else {
+        "claude"
+    };
+    let in_path = std::env::var_os("PATH")
+        .map(|path| std::env::split_paths(&path).collect::<Vec<_>>())
+        .unwrap_or_default();
+    let home = &*constants::HOME_DIR;
+    let known = [
+        home.join(".local").join("bin"),
+        home.join(".claude").join("local"),
+    ];
+    in_path
+        .into_iter()
+        .chain(known)
+        .map(|dir| dir.join(name))
+        .find(|p| is_file(p))
+}
+
+fn is_file(path: &Path) -> bool {
+    path.metadata().is_ok_and(|m| m.is_file())
+}

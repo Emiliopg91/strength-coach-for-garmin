@@ -57,7 +57,6 @@ export function Profiles({ onClose }: Props) {
     const [aiModel, setAiModel] = useState(settings.aiModel);
     const [aiEffort, setAiEffort] = useState(settings.aiEffort);
     const [aiProviders, setAiProviders] = useState<AiProviderInfo[]>([]);
-    const [apiKey, setApiKey] = useState("");
 
     const aiProviderInfo = aiProviders.find((p) => p.id === aiProvider);
     // A model the provider doesn't offer stands for its default one, the first
@@ -113,15 +112,6 @@ export function Profiles({ onClose }: Props) {
             setAiEffort(value);
             updateSettings({ aiEffort: value });
         });
-    };
-
-    const saveApiKey = (provider: ProviderId) => {
-        withLoading(BackendClient.setAiApiKey(provider, apiKey))
-            .then(() => {
-                setApiKey("");
-                return BackendClient.getAiProviders();
-            })
-            .then(setAiProviders);
     };
 
     const connectLogin = () => {
@@ -697,7 +687,7 @@ export function Profiles({ onClose }: Props) {
                                                     key={p.id}
                                                     value={p.id}
                                                 >
-                                                    {p.id}
+                                                    {p.name}
                                                 </MenuItem>
                                             ))}
                                         </Select>
@@ -706,50 +696,14 @@ export function Profiles({ onClose }: Props) {
                                 {aiProvider && aiProviderInfo && (
                                     <>
                                         <tr>
-                                            <td>{translate("ai_api_key")}</td>
-                                            <td>
-                                                <TextField
-                                                    size="small"
-                                                    fullWidth
-                                                    type="password"
-                                                    autoComplete="off"
-                                                    value={apiKey}
-                                                    placeholder={
-                                                        aiProviderInfo.hasKey
-                                                            ? translate(
-                                                                  "ai_api_key_stored",
-                                                              )
-                                                            : ""
-                                                    }
-                                                    onChange={(e) =>
-                                                        setApiKey(
-                                                            e.target.value,
-                                                        )
-                                                    }
-                                                />
-                                            </td>
-                                        </tr>
-                                        <tr>
-                                            <td></td>
-                                            <td>
-                                                <Button
-                                                    variant="contained"
-                                                    className="full-width-button"
-                                                    disabled={
-                                                        apiKey.trim() === "" &&
-                                                        !aiProviderInfo.hasKey
-                                                    }
-                                                    onClick={() =>
-                                                        saveApiKey(aiProvider)
-                                                    }
-                                                >
+                                            <td colSpan={2}>
+                                                <small>
                                                     {translate(
-                                                        apiKey.trim() === "" &&
-                                                            aiProviderInfo.hasKey
-                                                            ? "delete"
-                                                            : "save",
+                                                        aiProviderInfo.ready
+                                                            ? "ai_claude_code_notice"
+                                                            : "ai_claude_code_missing",
                                                     )}
-                                                </Button>
+                                                </small>
                                             </td>
                                         </tr>
                                         <tr>

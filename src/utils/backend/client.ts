@@ -2,7 +2,7 @@
 
 import { invoke, InvokeArgs } from "@tauri-apps/api/core";
 
-import { ActivityDetails, ActivityListItem, ActivityUpdate, AiProviderInfo, AppEnvironment, AssistantReply, BodyMetricListItem, CatalogExercise, DeviceListItem, EquipmentItem, EquipmentUpdate, ExerciseDetails, ExerciseListItem, ExerciseLoading, LoadingIssue, MuscleSets, PercentLoadBase, ProgressionSuggestion, ProviderId, ReportData, SettingKey, Settings, UserData, UserKey, Workout, WorkoutDetails, WorkoutListItem, WorkoutLoadingIssues, WorkoutPlanListItem, WorkoutStep } from "./models";
+import { ActivityDetails, ActivityListItem, ActivityUpdate, AiProviderInfo, AppEnvironment, AssistantReply, BodyMetricListItem, CatalogExercise, DeviceListItem, EquipmentItem, EquipmentUpdate, ExerciseDetails, ExerciseListItem, ExerciseLoading, LoadingIssue, MuscleSets, PercentLoadBase, ProgressionSuggestion, ReportData, SettingKey, Settings, UserData, UserKey, Workout, WorkoutDetails, WorkoutListItem, WorkoutLoadingIssues, WorkoutPlanListItem, WorkoutStep } from "./models";
 
 export class BackendClient {
 
@@ -437,12 +437,6 @@ export class BackendClient {
 	// From src-tauri/src/logic/activities/commands.rs
 	public static setActivityRpe(timestamp: number, rpe: number | null): Promise<void> {
 	  return BackendClient.inner_invoke("set_activity_rpe", { timestamp, rpe }); 
-	}
-	
-
-	// From src-tauri/src/logic/assistant/commands.rs
-	public static setAiApiKey(provider: ProviderId, key: string): Promise<void> {
-	  return BackendClient.inner_invoke("set_ai_api_key", { provider, key }); 
 	}
 	
 

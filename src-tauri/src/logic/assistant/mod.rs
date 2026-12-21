@@ -11,9 +11,7 @@ use crate::{
     SettingsLock,
     ai::{
         registry,
-        types::{
-            AiError, ChatRequest, Message, Origin, Part, ProviderId, Role, StopReason, StreamEvent,
-        },
+        types::{AiError, ChatRequest, Message, Part, ProviderId, Role, StopReason, StreamEvent},
     },
     dto::assistant::{AiProviderInfo, AssistantReply, AssistantReplyEnd},
     logic::{
@@ -23,35 +21,17 @@ use crate::{
     utils::events::AssistantDelta,
 };
 
-/// The providers the assistant can use, and whether the profile has an API key for each.
-pub async fn get_ai_providers(settings: &SettingsLock) -> Result<Vec<AiProviderInfo>, String> {
-    let mut providers = Vec::new();
-    for id in ProviderId::ALL {
-        let has_key = registry::api_key(id)
-            .await
-            .map_err(|e| report_error(e, settings, "error_assistant", "Error reading the API key"))?
-            .is_some();
-        providers.push(AiProviderInfo {
+/// The providers the assistant can use, and whether each is ready.
+pub fn get_ai_providers() -> Vec<AiProviderInfo> {
+    ProviderId::ALL
+        .into_iter()
+        .map(|id| AiProviderInfo {
             id,
+            name: id.name().to_string(),
             models: id.models().iter().map(|m| m.to_string()).collect(),
-            has_key,
-        });
-    }
-    Ok(providers)
-}
-
-/// Stores `key` as the API key of `provider` for the profile, or deletes it if empty.
-pub async fn set_ai_api_key(
-    assistant: &Assistant,
-    settings: &SettingsLock,
-    provider: ProviderId,
-    key: String,
-) -> Result<(), String> {
-    registry::set_api_key(provider, key)
-        .await
-        .map_err(|e| report_error(e, settings, "error_assistant", "Error storing the API key"))?;
-    assistant.forget_provider();
-    Ok(())
+            ready: registry::is_ready(id),
+        })
+        .collect()
 }
 
 /// Asks `question` to the assistant, in the conversation so far, sending the reply to the
@@ -79,8 +59,7 @@ async fn ask<R: Runtime>(
         .ok_or_else(|| AiError::Other("The assistant is off".into()))?;
     let provider = assistant
         .provider(id)
-        .await?
-        .ok_or_else(|| AiError::Other(format!("There is no API key for {id}")))?;
+        .ok_or_else(|| AiError::Other(format!("{} can't be used", id.name())))?;
 
     // Taken before the conversation, so a question waiting for another one can be cancelled
     let mut cancelled = assistant.start();
@@ -134,10 +113,6 @@ async fn ask<R: Runtime>(
         messages.push(Message {
             role: Role::Assistant,
             parts: turn.parts,
-            origin: Some(Origin {
-                provider: id,
-                state: turn.state,
-            }),
         });
         *conversation = messages;
     }

@@ -58,9 +58,7 @@ use crate::{
             switch_profile, take_first_run,
         },
         assistant::{
-            commands::{
-                ask_assistant, cancel_assistant, get_ai_providers, reset_assistant, set_ai_api_key,
-            },
+            commands::{ask_assistant, cancel_assistant, get_ai_providers, reset_assistant},
             helpers::state::Assistant,
         },
         body_metrics::commands::{add_body_measures, delete_body_metric, get_body_measures},
@@ -375,7 +373,6 @@ tauri_rs_ts_ipc::ipc! {
         send_to_connect,
         //Assistant
         get_ai_providers,
-        set_ai_api_key,
         ask_assistant,
         cancel_assistant,
         reset_assistant,
