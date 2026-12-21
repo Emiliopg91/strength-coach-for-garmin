@@ -395,7 +395,7 @@ export interface UserData {
   dailyActivity: DailyActivity;
   gender: Gender | null;
   height: number | null;
-  targetWeight: number | null;
+  weightGoal: WeightGoal;
 }
 
 // From src-tauri/src/dao/user.rs
@@ -404,7 +404,18 @@ export enum UserKey {
 	DailyActivity = "DailyActivity",
 	Gender = "Gender",
 	Height = "Height",
-	TargetWeight = "TargetWeight",
+	WeightGoal = "WeightGoal",
+}
+
+// From src-tauri/src/dao/user.rs
+export enum WeightGoal {
+	LoseHalf = "LoseHalf",
+	LoseQuarter = "LoseQuarter",
+	LoseEighth = "LoseEighth",
+	Maintain = "Maintain",
+	GainEighth = "GainEighth",
+	GainQuarter = "GainQuarter",
+	GainHalf = "GainHalf",
 }
 
 // From src-tauri/src/dao/settings.rs

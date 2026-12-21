@@ -1,6 +1,7 @@
 import {
     AppEnvironment,
     DailyActivity,
+    WeightGoal,
     UserData,
 } from "@/utils/backend/models";
 import { createContext } from "react";
@@ -64,7 +65,7 @@ const defaultValue: AppContexType = {
         birthDate: null,
         height: null,
         dailyActivity: DailyActivity.Light,
-        targetWeight: null,
+        weightGoal: WeightGoal.Maintain,
     },
     updateUser: () => {
         /** */

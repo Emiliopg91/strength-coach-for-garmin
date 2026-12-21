@@ -1,4 +1,4 @@
-use crate::dao::user::{DailyActivity, Gender, UserKey};
+use crate::dao::user::{DailyActivity, Gender, UserKey, WeightGoal};
 
 /// Gender, height and birth date of a user, as stored or as told by the activities or Connect.
 #[tauri_rs_ts_ipc::model]
@@ -11,8 +11,7 @@ pub struct UserData {
     /// As `YYYY-MM-DD`
     pub birth_date: Option<String>,
     pub daily_activity: DailyActivity,
-    /// In kilograms
-    pub target_weight: Option<f32>,
+    pub weight_goal: WeightGoal,
 }
 
 impl UserData {
@@ -23,7 +22,7 @@ impl UserData {
             UserKey::BirthDate => self.birth_date.clone(),
             UserKey::DailyActivity => Some(self.daily_activity.to_string()),
             UserKey::Height => self.height.map(|h| h.to_string()),
-            UserKey::TargetWeight => self.target_weight.map(|kg| kg.to_string()),
+            UserKey::WeightGoal => Some(self.weight_goal.to_string()),
         }
     }
 

@@ -979,9 +979,18 @@ gender_male:
 gender_female:
   en: Female
   es: Mujer
-target_weight:
-  en: Target weight
-  es: Peso objetivo
+weight_goal:
+  en: Goal
+  es: Objetivo
+weight_goal_lose:
+  en: Lose {} a week
+  es: Perder {} a la semana
+weight_goal_maintain:
+  en: Keep my weight
+  es: Mantener el peso
+weight_goal_gain:
+  en: Gain {} a week
+  es: Ganar {} a la semana
 daily_activity:
   en: Daily activity
   es: Actividad diaria

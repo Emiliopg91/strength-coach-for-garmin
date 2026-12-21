@@ -17,7 +17,8 @@ import { AddBodyMetricMenu } from "./menus/AddBodyMetricMenu";
 import "@/styles/BodyMetrics/BodyMetrics.css";
 
 export function BodyMetricList() {
-    const { translate, formatNumber } = useContext(I18nSettingsContext);
+    const { translate, formatNumber, settings } =
+        useContext(I18nSettingsContext);
     const { user, activitiesVersion } = useContext(AppContext);
 
     const [bodyMetrics, , refreshList] = useBackendList(
@@ -52,15 +53,14 @@ export function BodyMetricList() {
             ["basal_metabolic_rate", bmr],
             ["maintenance_calories", maintenance],
         ];
-        if (user.targetWeight != null) {
+        const weeklyKg = BodyMetricsUtils.weeklyChangeKg(
+            user.weightGoal,
+            settings.weightUnit,
+        );
+        if (weeklyKg != 0) {
             values.push([
                 "target_calories",
-                BodyMetricsUtils.target(
-                    bmr,
-                    maintenance,
-                    bodyMetrics,
-                    user.targetWeight,
-                ),
+                BodyMetricsUtils.target(bmr, maintenance, weeklyKg),
             ]);
         }
         return values;

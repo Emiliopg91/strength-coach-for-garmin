@@ -6,7 +6,8 @@ use crate::{
     dao::{
         settings::{DistanceUnit, SettingKey, Settings, SettingsRepository, WeightUnit},
         user::{
-            DailyActivity, Gender, User, UserKey, UserRepository, parse_birth_date, parse_height,
+            DailyActivity, Gender, User, UserKey, UserRepository, WeightGoal, parse_birth_date,
+            parse_height,
         },
     },
     dto::app,
@@ -143,13 +144,12 @@ async fn the_daily_activity_is_light_until_chosen() {
 }
 
 #[tokio::test]
-async fn the_target_weight_is_stored_and_cleared() {
+async fn the_weight_goal_is_stored_and_maintains_by_default() {
     let db = common::test_db().await;
-    set_user_value(&db, UserKey::TargetWeight, "72.5").await;
-    assert_eq!(User::get(&db).await.target_weight, Some(72.5));
+    assert_eq!(User::get(&db).await.weight_goal, WeightGoal::Maintain);
 
-    set_user_value(&db, UserKey::TargetWeight, "").await;
-    assert_eq!(User::get(&db).await.target_weight, None);
+    set_user_value(&db, UserKey::WeightGoal, "LoseQuarter").await;
+    assert_eq!(User::get(&db).await.weight_goal, WeightGoal::LoseQuarter);
 }
 
 #[tokio::test]
@@ -196,7 +196,7 @@ async fn the_user_data_fills_only_what_is_unset() {
 
     let data = UserData {
         daily_activity: Default::default(),
-        target_weight: None,
+        weight_goal: Default::default(),
         gender: Some(Gender::Male),
         height: Some(178),
         birth_date: Some("1991-08-27".to_string()),
@@ -210,7 +210,7 @@ async fn the_user_data_fills_only_what_is_unset() {
         filled,
         UserData {
             daily_activity: Default::default(),
-            target_weight: None,
+            weight_goal: Default::default(),
             gender: Some(Gender::Male),
             height: None,
             birth_date: Some("1991-08-27".to_string()),

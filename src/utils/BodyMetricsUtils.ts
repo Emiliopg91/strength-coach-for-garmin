@@ -1,10 +1,12 @@
 import {
     ActivityListItem,
-    BodyMetricListItem,
     DailyActivity,
     Gender,
     UserData,
+    WeightGoal,
+    WeightUnit,
 } from "@/utils/backend/models";
+import { KG_TO_LB } from "@/context/I18nSettingsContext";
 
 const DAILY_ACTIVITY_FACTORS: Record<DailyActivity, number> = {
     [DailyActivity.Sedentary]: 1.2,
@@ -16,35 +18,47 @@ const DAILY_ACTIVITY_FACTORS: Record<DailyActivity, number> = {
 // Most days of activities averaged into the maintenance calories
 const MAINTENANCE_DAYS = 28;
 
-// Weekly change of the body weight aimed at, as a fraction of it
-const CUT_WEEKLY_RATE = -0.005;
-const BULK_WEEKLY_RATE = 0.0025;
+// Weekly change of each goal, in steps of half a kg, or of a pound with the weight in pounds
+const WEIGHT_GOAL_HALVES: Record<WeightGoal, number> = {
+    [WeightGoal.LoseHalf]: -1,
+    [WeightGoal.LoseQuarter]: -0.5,
+    [WeightGoal.LoseEighth]: -0.25,
+    [WeightGoal.Maintain]: 0,
+    [WeightGoal.GainEighth]: 0.25,
+    [WeightGoal.GainQuarter]: 0.5,
+    [WeightGoal.GainHalf]: 1,
+};
 const KCAL_PER_KG = 7700;
-// Kg around the target weight that count as having reached it
-const TARGET_TOLERANCE = 0.5;
 
 export class BodyMetricsUtils {
     /**
-     * Calories per day to reach `targetWeight`, in kg, from the average weight of the 7 days up
-     * to the newest of `measures`, which come newest first. A cut never goes below the basal
-     * rate, and once at the target they are the `maintenance` ones.
+     * Change of the body weight per week aimed at by `goal`, in `unit`: half a kg or a pound,
+     * a quarter or an eighth, negative to lose.
+     */
+    public static weeklyChange(goal: WeightGoal, unit: WeightUnit): number {
+        const half = unit == WeightUnit.Pounds ? 1 : 0.5;
+        return WEIGHT_GOAL_HALVES[goal] * half;
+    }
+
+    /**
+     * `weeklyChange` of `goal` in `unit`, in kg.
+     */
+    public static weeklyChangeKg(goal: WeightGoal, unit: WeightUnit): number {
+        const change = BodyMetricsUtils.weeklyChange(goal, unit);
+        return unit == WeightUnit.Pounds ? change / KG_TO_LB : change;
+    }
+
+    /**
+     * Calories per day to change the body weight by `weeklyKg` a week, from the `maintenance`
+     * ones. A cut never goes below the basal rate.
      */
     public static target(
         bmr: number,
         maintenance: number,
-        measures: BodyMetricListItem[],
-        targetWeight: number,
+        weeklyKg: number,
     ): number {
-        const since = measures[0].date - 7 * 24 * 60 * 60;
-        const week = measures.filter(({ date }) => date > since);
-        const weight = week.reduce((sum, m) => sum + m.weight, 0) / week.length;
-        if (Math.abs(targetWeight - weight) <= TARGET_TOLERANCE) {
-            return maintenance;
-        }
-        const cutting = targetWeight < weight;
-        const rate = cutting ? CUT_WEEKLY_RATE : BULK_WEEKLY_RATE;
-        const kcal = maintenance + (weight * rate * KCAL_PER_KG) / 7;
-        return cutting ? Math.max(bmr, kcal) : kcal;
+        const kcal = maintenance + (weeklyKg * KCAL_PER_KG) / 7;
+        return weeklyKg < 0 ? Math.max(bmr, kcal) : kcal;
     }
 
     /**

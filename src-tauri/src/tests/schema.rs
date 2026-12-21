@@ -7,7 +7,7 @@ use crate::{
         activity_lap::ActivityLapRepository,
         activity_step::{ActivityStep, ActivityStepRepository},
         settings::{Settings, WeightUnit},
-        user::{Gender, User},
+        user::{Gender, User, WeightGoal},
         workout::{Workout, WorkoutRepository},
     },
     dto::user::UserData,
@@ -267,7 +267,7 @@ async fn the_user_data_moves_from_the_settings_to_its_table() {
         User::get(&db).await,
         UserData {
             daily_activity: Default::default(),
-            target_weight: None,
+            weight_goal: Default::default(),
             gender: Some(Gender::Female),
             birth_date: None,
             height: Some(175),
@@ -289,6 +289,54 @@ async fn the_user_data_moves_from_the_settings_to_its_table() {
         WeightUnit::Pounds
     ));
     assert!(Settings::get_start_on_boot(&db).await);
+}
+
+#[tokio::test]
+async fn the_target_weight_becomes_a_weight_goal() {
+    let goal_of = async |name: &str, target: &str, weight: Option<u32>| {
+        let db = rusqlite_orm::database::builder::DatabaseConnectionBuilder::default()
+            .enable_foreign_keys()
+            .build(name)
+            .unwrap();
+        let ddls = schema_ddls();
+        db.create_schema(&ddls[..10]).await.unwrap();
+        let target = target.to_string();
+        db.run_in_connection(async move |conn| {
+            conn.execute(
+                "INSERT INTO USER (name, value) VALUES ('TargetWeight', ?1)",
+                [target],
+            )?;
+            if let Some(weight) = weight {
+                conn.execute(
+                    "INSERT INTO BODY_METRIC (date, weight, fat_ratio, water_ratio)
+                         VALUES (1, 900, 0, 0), (2, ?1, 0, 0)",
+                    [weight],
+                )?;
+            }
+            Ok(())
+        })
+        .await
+        .unwrap();
+        db.create_schema(&ddls).await.unwrap();
+        User::get(&db).await.weight_goal
+    };
+
+    assert_eq!(
+        goal_of("goal_cut", "77", Some(800)).await,
+        WeightGoal::LoseHalf
+    );
+    assert_eq!(
+        goal_of("goal_bulk", "85", Some(800)).await,
+        WeightGoal::GainQuarter
+    );
+    assert_eq!(
+        goal_of("goal_keep", "80.3", Some(800)).await,
+        WeightGoal::Maintain
+    );
+    assert_eq!(
+        goal_of("goal_unmeasured", "77", None).await,
+        WeightGoal::Maintain
+    );
 }
 
 #[tokio::test]

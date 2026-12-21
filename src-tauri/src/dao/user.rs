@@ -23,7 +23,7 @@ pub enum UserKey {
     DailyActivity,
     Gender,
     Height,
-    TargetWeight,
+    WeightGoal,
 }
 
 impl UserKey {
@@ -34,7 +34,7 @@ impl UserKey {
             UserKey::DailyActivity => "DailyActivity",
             UserKey::Gender => "Gender",
             UserKey::Height => "Height",
-            UserKey::TargetWeight => "TargetWeight",
+            UserKey::WeightGoal => "WeightGoal",
         }
     }
 }
@@ -48,7 +48,7 @@ impl TryFrom<&str> for UserKey {
             "DailyActivity" => Ok(UserKey::DailyActivity),
             "Gender" => Ok(UserKey::Gender),
             "Height" => Ok(UserKey::Height),
-            "TargetWeight" => Ok(UserKey::TargetWeight),
+            "WeightGoal" => Ok(UserKey::WeightGoal),
             other => Err(format!("Invalid UserKey '{other}'")),
         }
     }
@@ -111,10 +111,10 @@ impl User {
         data: &UserData,
     ) -> rusqlite_orm::errors::Result<UserData> {
         let stored = UserData::from(UserRepository::select().fetch_in(conn).await?);
-        // The daily activity and the target weight are only ever chosen by the user
+        // The daily activity and the weight goal are only ever chosen by the user
         let filled = UserData {
             daily_activity: DailyActivity::default(),
-            target_weight: None,
+            weight_goal: WeightGoal::default(),
             gender: data.gender.filter(|_| stored.gender.is_none()),
             height: data.height.filter(|_| stored.height.is_none()),
             birth_date: data
@@ -143,8 +143,8 @@ impl From<Vec<User>> for UserData {
                         DailyActivity::try_from(value.as_str()).unwrap_or_default()
                 }
                 UserKey::Height => data.height = parse_height(&value).ok().flatten(),
-                UserKey::TargetWeight => {
-                    data.target_weight = parse_target_weight(&value).ok().flatten()
+                UserKey::WeightGoal => {
+                    data.weight_goal = WeightGoal::try_from(value.as_str()).unwrap_or_default()
                 }
             }
         }
@@ -223,6 +223,53 @@ impl fmt::Display for DailyActivity {
     }
 }
 
+/// Change of the body weight per week the user aims at, for the target calories. A half is 0.5 kg,
+/// or 1 lb with the weight in pounds, a quarter half of it and an eighth a quarter of it.
+#[tauri_rs_ts_ipc::model]
+#[derive(Debug, Default, Clone, Copy, PartialEq)]
+pub enum WeightGoal {
+    LoseHalf,
+    LoseQuarter,
+    LoseEighth,
+    #[default]
+    Maintain,
+    GainEighth,
+    GainQuarter,
+    GainHalf,
+}
+
+impl TryFrom<&str> for WeightGoal {
+    type Error = String;
+
+    fn try_from(value: &str) -> Result<Self, Self::Error> {
+        match value {
+            "LoseHalf" => Ok(WeightGoal::LoseHalf),
+            "LoseQuarter" => Ok(WeightGoal::LoseQuarter),
+            "LoseEighth" => Ok(WeightGoal::LoseEighth),
+            "Maintain" => Ok(WeightGoal::Maintain),
+            "GainEighth" => Ok(WeightGoal::GainEighth),
+            "GainQuarter" => Ok(WeightGoal::GainQuarter),
+            "GainHalf" => Ok(WeightGoal::GainHalf),
+            other => Err(format!("Invalid WeightGoal '{other}'")),
+        }
+    }
+}
+
+impl fmt::Display for WeightGoal {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        let s = match self {
+            WeightGoal::LoseHalf => "LoseHalf",
+            WeightGoal::LoseQuarter => "LoseQuarter",
+            WeightGoal::LoseEighth => "LoseEighth",
+            WeightGoal::Maintain => "Maintain",
+            WeightGoal::GainEighth => "GainEighth",
+            WeightGoal::GainQuarter => "GainQuarter",
+            WeightGoal::GainHalf => "GainHalf",
+        };
+        write!(f, "{s}")
+    }
+}
+
 /// A birth date as `YYYY-MM-DD`, normalized, or `None` if empty.
 pub fn parse_birth_date(value: &str) -> Result<Option<String>, String> {
     if value.is_empty() {
@@ -247,20 +294,4 @@ pub fn parse_height(value: &str) -> Result<Option<u16>, String> {
         .filter(|cm| HEIGHTS.contains(cm))
         .map(Some)
         .ok_or_else(|| format!("Invalid height '{value}'"))
-}
-
-/// Lightest and heaviest target weight accepted, in kilograms.
-const TARGET_WEIGHTS: std::ops::RangeInclusive<f32> = 20.0..=400.0;
-
-/// A target weight in kilograms, or `None` if empty.
-pub fn parse_target_weight(value: &str) -> Result<Option<f32>, String> {
-    if value.is_empty() {
-        return Ok(None);
-    }
-    value
-        .parse::<f32>()
-        .ok()
-        .filter(|kg| TARGET_WEIGHTS.contains(kg))
-        .map(Some)
-        .ok_or_else(|| format!("Invalid target weight '{value}'"))
 }

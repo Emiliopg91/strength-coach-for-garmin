@@ -2,9 +2,10 @@ import { describe, expect, it } from "vitest";
 import { BodyMetricsUtils } from "@/utils/BodyMetricsUtils";
 import {
     ActivityListItem,
-    BodyMetricListItem,
     DailyActivity,
     Gender,
+    WeightGoal,
+    WeightUnit,
 } from "@/utils/backend/models";
 
 describe("BodyMetricsUtils", () => {
@@ -19,7 +20,7 @@ describe("BodyMetricsUtils", () => {
             birthDate: null,
             height: null,
             dailyActivity: DailyActivity.Light,
-            targetWeight: null,
+            weightGoal: WeightGoal.Maintain,
         };
         expect(BodyMetricsUtils.bmr(80, 20, 0, user)).toBeCloseTo(1752.4, 1);
         expect(BodyMetricsUtils.bmr(80, 0, 0, user)).toBeUndefined();
@@ -31,7 +32,7 @@ describe("BodyMetricsUtils", () => {
             birthDate: "1990-06-15",
             height: 180,
             dailyActivity: DailyActivity.Light,
-            targetWeight: null,
+            weightGoal: WeightGoal.Maintain,
         };
         const at = (day: number) => new Date(2020, 5, day, 12).getTime() / 1000;
         expect(BodyMetricsUtils.bmr(80, 0, at(14), user)).toBe(1785);
@@ -58,17 +59,36 @@ describe("BodyMetricsUtils", () => {
         ).toBeCloseTo(2720, 2);
     });
 
-    it("cuts or bulks towards the target weight, from the average of the last week", () => {
-        const day = 24 * 60 * 60;
-        const measure = (date: number, weight: number) =>
-            ({ date: date * day, weight }) as BodyMetricListItem;
-        const measures = [measure(30, 81), measure(27, 79), measure(20, 120)];
-        const target = (bmr: number, kg: number) =>
-            BodyMetricsUtils.target(bmr, 2500, measures, kg);
-        expect(target(1750, 70)).toBeCloseTo(2060, 2);
-        expect(target(1750, 90)).toBeCloseTo(2720, 2);
-        expect(target(1750, 80.3)).toBe(2500);
-        expect(target(2200, 70)).toBe(2200);
+    it("changes half a kilo or a pound a week, or a quarter or an eighth of them", () => {
+        const kg = (goal: WeightGoal, unit: WeightUnit) =>
+            BodyMetricsUtils.weeklyChangeKg(goal, unit);
+        expect(kg(WeightGoal.LoseHalf, WeightUnit.Kilograms)).toBe(-0.5);
+        expect(kg(WeightGoal.GainQuarter, WeightUnit.Kilograms)).toBe(0.25);
+        expect(kg(WeightGoal.LoseEighth, WeightUnit.Kilograms)).toBe(-0.125);
+        expect(kg(WeightGoal.Maintain, WeightUnit.Pounds)).toBe(0);
+        expect(kg(WeightGoal.GainHalf, WeightUnit.Pounds)).toBeCloseTo(
+            0.4536,
+            4,
+        );
+        expect(
+            BodyMetricsUtils.weeklyChange(
+                WeightGoal.LoseQuarter,
+                WeightUnit.Pounds,
+            ),
+        ).toBe(-0.5);
+        expect(
+            BodyMetricsUtils.weeklyChange(
+                WeightGoal.GainEighth,
+                WeightUnit.Pounds,
+            ),
+        ).toBe(0.25);
+    });
+
+    it("adds or takes the calories of the weekly change, down to the basal rate", () => {
+        expect(BodyMetricsUtils.target(1750, 2500, -0.5)).toBe(1950);
+        expect(BodyMetricsUtils.target(1750, 2500, 0.25)).toBe(2775);
+        expect(BodyMetricsUtils.target(1750, 2500, 0)).toBe(2500);
+        expect(BodyMetricsUtils.target(2200, 2500, -0.5)).toBe(2200);
     });
 
     it("has none without the height or the body fat", () => {

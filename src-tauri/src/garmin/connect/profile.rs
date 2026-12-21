@@ -31,7 +31,7 @@ impl From<UserSettingsData> for UserData {
     fn from(data: UserSettingsData) -> Self {
         Self {
             daily_activity: Default::default(),
-            target_weight: None,
+            weight_goal: Default::default(),
             gender: match data.gender.as_deref() {
                 Some("MALE") => Some(Gender::Male),
                 Some("FEMALE") => Some(Gender::Female),

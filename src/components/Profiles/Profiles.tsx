@@ -1,7 +1,13 @@
 import { AppContext } from "@/context/AppContext";
 import { I18nSettingsContext } from "@/context/I18nSettingsContext";
 import { useLoadingTask } from "@/hooks/useLoadingTask";
-import { DailyActivity, Gender, UserKey } from "@/utils/backend/models";
+import {
+    DailyActivity,
+    Gender,
+    UserKey,
+    WeightGoal,
+} from "@/utils/backend/models";
+import { BodyMetricsUtils } from "@/utils/BodyMetricsUtils";
 import { BackendClient } from "@/utils/backend/client";
 import { KeyboardEvent, useContext, useEffect, useState } from "react";
 import {
@@ -26,15 +32,11 @@ type Props = {
 const MIN_HEIGHT = 0.5;
 const MAX_HEIGHT = 2.5;
 
-// Same range the backend accepts, in kilograms
-const MIN_TARGET = 20;
-const MAX_TARGET = 400;
-
 // Same rule the backend checks: the name is used as a folder and keyring key
 const PROFILE_NAME_PATTERN = /^[A-Za-z0-9_-][A-Za-z0-9._-]*$/;
 
 export function Profiles({ onClose }: Props) {
-    const { translate, fromKg, toKg, getWeightUnit } =
+    const { translate, formatNumber, getWeightUnit, settings } =
         useContext(I18nSettingsContext);
     const { user, updateUser } = useContext(AppContext);
     const withLoading = useLoadingTask();
@@ -89,27 +91,24 @@ export function Profiles({ onClose }: Props) {
         );
     };
 
-    // Shown in the weight unit of the settings, stored in kilograms
-    const shownTarget =
-        user.targetWeight == null
-            ? ""
-            : (Math.round(fromKg(user.targetWeight) * 10) / 10).toString();
-    const [target, setTarget] = useState(shownTarget);
-    const targetKg =
-        target.trim() == ""
-            ? null
-            : Math.round(toKg(Number(target)) * 100) / 100;
-    const targetValid =
-        targetKg == null || (targetKg >= MIN_TARGET && targetKg <= MAX_TARGET);
-    const targetChanged = target.trim() != shownTarget;
-
-    const saveTarget = () => {
+    const updateWeightGoal = (weightGoal: WeightGoal) => {
         withLoading(
-            BackendClient.updateUserValue(
-                UserKey.TargetWeight,
-                targetKg?.toString() ?? "",
-            ),
-        ).then(() => updateUser({ targetWeight: targetKg }));
+            BackendClient.updateUserValue(UserKey.WeightGoal, weightGoal),
+        ).then(() => updateUser({ weightGoal }));
+    };
+
+    // Half a kg or a pound a week, a quarter or an eighth, in the weight unit of the settings
+    const weightGoalLabel = (goal: WeightGoal) => {
+        const change = BodyMetricsUtils.weeklyChange(goal, settings.weightUnit);
+        if (change == 0) {
+            return translate("weight_goal_maintain");
+        }
+        const abs = Math.abs(change);
+        const decimals = abs.toString().split(".")[1]?.length ?? 0;
+        const amount = `${formatNumber(abs, decimals)} ${getWeightUnit()}`;
+        return translate(change < 0 ? "weight_goal_lose" : "weight_goal_gain", [
+            amount,
+        ]);
     };
 
     const updateDailyActivity = (dailyActivity: DailyActivity) => {
@@ -462,56 +461,27 @@ export function Profiles({ onClose }: Props) {
                                     </td>
                                 </tr>
                                 <tr>
-                                    <td>{translate("target_weight")}</td>
+                                    <td>{translate("weight_goal")}</td>
                                     <td>
-                                        <div className="field-row">
-                                            <TextField
-                                                type="number"
-                                                size="small"
-                                                fullWidth
-                                                value={target}
-                                                error={!targetValid}
-                                                onChange={(e) =>
-                                                    setTarget(e.target.value)
-                                                }
-                                                slotProps={{
-                                                    htmlInput: {
-                                                        onKeyDown: (
-                                                            e: KeyboardEvent,
-                                                        ) => {
-                                                            if (
-                                                                e.key ==
-                                                                    "Enter" &&
-                                                                targetValid &&
-                                                                targetChanged
-                                                            )
-                                                                saveTarget();
-                                                        },
-                                                        className: "no-spinner",
-                                                        inputMode: "decimal",
-                                                        step: 0.1,
-                                                    },
-                                                    input: {
-                                                        endAdornment: (
-                                                            <InputAdornment position="end">
-                                                                {getWeightUnit()}
-                                                            </InputAdornment>
-                                                        ),
-                                                    },
-                                                }}
-                                            />
-                                            <Button
-                                                variant="contained"
-                                                disabled={
-                                                    !targetValid ||
-                                                    !targetChanged
-                                                }
-                                                onClick={saveTarget}
-                                                className="field-button"
-                                            >
-                                                {translate("apply")}
-                                            </Button>
-                                        </div>
+                                        <Select
+                                            size="small"
+                                            fullWidth
+                                            value={user.weightGoal}
+                                            onChange={(e) =>
+                                                updateWeightGoal(e.target.value)
+                                            }
+                                        >
+                                            {Object.values(WeightGoal).map(
+                                                (goal) => (
+                                                    <MenuItem
+                                                        key={goal}
+                                                        value={goal}
+                                                    >
+                                                        {weightGoalLabel(goal)}
+                                                    </MenuItem>
+                                                ),
+                                            )}
+                                        </Select>
                                     </td>
                                 </tr>
                                 <tr>

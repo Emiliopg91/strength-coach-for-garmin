@@ -4,6 +4,7 @@ import {
     AppEnvironment,
     CatalogExercise,
     DailyActivity,
+    WeightGoal,
     UserData,
 } from "@/utils/backend/models";
 import { useContext, useEffect, useEffectEvent, useState } from "react";
@@ -26,7 +27,7 @@ export function AppProvider({
         birthDate: null,
         height: null,
         dailyActivity: DailyActivity.Light,
-        targetWeight: null,
+        weightGoal: WeightGoal.Maintain,
     });
     const [userLoaded, setUserLoaded] = useState(false);
     const [environment, setEnvironment] = useState(AppEnvironment.Release);
