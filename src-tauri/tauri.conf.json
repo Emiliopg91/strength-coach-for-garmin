@@ -1,5 +1,5 @@
 {
-  "$schema": "https://schema.tauri.app/config/2",
+  "$schema": "../node_modules/@tauri-apps/cli/config.schema.json",
   "productName": "Strength Coach for Garmin",
   "version": "6.4.1",
   "identifier": "com.emiliopg91.strength-coach-for-garmin",
