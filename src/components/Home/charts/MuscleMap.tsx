@@ -12,10 +12,11 @@ const MODEL_HEIGHT = 400;
 // list keeps room by them, nor below this scale
 const MAX_MODELS_SHARE = 0.45;
 const MIN_SCALE = 0.4;
-// Each set counts fully for its primary muscles and half for its secondary ones
+// Each set counts fully for its primary muscles and 30% for its secondary ones
 const PRIMARY_WEIGHT = 1;
 const SECONDARY_WEIGHT = 0.3;
-
+// Weighted sets per week of each color stop: none, good, near the limit and excess, the target; past
+// it, whatever the excess, it shows as the target
 const SETS_COUNTS = [0, 16, 19, 25];
 // Sets per week of each color stop, a CSS variable, from none to the target; the colors between two
 // stops are blended in hue
