@@ -2,6 +2,7 @@ import { BackendClient } from "@/utils/backend/client";
 import { useContext } from "react";
 import { useBackendEvent } from "@/hooks/useBackendEvent";
 import { useBackendList } from "@/hooks/useBackendList";
+import { useBatchedRows } from "@/hooks/useBatchedRows";
 import { I18nSettingsContext } from "@/context/I18nSettingsContext";
 import { BackendListener } from "@/utils/backend/listener";
 import { DailyHealthItem } from "@/utils/backend/models";
@@ -58,16 +59,22 @@ function HealthRow({ day }: { day: DailyHealthItem }) {
 export function HealthList() {
     const { translate } = useContext(I18nSettingsContext);
 
-    const [days, , refreshList] = useBackendList(
+    const [days, , refreshList, loaded] = useBackendList(
         BackendClient.getDailyHealth,
         [],
     );
     useBackendEvent<void>(BackendListener.onDailyHealthAdded, refreshList);
+    const [visibleDays, sentinel] = useBatchedRows(days);
     const withLoading = useLoadingTask();
 
     const sync = () => {
         withLoading(BackendClient.importHealthFromConnect()).then(refreshList);
     };
+
+    // Nothing until the days arrive, so it doesn't say there are none meanwhile
+    if (!loaded) {
+        return null;
+    }
 
     return (
         <>
@@ -107,9 +114,10 @@ export function HealthList() {
                             </tr>
                         </thead>
                         <tbody>
-                            {days.map((day) => (
+                            {visibleDays.map((day) => (
                                 <HealthRow key={day.date} day={day} />
                             ))}
+                            {sentinel}
                         </tbody>
                     </table>
                 </div>
