@@ -5,9 +5,13 @@ import {
     Accordion,
     AccordionDetails,
     AccordionSummary,
+    IconButton,
     Switch,
+    Tooltip,
 } from "@mui/material";
 import ExpandMoreIcon from "@mui/icons-material/ExpandMore";
+import AutoAwesomeIcon from "@mui/icons-material/AutoAwesome";
+import { AssistantContext } from "@/context/AssistantContext";
 import { BackendClient } from "@/utils/backend/client";
 import { AppContext } from "@/context/AppContext";
 import { useLoadingTask } from "@/hooks/useLoadingTask";
@@ -50,6 +54,7 @@ export function WorkoutModal({
         formatNumber,
     } = useContext(I18nSettingsContext);
     const { exercisesCatalog } = useContext(AppContext);
+    const assistant = useContext(AssistantContext);
     const [workout, setWorkout] = useState(initialWorkout);
     const [enabled, setEnabled] = useState(initialWorkout.enabled);
     // Needed by the structure for unilateral reps and inherited notes, loaded on first expand
@@ -102,6 +107,16 @@ export function WorkoutModal({
         }
     };
 
+    // The panel of the assistant opens under the dialogs, so this one closes
+    const askAssistant = () => {
+        assistant.askAbout({
+            kind: "workout",
+            id: String(workout.id),
+            label: workout.name,
+        });
+        onClose();
+    };
+
     const steps = WorkoutUtils.parseWorkoutSteps(workout.steps, fromKg);
 
     const estimatedTime = WorkoutUtils.calculateTime(steps, exercisesCatalog);
@@ -121,18 +136,36 @@ export function WorkoutModal({
                 </span>
             }
             actions={
-                workout.name.length > 0 && workout.steps.length > 0 ? (
-                    <WorkoutActionsMenu
-                        workoutId={workout.id}
-                        workoutName={workout.name}
-                        onAskedAssistant={onClose}
-                        onOpenEdit={() => onOpenEdit(workout)}
-                        onOpenDuplicate={
-                            onOpenDuplicate && (() => onOpenDuplicate(workout))
-                        }
-                        onNotesRecalculated={reload}
-                        send={workout.enabled}
-                    />
+                // Unnamed is "other", the activities of no workout
+                workout.name.length > 0 ? (
+                    <>
+                        {assistant.available && (
+                            <Tooltip title={translate("assistant_ask_about")}>
+                                <IconButton
+                                    aria-label={translate(
+                                        "assistant_ask_about",
+                                    )}
+                                    onClick={askAssistant}
+                                >
+                                    <AutoAwesomeIcon />
+                                </IconButton>
+                            </Tooltip>
+                        )}
+                        {workout.steps.length > 0 && (
+                            <WorkoutActionsMenu
+                                workoutId={workout.id}
+                                workoutName={workout.name}
+                                ask={false}
+                                onOpenEdit={() => onOpenEdit(workout)}
+                                onOpenDuplicate={
+                                    onOpenDuplicate &&
+                                    (() => onOpenDuplicate(workout))
+                                }
+                                onNotesRecalculated={reload}
+                                send={workout.enabled}
+                            />
+                        )}
+                    </>
                 ) : undefined
             }
             body={

@@ -31,8 +31,8 @@ type Props = {
     onOpenDuplicate?: () => void;
     /** Called once the notes of the steps have been recalculated. */
     onNotesRecalculated?: () => void;
-    /** Called after the assistant opens to be asked about it, e.g. to close a dialog over it. */
-    onAskedAssistant?: () => void;
+    /** Offers to ask the assistant about it; off where the screen has its own button for it. */
+    ask?: boolean;
 };
 
 export function WorkoutActionsMenu({
@@ -42,7 +42,7 @@ export function WorkoutActionsMenu({
     onOpenEdit,
     onOpenDuplicate = undefined,
     onNotesRecalculated = undefined,
-    onAskedAssistant = undefined,
+    ask = true,
     dense = false,
     more = false,
 }: Props) {
@@ -194,7 +194,7 @@ export function WorkoutActionsMenu({
                 >
                     <ListItemText>{translate("export_as_fit")}</ListItemText>
                 </MenuItem>
-                {assistant.available && (
+                {ask && assistant.available && (
                     <MenuItem
                         onClick={() => {
                             closeMenus();
@@ -203,7 +203,6 @@ export function WorkoutActionsMenu({
                                 id: String(workoutId),
                                 label: workoutName,
                             });
-                            onAskedAssistant?.();
                         }}
                     >
                         <ListItemText>
