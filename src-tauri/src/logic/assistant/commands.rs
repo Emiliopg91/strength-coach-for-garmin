@@ -1,10 +1,18 @@
 use rusqlite_orm::database::DatabasePool;
-use tauri::{AppHandle, State};
+use tauri::{AppHandle, Manager, State, WebviewWindow};
+use tauri_plugin_log::log::info;
 
 use crate::{
     SettingsLock,
-    dto::assistant::{AiProviderInfo, AssistantMemoryItem, AssistantReply},
-    logic::assistant::{self, helpers::state::Assistant},
+    dto::assistant::{AiProviderInfo, AssistantExchange, AssistantMemoryItem, AssistantReply},
+    logic::{
+        assistant::{self, helpers::state::Assistant},
+        settings_language,
+    },
+    utils::{
+        translations::translate,
+        ui::{open_window, print_to_pdf},
+    },
 };
 
 /// The AI providers the assistant can use, with their models and whether each is ready.
@@ -60,4 +68,36 @@ pub async fn delete_assistant_memory(
     id: u32,
 ) -> Result<(), String> {
     assistant::delete_assistant_memory(&pool, &settings, id).await
+}
+
+/// Opens the hidden window that prints the conversation `exchanges` to PDF, once it calls
+/// `assistant_export_ready`.
+#[tauri_rs_ts_ipc::command(log_payload = false)]
+pub async fn export_assistant_conversation(
+    app: AppHandle,
+    assistant: State<'_, Assistant>,
+    exchanges: Vec<AssistantExchange>,
+) -> Result<(), String> {
+    assistant::set_assistant_export(&assistant, exchanges);
+    open_window(&app, "conversation", None)
+        .map(|_| ())
+        .map_err(|e| e.to_string())
+}
+
+/// The conversation the export window prints.
+#[tauri_rs_ts_ipc::command(log_payload = false)]
+pub async fn get_assistant_export(
+    assistant: State<'_, Assistant>,
+) -> Result<Vec<AssistantExchange>, String> {
+    Ok(assistant::get_assistant_export(&assistant))
+}
+
+/// Called by the export window once rendered: asks where to save the PDF (defaulting to the
+/// downloads dir), prints it there and opens it. The window is closed when done, on cancel or on
+/// error.
+#[tauri_rs_ts_ipc::command]
+pub async fn assistant_export_ready(window: WebviewWindow) -> Result<(), String> {
+    info!("Assistant conversation ready, printing");
+    let lang = settings_language(&window.state::<SettingsLock>());
+    print_to_pdf(window, &translate("assistant_conversation", lang)).await
 }

@@ -1,0 +1,110 @@
+/* The conversation with the assistant printed on paper: the bubbles of the panel, in light colors */
+.conversation-print {
+  font-size: small;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.conversation-print-header {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  margin-bottom: 12px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid #999;
+  text-align: center;
+
+  h1 {
+    margin: 0 0 4px;
+  }
+
+  span {
+    color: #555;
+  }
+}
+
+.conversation-print-exchange {
+  display: flex;
+  flex-direction: column;
+}
+
+.conversation-print-question,
+.conversation-print-answer {
+  width: fit-content;
+  max-width: 80%;
+  padding: 8px 12px;
+  border-radius: 12px;
+  overflow-wrap: anywhere;
+  line-height: 1.45;
+  /* Paper drops backgrounds unless told to keep them */
+  -webkit-print-color-adjust: exact;
+  print-color-adjust: exact;
+}
+
+/* The question on the right, plain text with its line breaks, kept on one page */
+.conversation-print-question {
+  margin-left: auto;
+  margin-bottom: 8px;
+  border-bottom-right-radius: 2px;
+  background-color: #d4e6f4;
+  white-space: pre-wrap;
+  break-inside: avoid;
+  page-break-inside: avoid;
+}
+
+.conversation-print-subject {
+  margin-bottom: 4px;
+  font-size: 0.85em;
+  font-style: italic;
+  color: #555;
+}
+
+/* The reply on the left, which may run over several pages */
+.conversation-print-answer {
+  border-top-left-radius: 2px;
+  background-color: #eeeeee;
+}
+
+.conversation-print-note {
+  margin-top: 4px;
+  color: #b35c00;
+  font-size: 0.85em;
+}
+
+/* The Markdown styles are for the dark panel */
+.conversation-print-answer.markdown {
+  code,
+  pre {
+    background-color: rgba(0, 0, 0, 0.07);
+  }
+
+  blockquote {
+    border-left-color: rgba(0, 0, 0, 0.3);
+  }
+
+  hr {
+    border-top-color: rgba(0, 0, 0, 0.2);
+  }
+
+  /* Nothing scrolls on paper: tables wrap their cells instead */
+  table {
+    display: table;
+    overflow: visible;
+  }
+
+  th,
+  td {
+    border-color: rgba(0, 0, 0, 0.25);
+    white-space: normal;
+  }
+
+  th {
+    background-color: rgba(0, 0, 0, 0.06);
+  }
+
+  tr {
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+}

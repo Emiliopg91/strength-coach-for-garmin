@@ -14,7 +14,8 @@ pub struct AiProviderInfo {
 }
 
 /// How the reply of the assistant ended.
-#[tauri_rs_ts_ipc::model(serialize)]
+#[tauri_rs_ts_ipc::model]
+#[derive(Clone, Copy)]
 pub enum AssistantReplyEnd {
     Complete,
     /// The model declined to answer; the question is left out of the conversation
@@ -41,4 +42,18 @@ pub struct AssistantMemoryItem {
     pub text: String,
     /// UTC timestamp in seconds
     pub created: u32,
+}
+
+/// A question of the conversation with the assistant and its reply, as the panel shows them, to
+/// export the conversation.
+#[tauri_rs_ts_ipc::model]
+#[serde(rename_all = "camelCase")]
+#[derive(Clone)]
+pub struct AssistantExchange {
+    pub question: String,
+    /// What the question is about, as the user sees it, if anything
+    pub subject: Option<String>,
+    /// The reply, in Markdown
+    pub answer: String,
+    pub end: AssistantReplyEnd,
 }

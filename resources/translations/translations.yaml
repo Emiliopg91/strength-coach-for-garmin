@@ -1435,6 +1435,12 @@ error_assistant_memory:
 assistant_scroll_end:
   en: Go to the end
   es: Ir al final
+assistant_export:
+  en: Export conversation as PDF
+  es: Exportar conversación como PDF
+assistant_conversation:
+  en: Conversation with the AI assistant
+  es: Conversación con el asistente IA
 assistant_thinking:
   en: Thinking
   es: Pensando

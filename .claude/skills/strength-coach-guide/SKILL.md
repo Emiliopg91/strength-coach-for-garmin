@@ -36,8 +36,9 @@ fit together and the conventions the code follows.
 | `resources/scripts/` | Python scripts behind `just release`, `publish` and `update` |
 | `resources/versions/` | Dependency versions of the current and previous release, for the changelog |
 
-Extra entry points: `workout.html`/`src/workout.tsx` (printable workout) and
-`report.html`/`src/report.tsx` (printable report).
+Extra entry points: `workout.html`/`src/workout.tsx` (printable workout),
+`report.html`/`src/report.tsx` (printable report) and `conversation.html`/`src/conversation.tsx`
+(printable conversation with the assistant).
 
 ## How a feature flows end to end
 

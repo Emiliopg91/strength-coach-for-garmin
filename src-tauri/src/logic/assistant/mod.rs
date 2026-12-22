@@ -15,7 +15,9 @@ use crate::{
         registry,
         types::{AiError, ChatRequest, Message, Part, ProviderId, Role, StopReason, StreamEvent},
     },
-    dto::assistant::{AiProviderInfo, AssistantMemoryItem, AssistantReply, AssistantReplyEnd},
+    dto::assistant::{
+        AiProviderInfo, AssistantExchange, AssistantMemoryItem, AssistantReply, AssistantReplyEnd,
+    },
     logic::{
         assistant::helpers::{context, memory, state::Assistant},
         report_error,
@@ -150,6 +152,16 @@ pub fn cancel_assistant(assistant: &Assistant) {
 pub async fn reset_assistant(assistant: &Assistant) {
     assistant.cancel();
     assistant.conversation.lock().await.clear();
+}
+
+/// Keeps `exchanges` as the conversation to export, until another one is.
+pub fn set_assistant_export(assistant: &Assistant, exchanges: Vec<AssistantExchange>) {
+    *assistant.export.lock().unwrap() = exchanges;
+}
+
+/// The conversation last exported. It is kept, as the window printing it may ask again.
+pub fn get_assistant_export(assistant: &Assistant) -> Vec<AssistantExchange> {
+    assistant.export.lock().unwrap().clone()
 }
 
 /// What the assistant remembers about the user, the oldest first.

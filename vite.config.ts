@@ -44,6 +44,7 @@ export default defineConfig(async () => ({
                 main: path.resolve(__dirname, "index.html"),
                 report: path.resolve(__dirname, "report.html"),
                 workout: path.resolve(__dirname, "workout.html"),
+                conversation: path.resolve(__dirname, "conversation.html"),
             },
             output: {
                 chunkFileNames,
@@ -73,7 +74,12 @@ export default defineConfig(async () => ({
         host: host || false,
         // Pre-transform all entry points (and their imports) while cargo builds, as the React Compiler makes the first load slow
         warmup: {
-            clientFiles: ["./src/main.tsx", "./src/report.tsx", "./src/workout.tsx"],
+            clientFiles: [
+                "./src/main.tsx",
+                "./src/report.tsx",
+                "./src/workout.tsx",
+                "./src/conversation.tsx",
+            ],
         },
         hmr: host
             ? {

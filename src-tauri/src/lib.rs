@@ -59,7 +59,8 @@ use crate::{
         },
         assistant::{
             commands::{
-                ask_assistant, cancel_assistant, delete_assistant_memory, get_ai_providers,
+                ask_assistant, assistant_export_ready, cancel_assistant, delete_assistant_memory,
+                export_assistant_conversation, get_ai_providers, get_assistant_export,
                 get_assistant_memories, reset_assistant,
             },
             helpers::state::Assistant,
@@ -382,6 +383,9 @@ tauri_rs_ts_ipc::ipc! {
         ask_assistant,
         cancel_assistant,
         reset_assistant,
+        export_assistant_conversation,
+        get_assistant_export,
+        assistant_export_ready,
     ],
     events: [
         ActivitiesAdded,

@@ -61,8 +61,8 @@ edit by hand. After changing a command, event or IPC type, run `just bindings` a
 **Frontend** (`src/`): `components/<Area>/` per tab, `context/` providers, `hooks/` (`useLoadingTask`,
 `useBackendEvent`, `useBackendList`). Backend calls go through `BackendClient.x(...)` wrapped in
 `useLoadingTask()`; chain dependent promises instead of nesting. React Compiler is on: prefer `useEffectEvent`
-for callbacks used from effects. Extra entry points: `workout.html`/`src/workout.tsx` and
-`report.html`/`src/report.tsx` (printable pages).
+for callbacks used from effects. Extra entry points: `workout.html`/`src/workout.tsx`,
+`report.html`/`src/report.tsx` and `conversation.html`/`src/conversation.tsx` (printable pages).
 
 **Schema**: `resources/ddl/NNN_*.sql`, applied at startup. Unreleased DDL changes go into the first migration
 after the last release tag (check `git tag`), not a new file each time. The first line of each file is a brief,

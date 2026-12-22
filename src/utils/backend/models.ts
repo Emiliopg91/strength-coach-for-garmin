@@ -102,6 +102,14 @@ export enum AppEnvironment {
 }
 
 // From src-tauri/src/dto/assistant.rs
+export interface AssistantExchange {
+  answer: string;
+  end: AssistantReplyEnd;
+  question: string;
+  subject: string | null;
+}
+
+// From src-tauri/src/dto/assistant.rs
 export interface AssistantMemoryItem {
   created: number;
   id: number;

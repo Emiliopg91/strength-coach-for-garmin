@@ -11,6 +11,7 @@ use crate::{
         types::{Message, ProviderId},
     },
     dao::assistant_memory::AssistantMemory,
+    dto::assistant::AssistantExchange,
 };
 
 /// The assistant of the app: its conversation lives in memory, until it's reset or the app closes.
@@ -29,6 +30,8 @@ pub struct Assistant {
     /// Whether the user approved or declined every change of the question being answered, so
     /// they aren't asked to confirm each one: one of the `ANSWER_*` values
     answer_all: AtomicU8,
+    /// The conversation last exported, for the window that prints it
+    pub(in crate::logic::assistant) export: Mutex<Vec<AssistantExchange>>,
 }
 
 const ANSWER_EACH: u8 = 0;

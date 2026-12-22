@@ -21,6 +21,7 @@ import DirectionsRunIcon from "@mui/icons-material/DirectionsRun";
 import FitnessCenterIcon from "@mui/icons-material/FitnessCenter";
 import ListAltIcon from "@mui/icons-material/ListAlt";
 import KeyboardArrowDownIcon from "@mui/icons-material/KeyboardArrowDown";
+import PictureAsPdfIcon from "@mui/icons-material/PictureAsPdf";
 import {
     AssistantSubject,
     AssistantSubjectKind,
@@ -36,6 +37,7 @@ import {
     useState,
 } from "react";
 import { MarkdownText } from "../Markdown/MarkdownText";
+import { useLoadingTask } from "@/hooks/useLoadingTask";
 import { AssistantSettings } from "./modals/AssistantSettings";
 import "@/styles/Assistant/Assistant.css";
 
@@ -102,6 +104,7 @@ export function Assistant({
     providers,
 }: Props) {
     const { translate, settings } = useContext(I18nSettingsContext);
+    const loadingTask = useLoadingTask();
     const [settingsOpened, setSettingsOpened] = useState(false);
     const [exchanges, setExchanges] = useState<Exchange[]>([]);
     const [question, setQuestion] = useState("");
@@ -243,6 +246,19 @@ export function Assistant({
         void BackendClient.resetAssistant().then(() => setExchanges([]));
     };
 
+    const exportConversation = () => {
+        loadingTask(
+            BackendClient.exportAssistantConversation(
+                exchanges.map((exchange) => ({
+                    question: exchange.question,
+                    subject: exchange.subject?.label ?? null,
+                    answer: exchange.answer,
+                    end: exchange.end,
+                })),
+            ),
+        );
+    };
+
     const onKeyDown = (e: KeyboardEvent) => {
         if (e.key === "Enter" && !e.shiftKey) {
             e.preventDefault();
@@ -297,6 +313,19 @@ export function Assistant({
                         >
                             <SettingsIcon />
                         </IconButton>
+                    </Tooltip>
+                    <Tooltip title={translate("assistant_export")}>
+                        <span>
+                            <IconButton
+                                onClick={exportConversation}
+                                disabled={
+                                    pending !== null || exchanges.length === 0
+                                }
+                                aria-label={translate("assistant_export")}
+                            >
+                                <PictureAsPdfIcon />
+                            </IconButton>
+                        </span>
                     </Tooltip>
                     <Tooltip title={translate("assistant_new_conversation")}>
                         <span>

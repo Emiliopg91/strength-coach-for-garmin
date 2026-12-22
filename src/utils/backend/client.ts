@@ -2,7 +2,7 @@
 
 import { invoke, InvokeArgs } from "@tauri-apps/api/core";
 
-import { ActivityDetails, ActivityListItem, ActivityUpdate, AiProviderInfo, AppEnvironment, AssistantMemoryItem, AssistantReply, BodyMetricListItem, CatalogExercise, DeviceListItem, EquipmentItem, EquipmentUpdate, ExerciseDetails, ExerciseListItem, ExerciseLoading, LoadingIssue, MuscleSets, PercentLoadBase, ProgressionSuggestion, ReportData, SettingKey, Settings, UserData, UserKey, Workout, WorkoutDetails, WorkoutListItem, WorkoutLoadingIssues, WorkoutPlanListItem, WorkoutStep } from "./models";
+import { ActivityDetails, ActivityListItem, ActivityUpdate, AiProviderInfo, AppEnvironment, AssistantExchange, AssistantMemoryItem, AssistantReply, BodyMetricListItem, CatalogExercise, DeviceListItem, EquipmentItem, EquipmentUpdate, ExerciseDetails, ExerciseListItem, ExerciseLoading, LoadingIssue, MuscleSets, PercentLoadBase, ProgressionSuggestion, ReportData, SettingKey, Settings, UserData, UserKey, Workout, WorkoutDetails, WorkoutListItem, WorkoutLoadingIssues, WorkoutPlanListItem, WorkoutStep } from "./models";
 
 export class BackendClient {
 
@@ -35,6 +35,12 @@ export class BackendClient {
 	// From src-tauri/src/logic/assistant/commands.rs
 	public static askAssistant(question: string): Promise<AssistantReply> {
 	  return BackendClient.inner_invoke("ask_assistant", { question }); 
+	}
+	
+
+	// From src-tauri/src/logic/assistant/commands.rs
+	public static assistantExportReady(): Promise<void> {
+	  return BackendClient.inner_invoke("assistant_export_ready"); 
 	}
 	
 
@@ -122,6 +128,12 @@ export class BackendClient {
 	}
 	
 
+	// From src-tauri/src/logic/assistant/commands.rs
+	public static exportAssistantConversation(exchanges: AssistantExchange[]): Promise<void> {
+	  return BackendClient.inner_invoke("export_assistant_conversation", { exchanges }); 
+	}
+	
+
 	// From src-tauri/src/logic/workouts/commands.rs
 	public static exportPlanning(): Promise<void> {
 	  return BackendClient.inner_invoke("export_planning"); 
@@ -155,6 +167,12 @@ export class BackendClient {
 	// From src-tauri/src/logic/assistant/commands.rs
 	public static getAiProviders(): Promise<AiProviderInfo[]> {
 	  return BackendClient.inner_invoke("get_ai_providers"); 
+	}
+	
+
+	// From src-tauri/src/logic/assistant/commands.rs
+	public static getAssistantExport(): Promise<AssistantExchange[]> {
+	  return BackendClient.inner_invoke("get_assistant_export"); 
 	}
 	
 
