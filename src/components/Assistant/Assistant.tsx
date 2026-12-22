@@ -281,7 +281,14 @@ export function Assistant({
         <Drawer
             anchor="right"
             open={open}
-            onClose={onClose}
+            // Escape stops the question being answered, if any, instead of closing the panel
+            onClose={(_, reason) => {
+                if (reason === "escapeKeyDown" && pending !== null) {
+                    stop();
+                } else {
+                    onClose();
+                }
+            }}
             keepMounted
             // Ready to type as soon as it is open, once the focus trap of the drawer has settled
             slotProps={{
