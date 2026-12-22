@@ -79,7 +79,8 @@ pub async fn save_equipment(
         })
 }
 
-fn validate(equipment: &EquipmentUpdate) -> Result<(), &'static str> {
+/// Checks the values of `equipment` before storing it.
+pub(crate) fn validate(equipment: &EquipmentUpdate) -> Result<(), &'static str> {
     if equipment.kind == EquipmentKind::AdjustableDumbbell {
         if equipment.weights.is_empty() {
             return Err("The selectable weights are missing");
@@ -176,6 +177,38 @@ pub async fn delete_equipment(
     })
 }
 
+/// Checks that `loading` can load an exercise, given the kinds of its bar and ballast, `None` for
+/// those it hasn't or that don't exist.
+pub(crate) fn check_loading(
+    loading: &ExerciseLoading,
+    bar: Option<EquipmentKind>,
+    ballast: Option<EquipmentKind>,
+) -> Result<(), &'static str> {
+    if loading.bands {
+        if loading.bar.is_some() || loading.ballast.is_some() || loading.plates {
+            return Err("Bands go alone, without bar, ballast nor plates");
+        }
+    } else if loading.plates {
+        if loading.bar.is_some() {
+            return Err("Plates without a bar can't have a bar");
+        }
+    } else if loading.bar.is_none() && loading.ballast.is_none() {
+        return Err("It needs a bar, ballast, plates or bands");
+    }
+    if loading.bar.is_some() && !bar.is_some_and(|kind| kind.is_bar()) {
+        return Err("The bar must be a barbell or a dumbbell");
+    }
+    if let Some(dumbbells) = loading.dumbbells
+        && (!bar.is_some_and(|kind| kind.is_dumbbell()) || !matches!(dumbbells, 1 | 2))
+    {
+        return Err("Dumbbells, 1 or 2, go only with a dumbbell as the bar");
+    }
+    if loading.ballast.is_some() && ballast != Some(EquipmentKind::Ballast) {
+        return Err("The ballast must be ballast equipment");
+    }
+    Ok(())
+}
+
 /// Stores how the exercise is loaded, `None` to leave it without equipment.
 pub async fn set_exercise_loading(
     pool: &DatabasePool,
@@ -193,34 +226,15 @@ pub async fn set_exercise_loading(
                 return Ok(Some(refresh_plate_notes(tx, Vec::new()).await?));
             };
 
-            let valid = if loading.bands {
-                // Bands go alone
-                loading.bar.is_none() && loading.ballast.is_none() && !loading.plates
-            } else if loading.plates {
-                loading.bar.is_none()
-            } else {
-                loading.bar.is_some() || loading.ballast.is_some()
-            };
-            if !valid {
-                return Ok(None);
-            }
-            let bar_kind = match loading.bar {
-                Some(bar) => match Equipment::get(tx, bar).await? {
-                    Some(bar) if bar.kind.is_bar() => Some(bar.kind),
-                    _ => return Ok(None),
-                },
+            let bar = match loading.bar {
+                Some(bar) => Equipment::get(tx, bar).await?.map(|e| e.kind),
                 None => None,
             };
-            if let Some(dumbbells) = loading.dumbbells
-                && (!bar_kind.is_some_and(|kind| kind.is_dumbbell()) || !matches!(dumbbells, 1 | 2))
-            {
-                return Ok(None);
-            }
-            if let Some(ballast) = loading.ballast
-                && Equipment::get(tx, ballast)
-                    .await?
-                    .is_none_or(|e| e.kind != EquipmentKind::Ballast)
-            {
+            let ballast = match loading.ballast {
+                Some(ballast) => Equipment::get(tx, ballast).await?.map(|e| e.kind),
+                None => None,
+            };
+            if check_loading(&loading, bar, ballast).is_err() {
                 return Ok(None);
             }
 

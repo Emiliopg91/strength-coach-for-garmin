@@ -883,6 +883,18 @@ confirm_body_metric:
 confirm_user:
   en: "Change your data:"
   es: "Cambiar tus datos:"
+confirm_equipment_add:
+  en: "Add {} to your equipment:"
+  es: "Añadir {} a tu equipamiento:"
+confirm_equipment_edit:
+  en: "Change {} of your equipment:"
+  es: "Cambiar {} de tu equipamiento:"
+confirm_equipment_delete:
+  en: "Delete {} from your equipment. Exercises using it: {}. They will be left without equipment."
+  es: "Eliminar {} de tu equipamiento. Ejercicios que lo usan: {}. Se quedarán sin equipamiento."
+confirm_exercise_loading:
+  en: "Change the equipment {} is loaded with:"
+  es: "Cambiar el equipamiento con el que se carga {}:"
 confirm_field:
   en: Field
   es: Dato
@@ -1132,6 +1144,24 @@ equipment_resistance:
 equipment_ballast:
   en: Ballast
   es: Lastre
+equipment_kind_Barbell:
+  en: Barbell
+  es: Barra
+equipment_kind_Dumbbell:
+  en: Dumbbell
+  es: Mancuerna
+equipment_kind_AdjustableDumbbell:
+  en: Adjustable dumbbell
+  es: Mancuerna ajustable
+equipment_kind_Plate:
+  en: Plate
+  es: Disco
+equipment_kind_Ballast:
+  en: Ballast
+  es: Lastre
+equipment_kind_Band:
+  en: Elastic band
+  es: Banda elástica
 equipment_empty:
   en: Nothing added yet.
   es: Aún no has añadido nada.

@@ -1,4 +1,5 @@
 import { Modal } from "@/components/Dialogs/Modal";
+import { AppContext } from "@/context/AppContext";
 import { I18nSettingsContext } from "@/context/I18nSettingsContext";
 import { useBackendList } from "@/hooks/useBackendList";
 import { useLoadingTask } from "@/hooks/useLoadingTask";
@@ -58,10 +59,11 @@ const SECTIONS = [
 export function Equipment({ onClose }: Props) {
     const { translate, getWeightUnit } = useContext(I18nSettingsContext);
     const withLoading = useLoadingTask();
-    const [equipment, , refresh] = useBackendList(
-        BackendClient.getEquipment,
-        [],
-    );
+    // Reloaded when the assistant changes the data too
+    const { activitiesVersion } = useContext(AppContext);
+    const [equipment, , refresh] = useBackendList(BackendClient.getEquipment, [
+        activitiesVersion,
+    ]);
     const [tab, setTab] = useState(0);
     const [adding, setAdding] = useState(false);
 

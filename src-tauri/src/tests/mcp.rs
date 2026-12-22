@@ -4,23 +4,34 @@ use rmcp::ServerHandler;
 use serde_json::json;
 
 use crate::{
-    dao::workout_step::StepType,
-    dto::app::Settings,
+    dao::{equipment::EquipmentKind, workout_step::StepType},
+    dto::{
+        app::Settings,
+        equipment::{
+            EquipmentItem, ExerciseLoading, LoadedExercise, LoadingIssue, LoadingIssueKind,
+        },
+    },
     mcp::{
         confirm::{Change, detail, escape, workout_sets},
-        output::Units,
+        output::{LoadingIssueOut, Units},
         serve,
         server::CoachServer,
-        write::{StepParams, build_steps, parse_reps_range},
+        write::{
+            StepParams, build_steps, equipment_label, loading_text, parse_equipment_kind,
+            parse_reps_range,
+        },
     },
     tests::common::test_db,
 };
 
-const WRITE_TOOLS: [&str; 10] = [
+const WRITE_TOOLS: [&str; 13] = [
     "add_body_metric",
     "apply_progression_suggestion",
+    "delete_equipment",
+    "save_equipment",
     "save_workout",
     "schedule_workout",
+    "set_exercise_loading",
     "set_exercise_progression",
     "sync_from_connect",
     "unschedule_workout",
@@ -247,4 +258,79 @@ async fn sums_up_the_sets_of_a_workout() {
             ((4, 21), "1 x 5 · 80% 1RM".to_string()),
         ]
     );
+}
+
+#[tokio::test]
+async fn tells_what_cant_be_loaded() {
+    let units = units().await;
+    let issue = LoadingIssue {
+        kind: LoadingIssueKind::Weight,
+        exercises: vec![LoadedExercise {
+            ex_cat: 4,
+            ex_id: 21,
+        }],
+        weight: Some(61.0),
+        dumbbells: None,
+        nearest: vec![60.0, 62.5],
+        steps: vec![1, 4],
+    };
+    assert_eq!(
+        units.loading_issue(&issue),
+        LoadingIssueOut {
+            kind: "weight",
+            exercise_ids: vec!["4:21".to_string()],
+            weight: Some(units.weight(61.0)),
+            dumbbells: None,
+            nearest: vec![units.weight(60.0), units.weight(62.5)],
+            steps: vec![1, 4],
+        }
+    );
+}
+
+#[tokio::test]
+async fn names_the_equipment() {
+    let units = units().await;
+    assert_eq!(
+        parse_equipment_kind(" adjustabledumbbell ").unwrap(),
+        EquipmentKind::AdjustableDumbbell
+    );
+    assert!(parse_equipment_kind("kettlebell").is_err());
+    let unit = units.weight_unit();
+    let plate = units.weight(20.0);
+    assert!(
+        equipment_label(&units, EquipmentKind::Plate, "", 2000)
+            .ends_with(&format!(" {plate} {unit}"))
+    );
+    assert!(
+        equipment_label(&units, EquipmentKind::Barbell, " Olympic ", 2000).ends_with(" Olympic")
+    );
+}
+
+#[tokio::test]
+async fn describes_how_an_exercise_is_loaded() {
+    let units = units().await;
+    let item = |id, kind, name: &str| EquipmentItem {
+        id,
+        kind,
+        name: name.to_string(),
+        weight: 2000,
+        weights: Vec::new(),
+        count: 1,
+        exercises: 0,
+    };
+    let items = [
+        item(1, EquipmentKind::Dumbbell, "Short"),
+        item(2, EquipmentKind::Ballast, "Vest"),
+    ];
+    let loading = ExerciseLoading {
+        bar: Some(1),
+        ballast: Some(2),
+        dumbbells: Some(1),
+        bands: false,
+        plates: false,
+    };
+    let text = loading_text(&units, Some(&loading), &items);
+    assert!(text.contains("Short x1 + "), "{text}");
+    assert!(text.ends_with(" Vest"), "{text}");
+    assert_eq!(loading_text(&units, None, &items), "-");
 }

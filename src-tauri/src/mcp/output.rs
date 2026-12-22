@@ -6,7 +6,11 @@ use serde::Serialize;
 
 use crate::{
     dao::{settings::WeightUnit, workout_step::StepType},
-    dto::{activities::ActivityStepDto, app::Settings},
+    dto::{
+        activities::ActivityStepDto,
+        app::Settings,
+        equipment::{EquipmentItem, ExerciseLoading, LoadingIssue, LoadingIssueKind},
+    },
     utils::translations::{Languages, translate},
 };
 
@@ -80,6 +84,53 @@ impl Units {
             intensity_pct: step.intensity,
             record: step.pr.then_some(true),
             was_record: (step.was_pr && !step.pr).then_some(true),
+        }
+    }
+}
+
+impl Units {
+    /// A piece of the gym equipment.
+    pub fn equipment(&self, item: &EquipmentItem) -> EquipmentOut {
+        let weight = |w: u16| self.weight(f32::from(w) / 100.0);
+        EquipmentOut {
+            id: item.id,
+            kind: item.kind.as_str().to_string(),
+            name: item.name.clone(),
+            weight: weight(item.weight),
+            weights: item.weights.iter().map(|&w| weight(w)).collect(),
+            count: item.count,
+            exercises: item.exercises,
+        }
+    }
+
+    /// How an exercise is loaded, with the ids of the equipment `get_equipment` gives.
+    pub fn loading(&self, loading: &ExerciseLoading) -> LoadingOut {
+        LoadingOut {
+            bar_id: loading.bar,
+            ballast_id: loading.ballast,
+            dumbbells: loading.dumbbells,
+            bands: loading.bands,
+            plates: loading.plates,
+        }
+    }
+
+    /// What can't be loaded with the gym equipment.
+    pub fn loading_issue(&self, issue: &LoadingIssue) -> LoadingIssueOut {
+        LoadingIssueOut {
+            kind: match issue.kind {
+                LoadingIssueKind::Weight => "weight",
+                LoadingIssueKind::Bars => "bars",
+                LoadingIssueKind::Plates => "plates",
+            },
+            exercise_ids: issue
+                .exercises
+                .iter()
+                .map(|e| format!("{}:{}", e.ex_cat, e.ex_id))
+                .collect(),
+            weight: issue.weight.map(|w| self.weight(w)),
+            dumbbells: issue.dumbbells,
+            nearest: issue.nearest.iter().map(|&w| self.weight(w)).collect(),
+            steps: issue.steps.clone(),
         }
     }
 }
@@ -173,20 +224,67 @@ pub(super) struct ProfileOut {
     pub height_cm: Option<u16>,
     pub daily_activity: String,
     pub weight_goal: String,
-    pub equipment: Vec<EquipmentOut>,
 }
 
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
-pub(super) struct EquipmentOut {
+pub(crate) struct EquipmentOut {
+    /// What the loading of the exercises refers to
+    pub id: u16,
     pub kind: String,
     #[serde(skip_serializing_if = "String::is_empty")]
     pub name: String,
     /// Of each one; of each ingot for ballast, the resistance for bands, the heaviest selectable one
     /// for adjustable dumbbells
     pub weight: f32,
+    /// The ones that can be selected on adjustable dumbbells, lightest first
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub weights: Vec<f32>,
     /// Units, not pairs
     pub count: u8,
+    /// Exercises loaded with it
+    pub exercises: u16,
+}
+
+/// How an exercise is loaded with the gym equipment.
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub(crate) struct LoadingOut {
+    /// The barbell or dumbbell
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub bar_id: Option<u16>,
+    /// Worn full along with a bar; on its own, with the ingots that add up to the weight
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub ballast_id: Option<u16>,
+    /// Dumbbells held at once, sharing the weight; else one if unilateral, two if not
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub dumbbells: Option<u8>,
+    /// With the bands that add up to its weight
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub bands: bool,
+    /// With the plates that add up to its weight, held without a bar
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub plates: bool,
+}
+
+/// What of a workout can't be loaded with the gym equipment.
+#[derive(Serialize, Debug, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub(crate) struct LoadingIssueOut {
+    /// "weight": the exercise can't be loaded at `weight`; "bars": a superset needs more bars than
+    /// there are; "plates": a superset needs more plates at once than there are
+    pub kind: &'static str,
+    pub exercise_ids: Vec<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub weight: Option<f32>,
+    /// Dumbbells sharing the weight
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub dumbbells: Option<u8>,
+    /// Closest weights that can be loaded, below and above
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub nearest: Vec<f32>,
+    /// `index` of the workout steps that have it
+    pub steps: Vec<u16>,
 }
 
 #[derive(Serialize)]
@@ -277,6 +375,9 @@ pub(super) struct ExerciseHistoryOut {
     pub secondary_muscles: Vec<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub notes: Option<String>,
+    /// How it is loaded with the gym equipment, if it uses some
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub loading: Option<LoadingOut>,
     /// Newest first
     pub sessions: Vec<ExerciseSessionOut>,
 }
@@ -356,6 +457,9 @@ pub(super) struct WorkoutOut {
     pub primary_muscles: Vec<String>,
     pub secondary_muscles: Vec<String>,
     pub steps: Vec<WorkoutStepOut>,
+    /// What can't be loaded with the gym equipment
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub loading_issues: Vec<LoadingIssueOut>,
     /// The latest ones, newest first
     pub recent_sessions: Vec<WorkoutSessionOut>,
 }

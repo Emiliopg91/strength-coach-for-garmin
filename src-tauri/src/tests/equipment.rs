@@ -465,3 +465,82 @@ async fn exercises_hold_one_or_two_adjustable_dumbbells() {
     };
     assert!(gym.load(CURL, Some(three)).await.is_err());
 }
+
+#[test]
+fn checks_how_an_exercise_is_loaded() {
+    let loading =
+        |bar: Option<u16>, ballast: Option<u16>, dumbbells, bands, plates| ExerciseLoading {
+            bar,
+            ballast,
+            dumbbells,
+            bands,
+            plates,
+        };
+    let check = equipment::check_loading;
+    let barbell = Some(EquipmentKind::Barbell);
+    let dumbbell = Some(EquipmentKind::Dumbbell);
+    let ballast = Some(EquipmentKind::Ballast);
+
+    assert!(check(&loading(Some(1), None, None, false, false), barbell, None).is_ok());
+    assert!(
+        check(
+            &loading(Some(1), Some(2), None, false, false),
+            barbell,
+            ballast
+        )
+        .is_ok()
+    );
+    assert!(
+        check(
+            &loading(Some(1), None, Some(1), false, false),
+            dumbbell,
+            None
+        )
+        .is_ok()
+    );
+    assert!(check(&loading(None, Some(2), None, false, true), None, ballast).is_ok());
+    assert!(check(&loading(None, None, None, true, false), None, None).is_ok());
+
+    // Nothing to load it with
+    assert!(check(&loading(None, None, None, false, false), None, None).is_err());
+    // Bands go alone
+    assert!(check(&loading(Some(1), None, None, true, false), barbell, None).is_err());
+    // Plates without a bar
+    assert!(check(&loading(Some(1), None, None, false, true), barbell, None).is_err());
+    // A missing bar, or a plate as the bar
+    assert!(check(&loading(Some(1), None, None, false, false), None, None).is_err());
+    assert!(
+        check(
+            &loading(Some(1), None, None, false, false),
+            Some(EquipmentKind::Plate),
+            None
+        )
+        .is_err()
+    );
+    // Dumbbells only with a dumbbell, 1 or 2
+    assert!(
+        check(
+            &loading(Some(1), None, Some(1), false, false),
+            barbell,
+            None
+        )
+        .is_err()
+    );
+    assert!(
+        check(
+            &loading(Some(1), None, Some(3), false, false),
+            dumbbell,
+            None
+        )
+        .is_err()
+    );
+    // Ballast must be ballast
+    assert!(
+        check(
+            &loading(Some(1), Some(2), None, false, false),
+            barbell,
+            barbell
+        )
+        .is_err()
+    );
+}

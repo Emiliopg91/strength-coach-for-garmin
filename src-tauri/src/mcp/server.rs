@@ -21,11 +21,12 @@ use tauri::{AppHandle, Manager};
 use crate::{
     SettingsLock,
     dao::{
-        activity::Activity, body_metric::BodyMetric, equipment::Equipment, exercise::Exercise,
-        user::User, workout::Workout,
+        activity::Activity, body_metric::BodyMetric, exercise::Exercise,
+        exercise_equipment::ExerciseEquipment, user::User, workout::Workout,
     },
     logic::{
         activities::helpers::queries::{fetch_activities, fetch_activity_details, muscle_sets},
+        equipment,
         exercises::helpers::{
             progressions::progression_suggestions,
             queries::{exercise_list, exercises_catalog, fetch_exercise_details},
@@ -34,10 +35,10 @@ use crate::{
     },
     mcp::audit,
     mcp::output::{
-        ActivityOut, ActivitySummaryOut, BodyMetricOut, CatalogExerciseOut, EquipmentOut,
-        ExerciseHistoryOut, ExerciseSessionOut, ExerciseSummaryOut, MuscleSetsOut, PlanOut,
-        ProfileOut, ProgressionOut, RecordOut, Units, WorkoutOut, WorkoutSessionOut,
-        WorkoutStepOut, WorkoutSummaryOut, date, date_time, minutes, parse_date, step_kind,
+        ActivityOut, ActivitySummaryOut, BodyMetricOut, CatalogExerciseOut, ExerciseHistoryOut,
+        ExerciseSessionOut, ExerciseSummaryOut, MuscleSetsOut, PlanOut, ProfileOut, ProgressionOut,
+        RecordOut, Units, WorkoutOut, WorkoutSessionOut, WorkoutStepOut, WorkoutSummaryOut, date,
+        date_time, minutes, parse_date, step_kind,
     },
     utils::{
         constants,
@@ -49,8 +50,8 @@ use crate::{
 
 const INSTRUCTIONS: &str = "Strength training data of one profile of Strength Coach for Garmin: \
     the activities imported from Garmin watches with their sets, the exercises with their history \
-    and personal records, the load progression suggestions, the workouts and their schedule, and \
-    the body metrics, and tools to change them: the user confirms each change in the app before it \
+    and personal records, the load progression suggestions, the workouts and their schedule, \
+    the body metrics and the gym equipment, and tools to change them: the user confirms each change in the app before it \
     is made. Loads are in the weight unit `get_profile` gives, dates in local \
     time. Exercise ids look like \"4:21\"; get them from `list_exercises`, \
     `search_exercises` or the activities.";
@@ -135,15 +136,10 @@ impl CoachServer {
 impl CoachServer {
     #[tool(
         description = "The user of the profile (gender, birth date, height, daily activity, weight \
-                       goal), the weight unit of every load and the gym equipment they have."
+                       goal) and the weight unit of every load."
     )]
     async fn get_profile(&self) -> Result<CallToolResult, McpError> {
         let user = User::get(&self.pool).await;
-        let equipment = self
-            .pool
-            .run_in_connection(async |conn| Ok(Equipment::get_all(conn).await?))
-            .await
-            .map_err(internal)?;
         let units = self.units();
         json(&ProfileOut {
             weight_unit: units.weight_unit(),
@@ -153,16 +149,25 @@ impl CoachServer {
             height_cm: user.height,
             daily_activity: user.daily_activity.to_string(),
             weight_goal: user.weight_goal.to_string(),
-            equipment: equipment
-                .iter()
-                .map(|e| EquipmentOut {
-                    kind: e.kind.as_str().to_string(),
-                    name: e.name.clone(),
-                    weight: units.weight(f32::from(e.weight) / 100.0),
-                    count: e.count,
-                })
-                .collect(),
         })
+    }
+
+    #[tool(
+        description = "The gym equipment of the user, heaviest first: bars, dumbbells, adjustable \
+                       dumbbells with their selectable weights, plates, ballast and bands, with \
+                       their ids and how many exercises use each. Loads must be possible with it."
+    )]
+    async fn get_equipment(&self) -> Result<CallToolResult, McpError> {
+        let equipment = equipment::get_equipment(&self.pool, &self.settings)
+            .await
+            .map_err(|e| McpError::internal_error(e, None))?;
+        let units = self.units();
+        json(
+            &equipment
+                .iter()
+                .map(|e| units.equipment(e))
+                .collect::<Vec<_>>(),
+        )
     }
 
     #[tool(
@@ -327,7 +332,7 @@ impl CoachServer {
     #[tool(
         description = "History of one exercise: its sets in each of the latest sessions, its \
                        personal record, its progression settings (reps range and load increment), \
-                       muscles and notes."
+                       muscles, notes and how it is loaded (ids of the equipment of `get_equipment`)."
     )]
     async fn get_exercise_history(
         &self,
@@ -341,15 +346,17 @@ impl CoachServer {
                 if Exercise::get(conn, category, id).await?.is_none() {
                     return Ok(None);
                 }
-                Ok(Some(
+                Ok(Some((
                     fetch_exercise_details(conn, category, id, None).await?,
-                ))
+                    ExerciseEquipment::get(conn, category, id).await?,
+                )))
             })
             .await
             .map_err(internal)?
             .ok_or_else(|| {
                 McpError::invalid_params(format!("No exercise with id {}", params.id), None)
             })?;
+        let (details, loading) = details;
         let units = self.units();
 
         // Keyed by "<workout>\n<activity>"
@@ -386,6 +393,7 @@ impl CoachServer {
             primary_muscles: units.muscles(&details.primary_muscles),
             secondary_muscles: units.muscles(&details.secondary_muscles),
             notes: details.notes,
+            loading: loading.map(|l| units.loading(&l.into())),
             sessions,
         })
     }
@@ -507,8 +515,8 @@ impl CoachServer {
 
     #[tool(
         description = "One workout: its steps in order (exercise, reps, load or percentage of 1RM, \
-                       rests, repeats, notes), muscles, and its latest sessions with their volume \
-                       and duration."
+                       rests, repeats, notes), muscles, what of it can't be loaded with the gym \
+                       equipment, and its latest sessions with their volume and duration."
     )]
     async fn get_workout(
         &self,
@@ -566,6 +574,11 @@ impl CoachServer {
                     repeat_from: s.begin_idx,
                     notes: s.notes.clone(),
                 })
+                .collect(),
+            loading_issues: details
+                .loading_issues
+                .iter()
+                .map(|i| units.loading_issue(i))
                 .collect(),
             recent_sessions: sessions,
         })
