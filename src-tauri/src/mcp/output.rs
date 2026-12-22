@@ -1,17 +1,25 @@
 //! What the tools return: compact JSON for a model to read, with names instead of ids, dates as
 //! text and loads in the weight unit of the profile.
 
+use std::collections::HashMap;
+
 use chrono::{Local, LocalResult, NaiveDate, TimeZone};
 use serde::Serialize;
 
 use crate::{
-    dao::{settings::WeightUnit, workout_step::StepType},
+    dao::{
+        activity_data::ActivityData, activity_step::ActivityStep, settings::WeightUnit,
+        workout_step::StepType,
+    },
     dto::{
         activities::{ActivityDetails, ActivityStepDto},
         app::Settings,
         equipment::{EquipmentItem, ExerciseLoading, LoadingIssue, LoadingIssueKind},
     },
-    utils::translations::{Languages, translate},
+    utils::{
+        heart_rate::{SetHeartRate, sets_heart_rate},
+        translations::{Languages, translate},
+    },
 };
 
 const KG_TO_LB: f32 = 2.20462;
@@ -84,7 +92,29 @@ impl Units {
             intensity_pct: step.intensity,
             record: step.pr.then_some(true),
             was_record: (step.was_pr && !step.pr).then_some(true),
+            heart_rate: None,
         }
+    }
+
+    /// The `steps`, each with its heart rate in `heart_rates` by index, if there.
+    pub fn sets<'a>(
+        &self,
+        steps: impl IntoIterator<Item = &'a ActivityStepDto>,
+        heart_rates: &HashMap<u8, SetHeartRate>,
+    ) -> Vec<SetOut> {
+        steps
+            .into_iter()
+            .map(|step| SetOut {
+                heart_rate: heart_rates.get(&step.idx).map(|hr| SetHeartRateOut {
+                    avg: hr.avg,
+                    max: hr.max,
+                    min: hr.min,
+                    start: hr.first,
+                    end: hr.last,
+                }),
+                ..self.set(step)
+            })
+            .collect()
     }
 }
 
@@ -209,6 +239,22 @@ pub(crate) struct SetOut {
     /// Personal record when performed, beaten since
     #[serde(skip_serializing_if = "Option::is_none")]
     pub was_record: Option<bool>,
+    /// Without the time of the samples or of the set, none
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub heart_rate: Option<SetHeartRateOut>,
+}
+
+/// Heart rate while a set lasted, in bpm.
+#[derive(Serialize, Debug, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub(crate) struct SetHeartRateOut {
+    pub avg: u8,
+    pub max: u8,
+    pub min: u8,
+    /// At its start
+    pub start: u8,
+    /// At its end
+    pub end: u8,
 }
 
 /// Heart rate of an activity.
@@ -234,8 +280,38 @@ pub(crate) struct HrZoneOut {
     pub minutes: f32,
 }
 
-/// The heart rate of `details`, `None` without samples. Not of each set: the samples are stored
-/// without their time and are recorded at an irregular pace, so they can't be matched to the sets.
+/// The heart rate of each set of `details`, by index.
+pub(crate) fn sets_heart_rate_of(details: &ActivityDetails) -> HashMap<u8, SetHeartRate> {
+    let steps: Vec<_> = details
+        .steps
+        .iter()
+        .map(|s| (s.idx, s.start_offset, s.duration))
+        .collect();
+    sets_heart_rate(&details.heart_rates, &details.record_times, &steps)
+}
+
+/// The heart rate of each set of the activities of `data`, by activity and index. `steps` has to
+/// hold every step of those activities.
+pub(crate) fn sets_heart_rate_by_activity(
+    data: &[ActivityData],
+    steps: &[ActivityStep],
+) -> HashMap<u32, HashMap<u8, SetHeartRate>> {
+    data.iter()
+        .filter_map(|d| {
+            let hrs = d.get_heart_rates()?;
+            let times = d.get_record_times()?;
+            let steps: Vec<_> = steps
+                .iter()
+                .filter(|s| s.activity == d.activity)
+                .map(|s| (s.idx, s.start_offset, s.duration))
+                .collect();
+            Some((d.activity, sets_heart_rate(&hrs, &times, &steps)))
+        })
+        .collect()
+}
+
+/// The heart rate of the whole of `details`, `None` without samples. That of each set goes with it
+/// (`Units::sets`).
 pub(crate) fn heart_rate(details: &ActivityDetails) -> Option<HeartRateOut> {
     let valid: Vec<u8> = details.heart_rates.iter().flatten().copied().collect();
     let max = *valid.iter().max()?;

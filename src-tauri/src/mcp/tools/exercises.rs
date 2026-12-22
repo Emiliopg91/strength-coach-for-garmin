@@ -1,17 +1,23 @@
 //! The tools on the exercises: the catalog, their history, and their progression with its
 //! suggestions.
 
+use std::collections::HashMap;
+
 use rmcp::{
     ErrorData as McpError, handler::server::wrapper::Parameters, model::CallToolResult, schemars,
     tool, tool_router,
 };
+use rusqlite_orm::types::value::Value;
 use serde::Deserialize;
 use serde_json::json as value;
 use tauri::Manager;
 
 use crate::{
     ConnectHandle, MtpLock,
-    dao::{exercise::Exercise, exercise_equipment::ExerciseEquipment},
+    dao::{
+        activity_data::ActivityData, activity_step::ActivityStep, exercise::Exercise,
+        exercise_equipment::ExerciseEquipment,
+    },
     dto::exercises::ProgressionSuggestion,
     logic::exercises::{
         self,
@@ -24,7 +30,7 @@ use crate::{
         confirm::{Change, NONE, bold, detail, load},
         output::{
             CatalogExerciseOut, ExerciseHistoryOut, ExerciseSessionOut, ExerciseSummaryOut,
-            LoadOut, ProgressionOut, RecordOut, date, date_time,
+            LoadOut, ProgressionOut, RecordOut, date, date_time, sets_heart_rate_by_activity,
         },
         server::{CoachServer, declined, failed, internal, invalid, json},
         tools::parse_exercise_id,
@@ -174,7 +180,9 @@ impl CoachServer {
 
     #[tool(
         annotations(read_only_hint = true),
-        description = "History of one exercise: its sets in each of the latest sessions, its \
+        description = "History of one exercise: its sets in each of the latest sessions, each with \
+                       its heart rate (average, max, min, at its start and at its end) when the \
+                       times of the samples were recorded, its \
                        personal record, its progression settings (reps range and load increment) \
                        and where it stands (`progressionCurrent`, the highest load and reps \
                        programmed in the workouts with progression), muscles, notes and how it is loaded (ids of the equipment of `get_equipment`)."
@@ -208,23 +216,43 @@ impl CoachServer {
         let units = self.units();
 
         // Keyed by "<workout>\n<activity>"
-        let mut sessions: Vec<ExerciseSessionOut> = details
+        let mut shown: Vec<_> = details
             .activities
             .iter()
             .filter_map(|(key, activity)| {
                 let (workout, activity_id) = key.rsplit_once('\n')?;
-                let activity_id: u32 = activity_id.parse().ok()?;
-                Some(ExerciseSessionOut {
-                    date: date_time(activity_id),
-                    activity_id,
-                    workout: workout.to_string(),
-                    body_weight: activity.weight.map(|w| units.weight(w)),
-                    sets: activity.series.iter().map(|s| units.set(s)).collect(),
-                })
+                Some((activity_id.parse::<u32>().ok()?, workout, activity))
             })
             .collect();
-        sessions.sort_by_key(|s| std::cmp::Reverse(s.activity_id));
-        sessions.truncate(params.sessions.unwrap_or(10));
+        shown.sort_by_key(|(activity_id, ..)| std::cmp::Reverse(*activity_id));
+        shown.truncate(params.sessions.unwrap_or(10));
+
+        // The heart rate of each set needs every step of its activity, for where the next starts
+        let dates: Vec<Value> = shown.iter().map(|(id, ..)| (*id).into()).collect();
+        let heart_rates = self
+            .pool
+            .run_in_connection(async move |conn| {
+                Ok(sets_heart_rate_by_activity(
+                    &ActivityData::get_by_activities(conn, &dates).await?,
+                    &ActivityStep::get_by_activities(conn, &dates).await?,
+                ))
+            })
+            .await
+            .map_err(internal)?;
+
+        let sessions: Vec<ExerciseSessionOut> = shown
+            .into_iter()
+            .map(|(activity_id, workout, activity)| ExerciseSessionOut {
+                date: date_time(activity_id),
+                activity_id,
+                workout: workout.to_string(),
+                body_weight: activity.weight.map(|w| units.weight(w)),
+                sets: units.sets(
+                    &activity.series,
+                    heart_rates.get(&activity_id).unwrap_or(&HashMap::new()),
+                ),
+            })
+            .collect();
 
         json(&ExerciseHistoryOut {
             id: params.id.clone(),

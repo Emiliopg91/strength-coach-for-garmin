@@ -24,6 +24,7 @@ mod equipment;
 mod exercise_notes;
 mod fit_writer;
 mod generic_exercises;
+mod heart_rate;
 mod home;
 mod import;
 mod intensity;

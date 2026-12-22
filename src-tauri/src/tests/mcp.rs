@@ -18,7 +18,7 @@ use crate::{
     },
     mcp::{
         confirm::{Change, detail, escape, workout_sets},
-        output::{LoadingIssueOut, Units, heart_rate},
+        output::{LoadingIssueOut, Units, heart_rate, sets_heart_rate_of},
         serve,
         server::CoachServer,
         status::{STATUS_ARG, status},
@@ -362,6 +362,36 @@ fn sums_up_the_heart_rate() {
     assert_eq!(hr.zones.len(), 5);
     assert_eq!(hr.zones[0].minutes, 2.0);
     assert_eq!((hr.zones[1].from_bpm, hr.zones[1].to_bpm), (108, 126));
+}
+
+#[tokio::test]
+async fn gives_the_heart_rate_of_each_set() {
+    let mut activity = common::activity(1);
+    let mut data = common::additional_data(1);
+    data.heart_rates = Some(vec![100, 120, 140, 110, 90]);
+    data.record_times = Some(ActivityData::build_record_times_blob(&[0, 10, 20, 30, 40]));
+    activity.data = Some(data);
+    let mut first = common::set(1, 0, (0, 0), 10, 50.0);
+    (first.start_offset, first.duration) = (Some(0), Some(25));
+    let mut rest = common::set(1, 1, (0, 0), 10, 50.0);
+    (rest.start_offset, rest.duration) = (Some(30), Some(20));
+    let unknown = common::set(1, 2, (0, 0), 10, 50.0);
+    let details = ActivityDetails::from((&activity, &[][..], &[first, rest, unknown][..], &[][..]));
+
+    let sets = units()
+        .await
+        .sets(&details.steps, &sets_heart_rate_of(&details));
+
+    let json = serde_json::to_value(&sets).unwrap();
+    assert_eq!(
+        json[0]["heartRate"],
+        json!({"avg": 120, "max": 140, "min": 100, "start": 100, "end": 140})
+    );
+    assert_eq!(
+        json[1]["heartRate"],
+        json!({"avg": 100, "max": 110, "min": 90, "start": 110, "end": 90})
+    );
+    assert!(json[2].get("heartRate").is_none());
 }
 
 #[test]

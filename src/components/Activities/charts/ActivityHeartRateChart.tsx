@@ -1,5 +1,7 @@
+import { AppContext } from "@/context/AppContext";
 import { I18nSettingsContext } from "@/context/I18nSettingsContext";
 import { ActivityUtils } from "@/utils/ActivityUtils";
+import { ActivityStepDto } from "@/utils/backend/models";
 import { useContext } from "react";
 import {
     Area,
@@ -15,7 +17,16 @@ import {
 } from "recharts";
 
 type Props = {
-    hrBreathData: { idx: number; hr: number; avg: number; zone: number }[];
+    hrBreathData: {
+        idx: number;
+        time: number;
+        hr: number;
+        avg: number;
+        zone: number;
+        set: number | null;
+    }[];
+    /** Sets of the activity, those `hrBreathData` points to. */
+    steps: ActivityStepDto[];
     hrRanges: [number, number, number];
     zonesTimes: number[];
     timerTime: number;
@@ -24,25 +35,33 @@ type Props = {
 function HeartRateTooltip({
     active,
     payload,
-    timerTime,
-    sampleCount,
-}: TooltipContentProps & {
-    timerTime: number;
-    sampleCount: number;
-}) {
+    steps,
+}: TooltipContentProps & { steps: ActivityStepDto[] }) {
     const { translate, formatDuration, formatNumber } =
         useContext(I18nSettingsContext);
+    const { exerciseName } = useContext(AppContext);
 
     if (!active || !payload || payload.length === 0) {
         return null;
     }
-    const data = payload[0].payload as { idx: number; hr: number };
-    const elapsed = sampleCount > 0 ? (data.idx * timerTime) / sampleCount : 0;
+    const data = payload[0].payload as {
+        time: number;
+        hr: number;
+        set: number | null;
+    };
+    const step = data.set !== null ? steps[data.set] : undefined;
+    // The exercise, or the kind of the steps without one, as the sets table names them
+    const stepName =
+        step &&
+        (step.exCat !== null
+            ? exerciseName(step.exCat, step.exId)
+            : translate("step_type_" + step.kind.toLowerCase()));
     return (
         <div className="chart-tooltip">
             <div>
-                <b>{formatDuration(elapsed)}</b>
+                <b>{formatDuration(data.time)}</b>
             </div>
+            {stepName && <div>{stepName}</div>}
             <div>
                 {translate("heart_rate")}: {formatNumber(data.hr, 0)}
             </div>
@@ -52,6 +71,7 @@ function HeartRateTooltip({
 
 export function ActivityHeartRateChart({
     hrBreathData,
+    steps,
     hrRanges,
     zonesTimes,
     timerTime,
@@ -59,8 +79,14 @@ export function ActivityHeartRateChart({
     const { translate, formatDuration, formatPercent } =
         useContext(I18nSettingsContext);
 
-    // Two stops per run of the same zone, not per sample: there can be thousands of samples
-    const toOffset = (idx: number) => `${(idx / hrBreathData.length) * 100}%`;
+    // Two stops per run of the same zone, not per sample: there can be thousands of samples. Placed
+    // by time, as the x axis, since samples aren't evenly spaced
+    const first = hrBreathData[0].time;
+    const span = hrBreathData[hrBreathData.length - 1].time - first || 1;
+    const toOffset = (idx: number) => {
+        const sample = hrBreathData[Math.min(idx, hrBreathData.length - 1)];
+        return `${((sample.time - first) / span) * 100}%`;
+    };
     const hrGradientStops = ActivityUtils.zoneRuns(hrBreathData).flatMap(
         ({ start, end, zone }) => [
             <stop
@@ -124,7 +150,12 @@ export function ActivityHeartRateChart({
                         )}
                     />
                     <CartesianGrid stroke="transparent" />
-                    <XAxis dataKey="idx" tick={false} />
+                    <XAxis
+                        dataKey="time"
+                        type="number"
+                        domain={["dataMin", "dataMax"]}
+                        tick={false}
+                    />
                     <YAxis
                         width="auto"
                         domain={[(4 * hrRanges[0]) / 5, hrRanges[2]]}
@@ -152,11 +183,7 @@ export function ActivityHeartRateChart({
                     <Tooltip
                         isAnimationActive={false}
                         content={(props) => (
-                            <HeartRateTooltip
-                                {...props}
-                                timerTime={timerTime}
-                                sampleCount={hrBreathData.length}
-                            />
+                            <HeartRateTooltip {...props} steps={steps} />
                         )}
                     />
                 </AreaChart>

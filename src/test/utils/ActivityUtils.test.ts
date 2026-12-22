@@ -418,11 +418,77 @@ describe("ActivityUtils.detailsFromBackend - heart rate", () => {
         );
 
         expect(details.hrBreathData).toEqual([
-            { idx: 0, hr: 100, avg: 144, zone: 1 },
-            { idx: 1, hr: 125, avg: 144, zone: 2 },
-            { idx: 2, hr: 150, avg: 144, zone: 3 },
-            { idx: 3, hr: 165, avg: 144, zone: 4 },
-            { idx: 4, hr: 180, avg: 144, zone: 5 },
+            { idx: 0, time: 0, hr: 100, avg: 144, zone: 1, set: null },
+            { idx: 1, time: 1, hr: 125, avg: 144, zone: 2, set: null },
+            { idx: 2, time: 2, hr: 150, avg: 144, zone: 3, set: null },
+            { idx: 3, time: 3, hr: 165, avg: 144, zone: 4, set: null },
+            { idx: 4, time: 4, hr: 180, avg: 144, zone: 5, set: null },
+        ]);
+    });
+
+    it("places the samples at their recorded times, in the set going on then", () => {
+        const details = ActivityUtils.detailsFromBackend(
+            makeDetails({
+                timerTime: 60,
+                heartRates: [100, 120, 140],
+                recordTimes: [0, 5, 40],
+                steps: [
+                    makeSet({ idx: 0, startOffset: 2 }),
+                    makeSet({ idx: 1, startOffset: 30 }),
+                    makeSet({ idx: 2, startOffset: null }),
+                    makeSet({ idx: 3, startOffset: 40 }),
+                ],
+            }),
+            kgToKg,
+        );
+
+        const recorded = details.hrBreathData.filter((d) =>
+            [0, 5, 40].includes(d.time),
+        );
+        expect(recorded.map((d) => d.set)).toEqual([null, 0, 3]);
+    });
+
+    it("fills the gaps between recorded samples every second, with no set", () => {
+        const details = ActivityUtils.detailsFromBackend(
+            makeDetails({
+                timerTime: 10,
+                heartRates: [100, 140, null, 150],
+                recordTimes: [0, 4, 6, 9],
+                steps: [makeSet({ idx: 0, startOffset: 0 })],
+            }),
+            kgToKg,
+        );
+
+        expect(
+            details.hrBreathData.map((d) => [d.idx, d.time, d.hr, d.set]),
+        ).toEqual([
+            [0, 0, 100, 0],
+            [1, 1, 110, null],
+            [2, 2, 120, null],
+            [3, 3, 130, null],
+            [4, 4, 140, 0],
+            // Not across an invalid sample
+            [5, 6, 0, 0],
+            [6, 9, 150, 0],
+        ]);
+    });
+
+    it("leaves the sets out without times for every sample", () => {
+        const details = ActivityUtils.detailsFromBackend(
+            makeDetails({
+                timerTime: 60,
+                heartRates: [100, 120, 140],
+                recordTimes: [0, 5],
+                steps: [makeSet({ idx: 1, startOffset: 30 })],
+            }),
+            kgToKg,
+        );
+
+        expect(details.hrBreathData.map((d) => d.time)).toEqual([0, 20, 40]);
+        expect(details.hrBreathData.map((d) => d.set)).toEqual([
+            null,
+            null,
+            null,
         ]);
     });
 });

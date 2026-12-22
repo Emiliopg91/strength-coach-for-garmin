@@ -83,10 +83,17 @@ export interface ActivityFrontDetails extends ActivityDetails {
     hrRanges: [number, number, number];
     hrBreathData: {
         idx: number;
+        /** Seconds since the start of the activity: the recorded one, or spread evenly over the
+         * timer time in activities imported before the times were stored. */
+        time: number;
         hr: number;
         avg: number;
         /** Heart rate zone, from 1 to 5. */
         zone: number;
+        /** Index in `steps` of the set going on at the sample, the last one started by then; null
+         * before the first, without the recorded times, which can't be guessed, and in the points
+         * filled between two recorded samples. */
+        set: number | null;
     }[];
     volume: number;
     /// Average of the sets with one, in % of the 1RM; null without any
@@ -359,13 +366,59 @@ export class ActivityUtils {
                     Math.max(...nonZeroHrs),
                 ];
 
-                validHrs.forEach((hr, idx) => {
+                // Only times matching the samples one to one
+                const recorded = details.recordTimes.length === validHrs.length;
+                const timeOf = (idx: number) =>
+                    recorded
+                        ? details.recordTimes[idx]
+                        : (idx * details.timerTime) / validHrs.length;
+
+                // Sets by start: the samples come in time order, so each looks up from the last one
+                const starts = recorded
+                    ? details.steps
+                          .map((step, set) => ({
+                              set,
+                              start: step.startOffset,
+                          }))
+                          .filter(
+                              (s): s is { set: number; start: number } =>
+                                  s.start !== null,
+                          )
+                          .sort((a, b) => a.start - b.start)
+                    : [];
+                let next = 0;
+
+                const push = (time: number, hr: number, set: number | null) =>
                     details.hrBreathData.push({
-                        idx: idx,
+                        idx: details.hrBreathData.length,
+                        time,
                         hr,
                         avg: details.hrRanges[1],
                         zone: zoneOf(hr) + 1,
+                        set,
                     });
+
+                validHrs.forEach((hr, idx) => {
+                    const time = timeOf(idx);
+                    // The recorded samples come at an irregular pace: the gaps between two valid
+                    // ones are filled every second along the line joining them, with no set, as
+                    // none was recorded there
+                    const prev = details.hrBreathData.at(-1);
+                    if (recorded && prev && prev.hr > 0 && hr > 0) {
+                        for (let t = prev.time + 1; t < time; t++) {
+                            const fraction =
+                                (t - prev.time) / (time - prev.time);
+                            push(
+                                t,
+                                Math.round(prev.hr + (hr - prev.hr) * fraction),
+                                null,
+                            );
+                        }
+                    }
+                    while (next < starts.length && starts[next].start <= time) {
+                        next++;
+                    }
+                    push(time, hr, next > 0 ? starts[next - 1].set : null);
                 });
             }
         }

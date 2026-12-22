@@ -2,6 +2,7 @@
 pub mod appimage;
 pub mod constants;
 pub mod events;
+pub mod heart_rate;
 pub mod http;
 pub mod isolation;
 pub mod notifications;

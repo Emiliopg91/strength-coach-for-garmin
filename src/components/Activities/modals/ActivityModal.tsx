@@ -268,6 +268,7 @@ export function ActivityModal({ activity, onClose, onUpdate }: Props) {
                             <hr />
                             <ActivityHeartRateChart
                                 hrBreathData={localActivity.hrBreathData}
+                                steps={localActivity.steps}
                                 hrRanges={localActivity.hrRanges}
                                 zonesTimes={localActivity.zones_times}
                                 timerTime={localActivity.timerTime}
