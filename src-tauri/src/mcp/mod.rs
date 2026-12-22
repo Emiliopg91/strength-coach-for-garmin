@@ -1,5 +1,5 @@
 //! MCP server of the running app, through which the assistant (Claude Code) reads the training data
-//! of the profile and, after the user confirms each change in the app, changes it ([`write`]).
+//! of the profile and, after the user confirms each change in the app, changes it ([`tools`]).
 //!
 //! It is served over HTTP on the loopback interface, on a port picked at start, and every request
 //! must carry the token made at start. Both only reach Claude Code through the config file of
@@ -7,10 +7,9 @@
 
 pub(crate) mod audit;
 pub(crate) mod confirm;
-pub(crate) mod memory;
 pub(crate) mod output;
 pub(crate) mod server;
-pub(crate) mod write;
+pub(crate) mod tools;
 
 use std::{
     convert::Infallible,

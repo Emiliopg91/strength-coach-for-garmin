@@ -16,18 +16,22 @@ use crate::{
         output::{LoadingIssueOut, Units},
         serve,
         server::CoachServer,
-        write::{
-            StepParams, build_steps, equipment_label, loading_text, parse_equipment_kind,
-            parse_reps_range,
+        tools::{
+            equipment::{equipment_label, loading_text, parse_equipment_kind},
+            exercises::parse_reps_range,
+            workouts::{StepParams, build_steps},
         },
     },
     tests::common::test_db,
 };
 
-const WRITE_TOOLS: [&str; 13] = [
+/// The tools that change something, the memories of the assistant included.
+const WRITE_TOOLS: [&str; 15] = [
     "add_body_metric",
     "apply_progression_suggestion",
     "delete_equipment",
+    "forget",
+    "remember",
     "save_equipment",
     "save_workout",
     "schedule_workout",
@@ -85,30 +89,20 @@ async fn http_server_requires_the_token() {
 }
 
 #[test]
-fn read_and_write_tools_are_apart() {
-    let read: Vec<String> = CoachServer::read_router()
+fn only_the_read_tools_are_read_only() {
+    let mut changing: Vec<String> = CoachServer::tools()
         .list_all()
         .into_iter()
+        .filter(|t| {
+            !t.annotations
+                .as_ref()
+                .and_then(|a| a.read_only_hint)
+                .unwrap_or(false)
+        })
         .map(|t| t.name.to_string())
         .collect();
-    assert!(read.contains(&"search_exercises".to_string()));
-    for tool in WRITE_TOOLS {
-        assert!(
-            !read.contains(&tool.to_string()),
-            "{tool} among the read tools"
-        );
-    }
-}
-
-#[test]
-fn write_router_has_only_the_write_tools() {
-    let mut names: Vec<String> = CoachServer::write_router()
-        .list_all()
-        .into_iter()
-        .map(|t| t.name.to_string())
-        .collect();
-    names.sort();
-    assert_eq!(names, WRITE_TOOLS);
+    changing.sort();
+    assert_eq!(changing, WRITE_TOOLS);
 }
 
 #[tokio::test]
