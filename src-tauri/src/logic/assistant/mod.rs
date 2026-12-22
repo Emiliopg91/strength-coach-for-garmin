@@ -20,6 +20,7 @@ use crate::{
         assistant::helpers::{context, memory, state::Assistant},
         report_error,
     },
+    mcp::status,
     utils::{
         events::{AssistantActivity, AssistantDelta},
         translations::translate,
@@ -87,13 +88,17 @@ async fn ask<R: Runtime>(
     };
 
     let lang = settings.language;
-    let sink = |event| match event {
-        StreamEvent::TextDelta(text) => {
-            let _ = AssistantDelta(text).emit(app);
-        }
-        // Until the tool tells what it does, if it does
-        StreamEvent::ToolUse => {
-            let _ = AssistantActivity(translate("assistant_thinking", lang)).emit(app);
+    let sink = |event| {
+        // Replaces the status of a tool ended, so it doesn't turn into thinking later
+        status::superseded();
+        match event {
+            StreamEvent::TextDelta(text) => {
+                let _ = AssistantDelta(text).emit(app);
+            }
+            // Until the tool tells what it does, if it does
+            StreamEvent::ToolUse => {
+                let _ = AssistantActivity(translate("assistant_thinking", lang)).emit(app);
+            }
         }
     };
     let cancel = async {

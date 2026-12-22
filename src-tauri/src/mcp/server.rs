@@ -136,15 +136,24 @@ impl ServerHandler for CoachServer {
             .unwrap_or_default();
         let call = audit::next_call();
         audit::tool_started(call, &tool, &arguments);
-        let doing = status::status(request.arguments.as_ref())
-            .unwrap_or_else(|| translate("assistant_thinking", self.units().lang));
+        let thinking = || translate("assistant_thinking", self.units().lang);
+        let doing = status::status(request.arguments.as_ref()).unwrap_or_else(thinking);
         let _ = AssistantActivity(doing).emit(&self.app);
+        let running = status::Running::start();
         let started = Instant::now();
         let result = self
             .tool_router
             .call(ToolCallContext::new(self, request, context))
             .await;
         audit::tool_finished(call, &tool, &result, started.elapsed());
+        // The model goes on with what the tools returned: once a while passes without anything
+        // new, it is no longer doing what the last one said
+        if running.finish() {
+            let (app, thinking) = (self.app.clone(), thinking());
+            status::thinking_unless_superseded(move || {
+                let _ = AssistantActivity(thinking).emit(&app);
+            });
+        }
         result
     }
 
