@@ -3,6 +3,8 @@ use std::sync::{
     atomic::{AtomicU8, Ordering},
 };
 
+use tauri::ipc::Channel;
+use tauri_plugin_log::log::warn;
 use tokio::sync::watch;
 
 use crate::{
@@ -11,7 +13,7 @@ use crate::{
         types::{Message, ProviderId},
     },
     dao::assistant_memory::AssistantMemory,
-    dto::assistant::AssistantExchange,
+    dto::assistant::{AssistantExchange, AssistantStreamEvent},
 };
 
 /// The assistant of the app: its conversation lives in memory, until it's reset or the app closes.
@@ -27,6 +29,8 @@ pub struct Assistant {
     provider: Mutex<Option<Arc<dyn LlmProvider>>>,
     /// Cancels the question being answered
     cancel: Mutex<Option<watch::Sender<bool>>>,
+    /// Where what the assistant does while it answers goes, while it answers
+    channel: Mutex<Option<Channel<AssistantStreamEvent>>>,
     /// Whether the user approved or declined every change of the question being answered, so
     /// they aren't asked to confirm each one: one of the `ANSWER_*` values
     answer_all: AtomicU8,
@@ -54,14 +58,35 @@ impl Assistant {
         provider
     }
 
-    /// Takes the question that starts as the one [`cancel`](Self::cancel) stops, returning what
-    /// tells it to stop.
-    pub(in crate::logic::assistant) fn start(&self) -> watch::Receiver<bool> {
+    /// Takes the question that starts as the one [`cancel`](Self::cancel) stops and
+    /// [`send`](Self::send) sends to through `channel`, returning what tells it to stop.
+    pub(in crate::logic::assistant) fn start(
+        &self,
+        channel: Channel<AssistantStreamEvent>,
+    ) -> watch::Receiver<bool> {
         let (tx, rx) = watch::channel(false);
         *self.cancel.lock().unwrap() = Some(tx);
+        *self.channel.lock().unwrap() = Some(channel);
         // Each question asks again
         self.answer_all.store(ANSWER_EACH, Ordering::Relaxed);
         rx
+    }
+
+    /// The question sent through `channel` ended: nothing more is sent through it.
+    pub(in crate::logic::assistant) fn finish(&self, channel: &Channel<AssistantStreamEvent>) {
+        let mut current = self.channel.lock().unwrap();
+        if current.as_ref().is_some_and(|c| c.id() == channel.id()) {
+            *current = None;
+        }
+    }
+
+    /// Sends `event` to the question being answered, if any.
+    pub(crate) fn send(&self, event: AssistantStreamEvent) {
+        if let Some(channel) = self.channel.lock().unwrap().as_ref()
+            && let Err(e) = channel.send(event)
+        {
+            warn!("Error sending to the assistant panel: {e}");
+        }
     }
 
     /// How the user answered every change of the question being answered: `Some(true)` if they

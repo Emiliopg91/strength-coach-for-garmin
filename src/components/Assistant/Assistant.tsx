@@ -1,8 +1,10 @@
 import { I18nSettingsContext } from "@/context/I18nSettingsContext";
-import { useBackendEvent } from "@/hooks/useBackendEvent";
 import { BackendClient } from "@/utils/backend/client";
-import { BackendListener } from "@/utils/backend/listener";
-import { AiProviderInfo, AssistantReplyEnd } from "@/utils/backend/models";
+import {
+    AiProviderInfo,
+    AssistantReplyEnd,
+    AssistantStreamEvent,
+} from "@/utils/backend/models";
 import {
     Chip,
     CircularProgress,
@@ -131,19 +133,21 @@ export function Assistant({
         : !providerInfo.ready
           ? translate("ai_claude_code_missing")
           : null;
-    useBackendEvent(BackendListener.onAssistantDelta, (text) => {
-        setStreamed((current) => current + text);
-        setActivity(null);
-    });
-    // Sent by the tools whoever calls them, so only shown while a question is answered. It
-    // replaces what was written before, which only led to it
-    useBackendEvent(BackendListener.onAssistantActivity, (text) => {
-        if (pending !== null) {
-            // The dots are added when shown
-            setActivity(text.replace(/[.…\s]+$/u, ""));
-            setStreamed("");
+    // What arrives while the question is answered. An activity replaces what was written before,
+    // which only led to it
+    const onStreamEvent = (event: AssistantStreamEvent) => {
+        switch (event.kind) {
+            case "delta":
+                setStreamed((current) => current + event.text);
+                setActivity(null);
+                break;
+            case "activity":
+                // The dots are added when shown
+                setActivity(event.text.replace(/[.…\s]+$/u, ""));
+                setStreamed("");
+                break;
         }
-    });
+    };
 
     // Down to the end as the conversation grows: the question asked, and its reply as it arrives
     // To its very end, padding included, where the button to go down hides
@@ -183,7 +187,10 @@ export function Assistant({
         onSubjectChange(null);
         setPending({ question: asked, subject: about });
         setStreamed("");
-        BackendClient.askAssistant(assistantQuestion(asked, about))
+        BackendClient.askAssistant(
+            assistantQuestion(asked, about),
+            onStreamEvent,
+        )
             .then((reply) => {
                 // A stopped question is forgotten: it goes back to the field
                 if (reply.end === AssistantReplyEnd.Cancelled) {

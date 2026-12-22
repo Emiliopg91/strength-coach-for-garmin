@@ -4,8 +4,7 @@ pub mod helpers;
 use std::{future::pending, pin::pin};
 
 use futures_util::future::{Either, select};
-use tauri::{AppHandle, Runtime};
-use tauri_rs_ts_ipc::TsEvent;
+use tauri::ipc::Channel;
 
 use rusqlite_orm::database::DatabasePool;
 
@@ -17,16 +16,14 @@ use crate::{
     },
     dto::assistant::{
         AiProviderInfo, AssistantExchange, AssistantMemoryItem, AssistantReply, AssistantReplyEnd,
+        AssistantStreamEvent,
     },
     logic::{
         assistant::helpers::{context, memory, state::Assistant},
         report_error,
     },
     mcp::status,
-    utils::{
-        events::{AssistantActivity, AssistantDelta},
-        translations::translate,
-    },
+    utils::translations::translate,
 };
 
 /// The providers the assistant can use, and whether each is ready.
@@ -42,25 +39,26 @@ pub fn get_ai_providers() -> Vec<AiProviderInfo> {
         .collect()
 }
 
-/// Asks `question` to the assistant, in the conversation so far, sending the reply to the
-/// frontend of `app` while it arrives. The question and its reply join the conversation only if
-/// the reply is complete or truncated.
-pub async fn ask_assistant<R: Runtime>(
+/// Asks `question` to the assistant, in the conversation so far, sending the reply through
+/// `channel` while it arrives. The question and its reply join the conversation only if the reply
+/// is complete or truncated.
+pub async fn ask_assistant(
     pool: &DatabasePool,
     assistant: &Assistant,
     settings: &SettingsLock,
-    app: &AppHandle<R>,
+    channel: Channel<AssistantStreamEvent>,
     question: String,
 ) -> Result<AssistantReply, String> {
-    let res = ask(pool, assistant, settings, app, question).await;
+    let res = ask(pool, assistant, settings, &channel, question).await;
+    assistant.finish(&channel);
     res.map_err(|e| report_error(e, settings, "error_assistant", "Error asking the assistant"))
 }
 
-async fn ask<R: Runtime>(
+async fn ask(
     pool: &DatabasePool,
     assistant: &Assistant,
     settings: &SettingsLock,
-    app: &AppHandle<R>,
+    channel: &Channel<AssistantStreamEvent>,
     question: String,
 ) -> Result<AssistantReply, AiError> {
     let settings = settings.read().unwrap().clone();
@@ -72,7 +70,7 @@ async fn ask<R: Runtime>(
         .ok_or_else(|| AiError::Other(format!("{} can't be used", id.name())))?;
 
     // Taken before the conversation, so a question waiting for another one can be cancelled
-    let mut cancelled = assistant.start();
+    let mut cancelled = assistant.start(channel.clone());
     let mut conversation = assistant.conversation.lock().await;
     if conversation.is_empty() {
         *assistant.memories.lock().unwrap() =
@@ -93,15 +91,13 @@ async fn ask<R: Runtime>(
     let sink = |event| {
         // Replaces the status of a tool ended, so it doesn't turn into thinking later
         status::superseded();
-        match event {
-            StreamEvent::TextDelta(text) => {
-                let _ = AssistantDelta(text).emit(app);
-            }
+        assistant.send(match event {
+            StreamEvent::TextDelta(text) => AssistantStreamEvent::Delta(text),
             // Until the tool tells what it does, if it does
             StreamEvent::ToolUse => {
-                let _ = AssistantActivity(translate("assistant_thinking", lang)).emit(app);
+                AssistantStreamEvent::Activity(translate("assistant_thinking", lang))
             }
-        }
+        });
     };
     let cancel = async {
         // A dropped sender means the question was replaced, not cancelled

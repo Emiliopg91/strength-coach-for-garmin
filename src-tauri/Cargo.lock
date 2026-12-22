@@ -4987,9 +4987,9 @@ dependencies = [
 
 [[package]]
 name = "tauri-rs-ts-ipc"
-version = "0.3.0"
+version = "0.4.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "014f43ce0e2bfcfcedd9da0f171ba26eb716f55667a2c215e13d2754ccafa9e4"
+checksum = "31c5ee727d74ebd518e4cd50a5b263ef834272ceb0cae016cb8e3e518441c49b"
 dependencies = [
  "log",
  "serde",
@@ -5000,9 +5000,9 @@ dependencies = [
 
 [[package]]
 name = "tauri-rs-ts-ipc-macros"
-version = "0.3.0"
+version = "0.4.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "37877911f909320c92b49c6addccaaad819bca39a72c217dc5d2a4dce095ffd0"
+checksum = "eb5d9c34bebacadf601049836b1378bcfffd056925a9970a43531888e80544dc"
 dependencies = [
  "proc-macro2",
  "quote",

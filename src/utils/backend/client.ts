@@ -1,8 +1,8 @@
 //Auto generated file, do not edit manually
 
-import { invoke, InvokeArgs } from "@tauri-apps/api/core";
+import { Channel, invoke, InvokeArgs } from "@tauri-apps/api/core";
 
-import { ActivityDetails, ActivityListItem, ActivityUpdate, AiProviderInfo, AppEnvironment, AssistantExchange, AssistantMemoryItem, AssistantReply, BodyMetricListItem, CatalogExercise, DailyHealthItem, DeviceListItem, EquipmentItem, EquipmentUpdate, ExerciseDetails, ExerciseListItem, ExerciseLoading, LoadingIssue, MuscleSets, PercentLoadBase, ProgressionSuggestion, ReportData, SettingKey, Settings, UserData, UserKey, Workout, WorkoutDetails, WorkoutListItem, WorkoutLoadingIssues, WorkoutPlanListItem, WorkoutStep } from "./models";
+import { ActivityDetails, ActivityListItem, ActivityUpdate, AiProviderInfo, AppEnvironment, AssistantExchange, AssistantMemoryItem, AssistantReply, AssistantStreamEvent, BodyMetricListItem, CatalogExercise, DailyHealthItem, DeviceListItem, EquipmentItem, EquipmentUpdate, ExerciseDetails, ExerciseListItem, ExerciseLoading, LoadingIssue, MuscleSets, PercentLoadBase, ProgressionSuggestion, ReportData, SettingKey, Settings, UserData, UserKey, Workout, WorkoutDetails, WorkoutListItem, WorkoutLoadingIssues, WorkoutPlanListItem, WorkoutStep } from "./models";
 
 export class BackendClient {
 
@@ -33,8 +33,8 @@ export class BackendClient {
 	
 
 	// From src-tauri/src/logic/assistant/commands.rs
-	public static askAssistant(question: string): Promise<AssistantReply> {
-	  return BackendClient.inner_invoke("ask_assistant", { question }); 
+	public static askAssistant(question: string, onEvent: (message: AssistantStreamEvent) => void): Promise<AssistantReply> {
+	  return BackendClient.inner_invoke("ask_assistant", { question, onEvent: BackendClient.channel("ask_assistant", onEvent) }); 
 	}
 	
 
@@ -560,6 +560,16 @@ export class BackendClient {
 	}
 	
 
+
+	private static channel<T>(method: string, callback: (message: T) => void): Channel<T> {
+		const do_log = !BackendClient.DONT_LOG_COMMANDS.includes(method);
+		return new Channel<T>((message) => {
+			if(do_log) {
+				console.debug("Received message of command '"+method+"': ", message);
+			}
+			callback(message);
+		});
+	}
 
 	private static inner_invoke<R>(method: string, payload?: InvokeArgs): Promise<R> {
 		const do_log = !BackendClient.DONT_LOG_COMMANDS.includes(method);

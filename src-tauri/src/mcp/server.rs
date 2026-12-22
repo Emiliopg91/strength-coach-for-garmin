@@ -20,7 +20,10 @@ use tauri_rs_ts_ipc::TsEvent;
 
 use crate::{
     SettingsLock,
-    dto::prompts::{CONFIRM_ALL, DECLINE_ALL, PromptKind},
+    dto::{
+        assistant::AssistantStreamEvent,
+        prompts::{CONFIRM_ALL, DECLINE_ALL, PromptKind},
+    },
     logic::{
         assistant::helpers::state::Assistant,
         exercises,
@@ -33,7 +36,7 @@ use crate::{
     },
     utils::{
         constants,
-        events::{AssistantActivity, DataChanged, ProgressionsAvailable},
+        events::{DataChanged, ProgressionsAvailable},
         translations::translate,
     },
 };
@@ -138,7 +141,9 @@ impl ServerHandler for CoachServer {
         audit::tool_started(call, &tool, &arguments);
         let thinking = || translate("assistant_thinking", self.units().lang);
         let doing = status::status(request.arguments.as_ref()).unwrap_or_else(thinking);
-        let _ = AssistantActivity(doing).emit(&self.app);
+        self.app
+            .state::<Assistant>()
+            .send(AssistantStreamEvent::Activity(doing));
         let running = status::Running::start();
         let started = Instant::now();
         let result = self
@@ -151,7 +156,8 @@ impl ServerHandler for CoachServer {
         if running.finish() {
             let (app, thinking) = (self.app.clone(), thinking());
             status::thinking_unless_superseded(move || {
-                let _ = AssistantActivity(thinking).emit(&app);
+                app.state::<Assistant>()
+                    .send(AssistantStreamEvent::Activity(thinking));
             });
         }
         result

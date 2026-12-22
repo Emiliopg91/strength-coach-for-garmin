@@ -65,15 +65,3 @@ pub struct DataChanged;
 /// The logic waits for the input described by the request (see `answer_prompt`).
 #[derive(TsEvent)]
 pub struct PromptRequested(pub PromptRequest);
-
-/// More text of the reply the assistant is writing. If the provider retries with another model,
-/// or the text led to a tool call (`AssistantActivity`), the final reply doesn't contain the text
-/// sent before.
-#[derive(TsEvent)]
-pub struct AssistantDelta(pub String);
-
-/// What the assistant is doing while it answers, such as the data it reads, in the language of the
-/// user: replaces the text sent before, which only led to it. Sent when the model calls a tool,
-/// then when a tool of the MCP server starts, whoever calls it.
-#[derive(TsEvent)]
-pub struct AssistantActivity(pub String);

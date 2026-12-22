@@ -132,6 +132,11 @@ export enum AssistantReplyEnd {
 	Cancelled = "Cancelled",
 }
 
+// From src-tauri/src/dto/assistant.rs
+export type AssistantStreamEvent =
+  | { kind: "delta"; text: string }
+  | { kind: "activity"; text: string };
+
 // From src-tauri/src/dto/body_metrics.rs
 export interface BodyMetricListItem {
   date: number;

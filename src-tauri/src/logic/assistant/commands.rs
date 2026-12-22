@@ -1,10 +1,13 @@
 use rusqlite_orm::database::DatabasePool;
-use tauri::{AppHandle, Manager, State, WebviewWindow};
+use tauri::{AppHandle, Manager, State, WebviewWindow, ipc::Channel};
 use tauri_plugin_log::log::info;
 
 use crate::{
     SettingsLock,
-    dto::assistant::{AiProviderInfo, AssistantExchange, AssistantMemoryItem, AssistantReply},
+    dto::assistant::{
+        AiProviderInfo, AssistantExchange, AssistantMemoryItem, AssistantReply,
+        AssistantStreamEvent,
+    },
     logic::{
         assistant::{self, helpers::state::Assistant},
         settings_language,
@@ -22,17 +25,17 @@ pub async fn get_ai_providers() -> Result<Vec<AiProviderInfo>, String> {
 }
 
 /// Asks `question` to the assistant, with the provider, model and effort of the settings. The
-/// reply arrives meanwhile as `assistant_delta` events. Questions go one at a time: another one
+/// reply, and what the assistant does meanwhile, arrive through `on_event`. Questions go one at a time: another one
 /// waits for this. On failure, shows a persistent error notification and rejects with the message.
 #[tauri_rs_ts_ipc::command(log_payload = false)]
 pub async fn ask_assistant(
-    app: AppHandle,
     pool: State<'_, DatabasePool>,
     assistant: State<'_, Assistant>,
     settings: State<'_, SettingsLock>,
     question: String,
+    on_event: Channel<AssistantStreamEvent>,
 ) -> Result<AssistantReply, String> {
-    assistant::ask_assistant(&pool, &assistant, &settings, &app, question).await
+    assistant::ask_assistant(&pool, &assistant, &settings, on_event, question).await
 }
 
 /// Stops the question being answered, whose reply ends as cancelled.
