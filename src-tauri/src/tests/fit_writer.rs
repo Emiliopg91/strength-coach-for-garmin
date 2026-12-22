@@ -206,16 +206,27 @@ fn activity_survives_a_fit_round_trip() {
         let laps = |s: &Activity| -> Vec<_> {
             s.laps
                 .iter()
-                .map(|l| (l.idx, l.start_latitude, l.start_longitude))
+                .map(|l| {
+                    (
+                        l.idx,
+                        l.start_latitude,
+                        l.start_longitude,
+                        l.start_offset,
+                        l.timer_offset,
+                    )
+                })
                 .collect()
         };
         assert_eq!(laps(&written), laps(&activity), "{name}");
+        let starts = |s: &Activity| -> Vec<_> { s.steps.iter().map(|s| s.start_offset).collect() };
+        assert_eq!(starts(&written), starts(&activity), "{name}");
 
         let data = activity.data.as_ref().unwrap();
         let written_data = written.data.as_ref().unwrap();
         assert_eq!(written_data.heart_rates, data.heart_rates, "{name}");
         assert_eq!(written_data.coordinates, data.coordinates, "{name}");
         assert_eq!(written_data.speeds, data.speeds, "{name}");
+        assert_eq!(written_data.record_times, data.record_times, "{name}");
         assert_eq!(written.distance, activity.distance, "{name}");
         assert_eq!(written_data.hr_zones, data.hr_zones, "{name}");
         assert_eq!(written.aerobic_effect, activity.aerobic_effect, "{name}");
@@ -224,6 +235,46 @@ fn activity_survives_a_fit_round_trip() {
             "{name}"
         );
     }
+}
+
+#[test]
+fn activity_without_times_spreads_them_as_before() {
+    let mut activity = parse_fixture("walk_kyoto");
+    let data = activity.data.as_mut().unwrap();
+    data.record_times = None;
+    let count = data.get_heart_rates().unwrap().len();
+    for lap in &mut activity.laps {
+        lap.start_offset = None;
+        lap.timer_offset = None;
+    }
+    let elapsed = activity.total_elapsed_time;
+    let laps = activity.laps.len() + 1;
+
+    let written = round_trip(&activity, "no_times");
+
+    let times = written.data.unwrap().get_record_times().unwrap();
+    assert_eq!(times.len(), count);
+    assert_eq!(times[1], elapsed / count as u32);
+    let starts: Vec<_> = written.laps.iter().map(|l| l.start_offset).collect();
+    let expected: Vec<_> = (1..laps)
+        .map(|idx| Some((idx as u64 * elapsed as u64 / laps as u64) as u32))
+        .collect();
+    assert_eq!(starts, expected);
+}
+
+#[test]
+fn activity_set_without_start_follows_the_previous_one() {
+    let mut activity = parse_fixture("strength_1");
+    activity.steps.sort_by_key(|s| s.idx);
+    let (first, second) = (&activity.steps[0], &activity.steps[1]);
+    let expected = first.start_offset.unwrap() + first.duration.unwrap();
+    assert_ne!(second.start_offset, Some(expected));
+    activity.steps[1].start_offset = None;
+
+    let written = round_trip(&activity, "no_set_start");
+
+    let second = written.steps.iter().find(|s| s.idx == 1).unwrap();
+    assert_eq!(second.start_offset, Some(expected));
 }
 
 #[test]

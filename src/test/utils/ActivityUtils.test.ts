@@ -23,6 +23,7 @@ const makeDetails = (
     device: null,
     distance: null,
     heartRates: [],
+    recordTimes: [],
     hrZones: null,
     laps: [],
     name: "Activity",
@@ -64,6 +65,7 @@ const makeSet = (
     durationRef: null,
     intensity: null,
     performance: null,
+    startOffset: null,
     ...overrides,
 });
 

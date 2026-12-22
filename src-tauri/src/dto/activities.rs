@@ -92,6 +92,9 @@ pub struct ActivityStepDto {
     pub kind: StepType,
     pub duration: Option<u32>,
     pub duration_ref: Option<u32>,
+    /// Seconds since the start of the activity the set started at; `None` in activities imported
+    /// before it was stored
+    pub start_offset: Option<u32>,
 }
 
 impl From<&ActivityStep> for ActivityStepDto {
@@ -111,6 +114,7 @@ impl From<&ActivityStep> for ActivityStepDto {
             kind: value.kind.clone(),
             duration: value.duration,
             duration_ref: value.duration_ref,
+            start_offset: value.start_offset,
         }
     }
 }
@@ -153,6 +157,9 @@ pub struct ActivityDetails {
 
     pub steps: Vec<ActivityStepDto>,
     pub heart_rates: Vec<Option<u8>>,
+    /// Seconds since the start of the activity of each sample of `heart_rates`, `coordinates` and
+    /// `speeds`; empty in activities imported before they were stored
+    pub record_times: Vec<u32>,
     /// Heart rate zones as the device computed them; `None` for activities without them
     pub hr_zones: Option<HrZones>,
     pub coordinates: Vec<Option<(i32, i32)>>,
@@ -208,6 +215,7 @@ impl From<(&Activity, &[Exercise], &[ActivityStep], &[ActivityLap])> for Activit
             sub_sport: activity.sub_sport,
             steps: steps.iter().map(ActivityStepDto::from).collect(),
             heart_rates: data.and_then(|d| d.get_heart_rates()).unwrap_or_default(),
+            record_times: data.and_then(|d| d.get_record_times()).unwrap_or_default(),
             hr_zones: data.and_then(|d| d.get_hr_zones()),
             device: activity.device_obj.as_ref().map(|dev| dev.name.clone()),
             laps: laps.iter().map(ActivityLapDto::from).collect(),

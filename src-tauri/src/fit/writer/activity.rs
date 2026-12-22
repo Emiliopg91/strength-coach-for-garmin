@@ -45,17 +45,22 @@ fn timer_event(timestamp: u32, event_type: EventType) -> Message {
     event.into()
 }
 
-/// Activities don't keep record times, so samples are spread evenly as the charts assume.
+/// Each sample at its recorded time, or, in activities imported before the times were kept, spread
+/// evenly over the elapsed time.
 fn record_messages(data: &ActivityData, start: u32, elapsed: u32) -> Vec<Message> {
     let hrs = data.get_heart_rates().unwrap_or_default();
     let coords = data.get_coordinates_semicircle().unwrap_or_default();
     let speeds = data.get_speeds().unwrap_or_default();
     let count = hrs.len().max(coords.len()).max(speeds.len());
+    let times = data.get_record_times().filter(|t| t.len() == count);
 
     (0..count)
         .map(|i| {
             let mut record = Record::new();
-            record.timestamp = datetime(time_at(start, elapsed, i, count));
+            record.timestamp = datetime(match &times {
+                Some(times) => start + times[i],
+                None => time_at(start, elapsed, i, count),
+            });
             if let Some(Some(hr)) = hrs.get(i) {
                 record.heart_rate = *hr;
             }
@@ -220,25 +225,31 @@ fn workout_messages(
     Ok(messages)
 }
 
-/// Sets don't keep their start time, so they are laid out back to back from the activity start.
+/// Each set at its recorded start; those without one, from activities imported before it was kept,
+/// right after the previous set.
 fn set_messages(activity: &Activity, weight_unit: WeightUnit) -> Vec<Message> {
-    let mut start = activity.date;
+    let mut end = activity.date;
     sorted_steps(activity)
         .into_iter()
         .enumerate()
         .map(|(idx, step)| {
-            let msg = set_message(idx as u16, step, start, weight_unit);
-            start += step.duration.unwrap_or(0);
-            msg
+            let start = step.start_offset.map_or(end, |o| activity.date + o);
+            end = start + step.duration.unwrap_or(0);
+            set_message(idx as u16, step, start, weight_unit)
         })
         .collect()
 }
 
-/// The parser drops the first lap, so it is rebuilt here. Laps don't keep their times, so the
-/// activity is split evenly among them.
+/// The parser drops the first lap, so it is rebuilt here. Each lap starts at its recorded time,
+/// with the timer time it recorded; without them all, from activities imported before they were
+/// kept, the activity is split evenly among the laps.
 fn lap_messages(activity: &Activity) -> Vec<Message> {
     let mut laps: Vec<_> = activity.laps.iter().collect();
     laps.sort_by_key(|l| l.idx);
+    // Start and timer time before it of every lap, the first one included
+    let recorded: Option<Vec<(u32, u32)>> = std::iter::once(Some((0, 0)))
+        .chain(laps.iter().map(|l| l.start_offset.zip(l.timer_offset)))
+        .collect();
 
     let first_position = first_position(activity);
     let starts = std::iter::once((first_position.map(|p| p.0), first_position.map(|p| p.1)))
@@ -248,8 +259,17 @@ fn lap_messages(activity: &Activity) -> Vec<Message> {
     starts
         .enumerate()
         .map(|(idx, (lat, long))| {
-            let start = time_at(activity.date, activity.total_elapsed_time, idx, count);
-            let end = time_at(activity.date, activity.total_elapsed_time, idx + 1, count);
+            let bounds = |idx: usize| match &recorded {
+                Some(times) => times.get(idx).map_or(
+                    (activity_end(activity), activity.timer_time),
+                    |(start, timer)| (activity.date + start, *timer),
+                ),
+                None => (
+                    time_at(activity.date, activity.total_elapsed_time, idx, count),
+                    time_at(0, activity.timer_time, idx, count),
+                ),
+            };
+            let ((start, timer_start), (end, timer_end)) = (bounds(idx), bounds(idx + 1));
 
             let mut lap = Lap::new();
             lap.message_index = MessageIndex(idx as u16);
@@ -263,11 +283,9 @@ fn lap_messages(activity: &Activity) -> Vec<Message> {
             lap.sport = Sport(activity.sport);
             lap.start_time = datetime(start);
             lap.timestamp = datetime(end);
-            // The pauses aren't kept, so the timer time is spread the same way as the elapsed one
-            let timer = time_at(0, activity.timer_time, idx + 1, count)
-                - time_at(0, activity.timer_time, idx, count);
+            let timer = timer_end.saturating_sub(timer_start);
 
-            lap.set_total_elapsed_time_scaled((end - start) as f64);
+            lap.set_total_elapsed_time_scaled(end.saturating_sub(start) as f64);
             lap.set_total_timer_time_scaled(timer as f64);
             if let (Some(lat), Some(long)) = (lat, long) {
                 lap.start_position_lat = lat;

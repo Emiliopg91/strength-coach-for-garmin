@@ -347,7 +347,36 @@ fn step(
         kind,
         duration,
         duration_ref: None,
+        start_offset: None,
     }
+}
+
+#[test]
+fn sets_sent_to_connect_carry_their_local_start() {
+    use chrono::{Local, TimeZone};
+
+    let mut active = step(0, StepType::Exercise, None, Some(10), None, Some(40));
+    active.start_offset = Some(30);
+    let mut rest = step(1, StepType::Rest, None, None, None, Some(90));
+    rest.start_offset = Some(70);
+    let unknown = step(2, StepType::Exercise, None, Some(8), None, Some(40));
+    let start = 1_800_000_000;
+
+    let sets = build_exercise_sets(42, start, &[active, rest, unknown], &HashMap::new());
+
+    let local = |offset: u32| {
+        Local
+            .timestamp_opt(i64::from(start + offset), 0)
+            .unwrap()
+            .format("%Y-%m-%dT%H:%M:%S.0")
+            .to_string()
+    };
+    let sent: Vec<_> = sets
+        .exercise_sets
+        .iter()
+        .map(|s| s.start_time.clone())
+        .collect();
+    assert_eq!(sent, [Some(local(30)), Some(local(70)), None]);
 }
 
 #[test]
@@ -395,7 +424,7 @@ fn sets_sent_to_connect_replace_them_with_the_local_ones() {
         ),
     ];
 
-    let sets = build_exercise_sets(42, &steps, &names);
+    let sets = build_exercise_sets(42, 1_000_000, &steps, &names);
 
     assert_eq!(sets.activity_id, 42);
     let sent = &sets.exercise_sets;

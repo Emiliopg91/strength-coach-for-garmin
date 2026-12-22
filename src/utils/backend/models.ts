@@ -19,6 +19,7 @@ export interface ActivityDetails {
   name: string;
   notes: string;
   primaryMuscles: string[];
+  recordTimes: number[];
   rpe: number | null;
   secondaryMuscles: string[];
   speeds: (number | null)[];
@@ -75,6 +76,7 @@ export interface ActivityStepDto {
   pr: boolean;
   reps: number | null;
   repsRef: number | null;
+  startOffset: number | null;
   wasPr: boolean;
   weight: number | null;
   weightRef: number | null;

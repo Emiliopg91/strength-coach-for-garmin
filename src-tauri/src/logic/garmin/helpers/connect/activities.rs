@@ -3,6 +3,7 @@ use std::{
     time::Duration,
 };
 
+use chrono::{Local, TimeZone};
 use rusqlite_orm::database::DatabasePool;
 use tauri_plugin_log::log::{error, info};
 
@@ -194,7 +195,8 @@ async fn push_activity_connect(
                     .collect();
 
             // Never wipe the sets on Connect
-            let sets = (!sets.is_empty()).then(|| build_exercise_sets(connect_id, &sets, &names));
+            let sets = (!sets.is_empty())
+                .then(|| build_exercise_sets(connect_id, timestamp, &sets, &names));
             let notes = Activity::get_notes(conn, timestamp).await?;
             let efforts = [
                 ActivityEffort::Rpe(Activity::get_rpe(conn, timestamp).await?),
@@ -243,6 +245,7 @@ async fn push_activity_connect(
 /// of what Connect has. `names` maps each exercise key to its Connect category and exercise names.
 pub(crate) fn build_exercise_sets(
     id: u64,
+    start: u32,
     steps: &[ActivityStepDto],
     names: &HashMap<(u16, u16), (String, String)>,
 ) -> ExerciseSets {
@@ -254,6 +257,9 @@ pub(crate) fn build_exercise_sets(
         .map(|step| {
             let duration = step.duration.map(f64::from);
             let message_index = Some(step.idx as u16);
+            let start_time = step
+                .start_offset
+                .and_then(|offset| set_start_time(start + offset));
             if step.kind == StepType::Rest {
                 return ExerciseSet {
                     exercises: vec![],
@@ -261,7 +267,7 @@ pub(crate) fn build_exercise_sets(
                     repetition_count: None,
                     weight: None,
                     set_type: ExerciseSetType::Rest,
-                    start_time: None,
+                    start_time,
                     wkt_step_index: None,
                     message_index,
                     extra: Default::default(),
@@ -286,7 +292,7 @@ pub(crate) fn build_exercise_sets(
                 // Stored in kg, Connect expects grams
                 weight: step.weight.map(|v| (v as f64 * 1000.0).round()),
                 set_type: ExerciseSetType::Active,
-                start_time: None,
+                start_time,
                 wkt_step_index: None,
                 message_index,
                 extra: Default::default(),
@@ -299,6 +305,14 @@ pub(crate) fn build_exercise_sets(
         exercise_sets,
         extra: Default::default(),
     }
+}
+
+/// Local time without zone Connect gives the start of the sets, as `2026-11-09T09:53:29.0`.
+fn set_start_time(timestamp: u32) -> Option<String> {
+    Local
+        .timestamp_opt(i64::from(timestamp), 0)
+        .single()
+        .map(|time| time.format("%Y-%m-%dT%H:%M:%S.0").to_string())
 }
 
 /// Sends `effort`, just stored in the activity at `timestamp`, to Connect. If it can't be sent now
