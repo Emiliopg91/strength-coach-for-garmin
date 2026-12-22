@@ -10,6 +10,7 @@ pub(crate) mod equipment;
 pub(crate) mod exercises;
 mod memory;
 mod profile;
+mod report;
 pub(crate) mod workouts;
 
 use rmcp::{ErrorData as McpError, handler::server::router::tool::ToolRouter, schemars};
@@ -44,6 +45,7 @@ impl CoachServer {
             + Self::exercises_router()
             + Self::memory_router()
             + Self::profile_router()
+            + Self::report_router()
             + Self::workouts_router();
         status::add_status_argument(&mut router);
         router

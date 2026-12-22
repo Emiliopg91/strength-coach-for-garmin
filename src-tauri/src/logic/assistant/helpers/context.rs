@@ -45,7 +45,9 @@ pub(in crate::logic::assistant) fn system_prompt(
                 their yes. The app asks them to confirm each change; if they decline, say \
                 nothing was changed. `sync_from_connect` imports from Garmin Connect the \
                 activities and body measures not in the app yet: use it when they mention a \
-                session or a weigh-in the data doesn't show yet. These tools and the app's database \
+                session or a weigh-in the data doesn't show yet. `generate_report` makes the \
+                PDF progression report of a range of days, which the app asks them where to \
+                save. These tools and the app's database \
                 they read are all the data you have: no Garmin Connect or other connectors, \
                 web or files. Don't guess what isn't there: when the \
                 data lacks something, say so.";
