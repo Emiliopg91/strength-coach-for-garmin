@@ -862,6 +862,9 @@ confirm_workout_create:
 confirm_workout_edit:
   en: "Change the workout {}, which will be sent to the watch:"
   es: "Cambiar el entrenamiento {}, que se enviará al reloj:"
+confirm_workout_status:
+  en: "Change the workout {}:"
+  es: "Cambiar el entrenamiento {}:"
 confirm_schedule:
   en: "Schedule {} on {}."
   es: "Programar {} el {}."

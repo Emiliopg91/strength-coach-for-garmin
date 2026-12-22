@@ -108,6 +108,18 @@ pub(super) struct UnscheduleParams {
     date: String,
 }
 
+#[derive(Deserialize, schemars::JsonSchema)]
+#[serde(rename_all = "camelCase")]
+pub(super) struct WorkoutStatusParams {
+    /// The `id` of the workout, as `list_workouts` gives it
+    id: u16,
+    /// Whether it is on the watch and Garmin Connect, to be done; a disabled one is kept with its
+    /// history, off the watch
+    enabled: Option<bool>,
+    /// Whether the app suggests load progressions from its sessions and applies them to it
+    progression: Option<bool>,
+}
+
 impl CoachServer {
     /// The name of the workout `id`, an error if there is none.
     async fn workout_name(&self, id: u16) -> Result<String, McpError> {
@@ -462,6 +474,79 @@ impl CoachServer {
         .map_err(failed)?;
         self.changed(&app).await;
         json(&value!({ "unscheduled": true, "workout": workout, "date": date(day) }))
+    }
+
+    #[tool(
+        description = "Enables or disables a workout, which sends it to the watch and Garmin \
+                       Connect or takes it off them, and turns its load progression on or off. \
+                       The user confirms it in the app first."
+    )]
+    async fn set_workout_status(
+        &self,
+        Parameters(params): Parameters<WorkoutStatusParams>,
+    ) -> Result<CallToolResult, McpError> {
+        let id = params.id;
+        let workout = self
+            .pool
+            .run_in_connection(async move |conn| Ok(Workout::get(conn, id).await?))
+            .await
+            .map_err(internal)?
+            .ok_or_else(|| invalid(format!("No workout with id {id}")))?;
+        let enabled = params.enabled.filter(|&e| e != workout.enabled);
+        let progression = params.progression.filter(|&p| p != workout.progression);
+        if enabled.is_none() && progression.is_none() {
+            return Err(invalid("Nothing changes".into()));
+        }
+
+        let units = self.units();
+        let on_off = |on: bool| units.text(if on { "enabled" } else { "disabled" });
+        let mut values = Vec::new();
+        if let Some(enabled) = enabled {
+            values.push(Change::new(
+                units.text("enabled"),
+                on_off(!enabled),
+                on_off(enabled),
+            ));
+        }
+        if let Some(progression) = progression {
+            values.push(Change::new(
+                units.text("progression"),
+                on_off(!progression),
+                on_off(progression),
+            ));
+        }
+        let header = translate_and_replace(
+            "confirm_workout_status",
+            &[&bold(&workout.name)],
+            units.lang,
+        );
+        let detail = detail(&units, header, &values);
+        let Some(app) = self.confirm(detail).await else {
+            return Ok(declined());
+        };
+
+        let (connect, mtp) = (app.state::<ConnectHandle>(), app.state::<MtpLock>());
+        // The progression first, so a workout being enabled is sent with it
+        if let Some(progression) = progression {
+            workouts::set_workout_progression(
+                &self.pool,
+                &self.settings,
+                &connect,
+                &mtp,
+                &app,
+                id,
+                progression,
+            )
+            .await
+            .map_err(failed)?;
+        }
+        if let Some(enabled) = enabled {
+            workouts::set_workout_status(&self.pool, &self.settings, &connect, &mtp, id, enabled)
+                .await
+                .map_err(failed)?;
+        }
+        self.changed(&app).await;
+        json(&value!({ "updated": true, "name": workout.name }))
     }
 }
 
