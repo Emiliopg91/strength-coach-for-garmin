@@ -880,6 +880,9 @@ confirm_activity_sets:
 confirm_exercise_progression:
   en: "Change the progression of {}:"
   es: "Cambiar la progresión de {}:"
+confirm_progression_status:
+  en: "Set where the progression of {} stands in its workouts, which will be sent to the watch:"
+  es: "Fijar en qué punto está la progresión de {} en sus entrenamientos, que se enviarán al reloj:"
 confirm_body_metric:
   en: "Record the body measures of {}:"
   es: "Registrar las medidas corporales del {}:"

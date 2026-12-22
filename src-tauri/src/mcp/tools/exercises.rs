@@ -24,7 +24,7 @@ use crate::{
         confirm::{Change, NONE, bold, detail, load},
         output::{
             CatalogExerciseOut, ExerciseHistoryOut, ExerciseSessionOut, ExerciseSummaryOut,
-            ProgressionOut, RecordOut, date, date_time,
+            LoadOut, ProgressionOut, RecordOut, date, date_time,
         },
         server::{CoachServer, declined, failed, internal, invalid, json},
         tools::parse_exercise_id,
@@ -72,6 +72,17 @@ pub(super) struct ExerciseProgressionParams {
     reps: Option<String>,
     /// Load added on each progression, in the weight unit of the profile
     increment: Option<f32>,
+}
+
+#[derive(Deserialize, schemars::JsonSchema)]
+#[serde(rename_all = "camelCase")]
+pub(super) struct ProgressionStatusParams {
+    /// The id of the exercise, as "category:id", e.g. "4:21"
+    exercise_id: String,
+    /// Load it is at, in the weight unit of the profile
+    weight: f32,
+    /// Reps it is at with that load (of both sides for a unilateral exercise)
+    reps: u16,
 }
 
 #[tool_router(router = exercises_router, vis = "pub(crate)")]
@@ -164,8 +175,9 @@ impl CoachServer {
     #[tool(
         annotations(read_only_hint = true),
         description = "History of one exercise: its sets in each of the latest sessions, its \
-                       personal record, its progression settings (reps range and load increment), \
-                       muscles, notes and how it is loaded (ids of the equipment of `get_equipment`)."
+                       personal record, its progression settings (reps range and load increment) \
+                       and where it stands (`progressionCurrent`, the highest load and reps \
+                       programmed in the workouts with progression), muscles, notes and how it is loaded (ids of the equipment of `get_equipment`)."
     )]
     async fn get_exercise_history(
         &self,
@@ -190,6 +202,9 @@ impl CoachServer {
                 McpError::invalid_params(format!("No exercise with id {}", params.id), None)
             })?;
         let (details, loading) = details;
+        let current = exercises::get_progression_status(&self.pool, category, id)
+            .await
+            .map_err(internal)?;
         let units = self.units();
 
         // Keyed by "<workout>\n<activity>"
@@ -223,6 +238,10 @@ impl CoachServer {
             progression_enabled: details.progression,
             progression_reps: details.reps_range,
             progression_increment: units.weight(details.prog_weight),
+            progression_current: current.map(|c| LoadOut {
+                weight: units.weight(to_kg(c.weight)),
+                reps: c.reps,
+            }),
             primary_muscles: units.muscles(&details.primary_muscles),
             secondary_muscles: units.muscles(&details.secondary_muscles),
             notes: details.notes,
@@ -435,6 +454,78 @@ impl CoachServer {
             "enabled": enabled.unwrap_or(exercise.progression),
             "reps": reps.unwrap_or(exercise.reps),
             "increment": units.weight(to_kg(increment.unwrap_or(exercise.weight))),
+        }))
+    }
+
+    #[tool(
+        description = "Sets where the progression of an exercise stands, its `progressionCurrent` \
+                       of `get_exercise_history`: the workouts with progression get that load and \
+                       reps, a heavier load raising the steps below it and a lighter one lowering \
+                       those above it, and are sent to the watch. Only for an exercise an enabled \
+                       workout with progression programs with a fixed load. The user confirms it \
+                       in the app first."
+    )]
+    async fn set_progression_status(
+        &self,
+        Parameters(params): Parameters<ProgressionStatusParams>,
+    ) -> Result<CallToolResult, McpError> {
+        let (category, id) = parse_exercise_id(&params.exercise_id)?;
+        if params.reps == 0 {
+            return Err(invalid("The reps must be at least 1".into()));
+        }
+        if params.weight < 0.0 {
+            return Err(invalid("The weight can't be negative".into()));
+        }
+        let current = exercises::get_progression_status(&self.pool, category, id)
+            .await
+            .map_err(internal)?
+            .ok_or_else(|| {
+                invalid(format!(
+                    "No enabled workout with progression programs the exercise {} with a fixed \
+                     load",
+                    params.exercise_id
+                ))
+            })?;
+
+        let units = self.units();
+        let kg = units.kg(params.weight);
+        if (from_kg(kg), params.reps) == (current.weight, current.reps) {
+            return Err(invalid("The progression already is there".into()));
+        }
+        let name = units.exercise(category, id);
+        let header =
+            translate_and_replace("confirm_progression_status", &[&bold(&name)], units.lang);
+        let detail = detail(
+            &units,
+            header,
+            &[Change::new(
+                units.text("progression"),
+                load(&units, Some(to_kg(current.weight)), Some(current.reps)),
+                load(&units, Some(kg), Some(params.reps)),
+            )],
+        );
+        let Some(app) = self.confirm(detail).await else {
+            return Ok(declined());
+        };
+
+        exercises::set_progression_status(
+            &self.pool,
+            &self.settings,
+            &app.state::<ConnectHandle>(),
+            &app.state::<MtpLock>(),
+            category,
+            id,
+            kg,
+            params.reps,
+        )
+        .await
+        .map_err(failed)?;
+        self.changed(&app).await;
+        json(&value!({
+            "updated": true,
+            "exercise": name,
+            "weight": units.weight(kg),
+            "reps": params.reps,
         }))
     }
 }

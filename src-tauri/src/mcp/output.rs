@@ -415,6 +415,13 @@ pub(super) struct RecordOut {
 
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
+pub(super) struct LoadOut {
+    pub weight: f32,
+    pub reps: u16,
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
 pub(super) struct ExerciseHistoryOut {
     pub id: String,
     pub name: String,
@@ -427,6 +434,10 @@ pub(super) struct ExerciseHistoryOut {
     pub progression_reps: String,
     /// Load added on each progression step
     pub progression_increment: f32,
+    /// Where its progression stands: the highest load programmed for it in the enabled workouts
+    /// with progression, if any programs it
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub progression_current: Option<LoadOut>,
     pub primary_muscles: Vec<String>,
     pub secondary_muscles: Vec<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
