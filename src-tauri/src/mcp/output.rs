@@ -7,7 +7,7 @@ use serde::Serialize;
 use crate::{
     dao::{settings::WeightUnit, workout_step::StepType},
     dto::{
-        activities::ActivityStepDto,
+        activities::{ActivityDetails, ActivityStepDto},
         app::Settings,
         equipment::{EquipmentItem, ExerciseLoading, LoadingIssue, LoadingIssueKind},
     },
@@ -211,6 +211,59 @@ pub(crate) struct SetOut {
     pub was_record: Option<bool>,
 }
 
+/// Heart rate of an activity.
+#[derive(Serialize, Debug, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub(crate) struct HeartRateOut {
+    pub avg: u8,
+    pub max: u8,
+    pub min: u8,
+    /// Time in each zone, as the watch computed them; empty if it didn't
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub zones: Vec<HrZoneOut>,
+}
+
+#[derive(Serialize, Debug, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub(crate) struct HrZoneOut {
+    /// 1 to 5
+    pub zone: u8,
+    pub from_bpm: u8,
+    pub to_bpm: u8,
+    /// Zone 1 also holds the time below it
+    pub minutes: f32,
+}
+
+/// The heart rate of `details`, `None` without samples. Not of each set: the samples are stored
+/// without their time and are recorded at an irregular pace, so they can't be matched to the sets.
+pub(crate) fn heart_rate(details: &ActivityDetails) -> Option<HeartRateOut> {
+    let valid: Vec<u8> = details.heart_rates.iter().flatten().copied().collect();
+    let max = *valid.iter().max()?;
+    let min = *valid.iter().min()?;
+    let avg = valid.iter().map(|&hr| u32::from(hr)).sum::<u32>() / valid.len() as u32;
+    let zones = details
+        .hr_zones
+        .as_ref()
+        .filter(|z| z.boundaries.len() == 6 && z.times.len() == 5)
+        .map(|z| {
+            (0..5)
+                .map(|i| HrZoneOut {
+                    zone: i as u8 + 1,
+                    from_bpm: z.boundaries[i],
+                    to_bpm: z.boundaries[i + 1],
+                    minutes: (z.times[i] as f32 / 6.0).round() / 10.0,
+                })
+                .collect()
+        })
+        .unwrap_or_default();
+    Some(HeartRateOut {
+        avg: avg as u8,
+        max,
+        min,
+        zones,
+    })
+}
+
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
 pub(super) struct ProfileOut {
@@ -330,6 +383,9 @@ pub(super) struct ActivityOut {
     pub notes: String,
     pub primary_muscles: Vec<String>,
     pub secondary_muscles: Vec<String>,
+    /// Without a heart rate sensor, none
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub heart_rate: Option<HeartRateOut>,
     pub sets: Vec<SetOut>,
 }
 

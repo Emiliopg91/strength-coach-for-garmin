@@ -19,7 +19,10 @@ use crate::{
     },
     mcp::{
         confirm::{Change, NONE, activity_set, bold, detail},
-        output::{ActivityOut, ActivitySummaryOut, MuscleSetsOut, date_time, minutes, parse_date},
+        output::{
+            ActivityOut, ActivitySummaryOut, MuscleSetsOut, date_time, heart_rate, minutes,
+            parse_date,
+        },
         server::{CoachServer, declined, failed, internal, invalid, json},
         tools::{DAY, RangeParams, parse_exercise_id, range},
     },
@@ -125,7 +128,8 @@ impl CoachServer {
         annotations(read_only_hint = true),
         description = "One activity with every set and step in order (exercise, reps, load, what \
                        the workout planned, rest seconds, intensity, records), its perceived \
-                       effort, feeling, notes and muscles worked."
+                       effort, feeling, notes, muscles worked, and its heart rate with the time \
+                       in each zone. The heart rate of each set is not known."
     )]
     async fn get_activity(
         &self,
@@ -141,6 +145,7 @@ impl CoachServer {
             .map_err(internal)?
             .ok_or_else(|| McpError::invalid_params(format!("No activity with id {id}"), None))?;
         let units = self.units();
+        let heart_rate = heart_rate(&details);
         json(&ActivityOut {
             id: details.timestamp,
             date: date_time(details.timestamp),
@@ -157,6 +162,7 @@ impl CoachServer {
             notes: details.notes,
             primary_muscles: units.muscles(&details.primary_muscles),
             secondary_muscles: units.muscles(&details.secondary_muscles),
+            heart_rate,
             sets: details.steps.iter().map(|s| units.set(s)).collect(),
         })
     }

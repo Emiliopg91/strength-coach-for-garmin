@@ -4,8 +4,13 @@ use rmcp::ServerHandler;
 use serde_json::json;
 
 use crate::{
-    dao::{equipment::EquipmentKind, workout_step::StepType},
+    dao::{
+        activity_data::{ActivityData, HrZones},
+        equipment::EquipmentKind,
+        workout_step::StepType,
+    },
     dto::{
+        activities::ActivityDetails,
         app::Settings,
         equipment::{
             EquipmentItem, ExerciseLoading, LoadedExercise, LoadingIssue, LoadingIssueKind,
@@ -13,7 +18,7 @@ use crate::{
     },
     mcp::{
         confirm::{Change, detail, escape, workout_sets},
-        output::{LoadingIssueOut, Units},
+        output::{LoadingIssueOut, Units, heart_rate},
         serve,
         server::CoachServer,
         tools::{
@@ -22,7 +27,7 @@ use crate::{
             workouts::{StepParams, build_steps},
         },
     },
-    tests::common::test_db,
+    tests::common::{self, test_db},
 };
 
 /// The tools that change something, the memories of the assistant included.
@@ -327,4 +332,39 @@ async fn describes_how_an_exercise_is_loaded() {
     assert!(text.contains("Short x1 + "), "{text}");
     assert!(text.ends_with(" Vest"), "{text}");
     assert_eq!(loading_text(&units, None, &items), "-");
+}
+
+#[test]
+fn sums_up_the_heart_rate() {
+    let mut activity = common::activity(1);
+    let mut data = common::additional_data(1);
+    data.heart_rates = Some(vec![
+        100,
+        110,
+        120,
+        ActivityData::INVALID_HEAR_RATE,
+        130,
+        115,
+    ]);
+    data.hr_zones = Some(ActivityData::build_hr_zones_blob(&HrZones {
+        boundaries: vec![90, 108, 126, 144, 162, 180],
+        times: vec![120, 60, 0, 0, 0],
+    }));
+    activity.data = Some(data);
+    let details = ActivityDetails::from((&activity, &[][..], &[][..], &[][..]));
+
+    let hr = heart_rate(&details).unwrap();
+
+    assert_eq!((hr.avg, hr.max, hr.min), (115, 130, 100));
+    assert_eq!(hr.zones.len(), 5);
+    assert_eq!(hr.zones[0].minutes, 2.0);
+    assert_eq!((hr.zones[1].from_bpm, hr.zones[1].to_bpm), (108, 126));
+}
+
+#[test]
+fn no_heart_rate_without_samples() {
+    let activity = common::activity(1);
+    let details = ActivityDetails::from((&activity, &[][..], &[][..], &[][..]));
+
+    assert_eq!(heart_rate(&details), None);
 }
