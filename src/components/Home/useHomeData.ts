@@ -43,12 +43,13 @@ export const PERIODS = ["today", "thisWeek", "previousWeek"] as const;
 type Period = (typeof PERIODS)[number];
 export type HomeStats = Record<Period, PeriodStats>;
 
-// Days the muscle map covers: the last 4 weeks, today included
-const MUSCLE_MAP_DAYS = 28;
+// Calendar weeks the muscle map covers: the current one and the previous ones up to this many
+const MUSCLE_MAP_WEEKS = 4;
 const WEEK_SECONDS = 7 * 24 * 60 * 60;
 
-/// Weeks of the muscle map period with some strength training counted for the stats, split in 7-day
-/// spans from its first day as the backend splits the weeks a muscle was worked. Activities hidden from
+/// Calendar weeks of the muscle map period with some strength training counted for the stats, split in
+/// 7-day spans from its first day, the start of a week, as the backend splits the weeks a muscle was
+/// worked. Activities hidden from
 /// the stats are left out, as the backend leaves out their sets
 const countStrengthWeeks = (
     activities: ActivityListItem[],
@@ -183,7 +184,13 @@ export function useHomeData() {
                 setHeatMapData(heatMap);
                 setStats(calculateStats(activities, heatMap, today, adapter));
             });
-            const muscleSince = today - (MUSCLE_MAP_DAYS - 1) * 24 * 60 * 60;
+            const muscleSince =
+                adapter
+                    .addWeeks(
+                        adapter.startOfWeek(adapter.startOfDay(new Date())),
+                        1 - MUSCLE_MAP_WEEKS,
+                    )
+                    .getTime() / 1000;
             withLoading(BackendClient.getMuscleSets(muscleSince)).then(
                 setMuscleSets,
             );
