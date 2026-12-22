@@ -121,6 +121,7 @@ pub fn set(activity: u32, idx: u8, exercise: (u16, u16), reps: u16, weight: f32)
         exercise: None,
         duration: Some(0),
         duration_ref: None,
+        start_offset: None,
         kind: StepType::Exercise,
     }
 }
@@ -132,6 +133,7 @@ pub fn additional_data(activity: u32) -> ActivityData {
         coordinates: None,
         speeds: None,
         hr_zones: None,
+        record_times: None,
     }
 }
 
@@ -177,6 +179,8 @@ pub fn lap(activity: u32, idx: u16, position: Option<(i32, i32)>) -> ActivityLap
         idx,
         start_latitude: position.map(|p| p.0),
         start_longitude: position.map(|p| p.1),
+        start_offset: None,
+        timer_offset: None,
     }
 }
 

@@ -297,6 +297,44 @@ fn parses_strength_sets_in_order() {
 }
 
 #[test]
+fn parses_the_time_of_each_record_and_set_from_the_activity_start() {
+    let activity = parse_fixture("strength_1");
+    let data = activity.data.as_ref().unwrap();
+    let times = data.get_record_times().unwrap();
+
+    assert_eq!(times.len(), data.get_heart_rates().unwrap().len());
+    assert_eq!((times[0], times[times.len() - 1]), (0, 3231));
+    assert!(times.is_sorted());
+
+    let starts: Vec<_> = activity
+        .steps
+        .iter()
+        .take(4)
+        .map(|s| s.start_offset)
+        .collect();
+    assert_eq!(starts, [Some(0), Some(83), Some(147), Some(267)]);
+}
+
+#[test]
+fn parses_the_start_and_timer_time_before_each_lap() {
+    let activity = parse_fixture("walk_kyoto");
+    let laps: Vec<_> = activity
+        .laps
+        .iter()
+        .map(|l| (l.start_offset, l.timer_offset))
+        .collect();
+
+    assert_eq!(
+        laps,
+        [
+            (Some(1549), Some(1549)),
+            (Some(4816), Some(4815)),
+            (Some(7019), Some(7018))
+        ]
+    );
+}
+
+#[test]
 fn parses_free_strength_sets_from_the_sets_themselves() {
     let activity = parse_fixture("strength_free");
     assert!(activity.workout_obj.is_none());

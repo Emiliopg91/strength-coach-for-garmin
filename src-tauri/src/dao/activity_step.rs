@@ -52,6 +52,9 @@ pub struct ActivityStep {
     pub performance: Option<u16>,
     pub duration: Option<u32>,
     pub duration_ref: Option<u32>,
+    /// Seconds since the start of the activity the set started at, `None` in activities imported
+    /// before it was stored
+    pub start_offset: Option<u32>,
     pub kind: StepType,
 
     #[relationship((ex_cat, exercise::entity::columns::CATEGORY),(ex_id, exercise::entity::columns::ID))]

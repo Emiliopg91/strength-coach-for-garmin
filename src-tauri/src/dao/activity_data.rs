@@ -18,6 +18,10 @@ pub struct ActivityData {
     pub speeds: Option<Vec<u8>>,
     /// Heart rate zones of the whole activity, packed by `build_hr_zones_blob`
     pub hr_zones: Option<Vec<u8>>,
+    /// Seconds since the start of the activity of each record, aligned with the samples of the
+    /// other series and packed by `build_record_times_blob`; `None` in activities imported before
+    /// it was stored
+    pub record_times: Option<Vec<u8>>,
 }
 
 /// Heart rate zones of an activity, as the device computed them. Vectors instead of arrays, which
@@ -47,6 +51,7 @@ impl ActivityData {
             heart_rates: None,
             speeds: None,
             hr_zones: None,
+            record_times: None,
         }
     }
 
@@ -136,6 +141,22 @@ impl ActivityData {
     /// Build blob from speeds Vec
     pub fn build_speeds_blob(value: &[f64]) -> Vec<u8> {
         value.iter().flat_map(|speed| speed.to_be_bytes()).collect()
+    }
+
+    /// Packs the record times as big-endian `u32`.
+    pub fn build_record_times_blob(times: &[u32]) -> Vec<u8> {
+        times.iter().flat_map(|time| time.to_be_bytes()).collect()
+    }
+
+    /// Unpacks the record times, in seconds since the start of the activity.
+    pub fn get_record_times(&self) -> Option<Vec<u32>> {
+        self.record_times.as_deref().map(|blob| {
+            blob.as_chunks::<4>()
+                .0
+                .iter()
+                .map(|t| u32::from_be_bytes(*t))
+                .collect()
+        })
     }
 
     /// Unpacks the heart rate Blob into Vec

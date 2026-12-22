@@ -12,6 +12,12 @@ pub struct ActivityLap {
     pub idx: u16,
     pub start_latitude: Option<i32>,
     pub start_longitude: Option<i32>,
+    /// Seconds since the start of the activity the lap started at, `None` in activities imported
+    /// before it was stored
+    pub start_offset: Option<u32>,
+    /// Seconds the timer ran in the activity before the lap started, which tells the pauses apart;
+    /// `None` like `start_offset`
+    pub timer_offset: Option<u32>,
 }
 
 impl ActivityLap {

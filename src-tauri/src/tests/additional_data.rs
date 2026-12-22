@@ -17,6 +17,17 @@ fn coordinates_blob_roundtrip() {
 }
 
 #[test]
+fn record_times_blob_roundtrip() {
+    let times = [0, 1, 65_536, u32::MAX];
+
+    let mut data = common::additional_data(1);
+    assert!(data.get_record_times().is_none());
+    data.record_times = Some(ActivityData::build_record_times_blob(&times));
+
+    assert_eq!(data.get_record_times().unwrap(), times);
+}
+
+#[test]
 fn coordinates_invalid_position_is_none() {
     let invalid = ActivityData::INVALID_POSITION;
     let points = [

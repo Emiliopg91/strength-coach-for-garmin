@@ -160,8 +160,10 @@ impl TryFrom<FitParser> for Activity {
                     reps,
                     weight,
                     duration,
+                    start,
                     ..
                 } = set;
+                let start_offset = start.map(|t| t.saturating_sub(activity_data.start));
 
                 let res = if let Some(exercise) = exercise {
                     ActivityStep {
@@ -181,6 +183,7 @@ impl TryFrom<FitParser> for Activity {
                         exercise: Some(exercise),
                         duration,
                         duration_ref,
+                        start_offset,
                         kind,
                     }
                 } else {
@@ -202,6 +205,7 @@ impl TryFrom<FitParser> for Activity {
                         exercise: None,
                         duration,
                         duration_ref,
+                        start_offset,
                         kind,
                     }
                 };
@@ -218,19 +222,27 @@ impl TryFrom<FitParser> for Activity {
             steps.pop();
         }
 
-        let mut lap_idx = 0;
-        laps = laps
+        // The first lap is dropped: each one kept is where the next lap starts
+        let mut timer = 0.0_f64;
+        let laps: Vec<_> = laps
             .into_iter()
-            .skip(1)
-            .map(|mut l| {
-                l.activity = activity_data.timestamp;
-                l.idx = lap_idx;
-                lap_idx += 1;
-                l
+            .enumerate()
+            .filter_map(|(idx, l)| {
+                let timer_offset = timer.round() as u32;
+                timer += l.timer;
+                let mut lap = l.lap;
+                (idx > 0).then(|| {
+                    lap.activity = activity_data.timestamp;
+                    lap.idx = idx as u16 - 1;
+                    lap.start_offset = l.start.map(|t| t.saturating_sub(activity_data.start));
+                    lap.timer_offset = l.timer_known.then_some(timer_offset);
+                    lap
+                })
             })
             .collect();
 
         records.timestamp = activity_data.timestamp;
+        records.start = activity_data.start;
         let distance = records.distance;
         let mut additional_data: Option<ActivityData> = records.into();
         // The zones only mean something with heart rate samples
@@ -329,15 +341,34 @@ fn session_hr_zones(msg: &mesgdef::TimeInZone) -> Option<HrZones> {
     })
 }
 
-fn handle_lap_message(msg: mesgdef::Lap, laps: &mut Vec<ActivityLap>) {
+/// A `lap` message of the activity, as read from the FIT file.
+struct LapData {
+    lap: ActivityLap,
+    /// Unix time the lap started at
+    start: Option<u32>,
+    /// Seconds the timer ran in the lap
+    timer: f64,
+    /// Whether this and every previous lap had its timer time
+    timer_known: bool,
+}
+
+fn handle_lap_message(msg: mesgdef::Lap, laps: &mut Vec<LapData>) {
     let start_latitude = (msg.start_position_lat != i32::MAX).then_some(msg.start_position_lat);
     let start_longitude = (msg.start_position_long != i32::MAX).then_some(msg.start_position_long);
+    let timer = msg.total_timer_time_scaled();
 
-    laps.push(ActivityLap {
-        activity: 0,
-        idx: 0,
-        start_latitude,
-        start_longitude,
+    laps.push(LapData {
+        lap: ActivityLap {
+            activity: 0,
+            idx: 0,
+            start_latitude,
+            start_longitude,
+            start_offset: None,
+            timer_offset: None,
+        },
+        start: msg.start_time.unix_timestamp().map(|t| t as u32),
+        timer: timer.unwrap_or_default(),
+        timer_known: timer.is_some() && laps.last().is_none_or(|l| l.timer_known),
     });
 }
 
@@ -350,6 +381,8 @@ struct SetData {
     reps: u16,
     weight: u16,
     duration: Option<u32>,
+    /// Unix time the set started at
+    start: Option<u32>,
     /// Exercise (category and name) the watch recorded for the set itself
     exercise: Option<(u16, u16)>,
 }
@@ -371,6 +404,7 @@ fn handle_set_message(msg: mesgdef::Set, sets_data: &mut Vec<SetData>) {
             .weight_scaled()
             .map_or(0, |weight| from_kg(weight as f32)),
         duration: msg.duration_scaled().map(|d| d as u32),
+        start: msg.start_time.unix_timestamp().map(|t| t as u32),
         // An invalid name is the generic exercise of the category
         exercise: category.map(|c| {
             (
@@ -411,6 +445,8 @@ fn step_exercise(category: u16, id: u16) -> Exercise {
 struct ActivityAccumulator {
     workout: Option<String>,
     timestamp: u32,
+    /// Unix time the activity started at, which the times of its records and sets are taken from
+    start: u32,
     sub_sport_obj: SubSport,
     total_elapsed_time: u32,
     timer_time: u32,
@@ -425,6 +461,7 @@ impl ActivityAccumulator {
         Self {
             workout: None,
             timestamp: 0,
+            start: 0,
             sub_sport_obj: SubSport {
                 id: 0,
                 sport: 0,
@@ -449,6 +486,11 @@ impl ActivityAccumulator {
             .unix_timestamp()
             .ok_or_else(|| ParseFitFileError::MissingField("timestamp".to_string()))?
             as u32;
+        // Devices record the start in both
+        self.start = msg
+            .start_time
+            .unix_timestamp()
+            .map_or(self.timestamp, |t| t as u32);
 
         let sport = msg.sport.0;
         if sport == u8::MAX {
@@ -499,6 +541,10 @@ impl ActivityAccumulator {
 #[derive(Default)]
 struct RecordAccumulator {
     timestamp: u32,
+    /// Unix time the activity started at
+    start: u32,
+    /// Unix time of each record, `None` once one comes without it
+    times: Option<Vec<u32>>,
     hrs: Vec<u8>,
     any_hr: bool,
     coords: Vec<(i32, i32)>,
@@ -516,11 +562,18 @@ impl RecordAccumulator {
                 ActivityData::INVALID_POSITION,
                 ActivityData::INVALID_POSITION,
             ),
+            times: Some(Vec::new()),
             ..Default::default()
         }
     }
 
     fn push(&mut self, msg: mesgdef::Record) {
+        let time = msg.timestamp.unix_timestamp().map(|t| t as u32);
+        self.times = self.times.take().zip(time).map(|(mut times, time)| {
+            times.push(time);
+            times
+        });
+
         self.any_hr |= msg.heart_rate != ActivityData::INVALID_HEAR_RATE;
         self.hrs.push(msg.heart_rate);
 
@@ -548,6 +601,13 @@ impl From<RecordAccumulator> for Option<ActivityData> {
         let coords = value.any_coord.then_some(value.coords);
         let hrs = value.any_hr.then_some(value.hrs);
         let speeds = value.any_speed.then_some(value.speeds);
+        let start = value.start;
+        let times = value.times.map(|times| {
+            times
+                .iter()
+                .map(|t| t.saturating_sub(start))
+                .collect::<Vec<_>>()
+        });
 
         if hrs.is_some() || coords.is_some() || speeds.is_some() {
             Some(ActivityData {
@@ -556,6 +616,7 @@ impl From<RecordAccumulator> for Option<ActivityData> {
                 coordinates: coords.map(|coords| ActivityData::build_coordinates_blob(&coords)),
                 speeds: speeds.map(|speeds| ActivityData::build_speeds_blob(&speeds)),
                 hr_zones: None,
+                record_times: times.map(|times| ActivityData::build_record_times_blob(&times)),
             })
         } else {
             None
