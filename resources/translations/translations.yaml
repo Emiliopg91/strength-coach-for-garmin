@@ -223,6 +223,9 @@ active_time:
 total_calories:
   en: Total calories
   es: Calorías totales
+consumed_calories:
+  en: Consumed calories
+  es: Calorías consumidas
 active_calories:
   en: Active calories
   es: Calorías activas
@@ -304,6 +307,9 @@ basal_metabolic_rate:
 maintenance_calories:
   en: Maintenance
   es: Mantenimiento
+calorie_balance:
+  en: Calorie balance
+  es: Balance calórico
 target_calories:
   en: Target
   es: Objetivo
@@ -1483,6 +1489,21 @@ sleep:
 sleep_duration:
   en: Duration
   es: Duración
+sleep_window:
+  en: Asleep
+  es: Horario
+deep_sleep:
+  en: Deep sleep
+  es: Sueño profundo
+light_sleep:
+  en: Light sleep
+  es: Sueño ligero
+rem_sleep:
+  en: REM sleep
+  es: Sueño REM
+sleep_awake:
+  en: Awake
+  es: Despierto
 sleep_score:
   en: Sleep score
   es: Puntuación del sueño
@@ -1501,6 +1522,27 @@ body_battery:
 daily_steps:
   en: Steps
   es: Pasos
+health_activity:
+  en: Activity
+  es: Actividad
+health_stress_average:
+  en: Average stress
+  es: Estrés medio
+body_battery_at_wake:
+  en: Body Battery at wake
+  es: Body Battery al despertar
+body_battery_charged:
+  en: Body Battery charged
+  es: Body Battery recargada
+body_battery_drained:
+  en: Body Battery drained
+  es: Body Battery consumida
+moderate_minutes:
+  en: Moderate intensity
+  es: Intensidad moderada
+vigorous_minutes:
+  en: Vigorous intensity
+  es: Intensidad alta
 health_period_daily:
   en: Daily
   es: Diario

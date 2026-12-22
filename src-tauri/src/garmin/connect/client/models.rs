@@ -408,6 +408,19 @@ pub struct DailySummary {
     pub intensity_minutes: SummaryIntensityMinutes,
     #[serde(deserialize_with = "null_default")]
     pub stress: SummaryStress,
+    #[serde(deserialize_with = "null_default")]
+    pub calories: SummaryCalories,
+}
+
+/// Calories of the day, in kcal
+#[derive(Debug, Clone, Default, Deserialize)]
+#[serde(rename_all = "camelCase", default)]
+pub struct SummaryCalories {
+    /// Eaten, as logged
+    pub consumed_value: Option<f64>,
+    pub burned_active: Option<f64>,
+    /// Resting and active
+    pub burned_total: Option<f64>,
 }
 
 #[derive(Debug, Clone, Default, Deserialize)]
@@ -451,7 +464,14 @@ pub struct SleepSummary {
     #[serde(deserialize_with = "null_default")]
     pub calendar_date: String,
     pub sleep_time_seconds: Option<f64>,
+    pub deep_sleep_seconds: Option<f64>,
+    pub light_sleep_seconds: Option<f64>,
+    pub rem_sleep_seconds: Option<f64>,
+    pub awake_sleep_seconds: Option<f64>,
     pub avg_sleep_stress: Option<f64>,
+    /// Start of the sleep, epoch milliseconds
+    #[serde(rename = "sleepStartTimestampGMT")]
+    pub sleep_start_timestamp_gmt: Option<i64>,
     /// End of the sleep, epoch milliseconds
     #[serde(rename = "sleepEndTimestampGMT")]
     pub sleep_end_timestamp_gmt: Option<i64>,

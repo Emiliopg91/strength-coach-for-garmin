@@ -10,6 +10,7 @@ import { ToggleButton, ToggleButtonGroup } from "@mui/material";
 import { useContext, useState } from "react";
 import {
     Area,
+    AxisDomain,
     Bar,
     ComposedChart,
     Legend,
@@ -26,6 +27,7 @@ const VIEW_LABELS: Record<HealthChartView, string> = {
     sleep: "sleep",
     stress: "stress",
     steps: "daily_steps",
+    calories: "calories",
 };
 
 const PERIOD_LABELS: Record<HealthChartPeriod, string> = {
@@ -34,14 +36,21 @@ const PERIOD_LABELS: Record<HealthChartPeriod, string> = {
     monthly: "health_period_monthly",
 };
 
-/** A line of a view: its value in the points, label, color and own axis. */
+/** A line or bars of a view: its value in the points, label, color and axis. */
 type Series = {
     key: keyof HealthChartPoint;
     label: string;
     color: string;
     /** Values formatted for the tooltip */
     format?: (value: number) => string;
+    /** Axis shared with other series of the same unit; its own one without it */
+    axis?: string;
+    bars?: boolean;
+    /** Bars stacked on the others of the same stack */
+    stack?: string;
 };
+
+const yAxisOf = (series: Series) => series.axis ?? series.key;
 
 const SERIES: Record<HealthChartView, Series[]> = {
     hrv: [{ key: "hrv", label: "hrv", color: "--health-hrv-color" }],
@@ -77,9 +86,46 @@ const SERIES: Record<HealthChartView, Series[]> = {
         },
     ],
     steps: [
-        { key: "steps", label: "daily_steps", color: "--health-steps-color" },
+        {
+            key: "steps",
+            label: "daily_steps",
+            color: "--health-steps-color",
+            bars: true,
+        },
+    ],
+    calories: [
+        {
+            key: "caloriesTotal",
+            label: "maintenance_calories",
+            color: "--health-calories-total-color",
+            axis: "kcal",
+            bars: true,
+        },
+        {
+            key: "caloriesConsumed",
+            label: "consumed_calories",
+            color: "--health-calories-consumed-color",
+            axis: "kcal",
+            bars: true,
+            stack: "eaten",
+        },
+        {
+            key: "caloriesActive",
+            label: "active_calories",
+            color: "--health-calories-active-color",
+            axis: "kcal",
+            bars: true,
+            stack: "eaten",
+        },
     ],
 };
+
+/** Range of each axis: from zero those of totals, the rest around their values so the changes show */
+const DOMAINS: Record<string, AxisDomain> = {
+    steps: [0, "dataMax"],
+    kcal: [0, "dataMax"],
+};
+const DEFAULT_DOMAIN: AxisDomain = ["dataMin - 5", "dataMax + 5"];
 
 type TooltipProps = TooltipContentProps & { view: HealthChartView };
 
@@ -183,17 +229,13 @@ export function HealthChart({ days }: Props) {
                             height={0}
                             stroke="var(--chart-axis-color)"
                         />
-                        {SERIES[view].map(({ key }) => (
+                        {[...new Set(SERIES[view].map(yAxisOf))].map((id) => (
                             <YAxis
-                                key={key}
-                                yAxisId={key}
+                                key={id}
+                                yAxisId={id}
                                 width={0}
                                 tick={false}
-                                domain={
-                                    view == "steps"
-                                        ? [0, "dataMax"]
-                                        : ["dataMin - 5", "dataMax + 5"]
-                                }
+                                domain={DOMAINS[id] ?? DEFAULT_DOMAIN}
                             />
                         ))}
                         {view == "hrv" && (
@@ -210,11 +252,13 @@ export function HealthChart({ days }: Props) {
                                 isAnimationActive={false}
                             />
                         )}
-                        {SERIES[view].map(({ key, label, color }) =>
-                            view == "steps" ? (
+                        {SERIES[view].map((series) => {
+                            const { key, label, color } = series;
+                            return series.bars ? (
                                 <Bar
                                     key={key}
-                                    yAxisId={key}
+                                    yAxisId={yAxisOf(series)}
+                                    stackId={series.stack}
                                     name={translate(label)}
                                     dataKey={key}
                                     fill={`var(${color})`}
@@ -223,7 +267,7 @@ export function HealthChart({ days }: Props) {
                             ) : (
                                 <Line
                                     key={key}
-                                    yAxisId={key}
+                                    yAxisId={yAxisOf(series)}
                                     name={translate(label)}
                                     dataKey={key}
                                     type="monotone"
@@ -233,8 +277,8 @@ export function HealthChart({ days }: Props) {
                                     connectNulls
                                     isAnimationActive={false}
                                 />
-                            ),
-                        )}
+                            );
+                        })}
                         <Tooltip
                             isAnimationActive={false}
                             cursor={{ fill: "var(--chart-cursor-color)" }}

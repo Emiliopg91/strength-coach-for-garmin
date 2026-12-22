@@ -8,7 +8,6 @@ const day = (overrides: Partial<DailyHealthItem>): DailyHealthItem => ({
     hrvBaselineLow: null,
     hrvBaselineHigh: null,
     sleepScore: null,
-    sleepSeconds: null,
     sleepStress: null,
     steps: null,
     stress: null,
@@ -18,6 +17,15 @@ const day = (overrides: Partial<DailyHealthItem>): DailyHealthItem => ({
     bodyBatteryAtWake: null,
     moderateMinutes: null,
     vigorousMinutes: null,
+    deepSleepSeconds: null,
+    lightSleepSeconds: null,
+    remSleepSeconds: null,
+    awakeSeconds: null,
+    sleepStart: null,
+    sleepEnd: null,
+    caloriesConsumed: null,
+    caloriesActive: null,
+    caloriesTotal: null,
     pending: false,
     ...overrides,
 });
@@ -28,6 +36,46 @@ describe("HealthUtils", () => {
         expect(HealthUtils.sleepTime(21600)).toBe("6:00");
         expect(HealthUtils.sleepTime(3570)).toBe("1:00");
         expect(HealthUtils.sleepTime(300)).toBe("0:05");
+    });
+
+    it("adds up the stages of the sleep into the time asleep", () => {
+        expect(
+            HealthUtils.sleepSeconds(
+                day({
+                    deepSleepSeconds: 6180,
+                    lightSleepSeconds: 14520,
+                    remSleepSeconds: 1680,
+                    awakeSeconds: 240,
+                }),
+            ),
+        ).toBe(22380);
+        expect(HealthUtils.sleepSeconds(day({ lightSleepSeconds: 3600 }))).toBe(
+            3600,
+        );
+        expect(HealthUtils.sleepSeconds(day({}))).toBeUndefined();
+    });
+
+    it("works out the calorie balance from maintenance, active and consumed", () => {
+        expect(
+            HealthUtils.calorieBalance(
+                day({
+                    caloriesTotal: 2327,
+                    caloriesActive: 370,
+                    caloriesConsumed: 2625,
+                }),
+            ),
+        ).toBe(-72);
+        expect(
+            HealthUtils.calorieBalance(
+                day({ caloriesTotal: 3147, caloriesConsumed: 2677 }),
+            ),
+        ).toBe(-470);
+        expect(
+            HealthUtils.calorieBalance(day({ caloriesTotal: 2327 })),
+        ).toBeUndefined();
+        expect(
+            HealthUtils.calorieBalance(day({ caloriesConsumed: 2625 })),
+        ).toBeUndefined();
     });
 
     it("places the HRV against its baseline", () => {
@@ -57,7 +105,9 @@ describe("HealthUtils", () => {
                 date: 100,
                 restingHr: 55,
                 sleepScore: 89,
-                sleepSeconds: 22500,
+                deepSleepSeconds: 5400,
+                lightSleepSeconds: 13500,
+                remSleepSeconds: 3600,
                 sleepStress: 13,
                 stress: 42,
                 bodyBatteryAtWake: 65,
@@ -99,11 +149,11 @@ describe("HealthUtils", () => {
             new Date(y, m - 1, d).getTime() / 1000;
         const now = new Date(2026, 11, 22, 18, 30);
 
-        it("keeps the last 45 days one by one", () => {
+        it("keeps the last 28 days one by one", () => {
             const days = [
                 day({ date: at(2026, 12, 22), hrv: 70 }),
-                day({ date: at(2026, 11, 8), hrv: 60 }),
-                day({ date: at(2026, 11, 7), hrv: 50 }),
+                day({ date: at(2026, 11, 25), hrv: 60 }),
+                day({ date: at(2026, 11, 24), hrv: 50 }),
             ];
             const points = HealthUtils.periodPoints(days, "daily", now);
             expect(points.map((p) => p.hrv)).toEqual([60, 70]);
@@ -148,9 +198,9 @@ describe("HealthUtils", () => {
             const days = [
                 day({ date: at(2026, 12, 22), ...baseline(60, 70) }),
                 day({ date: at(2026, 11, 23), ...baseline(62, 73) }),
-                day({ date: at(2026, 11, 22), sleepSeconds: 7200 }),
-                day({ date: at(2025, 12, 23), sleepSeconds: 3600 }),
-                day({ date: at(2025, 12, 22), sleepSeconds: 1800 }),
+                day({ date: at(2026, 11, 22), lightSleepSeconds: 7200 }),
+                day({ date: at(2025, 12, 23), deepSleepSeconds: 3600 }),
+                day({ date: at(2025, 12, 22), remSleepSeconds: 1800 }),
             ];
             const points = HealthUtils.periodPoints(days, "monthly", now);
             expect(points).toEqual([

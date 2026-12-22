@@ -100,6 +100,9 @@ pub fn merge_daily_health(
             row.stress = to_int(s.stress.avg_level);
             row.moderate_minutes = to_int(s.intensity_minutes.moderate);
             row.vigorous_minutes = to_int(s.intensity_minutes.vigorous);
+            row.calories_consumed = to_int(s.calories.consumed_value);
+            row.calories_active = to_int(s.calories.burned_active);
+            row.calories_total = to_int(s.calories.burned_total);
         }
     }
 
@@ -107,9 +110,15 @@ pub fn merge_daily_health(
     let mut sleep_ends: BTreeMap<&str, i64> = BTreeMap::new();
     for s in sleeps {
         if let Some(row) = day_row(&mut days, &s.calendar_date) {
-            row.sleep_seconds = to_int(s.sleep_time_seconds);
             row.sleep_score = to_int(s.sleep_scores.overall.value);
             row.sleep_stress = to_int(s.avg_sleep_stress);
+            row.sleep_start = s
+                .sleep_start_timestamp_gmt
+                .and_then(|ms| u32::try_from(ms / 1000).ok());
+            row.sleep_end = s
+                .sleep_end_timestamp_gmt
+                .and_then(|ms| u32::try_from(ms / 1000).ok());
+            sleep_stages(row, s);
             if let Some(end) = s.sleep_end_timestamp_gmt {
                 sleep_ends.insert(&s.calendar_date, end);
             }
@@ -141,6 +150,43 @@ pub fn merge_daily_health(
             ..row
         })
         .collect()
+}
+
+/// Fills the stages of the sleep of `row` from `s`, working out those Connect lacks: a single
+/// stage missing is what the others leave of the time asleep, and the time awake what the time
+/// asleep leaves of the time in bed.
+fn sleep_stages(row: &mut DailyHealth, s: &SleepSummary) {
+    row.deep_sleep_seconds = to_int(s.deep_sleep_seconds);
+    row.light_sleep_seconds = to_int(s.light_sleep_seconds);
+    row.rem_sleep_seconds = to_int(s.rem_sleep_seconds);
+    row.awake_seconds = to_int(s.awake_sleep_seconds);
+
+    let stages = [
+        row.deep_sleep_seconds,
+        row.light_sleep_seconds,
+        row.rem_sleep_seconds,
+    ];
+    let known = stages.iter().flatten().sum::<u32>();
+    let missing = stages.iter().filter(|s| s.is_none()).count();
+    let asleep = to_int::<u32>(s.sleep_time_seconds).or((missing == 0).then_some(known));
+    if missing == 1 {
+        let missing = asleep.and_then(|asleep| asleep.checked_sub(known));
+        if row.deep_sleep_seconds.is_none() {
+            row.deep_sleep_seconds = missing;
+        } else if row.light_sleep_seconds.is_none() {
+            row.light_sleep_seconds = missing;
+        } else {
+            row.rem_sleep_seconds = missing;
+        }
+    }
+
+    if row.awake_seconds.is_none()
+        && let (Some(start), Some(end), Some(asleep)) = (row.sleep_start, row.sleep_end, asleep)
+    {
+        row.awake_seconds = end
+            .checked_sub(start)
+            .and_then(|in_bed| in_bed.checked_sub(asleep));
+    }
 }
 
 /// Row of the day `date` (`YYYY-MM-DD`), added empty if missing; `None` if the date is invalid.

@@ -40,6 +40,9 @@
   --health-stress-color: #f80;
   --health-body-battery-color: #0f8;
   --health-steps-color: #0cf;
+  --health-calories-active-color: #f80;
+  --health-calories-consumed-color: #0f8;
+  --health-calories-total-color: #f44;
 }
 
 .reps-chart-dot {

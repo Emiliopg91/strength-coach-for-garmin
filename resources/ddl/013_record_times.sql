@@ -21,10 +21,16 @@ CREATE TABLE DAILY_HEALTH (
     hrv_baseline_low     INTEGER,
     hrv_baseline_high    INTEGER,
     sleep_score          INTEGER,
-    -- Time asleep, in seconds
-    sleep_seconds        INTEGER,
     -- Average stress level during the sleep, 0-100
     sleep_stress         INTEGER,
+    -- Time in each stage of the sleep and awake during it, in seconds; their sum is the time asleep
+    deep_sleep_seconds   INTEGER,
+    light_sleep_seconds  INTEGER,
+    rem_sleep_seconds    INTEGER,
+    awake_seconds        INTEGER,
+    -- Falling asleep and waking up, Unix seconds
+    sleep_start          INTEGER,
+    sleep_end            INTEGER,
     steps                INTEGER,
     -- Average stress level of the day, 0-100
     stress               INTEGER,
@@ -34,6 +40,10 @@ CREATE TABLE DAILY_HEALTH (
     body_battery_at_wake INTEGER,
     moderate_minutes     INTEGER,
     vigorous_minutes     INTEGER,
+    -- Calories eaten, as logged in Connect, burned by activity and burned in all, in kcal
+    calories_consumed    INTEGER,
+    calories_active      INTEGER,
+    calories_total       INTEGER,
     -- Whether the day wasn't over when downloaded, so its totals are partial and it's downloaded again
     pending              BOOLEAN NOT NULL DEFAULT false
 );

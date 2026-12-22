@@ -579,6 +579,20 @@ pub(super) struct DailyHealthOut {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub sleep_stress: Option<u8>,
     #[serde(skip_serializing_if = "Option::is_none")]
+    pub deep_sleep_minutes: Option<u32>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub light_sleep_minutes: Option<u32>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub rem_sleep_minutes: Option<u32>,
+    /// Awake during the sleep
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub awake_minutes: Option<u32>,
+    /// Falling asleep and waking up, local date and time
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub sleep_start: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub sleep_end: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub steps: Option<u32>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub stress: Option<u8>,
@@ -594,8 +608,28 @@ pub(super) struct DailyHealthOut {
     pub moderate_minutes: Option<u16>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub vigorous_minutes: Option<u16>,
+    /// Eaten, as logged in Connect
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub calories_consumed_kcal: Option<u16>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub calories_active_kcal: Option<u16>,
+    /// Burned in all, resting and active: those that keep the weight
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub calories_total_kcal: Option<u16>,
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     pub pending: bool,
+}
+
+/// Time asleep, the sum of the stages of the sleep; `None` without any.
+fn asleep_seconds(d: &DailyHealth) -> Option<u32> {
+    [
+        d.deep_sleep_seconds,
+        d.light_sleep_seconds,
+        d.rem_sleep_seconds,
+    ]
+    .into_iter()
+    .flatten()
+    .reduce(|a, b| a + b)
 }
 
 impl From<&DailyHealth> for DailyHealthOut {
@@ -606,8 +640,14 @@ impl From<&DailyHealth> for DailyHealthOut {
             hrv_baseline_low_ms: d.hrv_baseline_low,
             hrv_baseline_high_ms: d.hrv_baseline_high,
             sleep_score: d.sleep_score,
-            sleep_minutes: d.sleep_seconds.map(minutes),
+            sleep_minutes: asleep_seconds(d).map(minutes),
             sleep_stress: d.sleep_stress,
+            deep_sleep_minutes: d.deep_sleep_seconds.map(minutes),
+            light_sleep_minutes: d.light_sleep_seconds.map(minutes),
+            rem_sleep_minutes: d.rem_sleep_seconds.map(minutes),
+            awake_minutes: d.awake_seconds.map(minutes),
+            sleep_start: d.sleep_start.map(date_time),
+            sleep_end: d.sleep_end.map(date_time),
             steps: d.steps,
             stress: d.stress,
             resting_hr: d.resting_hr,
@@ -616,6 +656,9 @@ impl From<&DailyHealth> for DailyHealthOut {
             body_battery_at_wake: d.body_battery_at_wake,
             moderate_minutes: d.moderate_minutes,
             vigorous_minutes: d.vigorous_minutes,
+            calories_consumed_kcal: d.calories_consumed,
+            calories_active_kcal: d.calories_active,
+            calories_total_kcal: d.calories_total,
             pending: d.pending,
         }
     }

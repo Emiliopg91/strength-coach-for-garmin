@@ -22,6 +22,17 @@
   white-space: nowrap;
 }
 
+/* Every metric of a day, in the box of its group */
+.health-details-group + .health-details-group {
+  margin-top: 10px;
+}
+
+.health-details-pending {
+  margin-top: 0;
+  font-style: italic;
+  opacity: 0.7;
+}
+
 .health-chart {
   padding: 5px 10px 0;
 

@@ -17,9 +17,11 @@ fn midnight(date: &str) -> u32 {
 // Trimmed answers of Connect for 2026-12-21
 const SUMMARIES: &str = r#"{"data":[{"calendarDate":"2026-12-21","movement":{"steps":{"goal":11100,"value":8256}},
     "heartRate":{"minValue":54,"restingValue":57},"intensityMinutes":{"goal":300,"moderate":28,"vigorous":30},
-    "stress":{"avgLevel":42,"maxLevel":94}},
+    "stress":{"avgLevel":42,"maxLevel":94},
+    "calories":{"burnedResting":2099,"burnedActive":615,"burnedTotal":2714,"consumedGoal":2550,"consumedValue":2522}},
     {"calendarDate":"2026-12-22","movement":{"steps":{}},"heartRate":{},"intensityMinutes":{},"stress":{"avgLevel":-1}}]}"#;
 const SLEEPS: &str = r#"[{"calendarDate":"2026-12-21","sleepTimeSeconds":22380,"sleepEndTimestampGMT":1797836479000,
+    "sleepStartTimestampGMT":1797813859000,"deepSleepSeconds":6180,"lightSleepSeconds":14520,"remSleepSeconds":null,
     "avgSleepStress":19.0,"sleepScores":{"overall":{"value":74,"qualifierKey":"FAIR"}}},
     {"calendarDate":null,"sleepTimeSeconds":null,"sleepScores":null}]"#;
 const HRVS: &str = r#"{"hrvSummaries":[{"calendarDate":"2026-12-21","weeklyAvg":63,"lastNightAvg":58,
@@ -52,8 +54,15 @@ fn merges_the_health_endpoints_by_day() {
                 hrv_baseline_low: Some(60),
                 hrv_baseline_high: Some(73),
                 sleep_score: Some(74),
-                sleep_seconds: Some(22380),
                 sleep_stress: Some(19),
+                deep_sleep_seconds: Some(6180),
+                // What the other stages leave of the time asleep
+                light_sleep_seconds: Some(14520),
+                rem_sleep_seconds: Some(1680),
+                // What the time asleep leaves of the time in bed
+                awake_seconds: Some(240),
+                sleep_start: Some(1797813859),
+                sleep_end: Some(1797836479),
                 steps: Some(8256),
                 stress: Some(42),
                 resting_hr: Some(57),
@@ -63,6 +72,9 @@ fn merges_the_health_endpoints_by_day() {
                 body_battery_at_wake: Some(57),
                 moderate_minutes: Some(28),
                 vigorous_minutes: Some(30),
+                calories_consumed: Some(2522),
+                calories_active: Some(615),
+                calories_total: Some(2714),
                 pending: false,
             },
             // Today, still without data, with a negative stress meaning not enough of it

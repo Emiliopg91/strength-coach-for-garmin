@@ -165,18 +165,26 @@ export enum DailyActivity {
 
 // From src-tauri/src/dto/body_metrics.rs
 export interface DailyHealthItem {
+  awakeSeconds: number | null;
   bodyBatteryAtWake: number | null;
   bodyBatteryCharged: number | null;
   bodyBatteryDrained: number | null;
+  caloriesActive: number | null;
+  caloriesConsumed: number | null;
+  caloriesTotal: number | null;
   date: number;
+  deepSleepSeconds: number | null;
   hrv: number | null;
   hrvBaselineHigh: number | null;
   hrvBaselineLow: number | null;
+  lightSleepSeconds: number | null;
   moderateMinutes: number | null;
   pending: boolean;
+  remSleepSeconds: number | null;
   restingHr: number | null;
+  sleepEnd: number | null;
   sleepScore: number | null;
-  sleepSeconds: number | null;
+  sleepStart: number | null;
   sleepStress: number | null;
   steps: number | null;
   stress: number | null;

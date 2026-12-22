@@ -1,5 +1,5 @@
 import { BackendClient } from "@/utils/backend/client";
-import { useContext } from "react";
+import { useContext, useState } from "react";
 import { useBackendEvent } from "@/hooks/useBackendEvent";
 import { useBackendList } from "@/hooks/useBackendList";
 import { useBatchedRows } from "@/hooks/useBatchedRows";
@@ -8,13 +8,20 @@ import { BackendListener } from "@/utils/backend/listener";
 import { DailyHealthItem } from "@/utils/backend/models";
 import { HealthUtils } from "@/utils/HealthUtils";
 import { HealthChart } from "./charts/HealthChart";
+import { HealthDetailsModal } from "./modals/HealthDetailsModal";
 import { Button } from "@mui/material";
 import { useLoadingTask } from "@/hooks/useLoadingTask";
 import "@/styles/Health/Health.css";
 
 const NONE = "-";
 
-function HealthRow({ day }: { day: DailyHealthItem }) {
+function HealthRow({
+    day,
+    onSelect,
+}: {
+    day: DailyHealthItem;
+    onSelect: (day: DailyHealthItem) => void;
+}) {
     const { translate, formatDate, formatNumber } =
         useContext(I18nSettingsContext);
     const value = (v: number | null, unit = "") =>
@@ -24,10 +31,13 @@ function HealthRow({ day }: { day: DailyHealthItem }) {
             ? NONE
             : `${sign ? "+" : ""}${value(a)} / ${sign ? "−" : ""}${value(b)}`;
     const hrvStatus = HealthUtils.hrvStatus(day);
+    const asleep = HealthUtils.sleepSeconds(day);
+    const balance = HealthUtils.calorieBalance(day);
 
     return (
         <tr
-            className={day.pending ? "health-pending" : undefined}
+            onClick={() => onSelect(day)}
+            className={`clickable-row ${day.pending ? "health-pending" : ""}`}
             title={day.pending ? translate("health_day_pending") : undefined}
         >
             <td>{formatDate(day.date)}</td>
@@ -40,18 +50,19 @@ function HealthRow({ day }: { day: DailyHealthItem }) {
                     ` (${day.hrvBaselineLow}-${day.hrvBaselineHigh})`}
             </td>
             <td className="num">
-                {day.sleepSeconds == null
-                    ? NONE
-                    : HealthUtils.sleepTime(day.sleepSeconds)}
+                {asleep === undefined ? NONE : HealthUtils.sleepTime(asleep)}
             </td>
-            <td className="num">{value(day.sleepScore)}</td>
-            <td className="num">{value(day.sleepStress)}</td>
-            <td className="num">{value(day.restingHr, " bpm")}</td>
             <td className="num">{value(day.stress)}</td>
             <td className="num">
                 {pair(day.bodyBatteryCharged, day.bodyBatteryDrained, true)}
             </td>
             <td className="num">{value(day.steps)}</td>
+            <td className="num">{value(day.caloriesActive)}</td>
+            <td className="num">
+                {balance === undefined
+                    ? NONE
+                    : `${balance > 0 ? "+" : balance < 0 ? "−" : ""}${value(Math.abs(balance))}`}
+            </td>
         </tr>
     );
 }
@@ -65,6 +76,7 @@ export function HealthList() {
     );
     useBackendEvent<void>(BackendListener.onDailyHealthAdded, refreshList);
     const [visibleDays, sentinel] = useBatchedRows(days);
+    const [details, setDetails] = useState<DailyHealthItem>();
     const withLoading = useLoadingTask();
 
     const sync = () => {
@@ -95,15 +107,6 @@ export function HealthList() {
                                     {translate("hrv")}
                                 </th>
                                 <th className="num">{translate("sleep")}</th>
-                                <th className="num">
-                                    {translate("sleep_score")}
-                                </th>
-                                <th className="num">
-                                    {translate("sleep_stress")}
-                                </th>
-                                <th className="num">
-                                    {translate("resting_hr")}
-                                </th>
                                 <th className="num">{translate("stress")}</th>
                                 <th className="num">
                                     {translate("body_battery")}
@@ -111,16 +114,32 @@ export function HealthList() {
                                 <th className="num">
                                     {translate("daily_steps")}
                                 </th>
+                                <th className="num">
+                                    {translate("active_calories")}
+                                </th>
+                                <th className="num">
+                                    {translate("calorie_balance")}
+                                </th>
                             </tr>
                         </thead>
                         <tbody>
                             {visibleDays.map((day) => (
-                                <HealthRow key={day.date} day={day} />
+                                <HealthRow
+                                    key={day.date}
+                                    day={day}
+                                    onSelect={setDetails}
+                                />
                             ))}
                             {sentinel}
                         </tbody>
                     </table>
                 </div>
+            )}
+            {details && (
+                <HealthDetailsModal
+                    day={details}
+                    onClose={() => setDetails(undefined)}
+                />
             )}
             <div className="list-action-bar list-action-bar-row">
                 <Button

@@ -19,19 +19,23 @@ export type HealthChartPoint = {
     stress?: number;
     bodyBatteryAtWake?: number;
     steps?: number;
+    caloriesConsumed?: number;
+    caloriesActive?: number;
+    /** Burned in all: those that keep the weight */
+    caloriesTotal?: number;
 };
 
 /** The views of the health chart. */
-export type HealthChartView = "hrv" | "sleep" | "stress" | "steps";
+export type HealthChartView = "hrv" | "sleep" | "stress" | "steps" | "calories";
 
 /**
- * How far back the health chart goes and how it groups the days: the last 45 days one by one, or
+ * How far back the health chart goes and how it groups the days: the last 28 days one by one, or
  * the last 6 months by weeks, or the last 12 months by months, the groups counted back from today.
  */
 export type HealthChartPeriod = "daily" | "weekly" | "monthly";
 
 /** Days the daily chart shows. */
-const DAILY_DAYS = 45;
+const DAILY_DAYS = 28;
 /** Months the weekly chart covers. */
 const WEEKLY_MONTHS = 6;
 /** Months the monthly chart shows. */
@@ -47,6 +51,9 @@ const METRICS = [
     "stress",
     "bodyBatteryAtWake",
     "steps",
+    "caloriesConsumed",
+    "caloriesActive",
+    "caloriesTotal",
 ] as const;
 
 /** Local midnight `days` days after `date`, which may be negative. */
@@ -75,6 +82,33 @@ export class HealthUtils {
     public static sleepTime(seconds: number): string {
         const minutes = Math.round(seconds / 60);
         return `${Math.floor(minutes / 60)}:${String(minutes % 60).padStart(2, "0")}`;
+    }
+
+    /** Time asleep, the sum of the stages of the sleep, in seconds; undefined without any. */
+    public static sleepSeconds(day: DailyHealthItem): number | undefined {
+        const stages = [
+            day.deepSleepSeconds,
+            day.lightSleepSeconds,
+            day.remSleepSeconds,
+        ].filter((s) => s != null);
+        return stages.length == 0
+            ? undefined
+            : stages.reduce((a, b) => a + b, 0);
+    }
+
+    /**
+     * Calories eaten minus maintenance and active ones, in kcal: negative is a deficit. Undefined
+     * without the maintenance or the eaten ones; the active ones count as none when missing.
+     */
+    public static calorieBalance(day: DailyHealthItem): number | undefined {
+        return day.caloriesTotal == null || day.caloriesConsumed == null
+            ? undefined
+            : day.caloriesConsumed -
+                  (day.caloriesTotal + (day.caloriesActive ?? 0));
+    }
+
+    private static hours(seconds: number | undefined): number | undefined {
+        return seconds === undefined ? undefined : seconds / 3600;
     }
 
     /** The HRV of the night against its baseline, undefined without either. */
@@ -167,12 +201,14 @@ export class HealthUtils {
                     : undefined,
             restingHr: day.restingHr ?? undefined,
             sleepScore: day.sleepScore ?? undefined,
-            sleepHours:
-                day.sleepSeconds == null ? undefined : day.sleepSeconds / 3600,
+            sleepHours: HealthUtils.hours(HealthUtils.sleepSeconds(day)),
             sleepStress: day.sleepStress ?? undefined,
             stress: day.stress ?? undefined,
             bodyBatteryAtWake: day.bodyBatteryAtWake ?? undefined,
             steps: day.steps ?? undefined,
+            caloriesConsumed: day.caloriesConsumed ?? undefined,
+            caloriesActive: day.caloriesActive ?? undefined,
+            caloriesTotal: day.caloriesTotal ?? undefined,
         }));
     }
 }

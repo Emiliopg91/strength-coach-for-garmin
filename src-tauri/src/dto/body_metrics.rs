@@ -55,8 +55,6 @@ pub struct DailyHealthItem {
     pub hrv_baseline_low: Option<u16>,
     pub hrv_baseline_high: Option<u16>,
     pub sleep_score: Option<u8>,
-    /// Time asleep, in seconds
-    pub sleep_seconds: Option<u32>,
     /// Average stress level during the sleep, 0-100
     pub sleep_stress: Option<u8>,
     pub steps: Option<u32>,
@@ -68,6 +66,21 @@ pub struct DailyHealthItem {
     pub body_battery_at_wake: Option<u8>,
     pub moderate_minutes: Option<u16>,
     pub vigorous_minutes: Option<u16>,
+    /// Time in each stage of the sleep and awake during it, in seconds; the stages add up to the
+    /// time asleep
+    pub deep_sleep_seconds: Option<u32>,
+    pub light_sleep_seconds: Option<u32>,
+    pub rem_sleep_seconds: Option<u32>,
+    pub awake_seconds: Option<u32>,
+    /// Falling asleep and waking up, Unix seconds
+    pub sleep_start: Option<u32>,
+    pub sleep_end: Option<u32>,
+    /// Calories eaten, as logged in Connect, in kcal
+    pub calories_consumed: Option<u16>,
+    /// Calories burned by activity, in kcal
+    pub calories_active: Option<u16>,
+    /// Calories burned in all, resting and active: those that keep the weight, in kcal
+    pub calories_total: Option<u16>,
     /// The day wasn't over when downloaded, so its totals are partial
     pub pending: bool,
 }
@@ -80,7 +93,6 @@ impl From<&DailyHealth> for DailyHealthItem {
             hrv_baseline_low: d.hrv_baseline_low,
             hrv_baseline_high: d.hrv_baseline_high,
             sleep_score: d.sleep_score,
-            sleep_seconds: d.sleep_seconds,
             sleep_stress: d.sleep_stress,
             steps: d.steps,
             stress: d.stress,
@@ -90,6 +102,15 @@ impl From<&DailyHealth> for DailyHealthItem {
             body_battery_at_wake: d.body_battery_at_wake,
             moderate_minutes: d.moderate_minutes,
             vigorous_minutes: d.vigorous_minutes,
+            deep_sleep_seconds: d.deep_sleep_seconds,
+            light_sleep_seconds: d.light_sleep_seconds,
+            rem_sleep_seconds: d.rem_sleep_seconds,
+            awake_seconds: d.awake_seconds,
+            sleep_start: d.sleep_start,
+            sleep_end: d.sleep_end,
+            calories_consumed: d.calories_consumed,
+            calories_active: d.calories_active,
+            calories_total: d.calories_total,
             pending: d.pending,
         }
     }
