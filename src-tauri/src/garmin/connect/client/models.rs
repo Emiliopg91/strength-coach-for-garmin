@@ -384,3 +384,111 @@ impl UploadResponse {
             .find_map(|entry| entry.internal_id)
     }
 }
+
+/// Daily summaries of a range of days (v2 endpoint)
+#[derive(Debug, Clone, Default, Deserialize)]
+#[serde(rename_all = "camelCase", default)]
+pub struct DailySummaries {
+    pub data: Vec<DailySummary>,
+}
+
+/// Totals of one day
+#[derive(Debug, Clone, Default, Deserialize)]
+#[serde(rename_all = "camelCase", default)]
+pub struct DailySummary {
+    /// As `YYYY-MM-DD`
+    pub calendar_date: String,
+    pub movement: SummaryMovement,
+    pub heart_rate: SummaryHeartRate,
+    pub intensity_minutes: SummaryIntensityMinutes,
+    pub stress: SummaryStress,
+}
+
+#[derive(Debug, Clone, Default, Deserialize)]
+#[serde(rename_all = "camelCase", default)]
+pub struct SummaryMovement {
+    pub steps: SummaryValue,
+}
+
+#[derive(Debug, Clone, Default, Deserialize)]
+#[serde(rename_all = "camelCase", default)]
+pub struct SummaryValue {
+    pub value: Option<f64>,
+}
+
+#[derive(Debug, Clone, Default, Deserialize)]
+#[serde(rename_all = "camelCase", default)]
+pub struct SummaryHeartRate {
+    pub resting_value: Option<f64>,
+}
+
+#[derive(Debug, Clone, Default, Deserialize)]
+#[serde(rename_all = "camelCase", default)]
+pub struct SummaryIntensityMinutes {
+    pub moderate: Option<f64>,
+    pub vigorous: Option<f64>,
+}
+
+/// Stress of the day; negative levels mean not enough data
+#[derive(Debug, Clone, Default, Deserialize)]
+#[serde(rename_all = "camelCase", default)]
+pub struct SummaryStress {
+    pub avg_level: Option<f64>,
+}
+
+/// Sleep of the night ending on a day
+#[derive(Debug, Clone, Default, Deserialize)]
+#[serde(rename_all = "camelCase", default)]
+pub struct SleepSummary {
+    /// As `YYYY-MM-DD`, the day of waking up
+    pub calendar_date: String,
+    pub sleep_time_seconds: Option<f64>,
+    pub avg_sleep_stress: Option<f64>,
+    /// End of the sleep, epoch milliseconds
+    #[serde(rename = "sleepEndTimestampGMT")]
+    pub sleep_end_timestamp_gmt: Option<i64>,
+    pub sleep_scores: SleepScores,
+}
+
+#[derive(Debug, Clone, Default, Deserialize)]
+#[serde(rename_all = "camelCase", default)]
+pub struct SleepScores {
+    pub overall: SummaryValue,
+}
+
+/// HRV summaries of a range of days
+#[derive(Debug, Clone, Default, Deserialize)]
+#[serde(rename_all = "camelCase", default)]
+pub struct HrvSummaries {
+    pub hrv_summaries: Vec<HrvSummary>,
+}
+
+/// HRV of the night ending on a day, with the baseline of the user
+#[derive(Debug, Clone, Default, Deserialize)]
+#[serde(rename_all = "camelCase", default)]
+pub struct HrvSummary {
+    /// As `YYYY-MM-DD`
+    pub calendar_date: String,
+    pub last_night_avg: Option<f64>,
+    pub baseline: Option<HrvBaseline>,
+}
+
+/// Range of the balanced HRV of the user, in ms
+#[derive(Debug, Clone, Default, Deserialize)]
+#[serde(rename_all = "camelCase", default)]
+pub struct HrvBaseline {
+    pub balanced_low: Option<f64>,
+    pub balanced_upper: Option<f64>,
+}
+
+/// Body Battery of one day
+#[derive(Debug, Clone, Default, Deserialize)]
+#[serde(rename_all = "camelCase", default)]
+pub struct BodyBatteryReport {
+    /// As `YYYY-MM-DD`
+    pub date: String,
+    pub charged: Option<f64>,
+    pub drained: Option<f64>,
+    /// `[epoch milliseconds, level]` pairs where the level changed; either may be null
+    pub body_battery_values_array: Vec<Vec<Option<f64>>>,
+}

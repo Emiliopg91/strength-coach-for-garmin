@@ -1,0 +1,134 @@
+use chrono::NaiveDate;
+
+use crate::{
+    dao::daily_health::DailyHealth,
+    garmin::connect::{
+        client::{BodyBatteryReport, DailySummaries, HrvSummaries, SleepSummary},
+        health::merge_daily_health,
+    },
+    tests::common::test_db,
+    utils::time::date_midnight,
+};
+
+fn midnight(date: &str) -> u32 {
+    date_midnight(NaiveDate::parse_from_str(date, "%Y-%m-%d").unwrap()).unwrap()
+}
+
+// Trimmed answers of Connect for 2026-12-21
+const SUMMARIES: &str = r#"{"data":[{"calendarDate":"2026-12-21","movement":{"steps":{"goal":11100,"value":8256}},
+    "heartRate":{"minValue":54,"restingValue":57},"intensityMinutes":{"goal":300,"moderate":28,"vigorous":30},
+    "stress":{"avgLevel":42,"maxLevel":94}},
+    {"calendarDate":"2026-12-22","movement":{"steps":{}},"heartRate":{},"intensityMinutes":{},"stress":{"avgLevel":-1}}]}"#;
+const SLEEPS: &str = r#"[{"calendarDate":"2026-12-21","sleepTimeSeconds":22380,"sleepEndTimestampGMT":1797836479000,
+    "avgSleepStress":19.0,"sleepScores":{"overall":{"value":74,"qualifierKey":"FAIR"}}}]"#;
+const HRVS: &str = r#"{"hrvSummaries":[{"calendarDate":"2026-12-21","weeklyAvg":63,"lastNightAvg":58,
+    "baseline":{"lowUpper":57,"balancedLow":60,"balancedUpper":73},"status":"BALANCED"}]}"#;
+const BATTERIES: &str = r#"[{"date":"2026-12-21","charged":53,"drained":53,
+    "bodyBatteryValuesArray":[[1797807600000,5],[1797836220000,57],[1797836580000,58],[1797864660000,null],[1797884460000,5]]}]"#;
+
+#[test]
+fn merges_the_health_endpoints_by_day() {
+    let summaries: DailySummaries = serde_json::from_str(SUMMARIES).unwrap();
+    let sleeps: Vec<SleepSummary> = serde_json::from_str(SLEEPS).unwrap();
+    let hrvs: HrvSummaries = serde_json::from_str(HRVS).unwrap();
+    let batteries: Vec<BodyBatteryReport> = serde_json::from_str(BATTERIES).unwrap();
+
+    let today = NaiveDate::from_ymd_opt(2026, 12, 22).unwrap();
+    let days = merge_daily_health(
+        &summaries.data,
+        &sleeps,
+        &hrvs.hrv_summaries,
+        &batteries,
+        today,
+    );
+
+    assert_eq!(
+        days,
+        vec![
+            DailyHealth {
+                date: midnight("2026-12-21"),
+                hrv: Some(58),
+                hrv_baseline_low: Some(60),
+                hrv_baseline_high: Some(73),
+                sleep_score: Some(74),
+                sleep_seconds: Some(22380),
+                sleep_stress: Some(19),
+                steps: Some(8256),
+                stress: Some(42),
+                resting_hr: Some(57),
+                body_battery_charged: Some(53),
+                body_battery_drained: Some(53),
+                // Last level logged before the end of the sleep
+                body_battery_at_wake: Some(57),
+                moderate_minutes: Some(28),
+                vigorous_minutes: Some(30),
+                pending: false,
+            },
+            // Today, still without data, with a negative stress meaning not enough of it
+            DailyHealth {
+                date: midnight("2026-12-22"),
+                pending: true,
+                ..Default::default()
+            },
+        ]
+    );
+}
+
+fn day(date: &str, steps: u32, pending: bool) -> DailyHealth {
+    DailyHealth {
+        date: midnight(date),
+        steps: Some(steps),
+        pending,
+        ..Default::default()
+    }
+}
+
+async fn upsert(db: &rusqlite_orm::database::DatabasePool, mut days: Vec<DailyHealth>) {
+    db.run_in_transaction(async move |tx| Ok(DailyHealth::upsert(tx, &mut days).await?))
+        .await
+        .unwrap();
+}
+
+#[tokio::test]
+async fn upserts_the_days_and_tells_where_to_resume() {
+    let db = test_db().await;
+
+    upsert(
+        &db,
+        vec![day("2026-12-20", 100, false), day("2026-12-21", 200, true)],
+    )
+    .await;
+    let oldest_pending = db
+        .run_in_connection(async |conn| Ok(DailyHealth::oldest_pending(conn).await?))
+        .await
+        .unwrap();
+    assert_eq!(oldest_pending, Some(midnight("2026-12-21")));
+
+    // The pending day downloaded again once it's over
+    upsert(
+        &db,
+        vec![day("2026-12-21", 8256, false), day("2026-12-22", 50, true)],
+    )
+    .await;
+
+    let (stored, last, oldest_pending) = db
+        .run_in_connection(async |conn| {
+            Ok((
+                DailyHealth::get_by_range(conn, None).await?,
+                DailyHealth::last_date(conn).await?,
+                DailyHealth::oldest_pending(conn).await?,
+            ))
+        })
+        .await
+        .unwrap();
+    assert_eq!(
+        stored,
+        vec![
+            day("2026-12-22", 50, true),
+            day("2026-12-21", 8256, false),
+            day("2026-12-20", 100, false),
+        ]
+    );
+    assert_eq!(last, Some(midnight("2026-12-22")));
+    assert_eq!(oldest_pending, Some(midnight("2026-12-22")));
+}

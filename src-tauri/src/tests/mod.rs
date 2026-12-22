@@ -15,6 +15,7 @@ mod connect;
 mod connect_edits;
 mod connectivity;
 mod credentials;
+mod daily_health;
 mod device_sync;
 mod dto;
 // The dump tool only exists in debug builds

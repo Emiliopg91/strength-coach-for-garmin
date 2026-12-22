@@ -6,6 +6,7 @@ pub mod activity_pending;
 pub mod activity_step;
 pub mod assistant_memory;
 pub mod body_metric;
+pub mod daily_health;
 pub mod device;
 pub mod equipment;
 pub mod equipment_weight;

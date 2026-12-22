@@ -18,6 +18,7 @@ use crate::{
         garmin::helpers::{
             connect::{
                 activities::{activities_to_download, spawn_activity_uploads},
+                health::{fetch_health, store_health},
                 pending::up_to_date_connect,
                 profile::fill_user_data_from_connect,
                 weight::{fetch_weight, store_weight},
@@ -191,12 +192,13 @@ pub fn imports_on_start(settings: &SettingsLock, connect: &ConnectHandle) -> boo
     settings.read().unwrap().sync_on_start && connect.logged_user().is_some()
 }
 
-/// Syncs the Connect devices and imports the activities, the user data the profile lacks and the
-/// body metrics, letting the frontend know what was added. Everything is downloaded at once, but
-/// stored in order: the devices first, as the import drops those it doesn't know from the
-/// activities, and the body metrics last, as SQLite fails a transaction that writes after reading if
-/// another one committed in between. Each import notifies its own errors, except when both fail,
-/// like being offline, which is only reported once.
+/// Syncs the Connect devices and imports the activities, the user data the profile lacks, the body
+/// metrics and the daily health metrics, letting the frontend know what was added. Everything is
+/// downloaded at once, but stored in order: the devices first, as the import drops those it doesn't
+/// know from the activities, and the body and health metrics last, as SQLite fails a transaction
+/// that writes after reading if another one committed in between. Each import notifies its own
+/// errors, except when both the activities and the body metrics fail, like being offline, which is
+/// only reported once; those of the health metrics are only logged.
 pub async fn import_on_start<R: Runtime>(
     pool: &DatabasePool,
     settings: &SettingsLock,
@@ -205,10 +207,11 @@ pub async fn import_on_start<R: Runtime>(
     app: &AppHandle<R>,
 ) {
     info!("Importing from Connect on start...");
-    let ((), activities, weight) = futures_util::join!(
+    let ((), activities, weight, health) = futures_util::join!(
         get_devices_from_connect(pool, connect, app),
         fetch_activities(pool, connect),
-        fetch_weight(pool, connect)
+        fetch_weight(pool, connect),
+        fetch_health(pool, connect)
     );
     let activities = store_activities(pool, settings, connect, mtp, app, activities).await;
     if let Ok(1..) = activities {
@@ -222,6 +225,7 @@ pub async fn import_on_start<R: Runtime>(
     if let Ok(1..) = store_weight(pool, settings, weight).await {
         let _ = BodyMetricsAdded.emit(app);
     }
+    store_health(pool, health).await;
     fill_user_data_from_connect(pool, connect, app).await;
 }
 

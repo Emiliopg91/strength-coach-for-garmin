@@ -18,10 +18,11 @@ pub use connectivity::Connectivity;
 pub use error::{GarminError, Result};
 pub use models::{
     ActivityDetails, ActivityEffortSummary, ActivityEffortUpdate, ActivitySummary, ActivityType,
-    DeviceMessage, DeviceSummary, ExerciseCandidate, ExerciseSet, ExerciseSetType, ExerciseSets,
-    ImportEntry, ImportResult, ScheduledWorkout, UploadResponse, UserSettings, UserSettingsData,
-    WeightEntry, WeightRange, WorkoutSchedule, WorkoutScheduleExport, WorkoutScheduleRequest,
-    WorkoutSummary,
+    BodyBatteryReport, DailySummaries, DailySummary, DeviceMessage, DeviceSummary,
+    ExerciseCandidate, ExerciseSet, ExerciseSetType, ExerciseSets, HrvSummaries, HrvSummary,
+    ImportEntry, ImportResult, ScheduledWorkout, SleepSummary, UploadResponse, UserSettings,
+    UserSettingsData, WeightEntry, WeightRange, WorkoutSchedule, WorkoutScheduleExport,
+    WorkoutScheduleRequest, WorkoutSummary,
 };
 pub use sso::SsoClient;
 pub use tokens::{OAuth1Token, OAuth2Token};
