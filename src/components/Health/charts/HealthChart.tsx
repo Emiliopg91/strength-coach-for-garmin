@@ -1,6 +1,7 @@
 import { I18nSettingsContext } from "@/context/I18nSettingsContext";
 import { DailyHealthItem } from "@/utils/backend/models";
 import {
+    HealthChartPeriod,
     HealthChartPoint,
     HealthChartView,
     HealthUtils,
@@ -20,13 +21,17 @@ import {
     YAxis,
 } from "recharts";
 
-const MONTHS = 3;
-
 const VIEW_LABELS: Record<HealthChartView, string> = {
     hrv: "hrv",
     sleep: "sleep",
     stress: "stress",
     steps: "daily_steps",
+};
+
+const PERIOD_LABELS: Record<HealthChartPeriod, string> = {
+    daily: "health_period_daily",
+    weekly: "health_period_weekly",
+    monthly: "health_period_monthly",
 };
 
 /** A line of a view: its value in the points, label, color and own axis. */
@@ -89,7 +94,11 @@ function ChartTooltip({ active, payload, view }: TooltipProps) {
     return (
         <div className="chart-tooltip">
             <div>
-                <b>{formatDate(point.date / 1000)}</b>
+                <b>
+                    {formatDate(point.date / 1000)}
+                    {point.to !== undefined &&
+                        ` – ${formatDate(point.to / 1000)}`}
+                </b>
             </div>
             {SERIES[view].map(({ key, label, format }) => {
                 const value = point[key] as number | undefined;
@@ -116,21 +125,33 @@ type Props = {
     days: DailyHealthItem[];
 };
 
-/** Health metrics of the last months, one view of them at a time. */
+/** Health metrics by days, weeks or months, one view of them at a time. */
 export function HealthChart({ days }: Props) {
     const { translate } = useContext(I18nSettingsContext);
     const [view, setView] = useState<HealthChartView>("hrv");
+    const [period, setPeriod] = useState<HealthChartPeriod>("daily");
 
-    // Only the last months, so the recent trend stays readable
-    const from = new Date();
-    from.setMonth(from.getMonth() - MONTHS);
-    const points = HealthUtils.chartPoints(
-        days.filter((day) => day.date * 1000 >= from.getTime()),
-    );
+    const points = HealthUtils.periodPoints(days, period);
 
     return (
         <div className="health-chart">
             <div className="health-chart-header">
+                <ToggleButtonGroup
+                    value={period}
+                    exclusive
+                    size="small"
+                    onChange={(_, value: HealthChartPeriod | null) =>
+                        value && setPeriod(value)
+                    }
+                >
+                    {(Object.keys(PERIOD_LABELS) as HealthChartPeriod[]).map(
+                        (key) => (
+                            <ToggleButton key={key} value={key}>
+                                {translate(PERIOD_LABELS[key])}
+                            </ToggleButton>
+                        ),
+                    )}
+                </ToggleButtonGroup>
                 <ToggleButtonGroup
                     value={view}
                     exclusive

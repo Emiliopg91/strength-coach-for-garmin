@@ -1501,6 +1501,15 @@ body_battery:
 daily_steps:
   en: Steps
   es: Pasos
+health_period_daily:
+  en: Daily
+  es: Diario
+health_period_weekly:
+  en: Weekly
+  es: Semanal
+health_period_monthly:
+  en: Monthly
+  es: Mensual
 health_day_pending:
   en: The day wasn't over when downloaded; its totals are partial
   es: El día no había terminado al descargarlo; sus totales son parciales

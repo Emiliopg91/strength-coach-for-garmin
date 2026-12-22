@@ -92,4 +92,84 @@ describe("HealthUtils", () => {
             },
         ]);
     });
+
+    describe("periodPoints", () => {
+        // Local midnight of a day, Unix seconds
+        const at = (y: number, m: number, d: number) =>
+            new Date(y, m - 1, d).getTime() / 1000;
+        const now = new Date(2026, 11, 22, 18, 30);
+
+        it("keeps the last 45 days one by one", () => {
+            const days = [
+                day({ date: at(2026, 12, 22), hrv: 70 }),
+                day({ date: at(2026, 11, 8), hrv: 60 }),
+                day({ date: at(2026, 11, 7), hrv: 50 }),
+            ];
+            const points = HealthUtils.periodPoints(days, "daily", now);
+            expect(points.map((p) => p.hrv)).toEqual([60, 70]);
+            expect(points[0].to).toBeUndefined();
+        });
+
+        it("averages weeks counted back from today, leaving out pending days", () => {
+            const days = [
+                day({ date: at(2026, 12, 22), steps: 1000, pending: true }),
+                day({ date: at(2026, 12, 21), steps: 8000, hrv: 60 }),
+                day({ date: at(2026, 12, 16), steps: 10000, hrv: 70 }),
+                day({ date: at(2026, 12, 15), steps: 4000 }),
+                day({ date: at(2026, 6, 24), steps: 3000 }),
+                day({ date: at(2026, 6, 23), steps: 2000 }),
+            ];
+            const points = HealthUtils.periodPoints(days, "weekly", now);
+            expect(points).toEqual([
+                {
+                    date: at(2026, 6, 24) * 1000,
+                    to: at(2026, 6, 30) * 1000,
+                    steps: 3000,
+                },
+                {
+                    date: at(2026, 12, 9) * 1000,
+                    to: at(2026, 12, 15) * 1000,
+                    steps: 4000,
+                },
+                {
+                    date: at(2026, 12, 16) * 1000,
+                    to: at(2026, 12, 22) * 1000,
+                    steps: 9000,
+                    hrv: 65,
+                },
+            ]);
+        });
+
+        it("averages months counted back from today, with the mean baseline", () => {
+            const baseline = (low: number, high: number) => ({
+                hrvBaselineLow: low,
+                hrvBaselineHigh: high,
+            });
+            const days = [
+                day({ date: at(2026, 12, 22), ...baseline(60, 70) }),
+                day({ date: at(2026, 11, 23), ...baseline(62, 73) }),
+                day({ date: at(2026, 11, 22), sleepSeconds: 7200 }),
+                day({ date: at(2025, 12, 23), sleepSeconds: 3600 }),
+                day({ date: at(2025, 12, 22), sleepSeconds: 1800 }),
+            ];
+            const points = HealthUtils.periodPoints(days, "monthly", now);
+            expect(points).toEqual([
+                {
+                    date: at(2025, 12, 23) * 1000,
+                    to: at(2026, 1, 22) * 1000,
+                    sleepHours: 1,
+                },
+                {
+                    date: at(2026, 10, 23) * 1000,
+                    to: at(2026, 11, 22) * 1000,
+                    sleepHours: 2,
+                },
+                {
+                    date: at(2026, 11, 23) * 1000,
+                    to: at(2026, 12, 22) * 1000,
+                    baseline: [61, 72],
+                },
+            ]);
+        });
+    });
 });
