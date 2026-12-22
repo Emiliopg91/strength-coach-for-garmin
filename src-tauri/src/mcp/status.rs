@@ -24,7 +24,7 @@ static RUNNING: AtomicUsize = AtomicUsize::new(0);
 static SHOWN: AtomicU64 = AtomicU64::new(0);
 
 /// How long the status of a tool stays after it ends, if nothing new comes.
-const THINKING_AFTER: Duration = Duration::from_secs(1);
+const THINKING_AFTER: Duration = Duration::from_secs(2);
 
 /// The panel shows something new the assistant does, replacing the status of a tool ended.
 pub(crate) fn superseded() {

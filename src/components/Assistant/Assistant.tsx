@@ -56,6 +56,8 @@ type Props = {
 type Exchange = {
     question: string;
     subject: AssistantSubject | null;
+    /** What the assistant wrote before each thing it did, apart from the reply. */
+    preambles: string[];
     answer: string;
     end: AssistantReplyEnd;
 };
@@ -116,6 +118,8 @@ export function Assistant({
         subject: AssistantSubject | null;
     } | null>(null);
     const [streamed, setStreamed] = useState("");
+    // What it wrote before each thing it did, kept in bubbles of their own
+    const [preambles, setPreambles] = useState<string[]>([]);
     // What the assistant is doing, such as the data it reads, until it writes again
     const [activity, setActivity] = useState<string | null>(null);
     // Width of the panel, widened by dragging its left edge
@@ -133,22 +137,6 @@ export function Assistant({
         : !providerInfo.ready
           ? translate("ai_claude_code_missing")
           : null;
-    // What arrives while the question is answered. An activity replaces what was written before,
-    // which only led to it
-    const onStreamEvent = (event: AssistantStreamEvent) => {
-        switch (event.kind) {
-            case "delta":
-                setStreamed((current) => current + event.text);
-                setActivity(null);
-                break;
-            case "activity":
-                // The dots are added when shown
-                setActivity(event.text.replace(/[.…\s]+$/u, ""));
-                setStreamed("");
-                break;
-        }
-    };
-
     // Down to the end as the conversation grows: the question asked, and its reply as it arrives
     // To its very end, padding included, where the button to go down hides
     useEffect(() => {
@@ -187,10 +175,31 @@ export function Assistant({
         onSubjectChange(null);
         setPending({ question: asked, subject: about });
         setStreamed("");
-        BackendClient.askAssistant(
-            assistantQuestion(asked, about),
-            onStreamEvent,
-        )
+        setPreambles([]);
+        // What arrives while the question is answered. The text written before an activity only
+        // led to it: it stays in a bubble of its own, apart from the reply, with the activity after
+        let text = "";
+        const written: string[] = [];
+        const onEvent = (event: AssistantStreamEvent) => {
+            switch (event.kind) {
+                case "delta":
+                    text += event.text;
+                    setStreamed(text);
+                    setActivity(null);
+                    break;
+                case "activity":
+                    if (text.trim() !== "") {
+                        written.push(text);
+                        setPreambles([...written]);
+                    }
+                    text = "";
+                    setStreamed("");
+                    // The dots are added when shown
+                    setActivity(event.text.replace(/[.…\s]+$/u, ""));
+                    break;
+            }
+        };
+        BackendClient.askAssistant(assistantQuestion(asked, about), onEvent)
             .then((reply) => {
                 // A stopped question is forgotten: it goes back to the field
                 if (reply.end === AssistantReplyEnd.Cancelled) {
@@ -201,6 +210,7 @@ export function Assistant({
                         {
                             question: asked,
                             subject: about,
+                            preambles: written,
                             answer: reply.text,
                             end: reply.end,
                         },
@@ -212,6 +222,7 @@ export function Assistant({
             .finally(() => {
                 setPending(null);
                 setStreamed("");
+                setPreambles([]);
                 setActivity(null);
             });
     };
@@ -383,6 +394,13 @@ export function Assistant({
                                         text={exchange.question}
                                         subject={exchange.subject}
                                     />
+                                    {exchange.preambles.map((preamble, i) => (
+                                        <MarkdownText
+                                            key={i}
+                                            className="assistant-answer"
+                                            text={preamble}
+                                        />
+                                    ))}
                                     {exchange.answer !== "" && (
                                         <MarkdownText
                                             className="assistant-answer"
@@ -403,6 +421,13 @@ export function Assistant({
                                     text={pending.question}
                                     subject={pending.subject}
                                 />
+                                {preambles.map((preamble, i) => (
+                                    <MarkdownText
+                                        key={i}
+                                        className="assistant-answer"
+                                        text={preamble}
+                                    />
+                                ))}
                                 <div className="assistant-answer">
                                     {activity === null && streamed !== "" ? (
                                         <MarkdownText text={streamed} />

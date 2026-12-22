@@ -33,9 +33,9 @@ pub enum AssistantStreamEvent {
     /// More text of the reply. If the provider retries with another model, or the text led to a
     /// tool call (`Activity`), the final reply doesn't contain the text sent before.
     Delta(String),
-    /// What the assistant is doing, such as the data it reads, in the language of the user:
-    /// replaces the text sent before, which only led to it. Sent when the model calls a tool, then
-    /// when a tool of the MCP server starts.
+    /// What the assistant is doing, such as the data it reads, in the language of the user. The
+    /// text sent before only led to it: the panel keeps it apart from the reply. Sent when the
+    /// model calls a tool, then when a tool of the MCP server starts.
     Activity(String),
 }
 
