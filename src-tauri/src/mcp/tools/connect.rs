@@ -23,13 +23,15 @@ pub(super) struct SyncParams {
     activities: Option<bool>,
     /// Whether to import the body measures. Defaults to true
     body_metrics: Option<bool>,
+    /// Whether to import the daily health metrics (sleep, HRV, stress...). Defaults to true
+    health: Option<bool>,
 }
 
 #[tool_router(router = connect_router, vis = "pub(crate)")]
 impl CoachServer {
     #[tool(
-        description = "Imports from Garmin Connect the recent activities and the body measures not \
-                       stored yet, as the sync buttons of the app do. It only adds what is new, so \
+        description = "Imports from Garmin Connect the recent activities, the body measures and the \
+                       daily health metrics not stored yet, as the sync buttons of the app do. It only adds what is new, so \
                        it doesn't ask the user to confirm. Needs the user logged in to Connect in \
                        the app."
     )]
@@ -37,11 +39,12 @@ impl CoachServer {
         &self,
         Parameters(params): Parameters<SyncParams>,
     ) -> Result<CallToolResult, McpError> {
-        let (activities, body_metrics) = (
+        let (activities, body_metrics, health) = (
             params.activities.unwrap_or(true),
             params.body_metrics.unwrap_or(true),
+            params.health.unwrap_or(true),
         );
-        if !activities && !body_metrics {
+        if !activities && !body_metrics && !health {
             return Err(invalid("Nothing to sync".into()));
         }
         let connect = self.app.state::<ConnectHandle>();
@@ -74,6 +77,11 @@ impl CoachServer {
         } else {
             None
         };
+        let imported_health = if health {
+            Some(garmin::import_health_from_connect(&self.pool, &connect).await)
+        } else {
+            None
+        };
         let _ = FinishLoading.emit(app);
 
         if let Some(Ok(1..)) = imported_activities {
@@ -83,7 +91,7 @@ impl CoachServer {
             let _ = BodyMetricsAdded.emit(app);
         }
         self.changed(app).await;
-        // Each import failed on its own, which the app notified
+        // Each import failed on its own, which the app notified, but for the health metrics
         let outcome = |res: Option<Result<usize, String>>| match res {
             None => value!(null),
             Some(Ok(count)) => value!({ "imported": count }),
@@ -92,6 +100,7 @@ impl CoachServer {
         json(&value!({
             "activities": outcome(imported_activities),
             "bodyMetrics": outcome(imported_metrics),
+            "health": outcome(imported_health),
         }))
     }
 }

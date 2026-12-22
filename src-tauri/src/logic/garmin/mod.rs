@@ -187,6 +187,15 @@ pub async fn import_weight_from_connect(
     store_weight(pool, settings, fetched).await
 }
 
+/// Downloads the daily health metrics the profile lacks, and those of the days that weren't over.
+pub async fn import_health_from_connect(
+    pool: &DatabasePool,
+    connect: &ConnectHandle,
+) -> Result<usize, String> {
+    let fetched = fetch_health(pool, connect).await;
+    store_health(pool, fetched).await
+}
+
 /// Whether Connect has to be imported when the app starts: the user enabled it and is logged in.
 pub fn imports_on_start(settings: &SettingsLock, connect: &ConnectHandle) -> bool {
     settings.read().unwrap().sync_on_start && connect.logged_user().is_some()
@@ -225,7 +234,7 @@ pub async fn import_on_start<R: Runtime>(
     if let Ok(1..) = store_weight(pool, settings, weight).await {
         let _ = BodyMetricsAdded.emit(app);
     }
-    store_health(pool, health).await;
+    let _ = store_health(pool, health).await;
     fill_user_data_from_connect(pool, connect, app).await;
 }
 

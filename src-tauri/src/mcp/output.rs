@@ -8,8 +8,8 @@ use serde::Serialize;
 
 use crate::{
     dao::{
-        activity_data::ActivityData, activity_step::ActivityStep, settings::WeightUnit,
-        workout_step::StepType,
+        activity_data::ActivityData, activity_step::ActivityStep, daily_health::DailyHealth,
+        settings::WeightUnit, workout_step::StepType,
     },
     dto::{
         activities::{ActivityDetails, ActivityStepDto},
@@ -559,6 +559,66 @@ pub(super) struct BodyMetricOut {
     pub muscle_mass: Option<f32>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub water_pct: Option<f32>,
+}
+
+/// Health metrics of a day from Garmin Connect; those Connect has no value for are left out.
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub(super) struct DailyHealthOut {
+    pub date: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub hrv_ms: Option<u16>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub hrv_baseline_low_ms: Option<u16>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub hrv_baseline_high_ms: Option<u16>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub sleep_score: Option<u8>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub sleep_minutes: Option<u32>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub sleep_stress: Option<u8>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub steps: Option<u32>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub stress: Option<u8>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub resting_hr: Option<u8>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub body_battery_charged: Option<u8>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub body_battery_drained: Option<u8>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub body_battery_at_wake: Option<u8>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub moderate_minutes: Option<u16>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub vigorous_minutes: Option<u16>,
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub pending: bool,
+}
+
+impl From<&DailyHealth> for DailyHealthOut {
+    fn from(d: &DailyHealth) -> Self {
+        Self {
+            date: date(d.date),
+            hrv_ms: d.hrv,
+            hrv_baseline_low_ms: d.hrv_baseline_low,
+            hrv_baseline_high_ms: d.hrv_baseline_high,
+            sleep_score: d.sleep_score,
+            sleep_minutes: d.sleep_seconds.map(minutes),
+            sleep_stress: d.sleep_stress,
+            steps: d.steps,
+            stress: d.stress,
+            resting_hr: d.resting_hr,
+            body_battery_charged: d.body_battery_charged,
+            body_battery_drained: d.body_battery_drained,
+            body_battery_at_wake: d.body_battery_at_wake,
+            moderate_minutes: d.moderate_minutes,
+            vigorous_minutes: d.vigorous_minutes,
+            pending: d.pending,
+        }
+    }
 }
 
 #[derive(Serialize)]

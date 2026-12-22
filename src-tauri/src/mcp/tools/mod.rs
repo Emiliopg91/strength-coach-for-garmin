@@ -8,6 +8,7 @@ mod body_metrics;
 mod connect;
 pub(crate) mod equipment;
 pub(crate) mod exercises;
+mod health;
 mod memory;
 mod profile;
 mod report;
@@ -43,6 +44,7 @@ impl CoachServer {
             + Self::connect_router()
             + Self::equipment_router()
             + Self::exercises_router()
+            + Self::health_router()
             + Self::memory_router()
             + Self::profile_router()
             + Self::report_router()
