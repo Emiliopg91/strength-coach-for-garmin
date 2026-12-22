@@ -1429,6 +1429,12 @@ error_assistant:
 error_assistant_memory:
   en: Error with the memory of the assistant
   es: Error con la memoria del asistente
+assistant_scroll_end:
+  en: Go to the end
+  es: Ir al final
+assistant_thinking:
+  en: Thinking
+  es: Pensando
 assistant_memory:
   en: What the assistant remembers
   es: Lo que recuerda el asistente

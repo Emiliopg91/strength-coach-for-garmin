@@ -21,6 +21,7 @@ use crate::{
         output::{LoadingIssueOut, Units, heart_rate},
         serve,
         server::CoachServer,
+        status::{STATUS_ARG, status},
         tools::{
             equipment::{equipment_label, loading_text, parse_equipment_kind},
             exercises::parse_reps_range,
@@ -368,4 +369,37 @@ fn no_heart_rate_without_samples() {
     let details = ActivityDetails::from((&activity, &[][..], &[][..], &[][..]));
 
     assert_eq!(heart_rate(&details), None);
+}
+
+#[test]
+fn every_tool_takes_a_status() {
+    for tool in CoachServer::tools().list_all() {
+        let schema = &tool.input_schema;
+        assert!(
+            schema["properties"].get(STATUS_ARG).is_some(),
+            "{} has no status",
+            tool.name
+        );
+        assert!(
+            schema["required"]
+                .as_array()
+                .is_some_and(|r| r.contains(&STATUS_ARG.into())),
+            "{} doesn't require the status",
+            tool.name
+        );
+    }
+}
+
+#[test]
+fn reads_the_status_of_a_call() {
+    let args = |value: serde_json::Value| value.as_object().cloned();
+    assert_eq!(
+        status(args(json!({ "status": " Leyendo tu historial " })).as_ref()),
+        Some("Leyendo tu historial".to_string())
+    );
+    assert_eq!(status(args(json!({ "status": "  " })).as_ref()), None);
+    assert_eq!(status(args(json!({ "id": 1 })).as_ref()), None);
+    assert_eq!(status(None), None);
+    let long = status(args(json!({ "status": "a".repeat(100) })).as_ref()).unwrap();
+    assert_eq!(long.chars().count(), 81);
 }

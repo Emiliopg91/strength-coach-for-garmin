@@ -142,6 +142,8 @@ pub struct ChatRequest {
 pub enum StreamEvent {
     /// More text of the reply
     TextDelta(String),
+    /// The model calls a tool: what it wrote before was a preamble to it, left out of the reply
+    ToolUse,
 }
 
 /// Why the model stopped.

@@ -103,10 +103,10 @@ use crate::{
         },
     },
     utils::events::{
-        ActivitiesAdded, ActivityLocationUpdate, AddedWorkoutSteps, AssistantDelta,
-        BodyMetricsAdded, ConnectLogged, DataChanged, DeviceConnected, DeviceDisconnected,
-        DeviceDiscovered, FinishLoading, ProgressionsAvailable, PromptRequested, StartLoading,
-        UserChanged,
+        ActivitiesAdded, ActivityLocationUpdate, AddedWorkoutSteps, AssistantActivity,
+        AssistantDelta, BodyMetricsAdded, ConnectLogged, DataChanged, DeviceConnected,
+        DeviceDisconnected, DeviceDiscovered, FinishLoading, ProgressionsAvailable,
+        PromptRequested, StartLoading, UserChanged,
     },
     utils::{constants, single_instance::SingleInstance},
 };
@@ -387,6 +387,7 @@ tauri_rs_ts_ipc::ipc! {
         ActivitiesAdded,
         ActivityLocationUpdate,
         AddedWorkoutSteps,
+        AssistantActivity,
         AssistantDelta,
         BodyMetricsAdded,
         ConnectLogged,

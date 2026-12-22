@@ -19,6 +19,7 @@ use crate::{
     mcp::{
         output::parse_date,
         server::{CoachServer, invalid},
+        status,
     },
     utils::time::now,
 };
@@ -34,16 +35,18 @@ pub(super) struct RangeParams {
 }
 
 impl CoachServer {
-    /// The router of every tool.
+    /// The router of every tool, each taking the `status` of [`status`] too.
     pub(crate) fn tools() -> ToolRouter<Self> {
-        Self::activities_router()
+        let mut router = Self::activities_router()
             + Self::body_metrics_router()
             + Self::connect_router()
             + Self::equipment_router()
             + Self::exercises_router()
             + Self::memory_router()
             + Self::profile_router()
-            + Self::workouts_router()
+            + Self::workouts_router();
+        status::add_status_argument(&mut router);
+        router
     }
 }
 

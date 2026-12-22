@@ -9,6 +9,7 @@ pub(crate) mod audit;
 pub(crate) mod confirm;
 pub(crate) mod output;
 pub(crate) mod server;
+pub(crate) mod status;
 pub(crate) mod tools;
 
 use std::{

@@ -29,10 +29,12 @@ use crate::{
     mcp::{
         audit::{self, Approval},
         output::Units,
+        status,
     },
     utils::{
         constants,
-        events::{DataChanged, ProgressionsAvailable},
+        events::{AssistantActivity, DataChanged, ProgressionsAvailable},
+        translations::translate,
     },
 };
 
@@ -134,6 +136,9 @@ impl ServerHandler for CoachServer {
             .unwrap_or_default();
         let call = audit::next_call();
         audit::tool_started(call, &tool, &arguments);
+        let doing = status::status(request.arguments.as_ref())
+            .unwrap_or_else(|| translate("assistant_thinking", self.units().lang));
+        let _ = AssistantActivity(doing).emit(&self.app);
         let started = Instant::now();
         let result = self
             .tool_router

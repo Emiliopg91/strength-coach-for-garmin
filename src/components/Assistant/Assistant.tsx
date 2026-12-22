@@ -7,6 +7,7 @@ import {
     Chip,
     CircularProgress,
     Drawer,
+    Fab,
     IconButton,
     TextField,
     Tooltip,
@@ -19,6 +20,7 @@ import StopIcon from "@mui/icons-material/Stop";
 import DirectionsRunIcon from "@mui/icons-material/DirectionsRun";
 import FitnessCenterIcon from "@mui/icons-material/FitnessCenter";
 import ListAltIcon from "@mui/icons-material/ListAlt";
+import KeyboardArrowDownIcon from "@mui/icons-material/KeyboardArrowDown";
 import {
     AssistantSubject,
     AssistantSubjectKind,
@@ -109,10 +111,14 @@ export function Assistant({
         subject: AssistantSubject | null;
     } | null>(null);
     const [streamed, setStreamed] = useState("");
+    // What the assistant is doing, such as the data it reads, until it writes again
+    const [activity, setActivity] = useState<string | null>(null);
     // Width of the panel, widened by dragging its left edge
     // in pixels; `null` until dragged, the narrowest, which follows the window
     const [width, setWidth] = useState<number | null>(null);
-    const bottomRef = useRef<HTMLDivElement>(null);
+    const messagesRef = useRef<HTMLDivElement>(null);
+    // Whether the conversation is scrolled up from its end, which shows a button to go down
+    const [scrolledUp, setScrolledUp] = useState(false);
     const inputRef = useRef<HTMLTextAreaElement>(null);
 
     const providerInfo = providers.find((p) => p.id === settings.aiProvider);
@@ -124,11 +130,42 @@ export function Assistant({
           : null;
     useBackendEvent(BackendListener.onAssistantDelta, (text) => {
         setStreamed((current) => current + text);
+        setActivity(null);
+    });
+    // Sent by the tools whoever calls them, so only shown while a question is answered. It
+    // replaces what was written before, which only led to it
+    useBackendEvent(BackendListener.onAssistantActivity, (text) => {
+        if (pending !== null) {
+            // The dots are added when shown
+            setActivity(text.replace(/[.…\s]+$/u, ""));
+            setStreamed("");
+        }
     });
 
+    // Down to the end as the conversation grows: the question asked, and its reply as it arrives
+    // To its very end, padding included, where the button to go down hides
     useEffect(() => {
-        bottomRef.current?.scrollIntoView({ block: "end" });
-    }, [exchanges, streamed, pending]);
+        const messages = messagesRef.current;
+        messages?.scrollTo({ top: messages.scrollHeight });
+    }, [exchanges, streamed, activity, pending]);
+
+    // A few pixels of margin, as the scroll may stop short of the exact end
+    const checkScrolledUp = () => {
+        const messages = messagesRef.current;
+        if (!messages) return;
+        setScrolledUp(
+            messages.scrollHeight - messages.scrollTop - messages.clientHeight >
+                8,
+        );
+    };
+
+    // After the scroll above
+    useEffect(checkScrolledUp, [exchanges, streamed, activity, pending]);
+
+    const scrollToEnd = () => {
+        const messages = messagesRef.current;
+        messages?.scrollTo({ top: messages.scrollHeight, behavior: "smooth" });
+    };
 
     const ask = () => {
         const asked = question.trim();
@@ -165,6 +202,7 @@ export function Assistant({
             .finally(() => {
                 setPending(null);
                 setStreamed("");
+                setActivity(null);
             });
     };
 
@@ -283,48 +321,76 @@ export function Assistant({
                     </IconButton>
                 </div>
 
-                <div className="assistant-messages">
-                    {exchanges.length === 0 && pending === null && (
-                        <p className="assistant-intro">
-                            {unavailable ?? translate("assistant_intro")}
-                        </p>
-                    )}
-                    {exchanges.map((exchange, idx) => {
-                        const note = endNote(exchange.end);
-                        return (
-                            <div key={idx}>
-                                <Question
-                                    text={exchange.question}
-                                    subject={exchange.subject}
-                                />
-                                {exchange.answer !== "" && (
-                                    <MarkdownText
-                                        className="assistant-answer"
-                                        text={exchange.answer}
+                <div className="assistant-conversation">
+                    <div
+                        className="assistant-messages"
+                        ref={messagesRef}
+                        onScroll={checkScrolledUp}
+                    >
+                        {exchanges.length === 0 && pending === null && (
+                            <p className="assistant-intro">
+                                {unavailable ?? translate("assistant_intro")}
+                            </p>
+                        )}
+                        {exchanges.map((exchange, idx) => {
+                            const note = endNote(exchange.end);
+                            return (
+                                <div key={idx}>
+                                    <Question
+                                        text={exchange.question}
+                                        subject={exchange.subject}
                                     />
-                                )}
-                                {note && (
-                                    <div className="assistant-note">{note}</div>
-                                )}
+                                    {exchange.answer !== "" && (
+                                        <MarkdownText
+                                            className="assistant-answer"
+                                            text={exchange.answer}
+                                        />
+                                    )}
+                                    {note && (
+                                        <div className="assistant-note">
+                                            {note}
+                                        </div>
+                                    )}
+                                </div>
+                            );
+                        })}
+                        {pending !== null && (
+                            <div>
+                                <Question
+                                    text={pending.question}
+                                    subject={pending.subject}
+                                />
+                                <div className="assistant-answer">
+                                    {activity === null && streamed !== "" ? (
+                                        <MarkdownText text={streamed} />
+                                    ) : (
+                                        <div className="assistant-activity">
+                                            <CircularProgress size={18} />
+                                            <span>
+                                                {activity ??
+                                                    translate(
+                                                        "assistant_thinking",
+                                                    )}
+                                                …
+                                            </span>
+                                        </div>
+                                    )}
+                                </div>
                             </div>
-                        );
-                    })}
-                    {pending !== null && (
-                        <div>
-                            <Question
-                                text={pending.question}
-                                subject={pending.subject}
-                            />
-                            <div className="assistant-answer">
-                                {streamed === "" ? (
-                                    <CircularProgress size={18} />
-                                ) : (
-                                    <MarkdownText text={streamed} />
-                                )}
-                            </div>
-                        </div>
+                        )}
+                    </div>
+                    {scrolledUp && (
+                        <Tooltip title={translate("assistant_scroll_end")}>
+                            <Fab
+                                size="small"
+                                className="assistant-scroll-end"
+                                aria-label={translate("assistant_scroll_end")}
+                                onClick={scrollToEnd}
+                            >
+                                <KeyboardArrowDownIcon />
+                            </Fab>
+                        </Tooltip>
                     )}
-                    <div ref={bottomRef} />
                 </div>
 
                 {subject && (

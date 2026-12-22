@@ -36,6 +36,22 @@
   font-size: 1.1rem;
 }
 
+/* The messages, with the button to go down to their end over them */
+.assistant-conversation {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.assistant-scroll-end {
+  position: absolute;
+  bottom: 12px;
+  left: 50%;
+  transform: translateX(-50%);
+}
+
 .assistant-messages {
   flex: 1;
   overflow-y: auto;
@@ -60,12 +76,28 @@
   white-space: pre-wrap;
 }
 
-.assistant-question {
-  margin-left: 40px;
-  margin-bottom: 8px;
+/* Chat bubbles: the questions on the right, the replies on the left, each with the corner by its
+   side squared, like a tail */
+.assistant-question,
+.assistant-answer {
+  width: fit-content;
+  max-width: calc(100% - 40px);
   padding: 8px 12px;
-  border-radius: 8px;
+  border-radius: 12px;
+}
+
+.assistant-question {
+  margin-left: auto;
+  margin-bottom: 8px;
+  border-bottom-right-radius: 2px;
   background-color: var(--primary-color);
+}
+
+.assistant-answer {
+  border-top-left-radius: 2px;
+  background-color: rgba(255, 255, 255, 0.08);
+  /* Wide tables scroll inside the bubble */
+  overflow-x: auto;
 }
 
 .assistant-note {
@@ -113,4 +145,13 @@
   & + & {
     border-top: 1px solid #e4e4e420;
   }
+}
+
+/* What the assistant is doing while it answers */
+.assistant-activity {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  opacity: 0.7;
+  font-style: italic;
 }

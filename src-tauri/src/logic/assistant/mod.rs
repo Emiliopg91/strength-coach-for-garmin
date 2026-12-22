@@ -20,7 +20,10 @@ use crate::{
         assistant::helpers::{context, memory, state::Assistant},
         report_error,
     },
-    utils::events::AssistantDelta,
+    utils::{
+        events::{AssistantActivity, AssistantDelta},
+        translations::translate,
+    },
 };
 
 /// The providers the assistant can use, and whether each is ready.
@@ -83,9 +86,14 @@ async fn ask<R: Runtime>(
         effort: settings.ai_effort,
     };
 
+    let lang = settings.language;
     let sink = |event| match event {
         StreamEvent::TextDelta(text) => {
             let _ = AssistantDelta(text).emit(app);
+        }
+        // Until the tool tells what it does, if it does
+        StreamEvent::ToolUse => {
+            let _ = AssistantActivity(translate("assistant_thinking", lang)).emit(app);
         }
     };
     let cancel = async {

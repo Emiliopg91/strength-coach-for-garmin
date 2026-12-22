@@ -255,7 +255,7 @@ async fn write_line(stdin: &mut ChildStdin, value: &Value) -> Result<(), AiError
 }
 
 /// Reads the output of the process until the answer ends, passing `sink` its text as it arrives.
-/// The text of every block of the answer is kept, also the ones between tool calls.
+/// The answer is the text after the last tool call: the text before a call is left out.
 async fn read_turn(
     stdout: &mut Lines<BufReader<ChildStdout>>,
     sink: &(dyn Fn(StreamEvent) + Sync),
@@ -277,6 +277,11 @@ async fn read_turn(
                 let event = &message["event"];
                 match event["type"].as_str() {
                     // Blocks of text apart, like paragraphs
+                    // The text so far only led to the call: the reply is what comes after
+                    Some("content_block_start") if event["content_block"]["type"] == "tool_use" => {
+                        text.clear();
+                        sink(StreamEvent::ToolUse);
+                    }
                     Some("content_block_start")
                         if event["content_block"]["type"] == "text" && !text.is_empty() =>
                     {
