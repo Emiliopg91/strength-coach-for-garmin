@@ -38,6 +38,10 @@ pub struct ActivitiesAdded;
 #[derive(TsEvent)]
 pub struct BodyMetricsAdded;
 
+/// A sync downloaded daily health metrics.
+#[derive(TsEvent)]
+pub struct DailyHealthAdded;
+
 /// The steps of these workouts were downloaded from a device.
 #[derive(TsEvent)]
 pub struct AddedWorkoutSteps(pub Vec<u16>);

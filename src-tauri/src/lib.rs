@@ -65,7 +65,9 @@ use crate::{
             },
             helpers::state::Assistant,
         },
-        body_metrics::commands::{add_body_measures, delete_body_metric, get_body_measures},
+        body_metrics::commands::{
+            add_body_measures, delete_body_metric, get_body_measures, get_daily_health,
+        },
         equipment::commands::{
             delete_equipment, get_equipment, save_equipment, set_exercise_loading,
         },
@@ -82,8 +84,8 @@ use crate::{
         },
         garmin::commands::{
             connect_logged_user, connect_login, connect_logout, get_registered_devices,
-            import_from_connect, import_from_device, import_weight_from_connect, send_to_connect,
-            send_to_device, set_device_name,
+            import_from_connect, import_from_device, import_health_from_connect,
+            import_weight_from_connect, send_to_connect, send_to_device, set_device_name,
         },
         prompts::{
             commands::answer_prompt,
@@ -105,9 +107,9 @@ use crate::{
     },
     utils::events::{
         ActivitiesAdded, ActivityLocationUpdate, AddedWorkoutSteps, AssistantActivity,
-        AssistantDelta, BodyMetricsAdded, ConnectLogged, DataChanged, DeviceConnected,
-        DeviceDisconnected, DeviceDiscovered, FinishLoading, ProgressionsAvailable,
-        PromptRequested, StartLoading, UserChanged,
+        AssistantDelta, BodyMetricsAdded, ConnectLogged, DailyHealthAdded, DataChanged,
+        DeviceConnected, DeviceDisconnected, DeviceDiscovered, FinishLoading,
+        ProgressionsAvailable, PromptRequested, StartLoading, UserChanged,
     },
     utils::{constants, single_instance::SingleInstance},
 };
@@ -364,6 +366,7 @@ tauri_rs_ts_ipc::ipc! {
         restore_profile,
         //Body Metrics
         get_body_measures,
+        get_daily_health,
         add_body_measures,
         delete_body_metric,
         //Report
@@ -372,6 +375,7 @@ tauri_rs_ts_ipc::ipc! {
         //Connect
         import_from_connect,
         import_weight_from_connect,
+        import_health_from_connect,
         connect_logged_user,
         connect_logout,
         connect_login,
@@ -395,6 +399,7 @@ tauri_rs_ts_ipc::ipc! {
         AssistantDelta,
         BodyMetricsAdded,
         ConnectLogged,
+        DailyHealthAdded,
         DataChanged,
         DeviceConnected,
         DeviceDisconnected,

@@ -2,7 +2,7 @@
 
 import { invoke, InvokeArgs } from "@tauri-apps/api/core";
 
-import { ActivityDetails, ActivityListItem, ActivityUpdate, AiProviderInfo, AppEnvironment, AssistantExchange, AssistantMemoryItem, AssistantReply, BodyMetricListItem, CatalogExercise, DeviceListItem, EquipmentItem, EquipmentUpdate, ExerciseDetails, ExerciseListItem, ExerciseLoading, LoadingIssue, MuscleSets, PercentLoadBase, ProgressionSuggestion, ReportData, SettingKey, Settings, UserData, UserKey, Workout, WorkoutDetails, WorkoutListItem, WorkoutLoadingIssues, WorkoutPlanListItem, WorkoutStep } from "./models";
+import { ActivityDetails, ActivityListItem, ActivityUpdate, AiProviderInfo, AppEnvironment, AssistantExchange, AssistantMemoryItem, AssistantReply, BodyMetricListItem, CatalogExercise, DailyHealthItem, DeviceListItem, EquipmentItem, EquipmentUpdate, ExerciseDetails, ExerciseListItem, ExerciseLoading, LoadingIssue, MuscleSets, PercentLoadBase, ProgressionSuggestion, ReportData, SettingKey, Settings, UserData, UserKey, Workout, WorkoutDetails, WorkoutListItem, WorkoutLoadingIssues, WorkoutPlanListItem, WorkoutStep } from "./models";
 
 export class BackendClient {
 
@@ -188,6 +188,12 @@ export class BackendClient {
 	}
 	
 
+	// From src-tauri/src/logic/body_metrics/commands.rs
+	public static getDailyHealth(): Promise<DailyHealthItem[]> {
+	  return BackendClient.inner_invoke("get_daily_health"); 
+	}
+	
+
 	// From src-tauri/src/logic/app/commands.rs
 	public static getEnvironment(): Promise<AppEnvironment> {
 	  return BackendClient.inner_invoke("get_environment"); 
@@ -341,6 +347,12 @@ export class BackendClient {
 	// From src-tauri/src/logic/activities/commands.rs
 	public static importFromFiles(): Promise<number> {
 	  return BackendClient.inner_invoke("import_from_files"); 
+	}
+	
+
+	// From src-tauri/src/logic/garmin/commands.rs
+	public static importHealthFromConnect(): Promise<number> {
+	  return BackendClient.inner_invoke("import_health_from_connect"); 
 	}
 	
 

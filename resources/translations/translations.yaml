@@ -1453,3 +1453,54 @@ assistant_memory_empty:
 assistant_memory_forget:
   en: Forget
   es: Olvidar
+health:
+  en: Health
+  es: Salud
+error_importing_health:
+  en: Error importing the health metrics from Garmin Connect
+  es: Error importando las métricas de salud desde Garmin Connect
+sync_health:
+  en: Sync with Garmin Connect
+  es: Sincronizar con Garmin Connect
+error_daily_health_list:
+  en: Error getting the health metrics
+  es: Error obteniendo las métricas de salud
+no_health_data:
+  en: No health data yet
+  es: Sin datos de salud todavía
+no_health_data_hint:
+  en: They are downloaded from Garmin Connect each time the app syncs with it
+  es: Se descargan de Garmin Connect cada vez que la aplicación se sincroniza con él
+hrv:
+  en: HRV
+  es: VFC
+hrv_baseline:
+  en: HRV baseline
+  es: Línea base VFC
+sleep:
+  en: Sleep
+  es: Sueño
+sleep_duration:
+  en: Duration
+  es: Duración
+sleep_score:
+  en: Sleep score
+  es: Puntuación del sueño
+sleep_stress:
+  en: Sleep stress
+  es: Estrés en el sueño
+resting_hr:
+  en: Resting HR
+  es: FC en reposo
+stress:
+  en: Stress
+  es: Estrés
+body_battery:
+  en: Body Battery
+  es: Body Battery
+daily_steps:
+  en: Steps
+  es: Pasos
+health_day_pending:
+  en: The day wasn't over when downloaded; its totals are partial
+  es: El día no había terminado al descargarlo; sus totales son parciales

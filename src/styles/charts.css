@@ -29,6 +29,17 @@
   --body-muscle-color: green;
   --body-fat-color: #f00;
   --body-ffmi-color: orange;
+
+  /* Daily health */
+  --health-hrv-color: #0ff;
+  --health-baseline-color: #00ffff26;
+  --health-resting-hr-color: #f44;
+  --health-sleep-color: #a6f;
+  --health-sleep-duration-color: #48f;
+  --health-sleep-stress-color: #f80;
+  --health-stress-color: #f80;
+  --health-body-battery-color: #0f8;
+  --health-steps-color: #0cf;
 }
 
 .reps-chart-dot {

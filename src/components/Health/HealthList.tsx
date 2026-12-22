@@ -1,0 +1,128 @@
+import { BackendClient } from "@/utils/backend/client";
+import { useContext } from "react";
+import { useBackendEvent } from "@/hooks/useBackendEvent";
+import { useBackendList } from "@/hooks/useBackendList";
+import { I18nSettingsContext } from "@/context/I18nSettingsContext";
+import { BackendListener } from "@/utils/backend/listener";
+import { DailyHealthItem } from "@/utils/backend/models";
+import { HealthUtils } from "@/utils/HealthUtils";
+import { HealthChart } from "./charts/HealthChart";
+import { Button } from "@mui/material";
+import { useLoadingTask } from "@/hooks/useLoadingTask";
+import "@/styles/Health/Health.css";
+
+const NONE = "-";
+
+function HealthRow({ day }: { day: DailyHealthItem }) {
+    const { translate, formatDate, formatNumber } =
+        useContext(I18nSettingsContext);
+    const value = (v: number | null, unit = "") =>
+        v == null ? NONE : `${formatNumber(v, 0)}${unit}`;
+    const pair = (a: number | null, b: number | null, sign = false) =>
+        a == null && b == null
+            ? NONE
+            : `${sign ? "+" : ""}${value(a)} / ${sign ? "−" : ""}${value(b)}`;
+    const hrvStatus = HealthUtils.hrvStatus(day);
+
+    return (
+        <tr
+            className={day.pending ? "health-pending" : undefined}
+            title={day.pending ? translate("health_day_pending") : undefined}
+        >
+            <td>{formatDate(day.date)}</td>
+            <td className="num health-hrv">
+                <span className={hrvStatus ? `hrv-${hrvStatus}` : undefined}>
+                    {value(day.hrv)}
+                </span>
+                {day.hrvBaselineLow != null &&
+                    day.hrvBaselineHigh != null &&
+                    ` (${day.hrvBaselineLow}-${day.hrvBaselineHigh})`}
+            </td>
+            <td className="num">
+                {day.sleepSeconds == null
+                    ? NONE
+                    : HealthUtils.sleepTime(day.sleepSeconds)}
+            </td>
+            <td className="num">{value(day.sleepScore)}</td>
+            <td className="num">{value(day.sleepStress)}</td>
+            <td className="num">{value(day.restingHr, " bpm")}</td>
+            <td className="num">{value(day.stress)}</td>
+            <td className="num">
+                {pair(day.bodyBatteryCharged, day.bodyBatteryDrained, true)}
+            </td>
+            <td className="num">{value(day.steps)}</td>
+        </tr>
+    );
+}
+
+export function HealthList() {
+    const { translate } = useContext(I18nSettingsContext);
+
+    const [days, , refreshList] = useBackendList(
+        BackendClient.getDailyHealth,
+        [],
+    );
+    useBackendEvent<void>(BackendListener.onDailyHealthAdded, refreshList);
+    const withLoading = useLoadingTask();
+
+    const sync = () => {
+        withLoading(BackendClient.importHealthFromConnect()).then(refreshList);
+    };
+
+    return (
+        <>
+            {days.length == 0 ? (
+                <div className="list-layer health-empty">
+                    <h3>{translate("no_health_data")}</h3>
+                    <p>{translate("no_health_data_hint")}</p>
+                </div>
+            ) : (
+                <div className="list-layer">
+                    {days.length > 1 && <HealthChart days={days} />}
+
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>{translate("date")}</th>
+                                <th className="num health-hrv">
+                                    {translate("hrv")}
+                                </th>
+                                <th className="num">{translate("sleep")}</th>
+                                <th className="num">
+                                    {translate("sleep_score")}
+                                </th>
+                                <th className="num">
+                                    {translate("sleep_stress")}
+                                </th>
+                                <th className="num">
+                                    {translate("resting_hr")}
+                                </th>
+                                <th className="num">{translate("stress")}</th>
+                                <th className="num">
+                                    {translate("body_battery")}
+                                </th>
+                                <th className="num">
+                                    {translate("daily_steps")}
+                                </th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {days.map((day) => (
+                                <HealthRow key={day.date} day={day} />
+                            ))}
+                        </tbody>
+                    </table>
+                </div>
+            )}
+            <div className="list-action-bar list-action-bar-row">
+                <Button
+                    variant="contained"
+                    className="full-width-button"
+                    onClick={sync}
+                >
+                    {translate("sync_health")}
+                </Button>
+            </div>
+        </>
+    );
+}

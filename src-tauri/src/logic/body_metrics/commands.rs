@@ -1,7 +1,11 @@
 use rusqlite_orm::database::DatabasePool;
 use tauri::State;
 
-use crate::{SettingsLock, dto::body_metrics::BodyMetricListItem, logic::body_metrics};
+use crate::{
+    SettingsLock,
+    dto::body_metrics::{BodyMetricListItem, DailyHealthItem},
+    logic::body_metrics,
+};
 
 /// Every logged body measurement, newest first. On failure, shows a persistent error notification
 /// and rejects with the message.
@@ -11,6 +15,16 @@ pub async fn get_body_measures(
     settings: State<'_, SettingsLock>,
 ) -> Result<Vec<BodyMetricListItem>, String> {
     body_metrics::get_body_measures(&pool, &settings).await
+}
+
+/// The daily health metrics downloaded from Garmin Connect, newest first. On failure, shows a
+/// persistent error notification and rejects with the message.
+#[tauri_rs_ts_ipc::command]
+pub async fn get_daily_health(
+    pool: State<'_, DatabasePool>,
+    settings: State<'_, SettingsLock>,
+) -> Result<Vec<DailyHealthItem>, String> {
+    body_metrics::get_daily_health(&pool, &settings).await
 }
 
 /// Stores a new body measurement entry. On failure, shows a persistent error notification and

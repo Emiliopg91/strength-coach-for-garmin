@@ -20,7 +20,8 @@ const SUMMARIES: &str = r#"{"data":[{"calendarDate":"2026-12-21","movement":{"st
     "stress":{"avgLevel":42,"maxLevel":94}},
     {"calendarDate":"2026-12-22","movement":{"steps":{}},"heartRate":{},"intensityMinutes":{},"stress":{"avgLevel":-1}}]}"#;
 const SLEEPS: &str = r#"[{"calendarDate":"2026-12-21","sleepTimeSeconds":22380,"sleepEndTimestampGMT":1797836479000,
-    "avgSleepStress":19.0,"sleepScores":{"overall":{"value":74,"qualifierKey":"FAIR"}}}]"#;
+    "avgSleepStress":19.0,"sleepScores":{"overall":{"value":74,"qualifierKey":"FAIR"}}},
+    {"calendarDate":null,"sleepTimeSeconds":null,"sleepScores":null}]"#;
 const HRVS: &str = r#"{"hrvSummaries":[{"calendarDate":"2026-12-21","weeklyAvg":63,"lastNightAvg":58,
     "baseline":{"lowUpper":57,"balancedLow":60,"balancedUpper":73},"status":"BALANCED"}]}"#;
 const BATTERIES: &str = r#"[{"date":"2026-12-21","charged":53,"drained":53,

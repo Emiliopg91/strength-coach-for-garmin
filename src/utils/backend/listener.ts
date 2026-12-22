@@ -33,6 +33,10 @@ export class BackendListener {
 	  return BackendListener.inner_listen<string | null>("connect_logged", callback);
 	}
 
+	public static onDailyHealthAdded(callback: () => void): () => void {
+	  return BackendListener.inner_listen<undefined>("daily_health_added", callback);
+	}
+
 	public static onDataChanged(callback: () => void): () => void {
 	  return BackendListener.inner_listen<undefined>("data_changed", callback);
 	}

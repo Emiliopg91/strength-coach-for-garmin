@@ -158,6 +158,26 @@ export enum DailyActivity {
 	Physical = "Physical",
 }
 
+// From src-tauri/src/dto/body_metrics.rs
+export interface DailyHealthItem {
+  bodyBatteryAtWake: number | null;
+  bodyBatteryCharged: number | null;
+  bodyBatteryDrained: number | null;
+  date: number;
+  hrv: number | null;
+  hrvBaselineHigh: number | null;
+  hrvBaselineLow: number | null;
+  moderateMinutes: number | null;
+  pending: boolean;
+  restingHr: number | null;
+  sleepScore: number | null;
+  sleepSeconds: number | null;
+  sleepStress: number | null;
+  steps: number | null;
+  stress: number | null;
+  vigorousMinutes: number | null;
+}
+
 // From src-tauri/src/dto/devices.rs
 export interface DeviceListItem {
   connectRegistered: boolean;

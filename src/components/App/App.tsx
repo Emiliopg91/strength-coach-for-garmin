@@ -32,6 +32,7 @@ import { AssistantSubject } from "@/utils/AssistantUtils";
 const loadActivitiesList = () => import("../Activities/ActivityList");
 const loadExercisesList = () => import("../Exercises/ExercisesList");
 const loadBodyMetricList = () => import("../BodyMetrics/BodyMetricList");
+const loadHealthList = () => import("../Health/HealthList");
 const loadWorkoutsList = () => import("../Workouts/WorkoutList");
 const loadEquipment = () => import("../Equipment/Equipment");
 const loadDevices = () => import("../Devices/Devices");
@@ -46,6 +47,9 @@ const ExercisesList = lazy(() =>
 );
 const BodyMetricList = lazy(() =>
     loadBodyMetricList().then((m) => ({ default: m.BodyMetricList })),
+);
+const HealthList = lazy(() =>
+    loadHealthList().then((m) => ({ default: m.HealthList })),
 );
 const WorkoutsList = lazy(() =>
     loadWorkoutsList().then((m) => ({ default: m.WorkoutsList })),
@@ -62,7 +66,8 @@ const Profiles = lazy(() =>
 );
 
 export function App(): JSX.Element {
-    const { appReady, progressionsAvailable } = useContext(AppContext);
+    const { appReady, progressionsAvailable, connectUser } =
+        useContext(AppContext);
     const { translate, settings } = useContext(I18nSettingsContext);
 
     const [settingsOpened, setSettingsOpened] = useState(false);
@@ -75,6 +80,8 @@ export function App(): JSX.Element {
     // What the next question is about, attached from the screen that shows it
     const [assistantSubject, setAssistantSubject] =
         useState<AssistantSubject | null>(null);
+    // The health metrics come from Connect, so their tab only shows while logged in to it
+    const healthAvailable = connectUser != null;
     const assistantAvailable = aiProviders.some(
         (p) => p.id === settings.aiProvider && p.ready,
     );
@@ -84,6 +91,7 @@ export function App(): JSX.Element {
         void loadActivitiesList();
         void loadExercisesList();
         void loadBodyMetricList();
+        void loadHealthList();
         void loadWorkoutsList();
         void loadEquipment();
         void loadDevices();
@@ -196,6 +204,17 @@ export function App(): JSX.Element {
             },
             selected: tab == Tabs.BODY_METRICS,
         },
+        ...(healthAvailable
+            ? [
+                  {
+                      label: <span>{translate("health")}</span>,
+                      onSelected: () => {
+                          setTab(Tabs.HEALTH);
+                      },
+                      selected: tab == Tabs.HEALTH,
+                  },
+              ]
+            : []),
     ];
 
     const rightNavBarItems: NavBarItem[] = [
@@ -292,6 +311,9 @@ export function App(): JSX.Element {
                                 {tab == Tabs.EXERCISES && <ExercisesList />}
                                 {tab == Tabs.WORKOUTS && <WorkoutsList />}
                                 {tab == Tabs.BODY_METRICS && <BodyMetricList />}
+                                {tab == Tabs.HEALTH && healthAvailable && (
+                                    <HealthList />
+                                )}
                                 {settingsOpened && (
                                     <Settings onClose={closeSettings} />
                                 )}

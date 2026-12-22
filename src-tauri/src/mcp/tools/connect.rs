@@ -13,7 +13,9 @@ use crate::{
     ConnectHandle, MtpLock,
     logic::garmin,
     mcp::server::{CoachServer, invalid, json},
-    utils::events::{ActivitiesAdded, BodyMetricsAdded, FinishLoading, StartLoading},
+    utils::events::{
+        ActivitiesAdded, BodyMetricsAdded, DailyHealthAdded, FinishLoading, StartLoading,
+    },
 };
 
 #[derive(Deserialize, schemars::JsonSchema)]
@@ -78,7 +80,7 @@ impl CoachServer {
             None
         };
         let imported_health = if health {
-            Some(garmin::import_health_from_connect(&self.pool, &connect).await)
+            Some(garmin::import_health_from_connect(&self.pool, &self.settings, &connect).await)
         } else {
             None
         };
@@ -90,8 +92,11 @@ impl CoachServer {
         if let Some(Ok(1..)) = imported_metrics {
             let _ = BodyMetricsAdded.emit(app);
         }
+        if let Some(Ok(1..)) = imported_health {
+            let _ = DailyHealthAdded.emit(app);
+        }
         self.changed(app).await;
-        // Each import failed on its own, which the app notified, but for the health metrics
+        // Each import failed on its own, which the app notified
         let outcome = |res: Option<Result<usize, String>>| match res {
             None => value!(null),
             Some(Ok(count)) => value!({ "imported": count }),

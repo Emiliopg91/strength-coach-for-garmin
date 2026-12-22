@@ -389,6 +389,7 @@ impl UploadResponse {
 #[derive(Debug, Clone, Default, Deserialize)]
 #[serde(rename_all = "camelCase", default)]
 pub struct DailySummaries {
+    #[serde(deserialize_with = "null_default")]
     pub data: Vec<DailySummary>,
 }
 
@@ -397,16 +398,22 @@ pub struct DailySummaries {
 #[serde(rename_all = "camelCase", default)]
 pub struct DailySummary {
     /// As `YYYY-MM-DD`
+    #[serde(deserialize_with = "null_default")]
     pub calendar_date: String,
+    #[serde(deserialize_with = "null_default")]
     pub movement: SummaryMovement,
+    #[serde(deserialize_with = "null_default")]
     pub heart_rate: SummaryHeartRate,
+    #[serde(deserialize_with = "null_default")]
     pub intensity_minutes: SummaryIntensityMinutes,
+    #[serde(deserialize_with = "null_default")]
     pub stress: SummaryStress,
 }
 
 #[derive(Debug, Clone, Default, Deserialize)]
 #[serde(rename_all = "camelCase", default)]
 pub struct SummaryMovement {
+    #[serde(deserialize_with = "null_default")]
     pub steps: SummaryValue,
 }
 
@@ -441,18 +448,21 @@ pub struct SummaryStress {
 #[serde(rename_all = "camelCase", default)]
 pub struct SleepSummary {
     /// As `YYYY-MM-DD`, the day of waking up
+    #[serde(deserialize_with = "null_default")]
     pub calendar_date: String,
     pub sleep_time_seconds: Option<f64>,
     pub avg_sleep_stress: Option<f64>,
     /// End of the sleep, epoch milliseconds
     #[serde(rename = "sleepEndTimestampGMT")]
     pub sleep_end_timestamp_gmt: Option<i64>,
+    #[serde(deserialize_with = "null_default")]
     pub sleep_scores: SleepScores,
 }
 
 #[derive(Debug, Clone, Default, Deserialize)]
 #[serde(rename_all = "camelCase", default)]
 pub struct SleepScores {
+    #[serde(deserialize_with = "null_default")]
     pub overall: SummaryValue,
 }
 
@@ -460,6 +470,7 @@ pub struct SleepScores {
 #[derive(Debug, Clone, Default, Deserialize)]
 #[serde(rename_all = "camelCase", default)]
 pub struct HrvSummaries {
+    #[serde(deserialize_with = "null_default")]
     pub hrv_summaries: Vec<HrvSummary>,
 }
 
@@ -468,6 +479,7 @@ pub struct HrvSummaries {
 #[serde(rename_all = "camelCase", default)]
 pub struct HrvSummary {
     /// As `YYYY-MM-DD`
+    #[serde(deserialize_with = "null_default")]
     pub calendar_date: String,
     pub last_night_avg: Option<f64>,
     pub baseline: Option<HrvBaseline>,
@@ -486,9 +498,21 @@ pub struct HrvBaseline {
 #[serde(rename_all = "camelCase", default)]
 pub struct BodyBatteryReport {
     /// As `YYYY-MM-DD`
+    #[serde(deserialize_with = "null_default")]
     pub date: String,
     pub charged: Option<f64>,
     pub drained: Option<f64>,
     /// `[epoch milliseconds, level]` pairs where the level changed; either may be null
+    #[serde(deserialize_with = "null_default")]
     pub body_battery_values_array: Vec<Vec<Option<f64>>>,
+}
+
+/// Deserializes a null as the default value: `serde(default)` only covers missing fields, and
+/// Connect sends null for those it has no value for.
+fn null_default<'de, D, T>(deserializer: D) -> Result<T, D::Error>
+where
+    D: Deserializer<'de>,
+    T: Default + Deserialize<'de>,
+{
+    Ok(Option::<T>::deserialize(deserializer)?.unwrap_or_default())
 }

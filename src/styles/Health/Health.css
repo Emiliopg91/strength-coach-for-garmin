@@ -1,0 +1,32 @@
+.health-pending td {
+  font-style: italic;
+  opacity: 0.7;
+}
+
+/* HRV of the night against the balanced baseline of the user */
+.hrv-low {
+  color: #f80;
+}
+
+.hrv-high {
+  color: #0ff;
+}
+
+.health-empty {
+  text-align: center;
+  padding-top: 40px;
+}
+
+/* The HRV with its baseline range, kept on one line */
+.health-hrv {
+  white-space: nowrap;
+}
+
+.health-chart {
+  padding: 5px 10px 0;
+
+  .health-chart-header {
+    display: flex;
+    justify-content: flex-end;
+  }
+}

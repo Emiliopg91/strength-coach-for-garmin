@@ -5,9 +5,9 @@ use tauri_plugin_log::log::info;
 
 use crate::{
     SettingsLock,
-    dao::body_metric::BodyMetric,
+    dao::{body_metric::BodyMetric, daily_health::DailyHealth},
     dto::{
-        body_metrics::BodyMetricListItem,
+        body_metrics::{BodyMetricListItem, DailyHealthItem},
         notifications::{NotificationDefinition, NotificationKind},
     },
     logic::{report_error, settings_language},
@@ -37,6 +37,32 @@ pub async fn get_body_measures(
             settings,
             "error_body_measures_list",
             "Error getting measures list",
+        )
+    })
+}
+
+/// Returns the daily health metrics downloaded from Connect, newest first.
+pub async fn get_daily_health(
+    pool: &DatabasePool,
+    settings: &SettingsLock,
+) -> Result<Vec<DailyHealthItem>, String> {
+    info!("Getting daily health metrics...");
+
+    pool.run_in_connection(async move |conn| {
+        Ok(DailyHealth::get_by_range(conn, None)
+            .await?
+            .iter()
+            .map(DailyHealthItem::from)
+            .collect::<Vec<_>>())
+    })
+    .await
+    .inspect(|res| info!("Retrieved {} days of health metrics", res.len()))
+    .map_err(|e| {
+        report_error(
+            e,
+            settings,
+            "error_daily_health_list",
+            "Error getting the daily health metrics",
         )
     })
 }
