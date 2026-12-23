@@ -6,6 +6,7 @@ use crate::{
         client::{BodyBatteryReport, DailySummaries, HrvSummaries, SleepSummary},
         health::merge_daily_health,
     },
+    logic::garmin::helpers::connect::health::first_day_to_fetch,
     tests::common::test_db,
     utils::time::date_midnight,
 };
@@ -144,4 +145,25 @@ async fn upserts_the_days_and_tells_where_to_resume() {
     );
     assert_eq!(last, Some(midnight("2026-12-22")));
     assert_eq!(oldest_pending, Some(midnight("2026-12-22")));
+}
+
+#[test]
+fn downloads_what_is_missing_and_at_least_the_last_week() {
+    let date = |day: &str| NaiveDate::parse_from_str(day, "%Y-%m-%d").unwrap();
+    let first = |pending: Option<&str>, last: Option<&str>| {
+        first_day_to_fetch(pending.map(date), last.map(date), date("2026-12-24"))
+    };
+    let week = Some(date("2026-12-18"));
+
+    // Synced today or yesterday
+    assert_eq!(first(Some("2026-12-24"), Some("2026-12-24")), week);
+    assert_eq!(first(None, Some("2026-12-23")), week);
+    // Not synced for longer than a week
+    assert_eq!(
+        first(Some("2026-12-10"), Some("2026-12-10")),
+        Some(date("2026-12-10"))
+    );
+    assert_eq!(first(None, Some("2026-12-10")), Some(date("2026-12-11")));
+    // The whole history
+    assert_eq!(first(None, None), None);
 }

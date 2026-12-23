@@ -4,7 +4,7 @@
 
 The **Health** tab shows the daily health metrics of your Garmin Connect account. It only appears while you are [signed in](sync.md#garmin-connect-optional).
 
-They are downloaded on every start with *Sync on startup*, or by hand with **Sync with Garmin Connect**. The first download brings the last 90 days, and the next ones only the days missing. A day downloaded before it was over is shown as partial and downloaded again on the next sync.
+They are downloaded on every start with *Sync on startup*, or by hand with **Sync with Garmin Connect**. The first download brings the last 90 days, and the next ones the days missing and always the last 7 again, today included, so what you complete later in Connect, such as the food log, is updated. A day downloaded before it was over is shown as partial and downloaded again on the next sync.
 
 ## Chart
 

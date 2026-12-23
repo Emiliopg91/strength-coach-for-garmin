@@ -31,8 +31,9 @@ pub(super) struct SyncParams {
 impl CoachServer {
     #[tool(
         description = "Imports from Garmin Connect the recent activities, the body composition and the \
-                       daily health metrics not stored yet, as the sync buttons of the app do. It only adds what is new, so \
-                       it doesn't ask the user to confirm. Needs the user logged in to Connect in \
+                       daily health metrics not stored yet, as the sync buttons of the app do, \
+                       and the health metrics of the last 7 days again, as the food log may be \
+                       completed later. It only brings what Connect has, so it doesn't ask the user to confirm. Needs the user logged in to Connect in \
                        the app."
     )]
     async fn sync_from_connect(

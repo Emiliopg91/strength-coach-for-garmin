@@ -77,8 +77,8 @@ pub async fn import_weight_from_connect(
     garmin::import_weight_from_connect(&pool, &settings, &connect).await
 }
 
-/// Downloads the daily health metrics from Connect: those of the days not stored yet and of the
-/// days that weren't over when downloaded. Resolves to the number of days stored. On failure,
+/// Downloads the daily health metrics from Connect: those of the days not stored yet, of the
+/// days that weren't over when downloaded and of the last week again. Resolves to the number of days stored. On failure,
 /// shows a persistent error notification and rejects with the message.
 #[tauri_rs_ts_ipc::command]
 pub async fn import_health_from_connect(

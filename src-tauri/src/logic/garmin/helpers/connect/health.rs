@@ -1,11 +1,26 @@
-use chrono::{DateTime, Days, Local};
+use chrono::{DateTime, Days, Local, NaiveDate};
 use rusqlite_orm::database::DatabasePool;
 use tauri_plugin_log::log::{error, info};
 
 use crate::{ConnectHandle, dao::daily_health::DailyHealth};
 
-/// Downloads the daily health metrics from the oldest day still pending, or else the day after the
-/// newest stored one.
+/// Latest days downloaded on every sync, today included, even if stored already: some of their data
+/// may be completed later, as the food logged in Connect.
+const REFRESHED_DAYS: u64 = 7;
+
+/// First day to download, given the oldest day still `pending` and the `last` one stored: the first
+/// of them that lacks final data, and at least the last [`REFRESHED_DAYS`]. `None`, for the whole
+/// history, without any day stored.
+pub(crate) fn first_day_to_fetch(
+    pending: Option<NaiveDate>,
+    last: Option<NaiveDate>,
+    today: NaiveDate,
+) -> Option<NaiveDate> {
+    let missing = pending.or(last.map(|day| day + Days::new(1)))?;
+    Some(missing.min(today - Days::new(REFRESHED_DAYS - 1)))
+}
+
+/// Downloads the daily health metrics from the first day that [`first_day_to_fetch`] tells.
 pub(in crate::logic::garmin) async fn fetch_health(
     pool: &DatabasePool,
     connect: &ConnectHandle,
@@ -22,11 +37,11 @@ pub(in crate::logic::garmin) async fn fetch_health(
     let local_day = |ts: u32| {
         DateTime::from_timestamp(ts.into(), 0).map(|dt| dt.with_timezone(&Local).date_naive())
     };
-    let from = match (pending, last) {
-        (Some(pending), _) => local_day(pending),
-        (None, Some(last)) => local_day(last).map(|day| day + Days::new(1)),
-        (None, None) => None,
-    };
+    let from = first_day_to_fetch(
+        pending.and_then(local_day),
+        last.and_then(local_day),
+        Local::now().date_naive(),
+    );
 
     connect
         .list_daily_health(from)

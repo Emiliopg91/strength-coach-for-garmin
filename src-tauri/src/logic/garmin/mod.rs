@@ -187,8 +187,8 @@ pub async fn import_weight_from_connect(
     store_weight(pool, settings, fetched).await
 }
 
-/// Downloads the daily health metrics the profile lacks, and those of the days that weren't over,
-/// notifying a failure, as the user asked for it.
+/// Downloads the daily health metrics the profile lacks, those of the days that weren't over and
+/// those of the last week again, notifying a failure, as the user asked for it.
 pub async fn import_health_from_connect(
     pool: &DatabasePool,
     settings: &SettingsLock,
