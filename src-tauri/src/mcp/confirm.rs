@@ -3,8 +3,8 @@
 
 use crate::{
     dao::workout_step::{StepType, WorkoutStep},
-    dto::activities::ActivityStepDto,
-    mcp::output::Units,
+    dto::activities::{ActivityStepDto, NewActivitySet},
+    mcp::output::{Units, step_kind},
     utils::{translations::translate, weight::to_kg},
 };
 
@@ -139,42 +139,77 @@ pub(crate) fn workout_sets(units: &Units, steps: &[WorkoutStep]) -> Vec<((u16, u
         }
     }
 
-    let mut order: Vec<(u16, u16)> = Vec::new();
-    let mut groups: Vec<Vec<(u32, String)>> = Vec::new();
-    for (step, &n) in steps.iter().zip(&times) {
-        let Some(key) = step.ex_cat.zip(step.ex_id) else {
-            continue;
-        };
+    let sets = steps.iter().zip(&times).filter_map(|(step, &n)| {
+        let key = step.ex_cat.zip(step.ex_id)?;
         if step.kind != StepType::Exercise {
-            continue;
+            return None;
         }
-        let amount = match (step.reps.flatten(), step.time.flatten()) {
-            (Some(reps), _) => reps.to_string(),
-            (None, Some(seconds)) => format!("{seconds} s"),
-            (None, None) => "?".to_string(),
+        let amount = amount(step.reps.flatten(), step.time.flatten());
+        let set = match step.one_rm_pct {
+            Some(pct) => format!("{amount} · {pct}% 1RM"),
+            None => with_weight(units, amount, step.weight.map(to_kg)),
         };
-        let set = match (step.one_rm_pct, step.weight) {
-            (Some(pct), _) => format!("{amount} · {pct}% 1RM"),
-            (None, Some(w)) if w > 0 => format!(
-                "{amount} · {} {}",
-                units.weight(to_kg(w)),
-                units.weight_unit()
-            ),
-            _ => amount,
+        Some((key, n, set))
+    });
+    group_sets(sets)
+}
+
+/// The sets of an activity to create, as [`workout_sets`] does, by the name of their exercise. The
+/// kinds other than exercise, like the warm-ups, go apart with theirs. Without the rests.
+pub(crate) fn new_activity_sets(units: &Units, sets: &[NewActivitySet]) -> Vec<(String, String)> {
+    let sets = sets.iter().filter(|s| s.kind != StepType::Rest).map(|set| {
+        let kind = || units.text(&format!("step_type_{}", step_kind(&set.kind)));
+        let exercise = set.ex_cat.zip(set.ex_id).map(|(c, i)| units.exercise(c, i));
+        let label = match exercise {
+            Some(exercise) if set.kind == StepType::Exercise => exercise,
+            Some(exercise) => format!("{exercise} ({})", kind()),
+            None => kind(),
         };
-        let pos = order.iter().position(|k| *k == key).unwrap_or_else(|| {
-            order.push(key);
-            groups.push(Vec::new());
-            order.len() - 1
-        });
-        match groups[pos].last_mut() {
+        let amount = amount(Some(set.reps).filter(|r| *r > 0), set.duration);
+        (label, 1, with_weight(units, amount, Some(set.weight)))
+    });
+    group_sets(sets)
+}
+
+/// The reps of a set or, without them, its time.
+fn amount(reps: Option<u16>, seconds: Option<u32>) -> String {
+    match (reps, seconds) {
+        (Some(reps), _) => reps.to_string(),
+        (None, Some(seconds)) => format!("{seconds} s"),
+        (None, None) => "?".to_string(),
+    }
+}
+
+/// `amount` with the load of the set, if it has any.
+fn with_weight(units: &Units, amount: String, kg: Option<f32>) -> String {
+    match kg {
+        Some(kg) if kg > 0.0 => {
+            format!("{amount} · {} {}", units.weight(kg), units.weight_unit())
+        }
+        _ => amount,
+    }
+}
+
+/// The text of the `sets` of each key, in the order the keys first come. Each set has the times it
+/// is done, and the equal ones in a row are grouped.
+fn group_sets<K: PartialEq>(sets: impl Iterator<Item = (K, u32, String)>) -> Vec<(K, String)> {
+    let mut groups: Vec<(K, Vec<(u32, String)>)> = Vec::new();
+    for (key, n, set) in sets {
+        let pos = groups
+            .iter()
+            .position(|(k, _)| *k == key)
+            .unwrap_or_else(|| {
+                groups.push((key, Vec::new()));
+                groups.len() - 1
+            });
+        let group = &mut groups[pos].1;
+        match group.last_mut() {
             Some((count, last)) if *last == set => *count += n,
-            _ => groups[pos].push((n, set)),
+            _ => group.push((n, set)),
         }
     }
-    order
+    groups
         .into_iter()
-        .zip(groups)
         .map(|(key, sets)| {
             let text = sets
                 .iter()

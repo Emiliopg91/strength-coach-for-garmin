@@ -940,6 +940,9 @@ confirm_activity:
 confirm_activity_sets:
   en: "Change the sets of the activity {} of {}:"
   es: "Cambiar las series de la actividad {} del {}:"
+confirm_activity_create:
+  en: "Register the activity {} of {}:"
+  es: "Registrar la actividad {} del {}:"
 confirm_exercise_progression:
   en: "Change the progression of {}:"
   es: "Cambiar la progresión de {}:"

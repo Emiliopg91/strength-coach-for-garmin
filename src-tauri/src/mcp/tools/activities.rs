@@ -1,5 +1,7 @@
-//! The tools on the activities: their list, their sets and the sets by muscle, and their
-//! corrections.
+//! The tools on the activities: their list, their sets and the sets by muscle, their corrections,
+//! and the creation of those done without a watch.
+
+use std::collections::BTreeSet;
 
 use rmcp::{
     ErrorData as McpError, handler::server::wrapper::Parameters, model::CallToolResult, schemars,
@@ -12,16 +14,22 @@ use tauri::Manager;
 use crate::{
     ConnectHandle, MtpLock,
     dao::{activity::Activity, exercise::Exercise, workout_step::StepType},
-    dto::activities::{ActivityStepDto, ActivityUpdate},
+    dto::activities::{
+        ActivityDraft, ActivityStepDto, ActivityUpdate, NewActivity, NewActivitySet,
+    },
     logic::activities::{
         self,
-        helpers::queries::{fetch_activities, fetch_activity_details, muscle_sets},
+        helpers::{
+            create::{activity_draft, invalid_reason, valid_set, workout_draft},
+            queries::{fetch_activities, fetch_activity_details, muscle_sets},
+        },
     },
+    logic::workouts::helpers::queries::workout_details,
     mcp::{
-        confirm::{Change, NONE, activity_set, bold, detail},
+        confirm::{Change, NONE, activity_set, bold, detail, new_activity_sets},
         output::{
-            ActivityOut, ActivitySummaryOut, MuscleSetsOut, date_time, heart_rate, minutes,
-            parse_date, sets_heart_rate_of,
+            ActivityOut, ActivitySummaryOut, DraftOut, MuscleSetsOut, Units, date_time, heart_rate,
+            minutes, parse_date, parse_date_time, sets_heart_rate_of,
         },
         server::{CoachServer, declined, failed, internal, invalid, json},
         tools::{DAY, RangeParams, parse_exercise_id, range},
@@ -35,6 +43,9 @@ use crate::{
 
 /// Days of activities listed when no range is given.
 const DEFAULT_ACTIVITY_DAYS: u32 = 30;
+
+/// Longest an activity may be created with, in minutes.
+const MAX_ACTIVITY_MINUTES: u32 = 24 * 60;
 
 #[derive(Deserialize, schemars::JsonSchema)]
 pub(super) struct ActivityParams {
@@ -82,6 +93,121 @@ pub(super) struct SetEditParams {
     reps: Option<u16>,
     /// Load lifted, in the weight unit of the profile
     weight: Option<f32>,
+}
+
+#[derive(Deserialize, schemars::JsonSchema)]
+#[serde(rename_all = "camelCase")]
+pub(super) struct DraftParams {
+    /// The `id` of the workout to start from, as `list_workouts` gives it
+    from_workout: Option<u16>,
+    /// The `id` of the activity to start from, as `list_activities` gives it, instead of a workout
+    from_activity: Option<u32>,
+}
+
+#[derive(Deserialize, schemars::JsonSchema)]
+#[serde(rename_all = "camelCase")]
+pub(super) struct CreateActivityParams {
+    /// The `id` of the workout that was done, as `list_workouts` gives it. Left out with
+    /// `fromActivity`, the activity is created from scratch
+    from_workout: Option<u16>,
+    /// The `id` of the previous activity done again, as `list_activities` gives it, instead of a
+    /// workout
+    from_activity: Option<u32>,
+    /// Name of the activity. Defaults to that of the workout or activity it starts from; required
+    /// from scratch
+    name: Option<String>,
+    /// When it started, in local time, as YYYY-MM-DD HH:MM. Defaults to `minutes` ago, as if it had
+    /// just finished
+    start: Option<String>,
+    /// How long it lasted, in minutes. Defaults to what the activity it starts from did, or the
+    /// average of the workout; required from scratch and for a workout never done
+    minutes: Option<u32>,
+    /// Perceived effort of the session, 1-10
+    rpe: Option<u8>,
+    /// How the user felt: 0 very weak, 1 weak, 2 normal, 3 strong, 4 very strong
+    feeling: Option<u8>,
+    /// Notes of the activity
+    notes: Option<String>,
+    /// Every set and rest done, in order, one entry per set. Left out, those of the draft of the
+    /// workout or activity, as they are; required from scratch
+    sets: Option<Vec<NewSetParams>>,
+}
+
+#[derive(Deserialize, schemars::JsonSchema)]
+#[serde(rename_all = "camelCase")]
+pub(crate) struct NewSetParams {
+    /// The `index` of a set of `get_activity_draft` to take: the other fields change it, and what
+    /// is left out stays as it is. Left out, it is a new set
+    draft_index: Option<usize>,
+    /// One of exercise, warmup, recovery, cooldown, rest or other. A new set is an exercise by
+    /// default
+    kind: Option<String>,
+    /// The exercise, as "category:id": required by an exercise set, optional for warmup, recovery,
+    /// cooldown and other. Find ids with `search_exercises`
+    exercise_id: Option<String>,
+    /// Reps done
+    reps: Option<u16>,
+    /// Time in seconds, for a rest or instead of reps
+    seconds: Option<u32>,
+    /// Load lifted, in the weight unit of the profile
+    weight: Option<f32>,
+}
+
+/// What an activity is created from.
+struct Source {
+    draft: ActivityDraft,
+    /// What it lasted, `None` if it isn't known
+    minutes: Option<u32>,
+}
+
+impl CoachServer {
+    /// The workout or activity to create an activity from, `None` with neither.
+    async fn activity_source(
+        &self,
+        workout: Option<u16>,
+        activity: Option<u32>,
+    ) -> Result<Option<Source>, McpError> {
+        let (source, missing) = match (workout, activity) {
+            (None, None) => return Ok(None),
+            (Some(_), Some(_)) => {
+                return Err(invalid(
+                    "Give either `fromWorkout` or `fromActivity`, not both".into(),
+                ));
+            }
+            (Some(id), None) => (
+                self.pool
+                    .run_in_connection(async move |conn| {
+                        let Some(draft) = workout_draft(conn, id).await? else {
+                            return Ok(None);
+                        };
+                        let seconds = workout_details(conn, id).await?.avg_time;
+                        Ok(Some((draft, seconds)))
+                    })
+                    .await,
+                format!("No workout with id {id}"),
+            ),
+            (None, Some(id)) => (
+                self.pool
+                    .run_in_connection(async move |conn| {
+                        let Some(draft) = activity_draft(conn, id).await? else {
+                            return Ok(None);
+                        };
+                        let details = fetch_activities_details_checked(conn, id).await?;
+                        Ok(Some((draft, details.map_or(0, |d| d.timer_time))))
+                    })
+                    .await,
+                format!("No activity with id {id}"),
+            ),
+        };
+        let (draft, seconds) = source.map_err(internal)?.ok_or_else(|| invalid(missing))?;
+        if draft.sets.is_empty() {
+            return Err(invalid("It has no strength sets to start from".into()));
+        }
+        Ok(Some(Source {
+            draft,
+            minutes: (seconds > 0).then(|| minutes(seconds).max(1)),
+        }))
+    }
 }
 
 #[tool_router(router = activities_router, vis = "pub(crate)")]
@@ -426,6 +552,302 @@ impl CoachServer {
         self.changed(&app).await;
         json(&value!({ "updated": true, "activity": details.name, "sets": changed }))
     }
+
+    #[tool(
+        annotations(read_only_hint = true),
+        description = "What `create_activity` starts from for a workout, its sets as if done as \
+                       planned with the repeats unrolled, or for a previous activity, its sets as \
+                       they were done: name, minutes and every set and rest with its `index`. Read \
+                       it before creating an activity whose sets differ from them."
+    )]
+    async fn get_activity_draft(
+        &self,
+        Parameters(params): Parameters<DraftParams>,
+    ) -> Result<CallToolResult, McpError> {
+        let Source { draft, minutes } = self
+            .activity_source(params.from_workout, params.from_activity)
+            .await?
+            .ok_or_else(|| invalid("Give `fromWorkout` or `fromActivity`".into()))?;
+        let units = self.units();
+        json(&DraftOut {
+            name: draft.name,
+            workout_id: draft.workout,
+            minutes,
+            now: date_time(now()),
+            sets: draft
+                .sets
+                .iter()
+                .enumerate()
+                .map(|(index, set)| units.draft_set(index, set))
+                .collect(),
+        })
+    }
+
+    #[tool(
+        description = "Registers a strength activity done without a watch: from a workout, from a \
+                       previous activity, or from scratch. Without `sets` it is done exactly as \
+                       the workout planned or as that activity; with them, they are all its sets, \
+                       those of the draft taken by `draftIndex`. It counts for records, 1RM and \
+                       progression, fulfills the plan of its workout for that day, and stays in \
+                       the app, not in Garmin Connect. Don't use it for a session recorded with \
+                       the watch: import it instead. Don't make up what the user didn't tell: \
+                       ask. The user confirms it in the app first."
+    )]
+    async fn create_activity(
+        &self,
+        Parameters(params): Parameters<CreateActivityParams>,
+    ) -> Result<CallToolResult, McpError> {
+        if let Some(rpe) = params.rpe.filter(|rpe| !(1..=10).contains(rpe)) {
+            return Err(invalid(format!("RPE {rpe} out of 1-10")));
+        }
+        if let Some(feeling) = params.feeling.filter(|feeling| *feeling > 4) {
+            return Err(invalid(format!("Feeling {feeling} out of 0-4")));
+        }
+        let source = self
+            .activity_source(params.from_workout, params.from_activity)
+            .await?;
+        let (draft, source_minutes) = match source {
+            Some(source) => (Some(source.draft), source.minutes),
+            None => (None, None),
+        };
+
+        let name = params
+            .name
+            .or_else(|| draft.as_ref().map(|d| d.name.clone()))
+            .map(|name| name.trim().to_string())
+            .filter(|name| !name.is_empty())
+            .ok_or_else(|| invalid("The activity needs a name".into()))?;
+        let minutes = params
+            .minutes
+            .or(source_minutes)
+            .ok_or_else(|| invalid("The activity needs `minutes`: ask the user".into()))?;
+        if !(1..=MAX_ACTIVITY_MINUTES).contains(&minutes) {
+            return Err(invalid(format!("minutes must be 1-{MAX_ACTIVITY_MINUTES}")));
+        }
+        let duration = minutes * 60;
+        let timestamp = match &params.start {
+            Some(start) => parse_date_time(start).map_err(invalid)?,
+            // To the minute, as those typed
+            None => (now() - duration) / 60 * 60,
+        };
+        if timestamp > now() {
+            return Err(invalid(format!(
+                "The activity can't start in the future: it is {}",
+                date_time(now())
+            )));
+        }
+
+        let units = self.units();
+        let workout = draft.as_ref().and_then(|d| d.workout);
+        let sets = build_new_sets(
+            &units,
+            draft.map(|d| d.sets).unwrap_or_default(),
+            params.sets.as_deref(),
+        )?;
+        let activity = NewActivity {
+            name: name.clone(),
+            workout,
+            timestamp,
+            duration,
+            rpe: params.rpe,
+            feeling: params.feeling,
+            notes: params
+                .notes
+                .map(|n| n.trim().to_string())
+                .filter(|n| !n.is_empty()),
+            sets,
+        };
+        if invalid_reason(&activity, now().into()).is_some() {
+            return Err(invalid(
+                "The activity needs from 1 to 255 sets, rests included, and some exercise".into(),
+            ));
+        }
+
+        let exercises: BTreeSet<(u16, u16)> = activity
+            .sets
+            .iter()
+            .filter_map(|s| s.ex_cat.zip(s.ex_id))
+            .collect();
+        let (exists, missing) = self
+            .pool
+            .run_in_connection(async move |conn| {
+                let exists = !Activity::get_existing_dates(conn, &[timestamp])
+                    .await?
+                    .is_empty();
+                let mut missing = Vec::new();
+                for &(category, id) in &exercises {
+                    if Exercise::get(conn, category, id).await?.is_none() {
+                        missing.push(format!("{category}:{id}"));
+                    }
+                }
+                Ok((exists, missing))
+            })
+            .await
+            .map_err(internal)?;
+        if exists {
+            return Err(invalid(format!(
+                "There is already an activity that starts at {}",
+                date_time(timestamp)
+            )));
+        }
+        if !missing.is_empty() {
+            return Err(invalid(format!(
+                "Unknown exercises: {}. Find them with `search_exercises`",
+                missing.join(", ")
+            )));
+        }
+
+        let mut changes = Vec::new();
+        if let Some(workout) = workout {
+            changes.push(Change::added(
+                units.text("workout"),
+                self.workout_name(workout).await?,
+            ));
+        }
+        changes.push(Change::added(
+            units.text("duration_minutes"),
+            minutes.to_string(),
+        ));
+        changes.extend(
+            new_activity_sets(&units, &activity.sets)
+                .into_iter()
+                .map(|(exercise, sets)| Change::added(exercise, sets)),
+        );
+        if let Some(rpe) = activity.rpe {
+            changes.push(Change::added(units.text("rpe"), rpe.to_string()));
+        }
+        if let Some(feeling) = activity.feeling {
+            changes.push(Change::added(
+                units.text("feeling"),
+                units.text(&format!("feeling_{feeling}")),
+            ));
+        }
+        if let Some(notes) = &activity.notes {
+            changes.push(Change::added(units.text("notes"), notes.clone()));
+        }
+        let header = translate_and_replace(
+            "confirm_activity_create",
+            &[&bold(&name), &bold(&date_time(timestamp))],
+            units.lang,
+        );
+        let detail = detail(&units, header, &changes);
+        let Some(app) = self.confirm(detail).await else {
+            return Ok(declined());
+        };
+
+        activities::create_activity(
+            &self.pool,
+            &self.settings,
+            &app.state::<ConnectHandle>(),
+            &app.state::<MtpLock>(),
+            &app,
+            activity,
+        )
+        .await
+        .map_err(failed)?;
+        self.changed(&app).await;
+        json(&value!({
+            "created": true,
+            "id": timestamp,
+            "name": name,
+            "start": date_time(timestamp),
+        }))
+    }
+}
+
+/// The sets of an activity to create: those of `params`, which may take the ones of `draft`, or the
+/// whole of `draft` without them.
+pub(crate) fn build_new_sets(
+    units: &Units,
+    draft: Vec<NewActivitySet>,
+    params: Option<&[NewSetParams]>,
+) -> Result<Vec<NewActivitySet>, McpError> {
+    let sets = match params {
+        None => draft,
+        Some(params) => params
+            .iter()
+            .enumerate()
+            .map(|(idx, p)| {
+                new_set(units, &draft, p).map_err(|e| invalid(format!("Set {idx}: {e}")))
+            })
+            .collect::<Result<_, _>>()?,
+    };
+    // The watch may have left sets of the draft without exercise
+    if let Some(idx) = sets.iter().position(|set| !valid_set(set)) {
+        return Err(invalid(format!(
+            "Set {idx}: an exercise needs `exerciseId` and `reps` or `seconds`; a rest, only \
+             `seconds`"
+        )));
+    }
+    Ok(sets)
+}
+
+/// The set `params` describes, on top of the one of `draft` it takes, if any.
+fn new_set(
+    units: &Units,
+    draft: &[NewActivitySet],
+    params: &NewSetParams,
+) -> Result<NewActivitySet, String> {
+    let mut set = match params.draft_index {
+        Some(index) => draft
+            .get(index)
+            .cloned()
+            .ok_or_else(|| format!("no set {index} in the draft"))?,
+        None => NewActivitySet {
+            ex_cat: None,
+            ex_id: None,
+            kind: StepType::Exercise,
+            reps: 0,
+            reps_ref: None,
+            weight: 0.0,
+            weight_ref: None,
+            duration: None,
+            duration_ref: None,
+        },
+    };
+    if let Some(kind) = &params.kind {
+        set.kind = match kind.trim().to_lowercase().as_str() {
+            "exercise" => StepType::Exercise,
+            "warmup" => StepType::Warmup,
+            "recovery" => StepType::Recovery,
+            "cooldown" => StepType::Cooldown,
+            "rest" => StepType::Rest,
+            "other" => StepType::Other,
+            other => return Err(format!("unknown kind '{other}'")),
+        };
+    }
+    if set.kind == StepType::Rest && (params.reps.is_some() || params.weight.is_some()) {
+        return Err("a rest only has `seconds`".into());
+    }
+    if let Some(exercise) = &params.exercise_id {
+        let (category, id) = parse_exercise_id(exercise).map_err(|e| e.message.to_string())?;
+        if (set.ex_cat, set.ex_id) != (Some(category), Some(id)) {
+            (set.ex_cat, set.ex_id) = (Some(category), Some(id));
+            // The targets were for the other exercise
+            (set.reps_ref, set.weight_ref, set.duration_ref) = (None, None, None);
+        }
+    }
+    match (params.reps, params.seconds) {
+        (Some(_), Some(_)) => return Err("give `reps` or `seconds`, not both".into()),
+        (Some(0), _) | (_, Some(0)) => {
+            return Err("`reps` and `seconds` must be at least 1".into());
+        }
+        (Some(reps), None) => {
+            set.reps = reps;
+            (set.duration, set.duration_ref) = (None, None);
+        }
+        (None, Some(seconds)) => {
+            set.duration = Some(seconds);
+            (set.reps, set.reps_ref) = (0, None);
+        }
+        (None, None) => {}
+    }
+    match params.weight {
+        Some(weight) if weight < 0.0 => return Err("weight can't be negative".into()),
+        Some(weight) => set.weight = units.kg(weight),
+        None => {}
+    }
+    Ok(set)
 }
 
 /// The activity `id`, `None` if there is none.

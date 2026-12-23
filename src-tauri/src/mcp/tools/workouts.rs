@@ -122,7 +122,7 @@ pub(super) struct WorkoutStatusParams {
 
 impl CoachServer {
     /// The name of the workout `id`, an error if there is none.
-    async fn workout_name(&self, id: u16) -> Result<String, McpError> {
+    pub(super) async fn workout_name(&self, id: u16) -> Result<String, McpError> {
         self.pool
             .run_in_connection(async move |conn| Ok(Workout::get(conn, id).await?))
             .await

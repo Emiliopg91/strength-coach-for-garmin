@@ -3,7 +3,7 @@
 
 use std::collections::HashMap;
 
-use chrono::{Local, LocalResult, NaiveDate, TimeZone};
+use chrono::{Local, LocalResult, NaiveDate, NaiveDateTime, TimeZone};
 use serde::Serialize;
 
 use crate::{
@@ -12,7 +12,7 @@ use crate::{
         settings::WeightUnit, workout_step::StepType,
     },
     dto::{
-        activities::{ActivityDetails, ActivityStepDto},
+        activities::{ActivityDetails, ActivityStepDto, NewActivitySet},
         app::Settings,
         equipment::{EquipmentItem, ExerciseLoading, LoadingIssue, LoadingIssueKind},
     },
@@ -119,6 +119,21 @@ impl Units {
 }
 
 impl Units {
+    /// The set `index` of the draft of an activity.
+    pub fn draft_set(&self, index: usize, set: &NewActivitySet) -> DraftSetOut {
+        DraftSetOut {
+            index,
+            kind: step_kind(&set.kind),
+            exercise_id: set.ex_cat.zip(set.ex_id).map(|(c, i)| format!("{c}:{i}")),
+            exercise: set.ex_cat.zip(set.ex_id).map(|(c, i)| self.exercise(c, i)),
+            reps: Some(set.reps).filter(|r| *r > 0),
+            weight: Some(set.weight)
+                .filter(|w| *w > 0.0)
+                .map(|w| self.weight(w)),
+            seconds: set.duration,
+        }
+    }
+
     /// A piece of the gym equipment.
     pub fn equipment(&self, item: &EquipmentItem) -> EquipmentOut {
         let weight = |w: u16| self.weight(f32::from(w) / 100.0);
@@ -178,7 +193,7 @@ pub(super) fn step_kind(kind: &StepType) -> &'static str {
 }
 
 /// `timestamp` as local date and time.
-pub(super) fn date_time(timestamp: u32) -> String {
+pub(crate) fn date_time(timestamp: u32) -> String {
     Local
         .timestamp_opt(timestamp.into(), 0)
         .single()
@@ -199,11 +214,23 @@ pub(super) fn date(timestamp: u32) -> String {
 pub(super) fn parse_date(date: &str) -> Result<u32, String> {
     let day = NaiveDate::parse_from_str(date.trim(), "%Y-%m-%d")
         .map_err(|_| format!("Invalid date '{date}', expected YYYY-MM-DD"))?;
-    let midnight = match Local.from_local_datetime(&day.and_hms_opt(0, 0, 0).unwrap()) {
+    local_timestamp(day.and_hms_opt(0, 0, 0).unwrap(), date)
+}
+
+/// The local date and time `text`, given as `YYYY-MM-DD HH:MM`.
+pub(crate) fn parse_date_time(text: &str) -> Result<u32, String> {
+    let time = NaiveDateTime::parse_from_str(&text.trim().replacen('T', " ", 1), "%Y-%m-%d %H:%M")
+        .map_err(|_| format!("Invalid date '{text}', expected YYYY-MM-DD HH:MM"))?;
+    local_timestamp(time, text)
+}
+
+/// Unix seconds of the local `time`, given as `text`.
+fn local_timestamp(time: NaiveDateTime, text: &str) -> Result<u32, String> {
+    let time = match Local.from_local_datetime(&time) {
         LocalResult::Single(d) | LocalResult::Ambiguous(d, _) => d,
-        LocalResult::None => return Err(format!("Invalid date '{date}'")),
+        LocalResult::None => return Err(format!("Invalid date '{text}'")),
     };
-    u32::try_from(midnight.timestamp()).map_err(|_| format!("Date out of range '{date}'"))
+    u32::try_from(time.timestamp()).map_err(|_| format!("Date out of range '{text}'"))
 }
 
 /// Minutes in `seconds`, rounded.
@@ -242,6 +269,39 @@ pub(crate) struct SetOut {
     /// Without the time of the samples or of the set, none
     #[serde(skip_serializing_if = "Option::is_none")]
     pub heart_rate: Option<SetHeartRateOut>,
+}
+
+/// What an activity can be created from.
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub(crate) struct DraftOut {
+    pub name: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub workout_id: Option<u16>,
+    /// What the source lasted, none if it isn't known
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub minutes: Option<u32>,
+    /// Current local date and time, to tell when the activity started
+    pub now: String,
+    pub sets: Vec<DraftSetOut>,
+}
+
+#[derive(Serialize, Debug, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub(crate) struct DraftSetOut {
+    /// Position of the set in the draft, which `create_activity` takes
+    pub index: usize,
+    pub kind: &'static str,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub exercise_id: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub exercise: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub reps: Option<u16>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub weight: Option<f32>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub seconds: Option<u32>,
 }
 
 /// Heart rate while a set lasted, in bpm.

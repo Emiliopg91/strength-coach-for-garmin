@@ -10,19 +10,22 @@ use crate::{
         workout_step::StepType,
     },
     dto::{
-        activities::ActivityDetails,
+        activities::{ActivityDetails, NewActivitySet},
         app::Settings,
         equipment::{
             EquipmentItem, ExerciseLoading, LoadedExercise, LoadingIssue, LoadingIssueKind,
         },
     },
     mcp::{
-        confirm::{Change, detail, escape, workout_sets},
-        output::{LoadingIssueOut, Units, heart_rate, sets_heart_rate_of},
+        confirm::{Change, detail, escape, new_activity_sets, workout_sets},
+        output::{
+            LoadingIssueOut, Units, date_time, heart_rate, parse_date_time, sets_heart_rate_of,
+        },
         serve,
         server::CoachServer,
         status::{STATUS_ARG, status},
         tools::{
+            activities::{NewSetParams, build_new_sets},
             equipment::{equipment_label, loading_text, parse_equipment_kind},
             exercises::parse_reps_range,
             workouts::{StepParams, build_steps},
@@ -32,9 +35,10 @@ use crate::{
 };
 
 /// The tools that change something, the memories of the assistant included.
-const WRITE_TOOLS: [&str; 17] = [
+const WRITE_TOOLS: [&str; 18] = [
     "add_body_metric",
     "apply_progression_suggestion",
+    "create_activity",
     "delete_equipment",
     "forget",
     "remember",
@@ -433,4 +437,148 @@ fn reads_the_status_of_a_call() {
     assert_eq!(status(None), None);
     let long = status(args(json!({ "status": "a".repeat(100) })).as_ref()).unwrap();
     assert_eq!(long.chars().count(), 81);
+}
+
+fn new_sets(value: serde_json::Value) -> Vec<NewSetParams> {
+    serde_json::from_value(value).unwrap()
+}
+
+/// Two sets planned as 8 x 80 kg with a rest between them.
+fn draft_sets() -> Vec<NewActivitySet> {
+    let set = NewActivitySet {
+        ex_cat: Some(28),
+        ex_id: Some(6),
+        kind: StepType::Exercise,
+        reps: 8,
+        reps_ref: Some(8),
+        weight: 80.0,
+        weight_ref: Some(80.0),
+        duration: None,
+        duration_ref: None,
+    };
+    let rest = NewActivitySet {
+        ex_cat: None,
+        ex_id: None,
+        kind: StepType::Rest,
+        reps: 0,
+        reps_ref: None,
+        weight: 0.0,
+        weight_ref: None,
+        duration: Some(120),
+        duration_ref: Some(120),
+    };
+    vec![set.clone(), rest, set]
+}
+
+#[tokio::test]
+async fn creates_an_activity_from_a_draft() {
+    let units = units().await;
+    let draft = draft_sets();
+
+    assert_eq!(
+        build_new_sets(&units, draft.clone(), None).unwrap(),
+        draft,
+        "without sets, the draft as it is"
+    );
+
+    let sets = build_new_sets(
+        &units,
+        draft.clone(),
+        Some(&new_sets(json!([
+            { "draftIndex": 0 },
+            { "draftIndex": 1, "seconds": 90 },
+            { "draftIndex": 2, "reps": 6 },
+            { "draftIndex": 2, "exerciseId": "4:21" },
+            { "draftIndex": 2, "seconds": 30 },
+        ]))),
+    )
+    .unwrap();
+
+    assert_eq!(sets[0], draft[0]);
+    assert_eq!(
+        (sets[1].duration, sets[1].duration_ref),
+        (Some(90), Some(120))
+    );
+    // What was planned stays, to compare
+    assert_eq!((sets[2].reps, sets[2].reps_ref), (6, Some(8)));
+    assert_eq!(sets[2].weight, 80.0);
+    // But not for another exercise
+    assert_eq!((sets[3].ex_cat, sets[3].ex_id), (Some(4), Some(21)));
+    assert_eq!((sets[3].reps_ref, sets[3].weight_ref), (None, None));
+    // By time instead of by reps
+    assert_eq!(
+        (sets[4].reps, sets[4].reps_ref, sets[4].duration),
+        (0, None, Some(30))
+    );
+}
+
+#[tokio::test]
+async fn creates_an_activity_from_scratch() {
+    let units = units().await;
+    let sets = build_new_sets(
+        &units,
+        Vec::new(),
+        Some(&new_sets(json!([
+            { "kind": "warmup", "seconds": 300 },
+            { "kind": "warmup", "exerciseId": "28:6", "reps": 15 },
+            { "exerciseId": "28:6", "reps": 8, "weight": 90 },
+            { "kind": "rest" },
+            { "exerciseId": "28:6", "reps": 8, "weight": 90 },
+            { "exerciseId": "28:6", "seconds": 40 },
+        ]))),
+    )
+    .unwrap();
+
+    assert_eq!(sets.len(), 6);
+    assert_eq!(sets[2].weight, units.kg(90.0));
+    let (unit, exercise) = (units.weight_unit(), units.exercise(28, 6));
+    let warmup = units.text("step_type_warmup");
+    assert_eq!(
+        new_activity_sets(&units, &sets),
+        vec![
+            (warmup.clone(), "1 x 300 s".to_string()),
+            (format!("{exercise} ({warmup})"), "1 x 15".to_string()),
+            (exercise, format!("2 x 8 · 90 {unit}, 1 x 40 s")),
+        ]
+    );
+}
+
+#[tokio::test]
+async fn rejects_invalid_new_sets() {
+    let units = units().await;
+    for (case, value) in [
+        ("not in the draft", json!([{ "draftIndex": 3 }])),
+        ("unknown kind", json!([{ "kind": "repeat", "reps": 3 }])),
+        ("no exercise", json!([{ "reps": 8 }])),
+        ("nothing done", json!([{ "exerciseId": "28:6" }])),
+        ("zero reps", json!([{ "draftIndex": 0, "reps": 0 }])),
+        (
+            "reps and time",
+            json!([{ "exerciseId": "28:6", "reps": 8, "seconds": 30 }]),
+        ),
+        (
+            "negative weight",
+            json!([{ "draftIndex": 0, "weight": -5 }]),
+        ),
+        ("rest with reps", json!([{ "draftIndex": 1, "reps": 5 }])),
+        (
+            "rest with exercise",
+            json!([{ "draftIndex": 1, "exerciseId": "28:6" }]),
+        ),
+    ] {
+        assert!(
+            build_new_sets(&units, draft_sets(), Some(&new_sets(value))).is_err(),
+            "{case} accepted"
+        );
+    }
+}
+
+#[test]
+fn reads_a_local_date_and_time() {
+    let start = parse_date_time(" 2026-01-15 18:05 ").unwrap();
+    assert_eq!(date_time(start), "2026-01-15 18:05");
+    assert_eq!(parse_date_time("2026-01-15T18:05"), Ok(start));
+    for text in ["2026-01-15", "18:05", "2026-13-01 10:00", ""] {
+        assert!(parse_date_time(text).is_err(), "{text} accepted");
+    }
 }

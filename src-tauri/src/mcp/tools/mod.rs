@@ -3,7 +3,7 @@
 //! the app, then make it through the same logic as the UI, so the affected workouts are synced to
 //! the watches, and tell the views to reload.
 
-mod activities;
+pub(crate) mod activities;
 mod body_metrics;
 mod connect;
 pub(crate) mod equipment;

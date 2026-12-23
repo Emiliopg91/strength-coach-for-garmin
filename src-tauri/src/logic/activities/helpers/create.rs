@@ -20,7 +20,7 @@ const MAX_SETS: usize = u8::MAX as usize;
 
 /// Sets to register an activity from the workout `id`, as if done as planned, `None` if there is no
 /// such workout.
-pub(in crate::logic::activities) async fn workout_draft(
+pub(crate) async fn workout_draft(
     conn: &Connection,
     id: u16,
 ) -> rusqlite_orm::errors::Result<Option<ActivityDraft>> {
@@ -38,7 +38,7 @@ pub(in crate::logic::activities) async fn workout_draft(
 
 /// Sets to register an activity from the one at `timestamp`, as they were done, `None` if there is
 /// no such activity.
-pub(in crate::logic::activities) async fn activity_draft(
+pub(crate) async fn activity_draft(
     conn: &Connection,
     timestamp: u32,
 ) -> rusqlite_orm::errors::Result<Option<ActivityDraft>> {
@@ -126,7 +126,7 @@ fn done_set(step: &ActivityStep) -> NewActivitySet {
 
 /// Whether `set` has what its kind needs: an exercise and its reps or time, optional in the kinds
 /// that can go without exercise, like a warm-up. The rests have no exercise, and maybe no time.
-fn valid_set(set: &NewActivitySet) -> bool {
+pub(crate) fn valid_set(set: &NewActivitySet) -> bool {
     let done = set.reps > 0 || set.duration.is_some_and(|d| d > 0);
     let valid = match (&set.kind, set.ex_cat, set.ex_id) {
         (StepType::Repeat, _, _) => false,

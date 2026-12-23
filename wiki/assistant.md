@@ -33,7 +33,7 @@ It has no access to your files, the web or the connectors of your Claude account
 
 - **Progression**: apply a suggestion, set where an exercise stands, and change its rep range and weight increment.
 - **Workouts**: create, edit, enable or disable them, turn their progression on or off, and schedule or unschedule them.
-- **Activities**: correct their sets, and set the effort, feeling and notes.
+- **Activities**: correct their sets, set the effort, feeling and notes, and [register the ones you did without the watch](activities.md#registering-an-activity-by-hand) from a workout, a previous activity or scratch. Tell it what was different, such as *"I did Push yesterday at 18:00, but only 6 reps in the last bench press set"*.
 - **Equipment**: add, change or delete it, and choose how each exercise is loaded.
 - **Your data**: body measures and user data.
 
