@@ -1,0 +1,50 @@
+name: Wiki
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - main
+    paths:
+      - wiki/**
+      - README.md
+      - resources/scripts/build_wiki.py
+      - .github/workflows/wiki.yml
+
+# One at a time, so an older version is never published over a newer one
+concurrency:
+  group: wiki
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+
+    permissions:
+      contents: write
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v6
+
+      # Fails until the wiki has its first page, created by hand on GitHub
+      - name: Checkout wiki
+        uses: actions/checkout@v6
+        with:
+          repository: ${{ github.repository }}.wiki
+          path: .wiki-repo
+
+      - name: Build pages
+        run: python3 resources/scripts/build_wiki.py .wiki-repo --repo "$GITHUB_REPOSITORY" --branch "$GITHUB_REF_NAME"
+
+      - name: Publish
+        working-directory: .wiki-repo
+        run: |
+          git config user.name "GitHub Actions"
+          git config user.email "actions@github.com"
+          git add --all
+          if git diff --cached --quiet; then
+            echo "The wiki is up to date"
+            exit 0
+          fi
+          git commit -m "Update from ${GITHUB_SHA::7}"
+          git push

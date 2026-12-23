@@ -64,6 +64,7 @@ On Windows, use `pnpm tauri dev` and `cargo test --lib` instead. The bindings an
 - Backend tests in `src-tauri/src/tests/`, on an in-memory database with the real schema; frontend tests cover `src/utils/` and the backend client and listener only.
 - Platform differences live behind `#[cfg(target_os = "linux")]` / `#[cfg(windows)]`, with the same function on both sides.
 - The app is dark-themed only.
+- The wiki on GitHub is generated from the README and `wiki/` on every push that changes them (`.github/workflows/wiki.yml`): edit the files here, never the wiki. A new page must be listed in the documentation section of the README.
 
 ## Debug tools
 
