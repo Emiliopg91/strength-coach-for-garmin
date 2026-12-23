@@ -16,12 +16,16 @@ use crate::{
     ConnectHandle, MtpLock, SettingsLock,
     dao::activity::Activity,
     dto::{
-        activities::{ActivityDetails, ActivityListItem, ActivityUpdate, HeatmapGrid, MuscleSets},
+        activities::{
+            ActivityDetails, ActivityDraft, ActivityListItem, ActivityUpdate, HeatmapGrid,
+            MuscleSets, NewActivity,
+        },
         notifications::{NotificationDefinition, NotificationKind},
     },
     garmin::connect::ActivityEffort,
     logic::{
         activities::helpers::{
+            create::{activity_draft, invalid_reason, store_new_activity, workout_draft},
             edit::{
                 activity_file_name, apply_activity_effort, apply_activity_notes,
                 apply_activity_sets, apply_delete_activity, apply_hide_stats,
@@ -178,6 +182,92 @@ pub async fn download_activity(
             "Error downloading activity",
         )),
     }
+}
+
+/// What to register an activity by hand from the workout `workout` starts from.
+pub async fn get_workout_draft(
+    pool: &DatabasePool,
+    settings: &SettingsLock,
+    workout: u16,
+) -> Result<ActivityDraft, String> {
+    pool.run_in_connection(async move |conn| Ok(workout_draft(conn, workout).await?))
+        .await
+        .map_err(|e| e.to_string())
+        .and_then(|draft| draft.ok_or_else(|| format!("Workout {workout} not found")))
+        .map_err(|e| {
+            report_error(
+                e,
+                settings,
+                "error_workout_details",
+                "Error getting the draft of a workout",
+            )
+        })
+}
+
+/// What to register an activity by hand from the one at `timestamp` starts from.
+pub async fn get_activity_draft(
+    pool: &DatabasePool,
+    settings: &SettingsLock,
+    timestamp: u32,
+) -> Result<ActivityDraft, String> {
+    pool.run_in_connection(async move |conn| Ok(activity_draft(conn, timestamp).await?))
+        .await
+        .map_err(|e| e.to_string())
+        .and_then(|draft| draft.ok_or_else(|| format!("Activity {timestamp} not found")))
+        .map_err(|e| {
+            report_error(
+                e,
+                settings,
+                "error_activity_details",
+                "Error getting the draft of an activity",
+            )
+        })
+}
+
+/// Stores a strength activity registered by hand, only in the app, and recomputes the records,
+/// percentage loads and progression suggestions of its exercises. Emits `progressions_available`
+/// and syncs the workouts whose loads changed.
+pub async fn create_activity<R: Runtime>(
+    pool: &DatabasePool,
+    settings: &SettingsLock,
+    connect: &ConnectHandle,
+    mtp: &MtpLock,
+    app: &AppHandle<R>,
+    activity: NewActivity,
+) -> Result<(), String> {
+    info!("Creating activity {}...", activity.timestamp);
+    let lang = settings_language(settings);
+    let res = match invalid_reason(&activity, Local::now().timestamp()) {
+        Some(reason) => Err(translate(reason, lang)),
+        None => pool
+            .run_in_transaction(async move |tx| Ok(store_new_activity(tx, activity).await?))
+            .await
+            .map_err(|e| e.to_string())
+            .and_then(|stats| stats.ok_or_else(|| translate("new_activity_exists", lang))),
+    };
+    let stats = res.map_err(|e| {
+        report_error(
+            e,
+            settings,
+            "error_create_activity",
+            "Error creating activity",
+        )
+    })?;
+
+    show_notification(NotificationDefinition {
+        title: translate("ok_create_activity", lang),
+        body: String::new(),
+        kind: NotificationKind::Temporal,
+    });
+    if stats.new_prs {
+        notify_new_prs(lang);
+    }
+    if stats.progression {
+        notify_progression_available(lang);
+    }
+    let _ = ProgressionsAvailable(stats.any_progression).emit(app);
+    spawn_workout_sync(pool, settings, connect, mtp, stats.refreshed_workouts, true);
+    Ok(())
 }
 
 /// Applies user edits to the reps/weight/exercise of the series of an activity and recomputes

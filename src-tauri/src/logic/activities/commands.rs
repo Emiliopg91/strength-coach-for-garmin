@@ -5,7 +5,10 @@ use tauri::{AppHandle, Manager, State};
 
 use crate::{
     ConnectHandle, MtpLock, SettingsLock,
-    dto::activities::{ActivityDetails, ActivityListItem, ActivityUpdate, HeatmapGrid, MuscleSets},
+    dto::activities::{
+        ActivityDetails, ActivityDraft, ActivityListItem, ActivityUpdate, HeatmapGrid, MuscleSets,
+        NewActivity,
+    },
     logic::{activities, settings_language},
     utils::translations::translate,
     utils::ui::{ask_open_paths, ask_save_path},
@@ -82,6 +85,46 @@ pub async fn delete_activity(
     timestamp: u32,
 ) -> Result<(), String> {
     activities::delete_activity(&pool, &settings, &connect, &mtp, &app, timestamp).await
+}
+
+/// What to register an activity by hand from a workout starts from: its sets in order, with the
+/// repeats unrolled and without rests, as if done as planned. On failure, shows a persistent error
+/// notification and rejects with the message.
+#[tauri_rs_ts_ipc::command]
+pub async fn get_workout_draft(
+    pool: State<'_, DatabasePool>,
+    settings: State<'_, SettingsLock>,
+    workout: u16,
+) -> Result<ActivityDraft, String> {
+    activities::get_workout_draft(&pool, &settings, workout).await
+}
+
+/// What to register an activity by hand from the one at `timestamp` starts from: its sets as they
+/// were done, without rests, and its workout. On failure, shows a persistent error notification and
+/// rejects with the message.
+#[tauri_rs_ts_ipc::command]
+pub async fn get_activity_draft(
+    pool: State<'_, DatabasePool>,
+    settings: State<'_, SettingsLock>,
+    timestamp: u32,
+) -> Result<ActivityDraft, String> {
+    activities::get_activity_draft(&pool, &settings, timestamp).await
+}
+
+/// Stores a strength activity registered by hand, only in the app, fulfilling the plan of its
+/// workout for that day. Recomputes the records and emits `progressions_available`. On failure,
+/// also when it is incomplete, in the future or starts when another one does, shows a persistent
+/// error notification and rejects with the message.
+#[tauri_rs_ts_ipc::command]
+pub async fn create_activity(
+    app: AppHandle,
+    pool: State<'_, DatabasePool>,
+    settings: State<'_, SettingsLock>,
+    connect: State<'_, ConnectHandle>,
+    mtp: State<'_, MtpLock>,
+    activity: NewActivity,
+) -> Result<(), String> {
+    activities::create_activity(&pool, &settings, &connect, &mtp, &app, activity).await
 }
 
 /// Stores the edited sets (reps, weight, exercise) of an activity and recomputes the records of the

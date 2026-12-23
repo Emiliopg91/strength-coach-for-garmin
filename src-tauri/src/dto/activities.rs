@@ -246,6 +246,56 @@ pub struct ActivityUpdate {
     pub sets: Vec<ActivityStepDto>,
 }
 
+/// A set of an activity registered by hand.
+#[tauri_rs_ts_ipc::model]
+#[derive(Clone, Debug, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct NewActivitySet {
+    /// `None` only in a draft, for sets whose exercise the watch didn't recognize
+    pub ex_cat: Option<u16>,
+    pub ex_id: Option<u16>,
+    pub kind: StepType,
+    /// 0 in the sets by time
+    pub reps: u16,
+    pub reps_ref: Option<u16>,
+    /// In kg
+    pub weight: f32,
+    /// In kg
+    pub weight_ref: Option<f32>,
+    /// In seconds, only in the sets by time
+    pub duration: Option<u32>,
+    pub duration_ref: Option<u32>,
+}
+
+/// What an activity registered by hand starts from, to be completed by the user.
+#[tauri_rs_ts_ipc::model(serialize)]
+#[derive(Debug)]
+#[serde(rename_all = "camelCase")]
+pub struct ActivityDraft {
+    pub name: String,
+    pub workout: Option<u16>,
+    pub sets: Vec<NewActivitySet>,
+}
+
+/// A strength activity registered by hand.
+#[tauri_rs_ts_ipc::model]
+#[derive(Clone)]
+#[serde(rename_all = "camelCase")]
+pub struct NewActivity {
+    pub name: String,
+    pub workout: Option<u16>,
+    /// Start, in Unix seconds
+    pub timestamp: u32,
+    /// In seconds
+    pub duration: u32,
+    /// Perceived effort (1-10)
+    pub rpe: Option<u8>,
+    /// 0-4
+    pub feeling: Option<u8>,
+    pub notes: Option<String>,
+    pub sets: Vec<NewActivitySet>,
+}
+
 /// Daily activity of the last year by month and day of month (0-based): summed training load,
 /// number of current records, number of activities and number of records already beaten of each day.
 pub type HeatmapGrid = Vec<Vec<(f32, u16, u16, u16)>>;

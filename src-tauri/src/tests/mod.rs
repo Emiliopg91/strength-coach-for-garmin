@@ -16,6 +16,7 @@ mod common;
 mod connect;
 mod connect_edits;
 mod connectivity;
+mod create_activity;
 mod credentials;
 mod daily_health;
 mod device_sync;

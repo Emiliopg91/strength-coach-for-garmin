@@ -47,9 +47,10 @@ use crate::{
     garmin::mtp::MtpClient,
     logic::{
         activities::commands::{
-            delete_activity, download_activity, get_activities, get_activities_to_compare,
-            get_activity_details, get_heatmap_data, get_muscle_sets, import_dropped_files,
-            import_from_files, save_activity_notes, save_activity_sets, set_activity_feeling,
+            create_activity, delete_activity, download_activity, get_activities,
+            get_activities_to_compare, get_activity_details, get_activity_draft, get_heatmap_data,
+            get_muscle_sets, get_workout_draft, import_dropped_files, import_from_files,
+            save_activity_notes, save_activity_sets, set_activity_feeling,
             set_activity_hide_report, set_activity_hide_stats, set_activity_rpe,
         },
         app::commands::{
@@ -297,6 +298,9 @@ tauri_rs_ts_ipc::ipc! {
         get_activity_details,
         download_activity,
         delete_activity,
+        get_workout_draft,
+        get_activity_draft,
+        create_activity,
         save_activity_notes,
         save_activity_sets,
         set_activity_rpe,

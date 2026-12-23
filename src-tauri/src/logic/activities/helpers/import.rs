@@ -420,18 +420,12 @@ pub(crate) async fn import_file_list(
     {
         (false, false, None, Vec::new())
     } else {
-        let new_prs = ActivityStep::update_prs(tx, &handled_exercises, &success).await?;
-        ActivityStep::update_percentages(tx, &handled_exercises).await?;
-        let refreshed = refresh_loads(tx, &handled_exercises).await?;
-
-        // Evaluated once: tells both whether the imported exercises progress and whether any
-        // does
-        let suggested = progression_suggestions(tx).await?;
+        let stats = refresh_stats(tx, &handled_exercises, &success).await?;
         (
-            new_prs,
-            handled_exercises.iter().any(|e| suggested.contains_key(e)),
-            Some(!suggested.is_empty()),
-            refreshed,
+            stats.new_prs,
+            stats.progression,
+            Some(stats.any_progression),
+            stats.refreshed_workouts,
         )
     };
 
@@ -446,6 +440,39 @@ pub(crate) async fn import_file_list(
         latest_by_device,
         user_data,
         unlinked,
+    })
+}
+
+/// Outcome of `refresh_stats`.
+pub(in crate::logic::activities) struct RefreshedStats {
+    /// Whether any of the new activities holds a new personal record.
+    pub new_prs: bool,
+    /// Whether some of their exercises has a progression suggestion pending.
+    pub progression: bool,
+    /// Whether any exercise has a progression suggestion pending.
+    pub any_progression: bool,
+    /// Workouts whose percentage loads changed with the new sets.
+    pub refreshed_workouts: Vec<u16>,
+}
+
+/// Recomputes what derives from the sets of `exercises` once the `activities` with them are stored:
+/// records, intensities, performances, percentage loads and progression suggestions.
+pub(in crate::logic::activities) async fn refresh_stats(
+    tx: &Transaction<'_>,
+    exercises: &HashSet<(u16, u16)>,
+    activities: &[u32],
+) -> Result<RefreshedStats, DatabaseError> {
+    let new_prs = ActivityStep::update_prs(tx, exercises, activities).await?;
+    ActivityStep::update_percentages(tx, exercises).await?;
+    let refreshed_workouts = refresh_loads(tx, exercises).await?;
+
+    // Evaluated once: tells both whether the exercises progress and whether any does
+    let suggested = progression_suggestions(tx).await?;
+    Ok(RefreshedStats {
+        new_prs,
+        progression: exercises.iter().any(|e| suggested.contains_key(e)),
+        any_progression: !suggested.is_empty(),
+        refreshed_workouts,
     })
 }
 

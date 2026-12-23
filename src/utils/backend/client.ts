@@ -2,7 +2,7 @@
 
 import { Channel, invoke, InvokeArgs } from "@tauri-apps/api/core";
 
-import { ActivityDetails, ActivityListItem, ActivityUpdate, AiProviderInfo, AppEnvironment, AssistantExchange, AssistantMemoryItem, AssistantReply, AssistantStreamEvent, BodyMetricListItem, CatalogExercise, DailyHealthItem, DeviceListItem, Effort, EquipmentItem, EquipmentUpdate, ExerciseDetails, ExerciseListItem, ExerciseLoading, LoadingIssue, MuscleSets, PercentLoadBase, ProgressionSuggestion, ProviderId, ReportData, SettingKey, Settings, UserData, UserKey, Workout, WorkoutDetails, WorkoutListItem, WorkoutLoadingIssues, WorkoutPlanListItem, WorkoutStep } from "./models";
+import { ActivityDetails, ActivityDraft, ActivityListItem, ActivityUpdate, AiProviderInfo, AppEnvironment, AssistantExchange, AssistantMemoryItem, AssistantReply, AssistantStreamEvent, BodyMetricListItem, CatalogExercise, DailyHealthItem, DeviceListItem, Effort, EquipmentItem, EquipmentUpdate, ExerciseDetails, ExerciseListItem, ExerciseLoading, LoadingIssue, MuscleSets, NewActivity, PercentLoadBase, ProgressionSuggestion, ProviderId, ReportData, SettingKey, Settings, UserData, UserKey, Workout, WorkoutDetails, WorkoutListItem, WorkoutLoadingIssues, WorkoutPlanListItem, WorkoutStep } from "./models";
 
 export class BackendClient {
 
@@ -83,6 +83,12 @@ export class BackendClient {
 	// From src-tauri/src/logic/garmin/commands.rs
 	public static connectLogout(): Promise<void> {
 	  return BackendClient.inner_invoke("connect_logout"); 
+	}
+	
+
+	// From src-tauri/src/logic/activities/commands.rs
+	public static createActivity(activity: NewActivity): Promise<void> {
+	  return BackendClient.inner_invoke("create_activity", { activity }); 
 	}
 	
 
@@ -167,6 +173,12 @@ export class BackendClient {
 	// From src-tauri/src/logic/activities/commands.rs
 	public static getActivityDetails(timestamp: number): Promise<ActivityDetails> {
 	  return BackendClient.inner_invoke("get_activity_details", { timestamp }); 
+	}
+	
+
+	// From src-tauri/src/logic/activities/commands.rs
+	public static getActivityDraft(timestamp: number): Promise<ActivityDraft> {
+	  return BackendClient.inner_invoke("get_activity_draft", { timestamp }); 
 	}
 	
 
@@ -329,6 +341,12 @@ export class BackendClient {
 	// From src-tauri/src/logic/workouts/commands.rs
 	public static getWorkoutDetails(id: number): Promise<WorkoutDetails> {
 	  return BackendClient.inner_invoke("get_workout_details", { id }); 
+	}
+	
+
+	// From src-tauri/src/logic/activities/commands.rs
+	public static getWorkoutDraft(workout: number): Promise<ActivityDraft> {
+	  return BackendClient.inner_invoke("get_workout_draft", { workout }); 
 	}
 	
 

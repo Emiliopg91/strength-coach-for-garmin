@@ -1,7 +1,12 @@
 use std::collections::{BTreeSet, HashMap};
 
 use crate::{
-    dao::{activity::Activity, body_metric::BodyMetric, exercise::Exercise},
+    dao::{
+        activity::Activity,
+        body_metric::BodyMetric,
+        exercise::Exercise,
+        sub_sport::{STRENGTH_SPORT, STRENGTH_SUB_SPORT},
+    },
     dto::{
         activities::ActivityDetails,
         body_metrics::BodyMetricListItem,
@@ -11,10 +16,6 @@ use crate::{
     logic::activities::helpers::queries::fetch_activities_details,
     utils::weight::to_kg,
 };
-
-const STRENGTH_SPORT: u8 = 10;
-
-const STRENGTH_SUB_SPORT: u8 = 20;
 
 /// Strength activities with sets between `from` and `to` not hidden from the report (whether
 /// counted for the stats or not), the sets of every exercise trained in them and the body

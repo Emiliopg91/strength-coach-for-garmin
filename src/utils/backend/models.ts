@@ -32,6 +32,13 @@ export interface ActivityDetails {
 }
 
 // From src-tauri/src/dto/activities.rs
+export interface ActivityDraft {
+  name: string;
+  sets: NewActivitySet[];
+  workout: number | null;
+}
+
+// From src-tauri/src/dto/activities.rs
 export interface ActivityLapDto {
   idx: number;
   startLatitude: number | null;
@@ -387,6 +394,31 @@ export interface MuscleWorkedBy {
   exCat: number;
   exId: number;
   isPrimary: boolean;
+}
+
+// From src-tauri/src/dto/activities.rs
+export interface NewActivity {
+  duration: number;
+  feeling: number | null;
+  name: string;
+  notes: string | null;
+  rpe: number | null;
+  sets: NewActivitySet[];
+  timestamp: number;
+  workout: number | null;
+}
+
+// From src-tauri/src/dto/activities.rs
+export interface NewActivitySet {
+  duration: number | null;
+  durationRef: number | null;
+  exCat: number | null;
+  exId: number | null;
+  kind: StepType;
+  reps: number;
+  repsRef: number | null;
+  weight: number;
+  weightRef: number | null;
 }
 
 // From src-tauri/src/dto/workouts.rs

@@ -37,6 +37,21 @@ error_import_activities:
 ok_update_activity:
   en: Activity updated succesfully
   es: Actividad actualizada correctamente
+error_create_activity:
+  en: Error registering activity
+  es: Error registrando actividad
+ok_create_activity:
+  en: Activity registered successfully
+  es: Actividad registrada correctamente
+new_activity_in_future:
+  en: The activity can't start in the future
+  es: La actividad no puede empezar en el futuro
+new_activity_exists:
+  en: There is already an activity with that start
+  es: Ya hay una actividad con ese inicio
+new_activity_incomplete:
+  en: The activity needs a name, a duration and at least one set, all of them with an exercise and reps or time
+  es: "La actividad necesita nombre, duración y al menos una serie, todas con ejercicio y repeticiones o tiempo"
 download_activity:
   en: Download FIT file
   es: Descargar archivo FIT
