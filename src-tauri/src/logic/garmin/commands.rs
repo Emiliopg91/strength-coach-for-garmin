@@ -65,7 +65,7 @@ pub async fn import_from_connect(
     garmin::import_from_connect(&pool, &settings, &connect, &mtp, &app).await
 }
 
-/// Imports the Connect weight entries logged since the newest stored measurement, skipping dates
+/// Imports the Connect weight entries logged since the newest stored entry, skipping dates
 /// already stored. Notifies how many were added, if any, and resolves to that number. On
 /// failure, shows a persistent error notification and rejects with the message.
 #[tauri_rs_ts_ipc::command]

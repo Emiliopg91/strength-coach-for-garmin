@@ -10,7 +10,7 @@ import {
     WeightGoal,
     WeightUnit,
 } from "@/utils/backend/models";
-import { BodyMetricsUtils } from "@/utils/BodyMetricsUtils";
+import { BodyCompositionUtils } from "@/utils/BodyCompositionUtils";
 import { BackendClient } from "@/utils/backend/client";
 import { KeyboardEvent, useContext, useEffect, useState } from "react";
 import {
@@ -152,7 +152,10 @@ export function Profiles({ onClose }: Props) {
 
     // Half a kg or a pound a week, a quarter or an eighth, in the weight unit of the settings
     const weightGoalLabel = (goal: WeightGoal) => {
-        const change = BodyMetricsUtils.weeklyChange(goal, settings.weightUnit);
+        const change = BodyCompositionUtils.weeklyChange(
+            goal,
+            settings.weightUnit,
+        );
         if (change == 0) {
             return translate("weight_goal_maintain");
         }

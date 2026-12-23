@@ -6,6 +6,7 @@ use crate::{
         activity_data::ActivityDataRepository,
         activity_lap::ActivityLapRepository,
         activity_step::{ActivityStep, ActivityStepRepository},
+        body_composition::BodyComposition,
         user::{DistanceUnit, Gender, User, WeightGoal, WeightUnit},
         workout::{Workout, WorkoutRepository},
     },
@@ -426,4 +427,32 @@ async fn percentages_are_computed_when_migrating() {
             (2, 1, None, None)
         ]
     );
+}
+
+#[tokio::test]
+async fn the_body_metrics_are_kept_as_body_composition() {
+    let db = rusqlite_orm::database::builder::DatabaseConnectionBuilder::default()
+        .enable_foreign_keys()
+        .build("body_composition")
+        .unwrap();
+    let ddls = schema_ddls();
+    db.create_schema(&ddls[..15]).await.unwrap();
+    db.run_in_connection(async move |conn| {
+        conn.execute_batch(
+            "INSERT INTO BODY_METRIC (date, weight, muscle_mass, fat_ratio, water_ratio)
+                 VALUES (1, 805, 621, 18.5, 55);",
+        )?;
+        Ok(())
+    })
+    .await
+    .unwrap();
+    db.create_schema(&ddls).await.unwrap();
+
+    let entries = db
+        .run_in_connection(async |conn| Ok(BodyComposition::get_by_range(conn, None).await?))
+        .await
+        .unwrap();
+    assert_eq!(entries.len(), 1);
+    assert_eq!((entries[0].weight, entries[0].muscle_mass), (805, 621));
+    assert_eq!(entries[0].fat_ratio, 18.5);
 }

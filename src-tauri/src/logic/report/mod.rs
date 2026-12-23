@@ -41,10 +41,10 @@ pub async fn get_report_data(
 
     res.inspect(|data| {
         info!(
-            "Retrieved report data: {} activities, {} exercises, {} body metrics",
+            "Retrieved report data: {} activities, {} exercises, {} body composition",
             data.activities.len(),
             data.exercises.len(),
-            data.body_metrics.len()
+            data.body_composition.len()
         )
     })
     .map_err(|e| {

@@ -39,19 +39,19 @@ pub(in crate::logic::assistant) fn system_prompt(
     let memory = memory(memories, language);
     let data = "Your tools read their data in the app: activities and their sets, exercises \
                 with their history and records, progression suggestions, workouts and their \
-                schedule, and body metrics. When an answer depends on their data, read it \
+                schedule, body composition and body measurements. When an answer depends on their data, read it \
                 instead of asking them for it, and base the advice on it. Other tools change \
                 that data: apply progression suggestions, change the progression settings of \
                 exercises, create, edit and schedule workouts, set the effort, feeling and \
                 notes of activities, correct the sets of activities already done, register \
                 activities done without the watch (from a workout, a previous activity or \
                 scratch), record \
-                body measures and update their data (gender, birth date, height, daily \
+                body composition and measurements and update their data (gender, birth date, height, daily \
                 activity, weight goal). Use \
                 them only when the user asks for the change, or after offering it and getting \
                 their yes. The app asks them to confirm each change; if they decline, say \
                 nothing was changed. `sync_from_connect` imports from Garmin Connect the \
-                activities and body measures not in the app yet: use it when they mention a \
+                activities and body composition not in the app yet: use it when they mention a \
                 session or a weigh-in the data doesn't show yet. `generate_report` makes the \
                 PDF progression report of a range of days, which the app asks them where to \
                 save. These tools and the app's database \

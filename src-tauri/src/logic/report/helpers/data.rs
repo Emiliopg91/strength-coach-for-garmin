@@ -3,13 +3,14 @@ use std::collections::{BTreeSet, HashMap};
 use crate::{
     dao::{
         activity::Activity,
-        body_metric::BodyMetric,
+        body_composition::BodyComposition,
+        body_measurement::BodyMeasurement,
         exercise::Exercise,
         sub_sport::{STRENGTH_SPORT, STRENGTH_SUB_SPORT},
     },
     dto::{
         activities::ActivityDetails,
-        body_metrics::BodyMetricListItem,
+        body::{BodyCompositionItem, BodyMeasurementsItem},
         exercises::{ExerciseActivity, ExerciseDetails},
         report::{ReportData, ReportUser},
     },
@@ -19,7 +20,7 @@ use crate::{
 
 /// Strength activities with sets between `from` and `to` not hidden from the report (whether
 /// counted for the stats or not), the sets of every exercise trained in them and the body
-/// measurements of the period.
+/// composition and measurements of the period.
 pub(in crate::logic::report) async fn report_data(
     conn: &rusqlite_orm::rusqlite::Connection,
     from: u32,
@@ -44,32 +45,40 @@ pub(in crate::logic::report) async fn report_data(
     activity_details.retain(|d| d.steps.iter().any(|set| set.ex_cat.is_some()));
 
     // Newest first
-    let all_body_metrics = BodyMetric::get_by_range(conn, None).await?;
-    let exercises = exercises_sets(conn, &activity_details, &all_body_metrics).await?;
+    let all_body_composition = BodyComposition::get_by_range(conn, None).await?;
+    let exercises = exercises_sets(conn, &activity_details, &all_body_composition).await?;
 
-    let mut body_metrics = all_body_metrics
+    let mut body_composition = all_body_composition
         .iter()
         .filter(|b| (from..=to).contains(&b.date))
-        .map(BodyMetricListItem::from)
+        .map(BodyCompositionItem::from)
         .collect::<Vec<_>>();
-    body_metrics.reverse();
+    body_composition.reverse();
+
+    let body_measurements = BodyMeasurement::get_by_range(conn, Some((from, to)))
+        .await?
+        .iter()
+        .rev()
+        .map(BodyMeasurementsItem::from)
+        .collect();
 
     Ok(ReportData {
         activities: activity_details,
         exercises,
-        body_metrics,
+        body_composition,
+        body_measurements,
         // Filled by the caller, from the settings
         user: ReportUser::default(),
     })
 }
 
 /// Every exercise trained in `activities` (oldest first), sorted by key and skipping the ones not
-/// in the catalog, with its sets in each of them paired with the body weight of `body_metrics`
+/// in the catalog, with its sets in each of them paired with the body weight of `body_composition`
 /// (newest first) measured before it.
 async fn exercises_sets(
     conn: &rusqlite_orm::rusqlite::Connection,
     activities: &[ActivityDetails],
-    body_metrics: &[BodyMetric],
+    body_composition: &[BodyComposition],
 ) -> rusqlite_orm::errors::Result<Vec<ExerciseDetails>> {
     // Sorted and deduplicated; sets without exercise are skipped
     let trained: BTreeSet<(u16, u16)> = activities
@@ -87,7 +96,7 @@ async fn exercises_sets(
 
     for activity in activities {
         let workout = format!("{}\n{}", activity.name, activity.timestamp);
-        let weight = body_metrics
+        let weight = body_composition
             .iter()
             .find_map(|b| (b.date < activity.timestamp).then_some(to_kg(b.weight)));
         for set in &activity.steps {

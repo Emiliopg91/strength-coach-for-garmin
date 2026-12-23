@@ -54,7 +54,7 @@ Heart rate zones, speed, laps and the GPS track on a map (street or satellite vi
 | :---: | :---: |
 
 - **Compare**: select two activities to see them side by side.
-- **Progression report**: a printable report of a period, also saved as PDF. Its cover names the profile with its user data, and its body composition includes the FFMI. It also gives the average intensity and performance.
+- **Progression report**: a printable report of a period, also saved as PDF. Its cover names the profile with its user data, and its body composition includes the FFMI. The [body measurements](body-measurements.md) of the period come with their change from the first to the last one. It also gives the average intensity and performance.
 
 ## Keeping an activity out
 

@@ -1,8 +1,11 @@
 use crate::{
-    dao::{activity_data::ActivityData, body_metric::BodyMetric, device::Device},
+    dao::{
+        activity_data::ActivityData, body_composition::BodyComposition,
+        body_measurement::BodyMeasurement, device::Device,
+    },
     dto::{
         activities::{ActivityDetails, ActivityListItem, ActivityStepDto},
-        body_metrics::BodyMetricListItem,
+        body::{BodyCompositionItem, BodyMeasurementsItem},
     },
     tests::common,
     utils::time::local_midnight,
@@ -35,8 +38,8 @@ fn activity_set_from_set() {
 }
 
 #[test]
-fn body_metric_roundtrip() {
-    let metric = BodyMetric {
+fn body_composition_roundtrip() {
+    let metric = BodyComposition {
         date: 1_700_000_000,
         weight: 805,
         fat_ratio: 18.2,
@@ -44,14 +47,49 @@ fn body_metric_roundtrip() {
         water_ratio: 55.0,
     };
 
-    let item = BodyMetricListItem::from(&metric);
-    let back = BodyMetric::try_from(&item).unwrap();
+    let item = BodyCompositionItem::from(&metric);
+    let back = BodyComposition::try_from(&item).unwrap();
 
     assert_eq!(back.date, local_midnight(metric.date as i64).unwrap());
     assert_eq!(back.weight, metric.weight);
     assert_eq!(back.fat_ratio, metric.fat_ratio);
     assert_eq!(back.muscle_mass, metric.muscle_mass);
     assert_eq!(back.water_ratio, metric.water_ratio);
+}
+
+#[test]
+fn body_measurements_are_rounded_to_millimeters() {
+    let item = BodyMeasurementsItem {
+        date: 1_700_000_000,
+        chest: Some(104.0),
+        arm: Some(38.26),
+        ..Default::default()
+    };
+    let measurement = BodyMeasurement::try_from(&item).unwrap();
+
+    assert_eq!(measurement.date, local_midnight(1_700_000_000).unwrap());
+    assert_eq!(
+        (measurement.chest, measurement.arm),
+        (Some(1040), Some(383))
+    );
+    assert_eq!(measurement.waist, None);
+    assert_eq!(BodyMeasurementsItem::from(&measurement).arm, Some(38.3));
+}
+
+#[test]
+fn body_measurements_need_one_and_all_in_range() {
+    let waist = |waist| BodyMeasurementsItem {
+        date: 1_700_000_000,
+        waist,
+        ..Default::default()
+    };
+    assert!(BodyMeasurement::try_from(&waist(Some(82.5))).is_ok());
+    for wrong in [None, Some(0.0), Some(-3.0), Some(301.0), Some(f32::NAN)] {
+        assert!(
+            BodyMeasurement::try_from(&waist(wrong)).is_err(),
+            "{wrong:?}"
+        );
+    }
 }
 
 #[test]
@@ -78,7 +116,7 @@ fn activity_details_with_additional_data() {
         model: "Forerunner 265".to_string(),
         name: "Forerunner 265".to_string(),
         last_activity_sync: None,
-        last_body_metric_sync: None,
+        last_body_composition_sync: None,
         usb: true,
         connect: false,
         strength_workout: true,
@@ -108,7 +146,7 @@ fn activity_details_show_the_device_by_its_name() {
         model: "Forerunner 265".to_string(),
         name: "Gym watch".to_string(),
         last_activity_sync: None,
-        last_body_metric_sync: None,
+        last_body_composition_sync: None,
         usb: true,
         connect: false,
         strength_workout: true,

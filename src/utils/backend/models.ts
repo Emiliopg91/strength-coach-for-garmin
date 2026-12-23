@@ -147,13 +147,23 @@ export type AssistantStreamEvent =
   | { kind: "delta"; text: string }
   | { kind: "activity"; text: string };
 
-// From src-tauri/src/dto/body_metrics.rs
-export interface BodyMetricListItem {
+// From src-tauri/src/dto/body.rs
+export interface BodyCompositionItem {
   date: number;
   fatRatio: number;
   muscleMass: number;
   waterRatio: number;
   weight: number;
+}
+
+// From src-tauri/src/dto/body.rs
+export interface BodyMeasurementsItem {
+  arm: number | null;
+  chest: number | null;
+  date: number;
+  hips: number | null;
+  thigh: number | null;
+  waist: number | null;
 }
 
 // From src-tauri/src/dto/exercises.rs
@@ -173,7 +183,7 @@ export enum DailyActivity {
 	Physical = "Physical",
 }
 
-// From src-tauri/src/dto/body_metrics.rs
+// From src-tauri/src/dto/body.rs
 export interface DailyHealthItem {
   awakeSeconds: number | null;
   bodyBatteryAtWake: number | null;
@@ -338,7 +348,8 @@ export enum HelpPage {
 	Activities = "Activities",
 	Workouts = "Workouts",
 	Exercises = "Exercises",
-	BodyMetrics = "BodyMetrics",
+	BodyComposition = "BodyComposition",
+	BodyMeasurements = "BodyMeasurements",
 	Health = "Health",
 }
 
@@ -477,7 +488,8 @@ export enum ProviderId {
 // From src-tauri/src/dto/report.rs
 export interface ReportData {
   activities: ActivityDetails[];
-  bodyMetrics: BodyMetricListItem[];
+  bodyComposition: BodyCompositionItem[];
+  bodyMeasurements: BodyMeasurementsItem[];
   exercises: ExerciseDetails[];
   user: ReportUser;
 }

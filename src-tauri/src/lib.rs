@@ -65,8 +65,9 @@ use crate::{
             },
             helpers::state::Assistant,
         },
-        body_metrics::commands::{
-            add_body_measures, delete_body_metric, get_body_measures, get_daily_health,
+        body::commands::{
+            add_body_composition, delete_body_composition, delete_body_measurements,
+            get_body_composition, get_body_measurements, get_daily_health, save_body_measurements,
         },
         equipment::commands::{
             delete_equipment, get_equipment, save_equipment, set_exercise_loading,
@@ -105,7 +106,7 @@ use crate::{
         },
     },
     utils::events::{
-        ActivitiesAdded, ActivityLocationUpdate, AddedWorkoutSteps, BodyMetricsAdded,
+        ActivitiesAdded, ActivityLocationUpdate, AddedWorkoutSteps, BodyCompositionAdded,
         ConnectLogged, DailyHealthAdded, DataChanged, DeviceConnected, DeviceDisconnected,
         DeviceDiscovered, FinishLoading, ProgressionsAvailable, PromptRequested, StartLoading,
         UserChanged,
@@ -358,11 +359,14 @@ tauri_rs_ts_ipc::ipc! {
         switch_profile,
         backup_profile,
         restore_profile,
-        //Body Metrics
-        get_body_measures,
+        //Body composition
+        get_body_composition,
         get_daily_health,
-        add_body_measures,
-        delete_body_metric,
+        add_body_composition,
+        delete_body_composition,
+        get_body_measurements,
+        save_body_measurements,
+        delete_body_measurements,
         //Report
         report_ready,
         load_report,
@@ -391,7 +395,7 @@ tauri_rs_ts_ipc::ipc! {
         ActivitiesAdded,
         ActivityLocationUpdate,
         AddedWorkoutSteps,
-        BodyMetricsAdded,
+        BodyCompositionAdded,
         ConnectLogged,
         DailyHealthAdded,
         DataChanged,

@@ -24,7 +24,7 @@ use crate::{
     dto::{
         activities::{ActivityStepDto, ActivityUpdate},
         app::Settings,
-        body_metrics::BodyMetricListItem,
+        body::{BodyCompositionItem, BodyMeasurementsItem},
         exercises::ProgressionSuggestion,
     },
     fit::{parser::FitParser, writer::FitWriter},
@@ -32,7 +32,7 @@ use crate::{
     logic::garmin::helpers::connect::profile::lacks_user_data,
     logic::user as user_logic,
     logic::{
-        activities, app, body_metrics, exercises, garmin,
+        activities, app, body, exercises, garmin,
         prompts::{
             self,
             helpers::requests::{AppPrompter, Prompts},
@@ -41,11 +41,16 @@ use crate::{
     },
     tests::common,
     utils::events::{
-        ActivitiesAdded, ActivityLocationUpdate, AddedWorkoutSteps, BodyMetricsAdded,
+        ActivitiesAdded, ActivityLocationUpdate, AddedWorkoutSteps, BodyCompositionAdded,
         ConnectLogged, DeviceConnected, DeviceDisconnected, DeviceDiscovered, FinishLoading,
         ProgressionsAvailable, PromptRequested, StartLoading, UserChanged,
     },
-    utils::{constants, time::today_local_midnight, translations::Languages, weight::from_kg},
+    utils::{
+        constants,
+        time::{local_midnight, today_local_midnight},
+        translations::Languages,
+        weight::from_kg,
+    },
 };
 
 const BENCH: (u16, u16) = (0, 1);
@@ -81,7 +86,7 @@ async fn test_app() -> TestApp {
         ActivitiesAdded::NAME,
         ActivityLocationUpdate::NAME,
         AddedWorkoutSteps::NAME,
-        BodyMetricsAdded::NAME,
+        BodyCompositionAdded::NAME,
         ConnectLogged::NAME,
         DeviceConnected::NAME,
         DeviceDisconnected::NAME,
@@ -248,12 +253,12 @@ async fn translations_contain_the_step_kinds() {
     }
 }
 
-// Body metrics
+// Body composition
 
 #[tokio::test]
-async fn body_measures_are_added_listed_and_deleted() {
+async fn body_composition_is_added_listed_and_deleted() {
     let app = test_app().await;
-    let measures = BodyMetricListItem {
+    let composition = BodyCompositionItem {
         date: 1_700_000_000,
         weight: 80.0,
         fat_ratio: 15.0,
@@ -262,25 +267,99 @@ async fn body_measures_are_added_listed_and_deleted() {
     };
     let settings = &app.settings;
 
-    body_metrics::add_body_measures(&app.pool, settings, measures)
+    body::add_body_composition(&app.pool, settings, composition)
         .await
         .unwrap();
-    let listed = body_metrics::get_body_measures(&app.pool, settings)
+    let listed = body::get_body_composition(&app.pool, settings)
         .await
         .unwrap();
     assert_eq!(listed.len(), 1);
     assert_eq!(listed[0].weight, 80.0);
 
     // Stored at local midnight, the listed date is the one to delete by
-    body_metrics::delete_body_metric(&app.pool, settings, listed[0].date)
+    body::delete_body_composition(&app.pool, settings, listed[0].date)
         .await
         .unwrap();
     assert!(
-        body_metrics::get_body_measures(&app.pool, settings)
+        body::get_body_composition(&app.pool, settings)
             .await
             .unwrap()
             .is_empty()
     );
+}
+
+#[tokio::test]
+async fn body_measurements_are_saved_replaced_and_deleted() {
+    let app = test_app().await;
+    let settings = &app.settings;
+    let save = |measurements| body::save_body_measurements(&app.pool, settings, measurements);
+    let day = local_midnight(1_700_000_000).unwrap();
+
+    save(BodyMeasurementsItem {
+        date: 1_700_000_000,
+        chest: Some(104.0),
+        waist: Some(82.54),
+        ..Default::default()
+    })
+    .await
+    .unwrap();
+    // Later on the same day
+    save(BodyMeasurementsItem {
+        date: 1_700_000_100,
+        waist: Some(82.5),
+        thigh: Some(58.3),
+        ..Default::default()
+    })
+    .await
+    .unwrap();
+    let listed = body::get_body_measurements(&app.pool, settings)
+        .await
+        .unwrap();
+    assert_eq!(
+        listed,
+        [BodyMeasurementsItem {
+            date: day,
+            waist: Some(82.5),
+            thigh: Some(58.3),
+            ..Default::default()
+        }]
+    );
+
+    body::delete_body_measurements(&app.pool, settings, day)
+        .await
+        .unwrap();
+    assert!(
+        body::get_body_measurements(&app.pool, settings)
+            .await
+            .unwrap()
+            .is_empty()
+    );
+}
+
+#[tokio::test]
+async fn report_has_the_body_measurements_of_its_period_oldest_first() {
+    let app = test_app().await;
+    let day = 24 * 60 * 60;
+    let first = local_midnight(1_700_000_000).unwrap();
+    for (days, waist) in [(0, 84.0), (10, 83.0), (20, 82.0)] {
+        body::save_body_measurements(
+            &app.pool,
+            &app.settings,
+            BodyMeasurementsItem {
+                date: first + days * day,
+                waist: Some(waist),
+                ..Default::default()
+            },
+        )
+        .await
+        .unwrap();
+    }
+
+    let data = report::get_report_data(&app.pool, &app.settings, first, first + 15 * day)
+        .await
+        .unwrap();
+    let waists: Vec<_> = data.body_measurements.iter().map(|g| g.waist).collect();
+    assert_eq!(waists, [Some(84.0), Some(83.0)]);
 }
 
 // Connect
@@ -306,7 +385,7 @@ async fn queue_on_watch(app: &TestApp, id: u16) {
                     model: "model".to_string(),
                     name: "model".to_string(),
                     last_activity_sync: None,
-                    last_body_metric_sync: None,
+                    last_body_composition_sync: None,
                     usb: true,
                     connect: false,
                     strength_workout: true,
@@ -724,7 +803,7 @@ async fn workout_for_an_unplugged_device_is_left_pending() {
                     model: "model".to_string(),
                     name: "model".to_string(),
                     last_activity_sync: None,
-                    last_body_metric_sync: None,
+                    last_body_composition_sync: None,
                     usb: true,
                     connect: false,
                     strength_workout: true,
@@ -1078,7 +1157,7 @@ async fn report_of_an_empty_range_is_empty() {
 
     assert!(data.activities.is_empty());
     assert!(data.exercises.is_empty());
-    assert!(data.body_metrics.is_empty());
+    assert!(data.body_composition.is_empty());
 }
 
 async fn set_user_value(pool: &DatabasePool, key: UserKey, value: &str) {

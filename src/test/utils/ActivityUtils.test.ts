@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ActivityUtils, WorkoutLoad } from "@/utils/ActivityUtils";
 import {
-    BodyMetricListItem,
+    BodyCompositionItem,
     ActivityDetails,
     ActivityListItem,
     ActivityStepDto,
@@ -981,7 +981,7 @@ describe("ActivityUtils.exerciseChartData", () => {
 });
 
 describe("ActivityUtils.bodyweightAt", () => {
-    const metric = (date: number, weight: number): BodyMetricListItem => ({
+    const metric = (date: number, weight: number): BodyCompositionItem => ({
         date,
         weight,
         fatRatio: 0,

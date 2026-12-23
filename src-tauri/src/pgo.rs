@@ -31,7 +31,7 @@ use crate::{
     dto::{
         activities::{ActivityListItem, ActivityUpdate},
         app::Settings,
-        body_metrics::BodyMetricListItem,
+        body::BodyCompositionItem,
         equipment::{EquipmentUpdate, ExerciseLoading},
         exercises::ExerciseListItem,
         workouts::WorkoutListItem,
@@ -40,7 +40,7 @@ use crate::{
     garmin::{connect::ConnectClient, mtp::MtpClient},
     logic::{
         activities::{self, helpers::import::import_file_list, helpers::import::parse_files},
-        body_metrics, equipment, exercises,
+        body, equipment, exercises,
         prompts::helpers::requests::{AppPrompter, Prompts},
         report, workouts,
     },
@@ -195,7 +195,7 @@ pub(crate) async fn run(pool: &DatabasePool, fixtures: &Path) {
     };
 
     import_weeks(pool, &fixture_files(fixtures)).await;
-    add_body_measures(&app).await;
+    add_body_composition(&app).await;
 
     let listed = browse_activities(&app).await;
     let latest = listed.iter().map(|a| a.timestamp).max().unwrap();
@@ -211,13 +211,13 @@ pub(crate) async fn run(pool: &DatabasePool, fixtures: &Path) {
     edit_exercises(&app, &exercises_list).await;
 }
 
-/// A weight measure per week, then the body metrics tab.
-async fn add_body_measures(app: &App<'_>) {
+/// A weight measure per week, then the body composition tab.
+async fn add_body_composition(app: &App<'_>) {
     for week in 0..WEEKS {
-        body_metrics::add_body_measures(
+        body::add_body_composition(
             app.pool,
             &app.settings,
-            received(BodyMetricListItem {
+            received(BodyCompositionItem {
                 date: 1_700_000_000 + week * WEEK,
                 weight: 80.0 - week as f32 / 10.0,
                 fat_ratio: 15.0,
@@ -229,7 +229,7 @@ async fn add_body_measures(app: &App<'_>) {
         .unwrap();
     }
     sent(
-        body_metrics::get_body_measures(app.pool, &app.settings)
+        body::get_body_composition(app.pool, &app.settings)
             .await
             .unwrap(),
     );

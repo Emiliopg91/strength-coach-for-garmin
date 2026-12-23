@@ -1,5 +1,8 @@
 use crate::{
-    dao::{body_metric::BodyMetric, daily_health::DailyHealth},
+    dao::{
+        body_composition::BodyComposition, body_measurement::BodyMeasurement,
+        daily_health::DailyHealth,
+    },
     utils::{
         time::local_midnight,
         weight::{from_kg, to_kg},
@@ -8,7 +11,7 @@ use crate::{
 
 #[tauri_rs_ts_ipc::model]
 #[serde(rename_all = "camelCase")]
-pub struct BodyMetricListItem {
+pub struct BodyCompositionItem {
     pub date: u32,
     pub weight: f32,
     pub fat_ratio: f32,
@@ -16,8 +19,8 @@ pub struct BodyMetricListItem {
     pub water_ratio: f32,
 }
 
-impl From<&BodyMetric> for BodyMetricListItem {
-    fn from(value: &BodyMetric) -> Self {
+impl From<&BodyComposition> for BodyCompositionItem {
+    fn from(value: &BodyComposition) -> Self {
         Self {
             date: value.date,
             weight: to_kg(value.weight),
@@ -28,10 +31,10 @@ impl From<&BodyMetric> for BodyMetricListItem {
     }
 }
 
-impl TryFrom<&BodyMetricListItem> for BodyMetric {
+impl TryFrom<&BodyCompositionItem> for BodyComposition {
     type Error = Box<dyn std::error::Error + Send + Sync>;
 
-    fn try_from(value: &BodyMetricListItem) -> Result<Self, Self::Error> {
+    fn try_from(value: &BodyCompositionItem) -> Result<Self, Self::Error> {
         Ok(Self {
             date: local_midnight(value.date as i64).unwrap(),
             weight: from_kg(value.weight),
@@ -39,6 +42,73 @@ impl TryFrom<&BodyMetricListItem> for BodyMetric {
             muscle_mass: from_kg(value.muscle_mass),
             water_ratio: value.water_ratio,
         })
+    }
+}
+
+/// Largest measurement accepted, in cm.
+const MAX_MEASUREMENT: f32 = 300.0;
+
+/// Body measurements taken on a day, in cm, each `None` if it wasn't measured.
+#[tauri_rs_ts_ipc::model]
+#[derive(Debug, Clone, Default, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct BodyMeasurementsItem {
+    /// Local midnight of the day, Unix seconds
+    pub date: u32,
+    pub chest: Option<f32>,
+    pub waist: Option<f32>,
+    pub hips: Option<f32>,
+    pub arm: Option<f32>,
+    pub thigh: Option<f32>,
+}
+
+impl From<&BodyMeasurement> for BodyMeasurementsItem {
+    fn from(m: &BodyMeasurement) -> Self {
+        let cm = |mm: Option<u16>| mm.map(|mm| mm as f32 / 10.0);
+        Self {
+            date: m.date,
+            chest: cm(m.chest),
+            waist: cm(m.waist),
+            hips: cm(m.hips),
+            arm: cm(m.arm),
+            thigh: cm(m.thigh),
+        }
+    }
+}
+
+impl TryFrom<&BodyMeasurementsItem> for BodyMeasurement {
+    type Error = String;
+
+    /// Fails without any measurement, or with one out of range.
+    fn try_from(item: &BodyMeasurementsItem) -> Result<Self, Self::Error> {
+        let mm = |cm: Option<f32>| match cm {
+            // At least the millimeter it is stored in
+            Some(cm) if !(0.1..=MAX_MEASUREMENT).contains(&cm) => {
+                Err(format!("Measurement {cm} out of 0.1-{MAX_MEASUREMENT} cm"))
+            }
+            cm => Ok(cm.map(|cm| (cm * 10.0).round() as u16)),
+        };
+        let measurement = Self {
+            date: local_midnight(item.date.into()).ok_or("Invalid date")?,
+            chest: mm(item.chest)?,
+            waist: mm(item.waist)?,
+            hips: mm(item.hips)?,
+            arm: mm(item.arm)?,
+            thigh: mm(item.thigh)?,
+        };
+        if [
+            measurement.chest,
+            measurement.waist,
+            measurement.hips,
+            measurement.arm,
+            measurement.thigh,
+        ]
+        .iter()
+        .all(Option::is_none)
+        {
+            return Err("No measurement given".to_string());
+        }
+        Ok(measurement)
     }
 }
 

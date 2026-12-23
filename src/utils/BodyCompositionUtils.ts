@@ -30,7 +30,7 @@ const WEIGHT_GOAL_HALVES: Record<WeightGoal, number> = {
 };
 const KCAL_PER_KG = 7700;
 
-export class BodyMetricsUtils {
+export class BodyCompositionUtils {
     /**
      * Change of the body weight per week aimed at by `goal`, in `unit`: half a kg or a pound,
      * a quarter or an eighth, negative to lose.
@@ -44,7 +44,7 @@ export class BodyMetricsUtils {
      * `weeklyChange` of `goal` in `unit`, in kg.
      */
     public static weeklyChangeKg(goal: WeightGoal, unit: WeightUnit): number {
-        const change = BodyMetricsUtils.weeklyChange(goal, unit);
+        const change = BodyCompositionUtils.weeklyChange(goal, unit);
         return unit == WeightUnit.Pounds ? change / KG_TO_LB : change;
     }
 

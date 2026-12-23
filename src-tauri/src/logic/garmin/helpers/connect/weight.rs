@@ -5,23 +5,23 @@ use tauri_plugin_log::log::info;
 
 use crate::{
     ConnectHandle, SettingsLock,
-    dao::body_metric::BodyMetric,
+    dao::body_composition::BodyComposition,
     dto::notifications::{NotificationDefinition, NotificationKind},
     logic::{report_error, settings_language},
     utils::notifications::show_notification,
     utils::translations::{translate, translate_and_replace},
 };
 
-/// Weight entries fetched from Connect, with the dates of the measurements already stored.
-pub(in crate::logic::garmin) type FetchedWeight = (Vec<BodyMetric>, BTreeSet<u32>);
+/// Weight entries fetched from Connect, with the dates of the entries already stored.
+pub(in crate::logic::garmin) type FetchedWeight = (Vec<BodyComposition>, BTreeSet<u32>);
 
-/// Downloads the Connect weight entries logged since the newest stored measurement.
+/// Downloads the Connect weight entries logged since the newest stored entry.
 pub(in crate::logic::garmin) async fn fetch_weight(
     pool: &DatabasePool,
     connect: &ConnectHandle,
 ) -> Result<FetchedWeight, String> {
     let existing = pool
-        .run_in_connection(async |conn| Ok(BodyMetric::get_dates(conn).await?))
+        .run_in_connection(async |conn| Ok(BodyComposition::get_dates(conn).await?))
         .await
         .map_err(|e| e.to_string())?;
 
@@ -45,7 +45,7 @@ pub(in crate::logic::garmin) async fn store_weight(
             return Ok(0);
         }
         pool.run_in_transaction(async move |tx| {
-            Ok(BodyMetric::insert_new(tx, &mut entries, &existing).await?)
+            Ok(BodyComposition::insert_new(tx, &mut entries, &existing).await?)
         })
         .await
         .map_err(|e| e.to_string())
@@ -54,16 +54,16 @@ pub(in crate::logic::garmin) async fn store_weight(
 
     match res {
         Ok(0) => {
-            info!("No measures added");
+            info!("No body composition added");
             Ok(0)
         }
         Ok(added) => {
-            info!("Measures {} added succesfully", added);
+            info!("{} entries of body composition added succesfully", added);
             let lang = settings_language(settings);
             show_notification(NotificationDefinition {
-                title: translate("ok_import_body_measures", lang),
+                title: translate("ok_import_body_composition", lang),
                 body: translate_and_replace(
-                    "imported_n_body_measures",
+                    "imported_n_body_composition",
                     &[&added.to_string()],
                     lang,
                 ),
@@ -74,8 +74,8 @@ pub(in crate::logic::garmin) async fn store_weight(
         Err(e) => Err(report_error(
             e,
             settings,
-            "error_adding_body_measures",
-            "Error adding measures",
+            "error_adding_body_composition",
+            "Error adding the body composition",
         )),
     }
 }

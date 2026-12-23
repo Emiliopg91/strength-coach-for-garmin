@@ -22,18 +22,20 @@ pub enum HelpPage {
     Activities,
     Workouts,
     Exercises,
-    BodyMetrics,
+    BodyComposition,
+    BodyMeasurements,
     Health,
 }
 
 impl HelpPage {
     #[cfg(test)]
-    pub const ALL: [Self; 6] = [
+    pub const ALL: [Self; 7] = [
         Self::Home,
         Self::Activities,
         Self::Workouts,
         Self::Exercises,
-        Self::BodyMetrics,
+        Self::BodyComposition,
+        Self::BodyMeasurements,
         Self::Health,
     ];
 
@@ -45,7 +47,8 @@ impl HelpPage {
             Self::Activities => "Activities",
             Self::Workouts => "Workouts-and-planning",
             Self::Exercises => "Exercises-and-progression",
-            Self::BodyMetrics => "Body-metrics",
+            Self::BodyComposition => "Body-composition",
+            Self::BodyMeasurements => "Body-measurements",
             Self::Health => "Health",
         }
     }
@@ -62,7 +65,7 @@ impl HelpPage {
 pub struct Settings {
     pub distance_unit: DistanceUnit,
     pub weight_unit: WeightUnit,
-    /// Whether the activities and body metrics of Garmin Connect are imported when the app starts
+    /// Whether the activities and body composition of Garmin Connect are imported when the app starts
     pub sync_on_start: bool,
     pub language: Languages,
 }

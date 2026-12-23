@@ -2,15 +2,15 @@
 
 import { Channel, invoke, InvokeArgs } from "@tauri-apps/api/core";
 
-import { ActivityDetails, ActivityDraft, ActivityListItem, ActivityUpdate, AiProviderInfo, AppEnvironment, AssistantExchange, AssistantMemoryItem, AssistantReply, AssistantStreamEvent, BodyMetricListItem, CatalogExercise, DailyHealthItem, DeviceListItem, Effort, EquipmentItem, EquipmentUpdate, ExerciseDetails, ExerciseListItem, ExerciseLoading, HelpPage, LoadingIssue, MuscleSets, NewActivity, PercentLoadBase, ProgressionSuggestion, ProviderId, ReportData, Settings, UserData, UserKey, Workout, WorkoutDetails, WorkoutListItem, WorkoutLoadingIssues, WorkoutPlanListItem, WorkoutStep } from "./models";
+import { ActivityDetails, ActivityDraft, ActivityListItem, ActivityUpdate, AiProviderInfo, AppEnvironment, AssistantExchange, AssistantMemoryItem, AssistantReply, AssistantStreamEvent, BodyCompositionItem, BodyMeasurementsItem, CatalogExercise, DailyHealthItem, DeviceListItem, Effort, EquipmentItem, EquipmentUpdate, ExerciseDetails, ExerciseListItem, ExerciseLoading, HelpPage, LoadingIssue, MuscleSets, NewActivity, PercentLoadBase, ProgressionSuggestion, ProviderId, ReportData, Settings, UserData, UserKey, Workout, WorkoutDetails, WorkoutListItem, WorkoutLoadingIssues, WorkoutPlanListItem, WorkoutStep } from "./models";
 
 export class BackendClient {
 
     private static DONT_LOG_COMMANDS: string[] = ["answer_prompt"];
 
-	// From src-tauri/src/logic/body_metrics/commands.rs
-	public static addBodyMeasures(measures: BodyMetricListItem): Promise<void> {
-	  return BackendClient.inner_invoke("add_body_measures", { measures }); 
+	// From src-tauri/src/logic/body/commands.rs
+	public static addBodyComposition(composition: BodyCompositionItem): Promise<void> {
+	  return BackendClient.inner_invoke("add_body_composition", { composition }); 
 	}
 	
 
@@ -110,9 +110,15 @@ export class BackendClient {
 	}
 	
 
-	// From src-tauri/src/logic/body_metrics/commands.rs
-	public static deleteBodyMetric(date: number): Promise<void> {
-	  return BackendClient.inner_invoke("delete_body_metric", { date }); 
+	// From src-tauri/src/logic/body/commands.rs
+	public static deleteBodyComposition(date: number): Promise<void> {
+	  return BackendClient.inner_invoke("delete_body_composition", { date }); 
+	}
+	
+
+	// From src-tauri/src/logic/body/commands.rs
+	public static deleteBodyMeasurements(date: number): Promise<void> {
+	  return BackendClient.inner_invoke("delete_body_measurements", { date }); 
 	}
 	
 
@@ -200,13 +206,19 @@ export class BackendClient {
 	}
 	
 
-	// From src-tauri/src/logic/body_metrics/commands.rs
-	public static getBodyMeasures(): Promise<BodyMetricListItem[]> {
-	  return BackendClient.inner_invoke("get_body_measures"); 
+	// From src-tauri/src/logic/body/commands.rs
+	public static getBodyComposition(): Promise<BodyCompositionItem[]> {
+	  return BackendClient.inner_invoke("get_body_composition"); 
 	}
 	
 
-	// From src-tauri/src/logic/body_metrics/commands.rs
+	// From src-tauri/src/logic/body/commands.rs
+	public static getBodyMeasurements(): Promise<BodyMeasurementsItem[]> {
+	  return BackendClient.inner_invoke("get_body_measurements"); 
+	}
+	
+
+	// From src-tauri/src/logic/body/commands.rs
 	public static getDailyHealth(): Promise<DailyHealthItem[]> {
 	  return BackendClient.inner_invoke("get_daily_health"); 
 	}
@@ -449,6 +461,12 @@ export class BackendClient {
 	// From src-tauri/src/logic/activities/commands.rs
 	public static saveActivitySets(details: ActivityUpdate): Promise<void> {
 	  return BackendClient.inner_invoke("save_activity_sets", { details }); 
+	}
+	
+
+	// From src-tauri/src/logic/body/commands.rs
+	public static saveBodyMeasurements(measurements: BodyMeasurementsItem): Promise<void> {
+	  return BackendClient.inner_invoke("save_body_measurements", { measurements }); 
 	}
 	
 

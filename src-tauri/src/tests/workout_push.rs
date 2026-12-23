@@ -45,7 +45,7 @@ async fn setup() -> DatabasePool {
                     model: "model".to_string(),
                     name: "model".to_string(),
                     last_activity_sync: None,
-                    last_body_metric_sync: None,
+                    last_body_composition_sync: None,
                     usb: !connect,
                     connect,
                     strength_workout: true,

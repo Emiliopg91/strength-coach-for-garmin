@@ -7,7 +7,7 @@ use crate::{
     dao::{
         activity::Activity,
         activity_step::ActivityStep,
-        body_metric::BodyMetric,
+        body_composition::BodyComposition,
         exercise::{Exercise, GENERIC_EXERCISE_ID},
         exercise_category::ExerciseCategory,
         exercise_equipment::ExerciseEquipment,
@@ -43,23 +43,23 @@ pub(crate) async fn fetch_exercise_details(
     // The activities with this exercise are exactly those of its sets
     let activity_dates: HashSet<u32> = series.iter().map(|s| s.activity).collect();
     let workouts = Activity::get_names_by_dates(conn, &activity_dates, from_to).await?;
-    let body_metrics = BodyMetric::get_by_range(conn, None).await?;
+    let body_composition = BodyComposition::get_by_range(conn, None).await?;
     Ok(build_exercise_details(
         &exercise,
         series,
         &workouts,
-        &body_metrics,
+        &body_composition,
     ))
 }
 
 /// Details of `exercise` from its `series` (newest activity first), naming each activity after
 /// `workouts` (activities not in it are skipped) and pairing it with the body weight of
-/// `body_metrics` (newest first) measured before it. Without a record, only the exercise.
+/// `body_composition` (newest first) measured before it. Without a record, only the exercise.
 fn build_exercise_details(
     exercise: &Exercise,
     series: Vec<ActivityStep>,
     workouts: &HashMap<u32, String>,
-    body_metrics: &[BodyMetric],
+    body_composition: &[BodyComposition],
 ) -> ExerciseDetails {
     let mut res = ExerciseDetails::from(exercise);
     let Some(pr) = series.iter().find(|s| s.pr) else {
@@ -81,7 +81,7 @@ fn build_exercise_details(
             ex_str = format!("{}\n{}", workout, serie.activity);
             res.workouts.push(ex_str.clone());
             last_activity = Some(serie.activity);
-            body_weight = body_metrics
+            body_weight = body_composition
                 .iter()
                 .find_map(|b| (b.date < serie.activity).then_some(to_kg(b.weight)));
         }

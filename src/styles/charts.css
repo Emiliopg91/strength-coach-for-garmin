@@ -24,11 +24,18 @@
   --workout-volume-mean-color: #808080;
   --workout-volume-mean-dash: 10 5;
 
-  /* Body metrics */
+  /* Body composition */
   --body-weight-color: cyan;
   --body-muscle-color: green;
   --body-fat-color: #f00;
   --body-ffmi-color: orange;
+
+  /* Body measurements */
+  --measurement-chest-color: #0ff;
+  --measurement-waist-color: #f44;
+  --measurement-hips-color: #fa0;
+  --measurement-arm-color: #0f8;
+  --measurement-thigh-color: #a6f;
 
   /* Daily health */
   --health-hrv-color: #0ff;

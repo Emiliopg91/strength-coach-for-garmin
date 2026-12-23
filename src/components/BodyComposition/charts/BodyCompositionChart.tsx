@@ -1,7 +1,7 @@
 import { AppContext } from "@/context/AppContext";
 import { I18nSettingsContext } from "@/context/I18nSettingsContext";
-import { BodyMetricListItem } from "@/utils/backend/models";
-import { BodyMetricsUtils } from "@/utils/BodyMetricsUtils";
+import { BodyCompositionItem } from "@/utils/backend/models";
+import { BodyCompositionUtils } from "@/utils/BodyCompositionUtils";
 import { useContext } from "react";
 import {
     CartesianGrid,
@@ -101,7 +101,7 @@ const EMPTY_CHART: ChartModel = {
 };
 
 function buildChartModel(
-    metrics: BodyMetricListItem[],
+    metrics: BodyCompositionItem[],
     height: number | null,
 ): ChartModel {
     const data_c = [...metrics];
@@ -213,7 +213,7 @@ function buildChartModel(
             fatAvg7,
             muscleAvg7: muscleSum / windowSize,
             weightAvg7,
-            ffmiAvg7: BodyMetricsUtils.ffmi(weightAvg7, fatAvg7, height),
+            ffmiAvg7: BodyCompositionUtils.ffmi(weightAvg7, fatAvg7, height),
         });
     }
 
@@ -237,10 +237,10 @@ function buildChartModel(
 }
 
 type Props = {
-    metrics: BodyMetricListItem[];
+    metrics: BodyCompositionItem[];
 };
 
-export function BodyMetricsChart({ metrics }: Props) {
+export function BodyCompositionChart({ metrics }: Props) {
     const { translate } = useContext(I18nSettingsContext);
     const { user } = useContext(AppContext);
 

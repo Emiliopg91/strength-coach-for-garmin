@@ -12,9 +12,9 @@ use serde::{Deserialize, Serialize};
 use crate::{garmin::connect::client::WeightEntry, utils::time::local_midnight};
 
 #[derive(Entity, Serialize, Deserialize)]
-#[entity("body_metric")]
+#[entity("body_composition")]
 #[primary_key(date)]
-pub struct BodyMetric {
+pub struct BodyComposition {
     pub date: u32,
     /// In tenths of a kg; serialized (export) in kg
     #[serde(with = "crate::utils::weight::kg")]
@@ -26,10 +26,10 @@ pub struct BodyMetric {
     pub water_ratio: f32,
 }
 
-impl TryFrom<&WeightEntry> for BodyMetric {
+impl TryFrom<&WeightEntry> for BodyComposition {
     type Error = ();
     fn try_from(value: &WeightEntry) -> Result<Self, Self::Error> {
-        Ok(BodyMetric {
+        Ok(BodyComposition {
             date: value
                 .timestamp_gmt
                 .and_then(|ms| local_midnight(ms.div_euclid(1000)))
@@ -49,14 +49,14 @@ fn grams_to_tenths(grams: f64) -> u16 {
     (grams / 100.0).round() as u16
 }
 
-impl BodyMetric {
-    /// Lists all body measurements, newest first.
+impl BodyComposition {
+    /// Lists every body composition entry, newest first.
     pub async fn get_by_range(
         conn: &rusqlite_orm::rusqlite::Connection,
         from_to: Option<(u32, u32)>,
-    ) -> rusqlite_orm::errors::Result<Vec<BodyMetric>> {
+    ) -> rusqlite_orm::errors::Result<Vec<BodyComposition>> {
         let mut query =
-            BodyMetricRepository::select().order_by(OrderBy::Desc(entity::columns::DATE));
+            BodyCompositionRepository::select().order_by(OrderBy::Desc(entity::columns::DATE));
 
         if let Some((from, to)) = from_to {
             query = query.where_(Where::And(vec![
@@ -68,30 +68,30 @@ impl BodyMetric {
         query.fetch_in(conn).await
     }
 
-    /// Stores a new body measurement entry.
+    /// Stores a new body composition entry.
     pub async fn insert(
         database: &DatabasePool,
-        item: &mut BodyMetric,
+        item: &mut BodyComposition,
     ) -> rusqlite_orm::errors::Result<()> {
-        BodyMetricRepository::insert()
+        BodyCompositionRepository::insert()
             .item(item)
             .execute(database)
             .await
             .map(|_| ())
     }
 
-    /// Deletes the body measurement logged on `date`, if any.
+    /// Deletes the body composition logged on `date`, if any.
     pub async fn delete_on(database: &DatabasePool, date: u32) -> rusqlite_orm::errors::Result<()> {
-        BodyMetricRepository::delete()
+        BodyCompositionRepository::delete()
             .where_(Where::Eq(entity::columns::DATE, date.into()))
             .execute(database)
             .await
             .map(|_| ())
     }
 
-    /// Dates of the stored body measurements.
+    /// Dates of the stored body composition entries.
     pub async fn get_dates(conn: &Connection) -> rusqlite_orm::errors::Result<BTreeSet<u32>> {
-        Ok(BodyMetricRepository::select()
+        Ok(BodyCompositionRepository::select()
             .columns(&[entity::columns::DATE])
             .fetch_in(conn)
             .await?
@@ -103,10 +103,10 @@ impl BodyMetric {
     /// Stores the `entries` not logged yet (by date); returns how many were added.
     pub async fn insert_new(
         tx: &'_ Transaction<'_>,
-        entries: &mut [BodyMetric],
+        entries: &mut [BodyComposition],
         existing: &BTreeSet<u32>,
     ) -> rusqlite_orm::errors::Result<usize> {
-        let mut insert = BodyMetricRepository::insert().or_replace();
+        let mut insert = BodyCompositionRepository::insert().or_replace();
         for entry in entries {
             if !existing.contains(&entry.date) {
                 insert = insert.item(entry);

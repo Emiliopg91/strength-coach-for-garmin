@@ -1,6 +1,6 @@
-# Body metrics
+# Body composition
 
-![Body metrics and daily calories](../resources/screenshots/screenshot8.png)
+![Body composition and daily calories](../resources/screenshots/screenshot8.png)
 
 - Enter weight and body composition (fat, muscle mass and water) by hand, or import weigh-ins from Garmin Connect.
 - Each measure has its chart over time.
@@ -21,4 +21,4 @@ They are estimates to start from: how your weight evolves tells whether they fit
 
 ---
 
-[Home](../README.md) · [← Equipment and plate notes](equipment.md) · [Health →](health.md)
+[Home](../README.md) · [← Equipment and plate notes](equipment.md) · [Body measurements →](body-measurements.md)

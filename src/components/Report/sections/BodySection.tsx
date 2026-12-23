@@ -1,17 +1,17 @@
 import { JSX, useContext } from "react";
 import PageContent from "../layout/PageContent";
 import { I18nSettingsContext } from "@/context/I18nSettingsContext";
-import { BodyMetricListItem } from "@/utils/backend/models";
-import { BodyMetricsUtils } from "@/utils/BodyMetricsUtils";
+import { BodyCompositionItem } from "@/utils/backend/models";
+import { BodyCompositionUtils } from "@/utils/BodyCompositionUtils";
 
 type Props = {
-    bodyMetrics: BodyMetricListItem[];
+    bodyComposition: BodyCompositionItem[];
     /** Of the user, in cm, for the FFMI */
     height: number | null;
 };
 
 export default function BodySection({
-    bodyMetrics,
+    bodyComposition,
     height,
 }: Props): JSX.Element {
     const {
@@ -23,13 +23,13 @@ export default function BodySection({
         getWeightUnit,
     } = useContext(I18nSettingsContext);
 
-    const showFfmi = bodyMetrics.some(
+    const showFfmi = bodyComposition.some(
         ({ weight, fatRatio }) =>
-            BodyMetricsUtils.ffmi(weight, fatRatio, height) != undefined,
+            BodyCompositionUtils.ffmi(weight, fatRatio, height) != undefined,
     );
 
-    const ffmiText = (measure: BodyMetricListItem) => {
-        const ffmi = BodyMetricsUtils.ffmi(
+    const ffmiText = (measure: BodyCompositionItem) => {
+        const ffmi = BodyCompositionUtils.ffmi(
             measure.weight,
             measure.fatRatio,
             height,
@@ -39,7 +39,7 @@ export default function BodySection({
 
     return (
         <>
-            {bodyMetrics.length > 0 && (
+            {bodyComposition.length > 0 && (
                 <PageContent>
                     <h2>{translate("body_composition")}</h2>
                     <div className="section-container">
@@ -74,7 +74,7 @@ export default function BodySection({
                                     </tr>
                                 </thead>
                                 <tbody>
-                                    {bodyMetrics.map((measure) => (
+                                    {bodyComposition.map((measure) => (
                                         <tr key={measure.date}>
                                             <td>{formatDate(measure.date)}</td>
                                             <td className="num">

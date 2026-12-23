@@ -32,7 +32,7 @@ pub(super) struct ReportParams {
 impl CoachServer {
     #[tool(
         description = "Generates the progression report of a range of days as a PDF, as the \
-                       report button of the app does: a cover, the body measures, the activities \
+                       report button of the app does: a cover, the body composition, the activities \
                        and the history of every exercise trained. The app asks the user where to \
                        save it and opens it once saved; the tool returns as soon as it starts, \
                        so it doesn't know whether they saved it.",

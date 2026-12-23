@@ -34,7 +34,10 @@ import {
 // Only Home is bundled eagerly; the rest is fetched in background once Home is shown
 const loadActivitiesList = () => import("../Activities/ActivityList");
 const loadExercisesList = () => import("../Exercises/ExercisesList");
-const loadBodyMetricList = () => import("../BodyMetrics/BodyMetricList");
+const loadBodyCompositionList = () =>
+    import("../BodyComposition/BodyCompositionList");
+const loadBodyMeasurementsList = () =>
+    import("../BodyMeasurements/BodyMeasurementsList");
 const loadHealthList = () => import("../Health/HealthList");
 const loadWorkoutsList = () => import("../Workouts/WorkoutList");
 const loadEquipment = () => import("../Equipment/Equipment");
@@ -47,8 +50,13 @@ const ActivitiesList = lazy(() =>
 const ExercisesList = lazy(() =>
     loadExercisesList().then((m) => ({ default: m.ExercisesList })),
 );
-const BodyMetricList = lazy(() =>
-    loadBodyMetricList().then((m) => ({ default: m.BodyMetricList })),
+const BodyCompositionList = lazy(() =>
+    loadBodyCompositionList().then((m) => ({ default: m.BodyCompositionList })),
+);
+const BodyMeasurementsList = lazy(() =>
+    loadBodyMeasurementsList().then((m) => ({
+        default: m.BodyMeasurementsList,
+    })),
 );
 const HealthList = lazy(() =>
     loadHealthList().then((m) => ({ default: m.HealthList })),
@@ -70,7 +78,8 @@ const HELP_PAGES: Record<Tabs, HelpPage> = {
     [Tabs.ACTIVITIES]: HelpPage.Activities,
     [Tabs.WORKOUTS]: HelpPage.Workouts,
     [Tabs.EXERCISES]: HelpPage.Exercises,
-    [Tabs.BODY_METRICS]: HelpPage.BodyMetrics,
+    [Tabs.BODY_COMPOSITION]: HelpPage.BodyComposition,
+    [Tabs.BODY_MEASUREMENTS]: HelpPage.BodyMeasurements,
     [Tabs.HEALTH]: HelpPage.Health,
 };
 
@@ -95,7 +104,8 @@ export function App(): JSX.Element {
         if (!appReady) return;
         void loadActivitiesList();
         void loadExercisesList();
-        void loadBodyMetricList();
+        void loadBodyCompositionList();
+        void loadBodyMeasurementsList();
         void loadHealthList();
         void loadWorkoutsList();
         void loadEquipment();
@@ -193,11 +203,18 @@ export function App(): JSX.Element {
             selected: tab == Tabs.EXERCISES,
         },
         {
-            label: <span>{translate("body_weight")}</span>,
+            label: <span>{translate("composition")}</span>,
             onSelected: () => {
-                setTab(Tabs.BODY_METRICS);
+                setTab(Tabs.BODY_COMPOSITION);
             },
-            selected: tab == Tabs.BODY_METRICS,
+            selected: tab == Tabs.BODY_COMPOSITION,
+        },
+        {
+            label: <span>{translate("body_measurements")}</span>,
+            onSelected: () => {
+                setTab(Tabs.BODY_MEASUREMENTS);
+            },
+            selected: tab == Tabs.BODY_MEASUREMENTS,
         },
         ...(healthAvailable
             ? [
@@ -312,7 +329,12 @@ export function App(): JSX.Element {
                                 {tab == Tabs.ACTIVITIES && <ActivitiesList />}
                                 {tab == Tabs.EXERCISES && <ExercisesList />}
                                 {tab == Tabs.WORKOUTS && <WorkoutsList />}
-                                {tab == Tabs.BODY_METRICS && <BodyMetricList />}
+                                {tab == Tabs.BODY_COMPOSITION && (
+                                    <BodyCompositionList />
+                                )}
+                                {tab == Tabs.BODY_MEASUREMENTS && (
+                                    <BodyMeasurementsList />
+                                )}
                                 {tab == Tabs.HEALTH && healthAvailable && (
                                     <HealthList />
                                 )}

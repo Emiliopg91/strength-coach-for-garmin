@@ -40,7 +40,7 @@ async fn setup(date: u32, device: Option<&'static str>, on_connect: bool) -> Dat
                     model: serial.to_string(),
                     name: serial.to_string(),
                     last_activity_sync: None,
-                    last_body_metric_sync: None,
+                    last_body_composition_sync: None,
                     usb,
                     connect: serial != constants::CONNECT_DEVICE_SERIAL,
                     strength_workout: true,

@@ -11,7 +11,7 @@ fn device(serial: &str, model: &str, connect: bool) -> Device {
         model: model.to_string(),
         name: model.to_string(),
         last_activity_sync: None,
-        last_body_metric_sync: None,
+        last_body_composition_sync: None,
         usb: false,
         connect,
         strength_workout: true,

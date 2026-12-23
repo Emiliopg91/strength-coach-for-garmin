@@ -10,7 +10,7 @@ type Props = {
     onImported: () => void;
 };
 
-export function AddBodyMetricMenu({ onAddManually, onImported }: Props) {
+export function AddBodyCompositionMenu({ onAddManually, onImported }: Props) {
     const withLoading = useLoadingTask();
     const { translate } = useContext(I18nSettingsContext);
     const { connectUser } = useContext(AppContext);
@@ -30,7 +30,7 @@ export function AddBodyMetricMenu({ onAddManually, onImported }: Props) {
     return (
         <>
             <Button
-                id="add-measure-button"
+                id="add-composition-button"
                 variant="contained"
                 className="full-width-button"
                 onClick={(e) =>
@@ -45,7 +45,7 @@ export function AddBodyMetricMenu({ onAddManually, onImported }: Props) {
                 {translate("add_entry")}
             </Button>
             <Menu
-                id="add-measure-menu"
+                id="add-composition-menu"
                 anchorReference="anchorPosition"
                 anchorPosition={menuAnchor ?? undefined}
                 open={Boolean(menuAnchor)}

@@ -1,6 +1,7 @@
 import { JSX, useContext, useEffect, useState } from "react";
 import Cover from "../sections/Cover";
 import BodySection from "../sections/BodySection";
+import MeasurementsSection from "../sections/MeasurementsSection";
 import ExercisesSection from "../sections/ExercisesSection";
 import { AppContext } from "@/context/AppContext";
 import { BackendClient } from "@/utils/backend/client";
@@ -46,9 +47,10 @@ export default function Report({ beginDate, endDate }: Props): JSX.Element {
             <ContentTable data={data} />
             <NotesSection />
             <BodySection
-                bodyMetrics={data.bodyMetrics}
+                bodyComposition={data.bodyComposition}
                 height={data.user.height}
             />
+            <MeasurementsSection measurements={data.bodyMeasurements} />
             <ActivitiesSection
                 activities={data.activities}
                 exercises={data.exercises}

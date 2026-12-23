@@ -618,7 +618,7 @@ pub(super) struct ProgressionOut {
 
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
-pub(super) struct BodyMetricOut {
+pub(super) struct BodyCompositionOut {
     pub date: String,
     pub weight: f32,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -627,6 +627,22 @@ pub(super) struct BodyMetricOut {
     pub muscle_mass: Option<f32>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub water_pct: Option<f32>,
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub(super) struct BodyMeasurementsOut {
+    pub date: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub chest_cm: Option<f32>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub waist_cm: Option<f32>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub hips_cm: Option<f32>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub arm_cm: Option<f32>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub thigh_cm: Option<f32>,
 }
 
 /// Health metrics of a day from Garmin Connect; those Connect has no value for are left out.

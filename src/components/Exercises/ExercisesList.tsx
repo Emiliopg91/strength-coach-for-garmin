@@ -37,8 +37,8 @@ export function ExercisesList() {
         () =>
             Promise.all([
                 BackendClient.getExercises(),
-                BackendClient.getBodyMeasures(),
-            ]).then(([data, bodyMetrics]) => {
+                BackendClient.getBodyComposition(),
+            ]).then(([data, bodyComposition]) => {
                 // Exercises in enabled workouts with a record first, then those in enabled
                 // workouts without one yet, then the dimmed ones, each group by name
                 const group = (e: ExerciseListItem) =>
@@ -53,7 +53,10 @@ export function ExercisesList() {
                     .map((e) => ({
                         ...e,
                         bodyweight: e.used
-                            ? ActivityUtils.bodyweightAt(bodyMetrics, e.date)
+                            ? ActivityUtils.bodyweightAt(
+                                  bodyComposition,
+                                  e.date,
+                              )
                             : null,
                     }))
                     .toSorted(byName);

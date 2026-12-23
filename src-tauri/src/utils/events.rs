@@ -34,9 +34,9 @@ pub struct FinishLoading;
 #[derive(TsEvent)]
 pub struct ActivitiesAdded;
 
-/// A background sync imported new body metrics.
+/// A background sync imported new body composition.
 #[derive(TsEvent)]
-pub struct BodyMetricsAdded;
+pub struct BodyCompositionAdded;
 
 /// A sync downloaded daily health metrics.
 #[derive(TsEvent)]

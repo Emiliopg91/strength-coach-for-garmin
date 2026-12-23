@@ -16,9 +16,14 @@ export default function ContentTable({ data }: Props): JSX.Element {
             <h2>{translate("content_table")}</h2>
             <ol>
                 <li>{translate("notes_section")}</li>
-                {data.bodyMetrics.length > 0 && <li>{translate("summary")}</li>}
-                {data.bodyMetrics.length > 0 && (
+                {data.bodyComposition.length > 0 && (
+                    <li>{translate("summary")}</li>
+                )}
+                {data.bodyComposition.length > 0 && (
                     <li>{translate("body_composition")}</li>
+                )}
+                {data.bodyMeasurements.length > 0 && (
+                    <li>{translate("body_measurements_report")}</li>
                 )}
                 {data.activities.length > 0 && (
                     <li>

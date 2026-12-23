@@ -35,13 +35,14 @@ use crate::{
 };
 
 /// The tools that change something, the memories of the assistant included.
-const WRITE_TOOLS: [&str; 18] = [
-    "add_body_metric",
+const WRITE_TOOLS: [&str; 19] = [
+    "add_body_composition",
     "apply_progression_suggestion",
     "create_activity",
     "delete_equipment",
     "forget",
     "remember",
+    "save_body_measurements",
     "save_equipment",
     "save_workout",
     "schedule_workout",

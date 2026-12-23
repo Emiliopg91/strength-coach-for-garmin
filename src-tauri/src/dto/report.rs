@@ -1,7 +1,9 @@
 use crate::{
     dao::user::Gender,
     dto::{
-        activities::ActivityDetails, body_metrics::BodyMetricListItem, exercises::ExerciseDetails,
+        activities::ActivityDetails,
+        body::{BodyCompositionItem, BodyMeasurementsItem},
+        exercises::ExerciseDetails,
     },
 };
 
@@ -10,7 +12,9 @@ use crate::{
 pub struct ReportData {
     pub activities: Vec<ActivityDetails>,
     pub exercises: Vec<ExerciseDetails>,
-    pub body_metrics: Vec<BodyMetricListItem>,
+    pub body_composition: Vec<BodyCompositionItem>,
+    /// Those of the period, oldest first
+    pub body_measurements: Vec<BodyMeasurementsItem>,
     pub user: ReportUser,
 }
 

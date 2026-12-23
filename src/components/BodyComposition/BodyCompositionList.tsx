@@ -4,47 +4,59 @@ import { useBackendEvent } from "@/hooks/useBackendEvent";
 import { useBackendList } from "@/hooks/useBackendList";
 import { AppContext } from "@/context/AppContext";
 import { I18nSettingsContext } from "@/context/I18nSettingsContext";
-import { BodyMetricsUtils } from "@/utils/BodyMetricsUtils";
+import { BodyCompositionUtils } from "@/utils/BodyCompositionUtils";
 import { BackendListener } from "@/utils/backend/listener";
-import { BodyMetricListItem } from "@/utils/backend/models";
-import { BodyMetricsDetailsModal } from "./modals/BodyMetricsDetailsModal";
+import { BodyCompositionItem } from "@/utils/backend/models";
+import { BodyCompositionDetailsModal } from "./modals/BodyCompositionDetailsModal";
 import { Button } from "@mui/material";
-import { BodyMetricsAddModal } from "./modals/BodyMetricsAddModal";
-import { BodyMetricsChart } from "./charts/BodyMetricsChart";
-import { BodyMetricRow } from "./rows/BodyMetricRow";
-import { BodyMetricsCompareModal } from "./modals/BodyMetricsCompareModal";
-import { AddBodyMetricMenu } from "./menus/AddBodyMetricMenu";
-import "@/styles/BodyMetrics/BodyMetrics.css";
+import { BodyCompositionAddModal } from "./modals/BodyCompositionAddModal";
+import { BodyCompositionChart } from "./charts/BodyCompositionChart";
+import { BodyCompositionRow } from "./rows/BodyCompositionRow";
+import { BodyCompositionCompareModal } from "./modals/BodyCompositionCompareModal";
+import { AddBodyCompositionMenu } from "./menus/AddBodyCompositionMenu";
+import "@/styles/BodyComposition/BodyComposition.css";
 
-export function BodyMetricList() {
+export function BodyCompositionList() {
     const { translate, formatNumber, settings } =
         useContext(I18nSettingsContext);
     const { user, activitiesVersion } = useContext(AppContext);
 
-    const [bodyMetrics, , refreshList, , refreshQuietly] = useBackendList(
-        BackendClient.getBodyMeasures,
+    const [bodyComposition, , refreshList, , refreshQuietly] = useBackendList(
+        BackendClient.getBodyComposition,
         [],
     );
-    useBackendEvent<void>(BackendListener.onBodyMetricsAdded, refreshQuietly);
-    const showFfmi = bodyMetrics.some(
+    useBackendEvent<void>(
+        BackendListener.onBodyCompositionAdded,
+        refreshQuietly,
+    );
+    const showFfmi = bodyComposition.some(
         ({ weight, fatRatio }) =>
-            BodyMetricsUtils.ffmi(weight, fatRatio, user.height) != undefined,
+            BodyCompositionUtils.ffmi(weight, fatRatio, user.height) !=
+            undefined,
     );
     // The list comes newest first
-    const latest = bodyMetrics.at(0);
+    const latest = bodyComposition.at(0);
     const bmr =
         latest &&
-        BodyMetricsUtils.bmr(latest.weight, latest.fatRatio, latest.date, user);
+        BodyCompositionUtils.bmr(
+            latest.weight,
+            latest.fatRatio,
+            latest.date,
+            user,
+        );
     // A single value, or none until loaded
     const [trainingCalories] = useBackendList(
         () =>
             BackendClient.getActivities(null).then((activities) => [
-                BodyMetricsUtils.dailyTrainingCalories(activities, Date.now()),
+                BodyCompositionUtils.dailyTrainingCalories(
+                    activities,
+                    Date.now(),
+                ),
             ]),
         [activitiesVersion],
     );
     const caloriesOf = (bmr: number): [string, number][] => {
-        const maintenance = BodyMetricsUtils.maintenance(
+        const maintenance = BodyCompositionUtils.maintenance(
             bmr,
             user.dailyActivity,
             trainingCalories.at(0) ?? 0,
@@ -53,42 +65,42 @@ export function BodyMetricList() {
             ["basal_metabolic_rate", bmr],
             ["maintenance_calories", maintenance],
         ];
-        const weeklyKg = BodyMetricsUtils.weeklyChangeKg(
+        const weeklyKg = BodyCompositionUtils.weeklyChangeKg(
             user.weightGoal,
             settings.weightUnit,
         );
         if (weeklyKg != 0) {
             values.push([
                 "target_calories",
-                BodyMetricsUtils.target(bmr, maintenance, weeklyKg),
+                BodyCompositionUtils.target(bmr, maintenance, weeklyKg),
             ]);
         }
         return values;
     };
     const calories = bmr == undefined ? undefined : caloriesOf(bmr);
     const [addingNew, setAddingNew] = useState(false);
-    const [measureDetails, setMeasureDetails] = useState<
-        BodyMetricListItem | undefined
-    >(undefined);
+    const [details, setDetails] = useState<BodyCompositionItem | undefined>(
+        undefined,
+    );
 
     const [selected, setSelected] = useState<number[]>([]);
     // A selected entry may have been deleted since
     const toCompare = selected.filter((date) =>
-        bodyMetrics.some((entry) => entry.date == date),
+        bodyComposition.some((entry) => entry.date == date),
     );
     const [comparingActivities, setComparingActivities] = useState<
-        BodyMetricListItem[]
+        BodyCompositionItem[]
     >([]);
 
     const goToCompare = () => {
         const sorted = toCompare.toSorted((a, b) => a - b);
         const activities = sorted.map((date) =>
-            bodyMetrics.find((entry) => entry.date == date)!,
+            bodyComposition.find((entry) => entry.date == date)!,
         );
         setComparingActivities(activities);
     };
 
-    const toggleSelect = (metric: BodyMetricListItem) => {
+    const toggleSelect = (metric: BodyCompositionItem) => {
         if (toCompare.includes(metric.date)) {
             setSelected(toCompare.filter((date) => date != metric.date));
         } else {
@@ -98,8 +110,8 @@ export function BodyMetricList() {
         }
     };
 
-    const openModal = (details: BodyMetricListItem) => {
-        setMeasureDetails(details);
+    const openModal = (details: BodyCompositionItem) => {
+        setDetails(details);
     };
 
     return (
@@ -117,8 +129,8 @@ export function BodyMetricList() {
                     </p>
                 )}
 
-                {bodyMetrics.length > 1 && (
-                    <BodyMetricsChart metrics={bodyMetrics} />
+                {bodyComposition.length > 1 && (
+                    <BodyCompositionChart metrics={bodyComposition} />
                 )}
 
                 <table>
@@ -137,13 +149,13 @@ export function BodyMetricList() {
                         </tr>
                     </thead>
                     <tbody>
-                        {bodyMetrics.map((measure, idx) => (
-                            <BodyMetricRow
+                        {bodyComposition.map((entry, idx) => (
+                            <BodyCompositionRow
                                 key={idx}
-                                measure={measure}
+                                entry={entry}
                                 showFfmi={showFfmi}
                                 selectedForCompare={toCompare.includes(
-                                    measure.date,
+                                    entry.date,
                                 )}
                                 onSelect={openModal}
                                 onToggleCompare={toggleSelect}
@@ -154,29 +166,31 @@ export function BodyMetricList() {
             </div>
 
             <div>
-                {measureDetails && (
-                    <BodyMetricsDetailsModal
-                        measures={measureDetails}
+                {details && (
+                    <BodyCompositionDetailsModal
+                        entry={details}
                         onClose={() => {
-                            setMeasureDetails(undefined);
+                            setDetails(undefined);
                         }}
                         onDelete={refreshList}
                     />
                 )}
                 {addingNew && (
-                    <BodyMetricsAddModal
+                    <BodyCompositionAddModal
                         onClose={() => {
                             setAddingNew(false);
                             refreshList();
                         }}
                         latest={
-                            bodyMetrics.length > 0 ? bodyMetrics[0] : undefined
+                            bodyComposition.length > 0
+                                ? bodyComposition[0]
+                                : undefined
                         }
                     />
                 )}
                 {comparingActivities.length >= 2 && (
-                    <BodyMetricsCompareModal
-                        measures={comparingActivities}
+                    <BodyCompositionCompareModal
+                        entries={comparingActivities}
                         onClose={() => setComparingActivities([])}
                     />
                 )}
@@ -191,7 +205,7 @@ export function BodyMetricList() {
                         {translate("compare")}
                     </Button>
                 )}
-                <AddBodyMetricMenu
+                <AddBodyCompositionMenu
                     onAddManually={() => {
                         setAddingNew(true);
                     }}

@@ -1,5 +1,5 @@
 import {
-    BodyMetricListItem,
+    BodyCompositionItem,
     ExerciseActivity,
     ActivityDetails,
     ActivityListItem,
@@ -777,15 +777,15 @@ export class ActivityUtils {
     }
 
     /**
-     * Bodyweight (kg) at `date`: the latest measurement before it, or the latest overall when
+     * Bodyweight (kg) at `date`: the latest entry before it, or the latest overall when
      * there is none before; null without measurements.
      */
     public static bodyweightAt(
-        metrics: BodyMetricListItem[],
+        metrics: BodyCompositionItem[],
         date: number,
     ): number | null {
-        let before: BodyMetricListItem | null = null;
-        let latest: BodyMetricListItem | null = null;
+        let before: BodyCompositionItem | null = null;
+        let latest: BodyCompositionItem | null = null;
         for (const m of metrics) {
             if (latest === null || m.date > latest.date) {
                 latest = m;

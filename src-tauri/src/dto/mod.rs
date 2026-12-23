@@ -1,7 +1,7 @@
 pub mod activities;
 pub mod app;
 pub mod assistant;
-pub mod body_metrics;
+pub mod body;
 pub mod connect;
 pub mod devices;
 pub mod equipment;

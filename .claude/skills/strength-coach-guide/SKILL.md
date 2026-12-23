@@ -17,7 +17,7 @@ fit together and the conventions the code follows.
 
 | Path | What lives there |
 |---|---|
-| `src-tauri/src/logic/<domain>/` | Backend features. `commands.rs` holds thin `#[tauri_rs_ts_ipc::command]` wrappers (traced: debug logs of their params, result and time; `log_payload = false` logs only sizes); `mod.rs` holds the logic each command calls; everything else lives in `helpers/`, one file per topic (e.g. `activities/helpers/{import,queries,geolocation,edit}.rs`, `workouts/helpers/{import,queries,sync}.rs`). `garmin` covers both ways to reach the watches: `helpers/connect/` (Garmin Connect) and `helpers/mtp/` (USB), with what they share in `helpers/{devices,deliveries}.rs`. Helper items the domain's `mod.rs` uses are `pub(in crate::logic::<domain>)`; `pub(super)` keeps one within `helpers/`. Domains: activities, app, body_metrics, exercises, garmin, prompts, report, workouts |
+| `src-tauri/src/logic/<domain>/` | Backend features. `commands.rs` holds thin `#[tauri_rs_ts_ipc::command]` wrappers (traced: debug logs of their params, result and time; `log_payload = false` logs only sizes); `mod.rs` holds the logic each command calls; everything else lives in `helpers/`, one file per topic (e.g. `activities/helpers/{import,queries,geolocation,edit}.rs`, `workouts/helpers/{import,queries,sync}.rs`). `garmin` covers both ways to reach the watches: `helpers/connect/` (Garmin Connect) and `helpers/mtp/` (USB), with what they share in `helpers/{devices,deliveries}.rs`. Helper items the domain's `mod.rs` uses are `pub(in crate::logic::<domain>)`; `pub(super)` keeps one within `helpers/`. Domains: activities, app, body (composition, measurements and daily health), exercises, garmin, prompts, report, workouts |
 | `src-tauri/src/dao/` | One file per table: rusqlite_orm entities + repository queries |
 | `src-tauri/src/dto/` | Types that cross the IPC boundary (serde) |
 | `src-tauri/src/fit/` | FIT parser and writer (activities in, workouts/schedules out) |
@@ -25,7 +25,7 @@ fit together and the conventions the code follows.
 | `src-tauri/src/mtp/`, `udev/` | USB device access and udev rules |
 | `src-tauri/src/connect/` | Garmin Connect client — own code; HTTP through the shared reqwest client in `utils/http.rs` |
 | `src-tauri/src/tests/` | Backend tests (`#[cfg(test)] mod tests` in `lib.rs`) |
-| `src/components/<Area>/` | React UI per tab: Home, Activities, Exercises, Workouts, BodyMetrics, Profiles, Report |
+| `src/components/<Area>/` | React UI per tab: Home, Activities, Exercises, Workouts, BodyComposition, BodyMeasurements, Health, Profiles, Report |
 | `src/context/` | Providers: App, Device, I18nSettings, Loading |
 | `src/hooks/` | `useBackendList`, `useBackendEvent`, `useLoadingTask`, … |
 | `src/utils/backend/` | **Generated** `client.ts`, `listener.ts`, `models.ts` — never edit by hand |

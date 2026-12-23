@@ -2,7 +2,7 @@ use tauri_plugin_log::log::info;
 
 use super::{ConnectClient, log_error, with_retry};
 use crate::{
-    dao::body_metric::BodyMetric,
+    dao::body_composition::BodyComposition,
     garmin::connect::{
         client::{GarminClient, WeightEntry, WeightRange},
         errors::{ConnectError, Result},
@@ -13,7 +13,7 @@ const WEIGHT_CHUNK_MONTHS: u32 = 12;
 const WEIGHT_EMPTY_CHUNKS_STOP: u32 = 2;
 
 impl ConnectClient {
-    pub async fn list_weight(&self, from: Option<u32>) -> Result<Vec<BodyMetric>> {
+    pub async fn list_weight(&self, from: Option<u32>) -> Result<Vec<BodyComposition>> {
         info!("Listing weight entries...");
 
         let client = self.api_client().await?;
@@ -58,9 +58,9 @@ impl ConnectClient {
             }
         };
 
-        let metrics: Vec<BodyMetric> = entries
+        let metrics: Vec<BodyComposition> = entries
             .iter()
-            .filter_map(|w| BodyMetric::try_from(w).ok())
+            .filter_map(|w| BodyComposition::try_from(w).ok())
             .collect();
         info!(
             "Listed {} weight entries ({} valid).",

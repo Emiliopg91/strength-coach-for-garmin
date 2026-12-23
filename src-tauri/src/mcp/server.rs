@@ -49,7 +49,7 @@ use crate::{
 const INSTRUCTIONS: &str = "Strength training data of one profile of Strength Coach for Garmin: \
     the activities imported from Garmin watches with their sets, the exercises with their history \
     and personal records, the load progression suggestions, the workouts and their schedule, \
-    the body metrics and the gym equipment, and tools to change them: the user confirms each change in the app before it \
+    the body composition and the gym equipment, and tools to change them: the user confirms each change in the app before it \
     is made. Loads are in the weight unit `get_profile` gives, dates in local \
     time. Exercise ids look like \"4:21\"; get them from `list_exercises`, \
     `search_exercises` or the activities.";

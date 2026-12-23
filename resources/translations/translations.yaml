@@ -64,15 +64,15 @@ error_activity_download:
 error_update_activity:
   en: Error updating activity
   es: Error actualizando actividad
-error_body_measures_list:
-  en: Error getting measures list
-  es: Error obteniendo lista de mediciones
-error_adding_body_measures:
-  en: Error adding measures
-  es: Error añadiendo mediciones
-error_deleting_body_measures:
-  en: Error deleting measures
-  es: Error borrando mediciones
+error_body_composition_list:
+  en: Error getting the body composition
+  es: Error obteniendo la composición corporal
+error_adding_body_composition:
+  en: Error adding the body composition
+  es: Error añadiendo la composición corporal
+error_deleting_body_composition:
+  en: Error deleting the body composition
+  es: Error borrando la composición corporal
 delete_activity:
   en: Delete activity
   es: Eliminar actividad
@@ -163,9 +163,54 @@ activities:
 workouts:
   en: Workouts
   es: Entrenamientos
-body_weight:
-  en: Weight
-  es: Peso
+body_measurements:
+  en: Measurements
+  es: Medidas
+body_measurements_report:
+  en: Body measurements
+  es: Medidas corporales
+measurement_chest:
+  en: Chest
+  es: Pecho
+measurement_waist:
+  en: Waist
+  es: Cintura
+measurement_hips:
+  en: Hips
+  es: Cadera
+measurement_arm:
+  en: Arm
+  es: Brazo
+measurement_thigh:
+  en: Thigh
+  es: Muslo
+measurement_change:
+  en: Change
+  es: Cambio
+measurements_comparison:
+  en: Measurements comparison
+  es: Comparación de medidas
+edit_entry:
+  en: Edit entry
+  es: Editar entrada
+no_body_measurements:
+  en: No measurements yet
+  es: Sin medidas todavía
+no_body_measurements_hint:
+  en: Measure with a tape, always at the same spot, and add an entry with the ones you take
+  es: Mídete con una cinta, siempre en el mismo punto, y añade una entrada con las que tomes
+error_body_measurements_list:
+  en: Error getting the measurements
+  es: Error obteniendo las medidas
+error_saving_body_measurements:
+  en: Error saving the measurements
+  es: Error guardando las medidas
+error_deleting_body_measurements:
+  en: Error deleting the measurements
+  es: Error borrando las medidas
+composition:
+  en: Composition
+  es: Composición
 workload:
   en: Workload
   es: Carga
@@ -484,10 +529,10 @@ imported_n_activities:
 n_activities_not_downloaded:
   en: "{} activities could not be downloaded, they will be retried on the next import"
   es: "No se han podido descargar {} actividades, se reintentará en la próxima importación"
-ok_import_body_measures:
+ok_import_body_composition:
   en: Measures imported successfully
   es: Mediciones importadas con éxito
-imported_n_body_measures:
+imported_n_body_composition:
   en: "{} new measures added"
   es: "{} nuevas mediciones añadidas"
 new_record:
@@ -511,9 +556,9 @@ calories:
 compare:
   en: Compare
   es: Comparar
-metrics_comparaison:
-  en: Metrics comparaison
-  es: Comparación de métricas
+composition_comparison:
+  en: Composition comparison
+  es: Comparación de composición
 import_from_disk:
   en: Import from disk
   es: Importar desde disco
@@ -727,9 +772,9 @@ summary:
 content_table:
   en: Content table
   es: Tabla de contenidos
-body_metric_entries:
-  en: Body metrics
-  es: Métricas corporales
+body_composition_entries:
+  en: Body composition
+  es: Composición corporal
 generate_report:
   en: Generate report
   es: Generar informe
@@ -937,8 +982,11 @@ confirm_exercise_progression:
 confirm_progression_status:
   en: "Set where the progression of {} stands in its workouts, which will be sent to the watch:"
   es: "Fijar en qué punto está la progresión de {} en sus entrenamientos, que se enviarán al reloj:"
-confirm_body_metric:
-  en: "Record the body measures of {}:"
+confirm_body_composition:
+  en: "Record the body composition of {}:"
+  es: "Registrar la composición corporal del {}:"
+confirm_body_measurements:
+  en: "Record the body measurements of {}:"
   es: "Registrar las medidas corporales del {}:"
 confirm_user:
   en: "Change your data:"

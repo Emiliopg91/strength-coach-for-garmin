@@ -30,7 +30,7 @@ pub async fn report_ready(window: WebviewWindow) -> Result<(), String> {
 }
 
 /// Strength activities in `from`..`to` (Unix seconds), the history in that range of every exercise
-/// trained in them (sorted by translated name) and the body measurements of the period. On failure,
+/// trained in them (sorted by translated name) and the body composition of the period. On failure,
 /// shows a persistent error notification and rejects with the message.
 #[tauri_rs_ts_ipc::command(log_payload = false)]
 pub async fn get_report_data(

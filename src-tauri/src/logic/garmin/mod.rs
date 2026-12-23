@@ -34,7 +34,7 @@ use crate::{
         report_error, settings_language,
     },
     utils::constants,
-    utils::events::{ActivitiesAdded, BodyMetricsAdded, DailyHealthAdded},
+    utils::events::{ActivitiesAdded, BodyCompositionAdded, DailyHealthAdded},
 };
 
 pub async fn connect_logged_user(connect: &ConnectHandle) -> Result<Option<String>, String> {
@@ -215,7 +215,7 @@ pub fn imports_on_start(settings: &SettingsLock, connect: &ConnectHandle) -> boo
 /// downloaded at once, but stored in order: the devices first, as the import drops those it doesn't
 /// know from the activities, and the body and health metrics last, as SQLite fails a transaction
 /// that writes after reading if another one committed in between. Each import notifies its own
-/// errors, except when both the activities and the body metrics fail, like being offline, which is
+/// errors, except when both the activities and the body composition fail, like being offline, which is
 /// only reported once; those of the health metrics are only logged.
 pub async fn import_on_start<R: Runtime>(
     pool: &DatabasePool,
@@ -237,11 +237,11 @@ pub async fn import_on_start<R: Runtime>(
     }
 
     if let (Err(_), Err(e)) = (&activities, &weight) {
-        error!("Error adding measures: {e}");
+        error!("Error adding the body composition: {e}");
         return;
     }
     if let Ok(1..) = store_weight(pool, settings, weight).await {
-        let _ = BodyMetricsAdded.emit(app);
+        let _ = BodyCompositionAdded.emit(app);
     }
     if let Ok(1..) = store_health(pool, health).await {
         let _ = DailyHealthAdded.emit(app);

@@ -4,7 +4,7 @@
 //! the watches, and tell the views to reload.
 
 pub(crate) mod activities;
-mod body_metrics;
+mod body;
 mod connect;
 pub(crate) mod equipment;
 pub(crate) mod exercises;
@@ -40,7 +40,7 @@ impl CoachServer {
     /// The router of every tool, each taking the `status` of [`status`] too.
     pub(crate) fn tools() -> ToolRouter<Self> {
         let mut router = Self::activities_router()
-            + Self::body_metrics_router()
+            + Self::body_router()
             + Self::connect_router()
             + Self::equipment_router()
             + Self::exercises_router()

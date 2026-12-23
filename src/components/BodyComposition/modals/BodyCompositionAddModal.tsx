@@ -1,19 +1,19 @@
 import { I18nSettingsContext } from "@/context/I18nSettingsContext";
 import { BackendClient } from "@/utils/backend/client";
 import { useLoadingTask } from "@/hooks/useLoadingTask";
-import { BodyMetricListItem } from "@/utils/backend/models";
+import { BodyCompositionItem } from "@/utils/backend/models";
 import { useContext, useState } from "react";
 import { Button, TextField } from "@mui/material";
 import { DatePicker } from "@mui/x-date-pickers/DatePicker";
 import { Modal } from "@/components/Dialogs/Modal";
 
 type Props = {
-    latest: BodyMetricListItem | undefined;
+    latest: BodyCompositionItem | undefined;
     onClose: () => void;
 };
 
-type BodyMetricsListItemForm = Omit<
-    BodyMetricListItem,
+type BodyCompositionForm = Omit<
+    BodyCompositionItem,
     "date" | "weight" | "fatRatio" | "muscleMass" | "waterRatio"
 > & {
     date: Date;
@@ -23,13 +23,13 @@ type BodyMetricsListItemForm = Omit<
     waterRatio: string;
 };
 
-type NumericField = Exclude<keyof BodyMetricsListItemForm, "date">;
+type NumericField = Exclude<keyof BodyCompositionForm, "date">;
 
-export function BodyMetricsAddModal({ latest, onClose }: Props) {
+export function BodyCompositionAddModal({ latest, onClose }: Props) {
     const { translate, toKg, fromKg, getWeightUnit } =
         useContext(I18nSettingsContext);
     const withLoading = useLoadingTask();
-    const [data, setData] = useState<BodyMetricsListItemForm>(
+    const [data, setData] = useState<BodyCompositionForm>(
         latest
             ? {
                   date: new Date(),
@@ -71,7 +71,7 @@ export function BodyMetricsAddModal({ latest, onClose }: Props) {
 
     const onSave = () => {
         withLoading(
-            BackendClient.addBodyMeasures({
+            BackendClient.addBodyComposition({
                 date: Math.floor(data.date.getTime() / 1000),
                 weight: toKg(parseFloat(data.weight)),
                 fatRatio: parseFloat(data.fatRatio),
@@ -151,7 +151,7 @@ export function BodyMetricsAddModal({ latest, onClose }: Props) {
                     <hr />
                     <div>
                         <Button
-                            id="save-measure-button"
+                            id="save-composition-button"
                             variant="contained"
                             className="full-width-button"
                             disabled={hasErrors}

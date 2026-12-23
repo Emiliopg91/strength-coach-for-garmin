@@ -447,7 +447,7 @@ async fn app(serial: &str) -> App {
         model: "Virtual Watch".to_string(),
         name: "Virtual Watch".to_string(),
         last_activity_sync: None,
-        last_body_metric_sync: None,
+        last_body_composition_sync: None,
         usb: true,
         connect: false,
         strength_workout: true,

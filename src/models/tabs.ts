@@ -3,6 +3,7 @@ export enum Tabs {
     ACTIVITIES,
     WORKOUTS,
     EXERCISES,
-    BODY_METRICS,
+    BODY_COMPOSITION,
+    BODY_MEASUREMENTS,
     HEALTH,
 }

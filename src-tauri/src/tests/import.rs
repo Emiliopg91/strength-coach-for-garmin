@@ -41,7 +41,7 @@ async fn register_device(db: &DatabasePool, serial: &str) {
                 model: "MODEL".to_string(),
                 name: "MODEL".to_string(),
                 last_activity_sync: None,
-                last_body_metric_sync: None,
+                last_body_composition_sync: None,
                 usb: true,
                 connect: false,
                 strength_workout: true,

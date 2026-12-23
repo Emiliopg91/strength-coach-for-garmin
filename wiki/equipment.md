@@ -43,4 +43,4 @@ When a weight can't be built with your equipment, the workout says so: the weigh
 
 ---
 
-[Home](../README.md) · [← Workouts and planning](workouts.md) · [Body metrics →](body-metrics.md)
+[Home](../README.md) · [← Workouts and planning](workouts.md) · [Body composition →](body-composition.md)
