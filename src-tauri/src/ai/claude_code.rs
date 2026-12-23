@@ -14,14 +14,14 @@ use std::{
 use serde_json::{Value, json};
 use tauri_plugin_log::log::{debug, warn};
 use tokio::{
-    io::{AsyncBufReadExt, AsyncWriteExt, BufReader, Lines},
+    io::{AsyncBufReadExt, AsyncReadExt, AsyncWriteExt, BufReader, Lines},
     process::{Child, ChildStdin, ChildStdout, Command},
     sync::{Mutex, OwnedMutexGuard},
 };
 
 use crate::{
     ai::{
-        LlmProvider, TurnFuture,
+        LlmProvider, TextFuture, TurnFuture,
         types::{
             AiError, ChatRequest, Effort, Part, ProviderId, Role, StopReason, StreamEvent, Turn,
         },
@@ -56,41 +56,22 @@ impl ClaudeCodeProvider {
         })
     }
 
-    /// Starts a `claude` process for `request`.
-    fn spawn(&self, request: &ChatRequest) -> Result<Session, AiError> {
-        // A file, so the token in it isn't in the command line other users can see
-        let mcp = mcp::config_file()
-            .ok_or_else(|| AiError::Other("The data of the profile can't be served".into()))?;
-        let effort = match request.effort {
+    /// The `claude` command with what every use of it shares: isolated from the user's setup, and
+    /// with no tools but those of the MCP config added to it, if any.
+    fn command(&self, model: &str, effort: Effort, system: &str) -> Command {
+        let effort = match effort {
             Effort::Low => "low",
             Effort::Medium => "medium",
             Effort::High => "high",
         };
-        let system = format!("{}\n\n{}", request.system, request.context);
-
-        debug!(
-            "Starting Claude Code ({}) with {}",
-            self.program.display(),
-            request.model
-        );
-        let mut child = Command::new(&self.program)
-            .args(["-p", "--verbose", "--no-session-persistence"])
-            .args([
-                "--input-format",
-                "stream-json",
-                "--output-format",
-                "stream-json",
-            ])
-            .arg("--include-partial-messages")
-            .args(["--model", &request.model, "--effort", effort])
-            .args(["--system-prompt", &system])
-            // Only the tools of the profile's data: no shell, files or web
+        let mut command = Command::new(&self.program);
+        command
+            .args(["-p", "--no-session-persistence"])
+            .args(["--model", model, "--effort", effort])
+            .args(["--system-prompt", system])
+            // No shell, files or web
             .args(["--tools", ""])
             .arg("--strict-mcp-config")
-            .arg("--mcp-config")
-            .arg(mcp)
-            .args(["--allowedTools", &format!("mcp__{}", mcp::SERVER_NAME)])
-            .args(["--permission-mode", "dontAsk"])
             // Neither the user's settings (hooks, plugins…) nor commands apply here
             .args(["--setting-sources", ""])
             .arg("--disable-slash-commands")
@@ -101,7 +82,38 @@ impl ClaudeCodeProvider {
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
             .stderr(Stdio::piped())
-            .kill_on_drop(true)
+            .kill_on_drop(true);
+        command
+    }
+
+    /// Starts a `claude` process for `request`.
+    fn spawn(&self, request: &ChatRequest) -> Result<Session, AiError> {
+        // A file, so the token in it isn't in the command line other users can see
+        let mcp = mcp::config_file()
+            .ok_or_else(|| AiError::Other("The data of the profile can't be served".into()))?;
+        let system = format!("{}\n\n{}", request.system, request.context);
+
+        debug!(
+            "Starting Claude Code ({}) with {}",
+            self.program.display(),
+            request.model
+        );
+        let mut child = self
+            .command(&request.model, request.effort, &system)
+            .arg("--verbose")
+            .args([
+                "--input-format",
+                "stream-json",
+                "--output-format",
+                "stream-json",
+            ])
+            .arg("--include-partial-messages")
+            .arg("--mcp-config")
+            .arg(mcp)
+            .args(["--allowedTools", &format!("mcp__{}", mcp::SERVER_NAME)])
+            .args(["--permission-mode", "dontAsk"])
+            // Tells the MCP server which conversation its calls come from
+            .env(mcp::CONVERSATION_ENV, request.conversation.to_string())
             .spawn()
             .map_err(|e| AiError::Connection(format!("Can't run Claude Code: {e}")))?;
 
@@ -160,6 +172,43 @@ impl LlmProvider for ClaudeCodeProvider {
             session.seen = request.messages.len() + 1;
             slot.finish();
             Ok(turn)
+        })
+    }
+
+    fn answer_once<'a>(&'a self, model: &'a str, system: &'a str, text: &'a str) -> TextFuture<'a> {
+        Box::pin(async move {
+            let mut child = self
+                .command(model, Effort::Low, system)
+                .args(["--output-format", "json"])
+                .spawn()
+                .map_err(|e| AiError::Connection(format!("Can't run Claude Code: {e}")))?;
+            let mut stdin = child.stdin.take().expect("Piped stdin");
+            stdin
+                .write_all(text.as_bytes())
+                .await
+                .map_err(|e| AiError::Connection(format!("Claude Code closed: {e}")))?;
+            // Closed, so it answers
+            drop(stdin);
+            // The answer is a line. The process takes a while to end after it: it's killed instead,
+            // when dropped
+            let mut stdout = BufReader::new(child.stdout.take().expect("Piped stdout")).lines();
+            let line = stdout
+                .next_line()
+                .await
+                .map_err(|e| AiError::Connection(format!("Can't read Claude Code: {e}")))?;
+            let Some(message) = line.and_then(|line| serde_json::from_str(&line).ok()) else {
+                let mut error = String::new();
+                if let Some(mut stderr) = child.stderr.take() {
+                    let _ = stderr.read_to_string(&mut error).await;
+                }
+                return Err(AiError::Other(format!("Claude Code: {}", error.trim())));
+            };
+            let turn = result(&message, String::new())?;
+            Ok(turn
+                .parts
+                .into_iter()
+                .map(|Part::Text(text)| text)
+                .collect())
         })
     }
 }

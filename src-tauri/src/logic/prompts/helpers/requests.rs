@@ -36,6 +36,36 @@ pub(crate) async fn request_prompt<R: Runtime>(
     prefill: Option<String>,
     detail: Option<String>,
 ) -> Answer {
+    request(prompts, app, kind, prefill, detail, None).await
+}
+
+/// Asks the user to approve the change `detail` describes, asked for by `conversation` of the
+/// assistant, as [`request_prompt`] does.
+pub(crate) async fn request_confirmation<R: Runtime>(
+    prompts: &Prompts,
+    app: &AppHandle<R>,
+    conversation: Option<u32>,
+    detail: String,
+) -> Answer {
+    request(
+        prompts,
+        app,
+        PromptKind::Confirm,
+        None,
+        Some(detail),
+        conversation,
+    )
+    .await
+}
+
+async fn request<R: Runtime>(
+    prompts: &Prompts,
+    app: &AppHandle<R>,
+    kind: PromptKind,
+    prefill: Option<String>,
+    detail: Option<String>,
+    conversation: Option<u32>,
+) -> Answer {
     let id = prompts.next_id.fetch_add(1, Ordering::Relaxed);
     let (tx, rx) = oneshot::channel();
     prompts.pending.lock().unwrap().insert(id, tx);
@@ -46,6 +76,7 @@ pub(crate) async fn request_prompt<R: Runtime>(
         kind,
         prefill,
         detail,
+        conversation,
     };
     // The dialog lives in the main window, which may be minimized. A recreated window would not be
     // listening yet, so only an existing one is shown

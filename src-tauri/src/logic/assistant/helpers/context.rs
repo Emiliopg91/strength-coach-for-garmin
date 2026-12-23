@@ -12,6 +12,14 @@ use crate::{
     utils::{constants, translations::Languages},
 };
 
+/// Name of `language` for the model.
+pub(in crate::logic::assistant) fn language_name(language: Languages) -> &'static str {
+    match language {
+        Languages::Spanish => "Spanish",
+        Languages::English => "English",
+    }
+}
+
 /// Instructions that don't change while the settings don't, so providers can cache them, with the
 /// `memories` of the user as the conversation started.
 pub(in crate::logic::assistant) fn system_prompt(
@@ -19,10 +27,7 @@ pub(in crate::logic::assistant) fn system_prompt(
     memories: &[AssistantMemory],
 ) -> String {
     let app = &*constants::APP_NAME;
-    let language = match settings.language {
-        Languages::Spanish => "Spanish",
-        Languages::English => "English",
-    };
+    let language = language_name(settings.language);
     let weight = match settings.weight_unit {
         WeightUnit::Kilograms => "kilograms",
         WeightUnit::Pounds => "pounds",

@@ -17,51 +17,62 @@ use serde_json::{Value, json};
 /// Name of the argument.
 pub(crate) const STATUS_ARG: &str = "status";
 
-/// Tools running, to tell when the last one ends.
-static RUNNING: AtomicUsize = AtomicUsize::new(0);
-
-/// Bumped by whatever the assistant shows it does next: a tool starting, or text of its reply.
-static SHOWN: AtomicU64 = AtomicU64::new(0);
-
 /// How long the status of a tool stays after it ends, if nothing new comes.
 const THINKING_AFTER: Duration = Duration::from_secs(2);
 
-/// The panel shows something new the assistant does, replacing the status of a tool ended.
-pub(crate) fn superseded() {
-    SHOWN.fetch_add(1, Ordering::SeqCst);
+/// What the panel shows the assistant does in a conversation.
+#[derive(Default)]
+pub(crate) struct Progress {
+    /// Tools running, to tell when the last one ends
+    running: AtomicUsize,
+    /// Bumped by whatever the assistant shows it does next: a tool starting, or text of its reply
+    shown: AtomicU64,
 }
 
-/// Calls `thinking` after [`THINKING_AFTER`] unless something new is shown in the meantime.
-pub(crate) fn thinking_unless_superseded(thinking: impl FnOnce() + Send + 'static) {
-    let shown = SHOWN.load(Ordering::SeqCst);
-    tauri::async_runtime::spawn(async move {
-        tokio::time::sleep(THINKING_AFTER).await;
-        if SHOWN.load(Ordering::SeqCst) == shown && RUNNING.load(Ordering::SeqCst) == 0 {
-            thinking();
-        }
-    });
+impl Progress {
+    /// The panel shows something new the assistant does, replacing the status of a tool ended.
+    pub(crate) fn superseded(&self) {
+        self.shown.fetch_add(1, Ordering::SeqCst);
+    }
+
+    /// Calls `thinking` after [`THINKING_AFTER`] unless something new is shown in the meantime.
+    pub(crate) fn thinking_unless_superseded(
+        self: Arc<Self>,
+        thinking: impl FnOnce() + Send + 'static,
+    ) {
+        let shown = self.shown.load(Ordering::SeqCst);
+        tauri::async_runtime::spawn(async move {
+            tokio::time::sleep(THINKING_AFTER).await;
+            if self.shown.load(Ordering::SeqCst) == shown
+                && self.running.load(Ordering::SeqCst) == 0
+            {
+                thinking();
+            }
+        });
+    }
 }
 
 /// A tool running, counted until it ends or its call is dropped.
-pub(crate) struct Running;
+pub(crate) struct Running(Arc<Progress>);
 
 impl Running {
-    pub(crate) fn start() -> Self {
-        superseded();
-        RUNNING.fetch_add(1, Ordering::SeqCst);
-        Self
+    pub(crate) fn start(progress: Arc<Progress>) -> Self {
+        progress.superseded();
+        progress.running.fetch_add(1, Ordering::SeqCst);
+        Self(progress)
     }
 
     /// The tool ended: whether it was the last one running.
     pub(crate) fn finish(self) -> bool {
-        std::mem::forget(self);
-        RUNNING.fetch_sub(1, Ordering::SeqCst) == 1
+        let progress = self.0.clone();
+        drop(self);
+        progress.running.load(Ordering::SeqCst) == 0
     }
 }
 
 impl Drop for Running {
     fn drop(&mut self) {
-        RUNNING.fetch_sub(1, Ordering::SeqCst);
+        self.0.running.fetch_sub(1, Ordering::SeqCst);
     }
 }
 

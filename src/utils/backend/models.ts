@@ -420,6 +420,7 @@ export enum PromptKind {
 
 // From src-tauri/src/dto/prompts.rs
 export interface PromptRequest {
+  conversation: number | null;
   detail: string | null;
   id: number;
   kind: PromptKind;

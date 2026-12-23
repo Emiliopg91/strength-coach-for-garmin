@@ -33,8 +33,8 @@ export class BackendClient {
 	
 
 	// From src-tauri/src/logic/assistant/commands.rs
-	public static askAssistant(question: string, onEvent: (message: AssistantStreamEvent) => void): Promise<AssistantReply> {
-	  return BackendClient.inner_invoke("ask_assistant", { question, onEvent: BackendClient.channel("ask_assistant", onEvent) }); 
+	public static askAssistant(conversation: number, question: string, onEvent: (message: AssistantStreamEvent) => void): Promise<AssistantReply> {
+	  return BackendClient.inner_invoke("ask_assistant", { conversation, question, onEvent: BackendClient.channel("ask_assistant", onEvent) }); 
 	}
 	
 
@@ -57,8 +57,14 @@ export class BackendClient {
 	
 
 	// From src-tauri/src/logic/assistant/commands.rs
-	public static cancelAssistant(): Promise<void> {
-	  return BackendClient.inner_invoke("cancel_assistant"); 
+	public static cancelAssistant(conversation: number): Promise<void> {
+	  return BackendClient.inner_invoke("cancel_assistant", { conversation }); 
+	}
+	
+
+	// From src-tauri/src/logic/assistant/commands.rs
+	public static closeAssistantConversation(conversation: number): Promise<void> {
+	  return BackendClient.inner_invoke("close_assistant_conversation", { conversation }); 
 	}
 	
 
@@ -404,12 +410,6 @@ export class BackendClient {
 	}
 	
 
-	// From src-tauri/src/logic/assistant/commands.rs
-	public static resetAssistant(): Promise<void> {
-	  return BackendClient.inner_invoke("reset_assistant"); 
-	}
-	
-
 	// From src-tauri/src/logic/app/commands.rs
 	public static restoreProfile(): Promise<void> {
 	  return BackendClient.inner_invoke("restore_profile"); 
@@ -533,6 +533,12 @@ export class BackendClient {
 	// From src-tauri/src/logic/workouts/commands.rs
 	public static setWorkoutStatus(workout: number, status: boolean): Promise<void> {
 	  return BackendClient.inner_invoke("set_workout_status", { workout, status }); 
+	}
+	
+
+	// From src-tauri/src/logic/assistant/commands.rs
+	public static suggestAssistantTitle(question: string, subject: string | null): Promise<string | null> {
+	  return BackendClient.inner_invoke("suggest_assistant_title", { question, subject }); 
 	}
 	
 

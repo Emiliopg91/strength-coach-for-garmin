@@ -54,31 +54,60 @@ pub async fn update_ai_provider(
     assistant::update_ai_provider(&pool, &settings, provider, model, effort).await
 }
 
-/// Asks `question` to the assistant, with the provider in use, its model and effort. The
-/// reply, and what the assistant does meanwhile, arrive through `on_event`. Questions go one at a time: another one
-/// waits for this. On failure, shows a persistent error notification and rejects with the message.
+/// Asks `question` to the assistant in `conversation`, an id the panel gives, which starts if it
+/// isn't open, with the provider in use, its model and effort. The reply, and what the assistant
+/// does meanwhile, arrive through `on_event`. The questions of a conversation go one at a time,
+/// while those of different ones are answered at once. On failure, shows a persistent error notification and rejects with the message.
 #[tauri_rs_ts_ipc::command(log_payload = false)]
 pub async fn ask_assistant(
     pool: State<'_, DatabasePool>,
     assistant: State<'_, Assistant>,
     settings: State<'_, SettingsLock>,
+    conversation: u32,
     question: String,
     on_event: Channel<AssistantStreamEvent>,
 ) -> Result<AssistantReply, String> {
-    assistant::ask_assistant(&pool, &assistant, &settings, on_event, question).await
+    assistant::ask_assistant(
+        &pool,
+        &assistant,
+        &settings,
+        on_event,
+        conversation,
+        question,
+    )
+    .await
 }
 
-/// Stops the question being answered, whose reply ends as cancelled.
+/// Suggests a title for the conversation that starts with `question`, about `subject` (its name) if
+/// any, with the model in use. It is apart from the conversation, so it can be asked for while the
+/// question is answered. `None` if it can't be had.
+#[tauri_rs_ts_ipc::command(log_payload = false)]
+pub async fn suggest_assistant_title(
+    pool: State<'_, DatabasePool>,
+    settings: State<'_, SettingsLock>,
+    question: String,
+    subject: Option<String>,
+) -> Result<Option<String>, String> {
+    Ok(assistant::suggest_assistant_title(&pool, &settings, question, subject).await)
+}
+
+/// Stops the question being answered in `conversation`, whose reply ends as cancelled.
 #[tauri_rs_ts_ipc::command]
-pub async fn cancel_assistant(assistant: State<'_, Assistant>) -> Result<(), String> {
-    assistant::cancel_assistant(&assistant);
+pub async fn cancel_assistant(
+    assistant: State<'_, Assistant>,
+    conversation: u32,
+) -> Result<(), String> {
+    assistant::cancel_assistant(&assistant, conversation);
     Ok(())
 }
 
-/// Starts a new conversation with the assistant, forgetting the current one.
+/// Forgets `conversation`, stopping the question being answered in it, if any.
 #[tauri_rs_ts_ipc::command]
-pub async fn reset_assistant(assistant: State<'_, Assistant>) -> Result<(), String> {
-    assistant::reset_assistant(&assistant).await;
+pub async fn close_assistant_conversation(
+    assistant: State<'_, Assistant>,
+    conversation: u32,
+) -> Result<(), String> {
+    assistant::close_assistant_conversation(&assistant, conversation);
     Ok(())
 }
 

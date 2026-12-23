@@ -36,4 +36,7 @@ pub struct PromptRequest {
     /// Kind-specific detail: the error of the previous attempt for `ConnectCredentials` and
     /// `SudoPassword`, the MFA method for `ConnectMfa`, the change to approve for `Confirm`.
     pub detail: Option<String>,
+    /// For `Confirm`, the conversation of the assistant that asks for the change, if known: what
+    /// is answered for the rest of its changes doesn't reach other conversations.
+    pub conversation: Option<u32>,
 }

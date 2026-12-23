@@ -3,6 +3,7 @@ mod activity_queue;
 mod additional_data;
 #[cfg(target_os = "linux")]
 mod appimage;
+mod assistant_conversations;
 mod assistant_memory;
 mod assistant_providers;
 mod backup;

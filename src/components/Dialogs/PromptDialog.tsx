@@ -66,13 +66,14 @@ export function PromptDialog() {
         send(current.id, values);
     };
 
+    const sameConversation = (r: PromptRequest) =>
+        r.kind == PromptKind.Confirm && r.conversation == current.conversation;
+
     // The backend approves, or declines, the changes still to come; those already waiting are
-    // answered the same here
+    // answered the same here, but for those of other conversations
     const answerAll = (approve: boolean) => {
-        const waiting = queue.filter((r) => r.kind == PromptKind.Confirm);
-        setQueue((previous) =>
-            previous.filter((r) => r.kind != PromptKind.Confirm),
-        );
+        const waiting = queue.filter(sameConversation);
+        setQueue((previous) => previous.filter((r) => !sameConversation(r)));
         send(current.id, [approve ? CONFIRM_ALL : DECLINE_ALL]);
         waiting
             .filter((r) => r.id !== current.id)

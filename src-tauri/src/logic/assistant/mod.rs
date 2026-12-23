@@ -5,6 +5,7 @@ use std::{future::pending, pin::pin};
 
 use futures_util::future::{Either, select};
 use tauri::ipc::Channel;
+use tauri_plugin_log::log::warn;
 
 use rusqlite_orm::database::DatabasePool;
 
@@ -24,10 +25,13 @@ use crate::{
         notifications::{NotificationDefinition, NotificationKind},
     },
     logic::{
-        assistant::helpers::{context, memory, providers, state::Assistant},
+        assistant::helpers::{
+            context, memory, providers,
+            state::{Assistant, Conversation},
+            title,
+        },
         report_error,
     },
-    mcp::status,
     utils::{notifications::show_notification, translations::translate},
 };
 
@@ -106,49 +110,53 @@ fn notify_saved(res: Result<(), String>, settings: &SettingsLock) -> Result<(), 
     Ok(())
 }
 
-/// Asks `question` to the assistant, in the conversation so far, sending the reply through
-/// `channel` while it arrives. The question and its reply join the conversation only if the reply
+/// Asks `question` to the assistant in the conversation `id`, which starts if it isn't open,
+/// sending the reply through `channel` while it arrives. The question and its reply join the conversation only if the reply
 /// is complete or truncated.
 pub async fn ask_assistant(
     pool: &DatabasePool,
     assistant: &Assistant,
     settings: &SettingsLock,
     channel: Channel<AssistantStreamEvent>,
+    id: u32,
     question: String,
 ) -> Result<AssistantReply, String> {
-    let res = ask(pool, assistant, settings, &channel, question).await;
-    assistant.finish(&channel);
+    let conversation = assistant.open(id);
+    let res = ask(pool, &conversation, settings, &channel, id, question).await;
+    conversation.finish(&channel);
     res.map_err(|e| report_error(e, settings, "error_assistant", "Error asking the assistant"))
 }
 
 async fn ask(
     pool: &DatabasePool,
-    assistant: &Assistant,
+    conversation: &Conversation,
     settings: &SettingsLock,
     channel: &Channel<AssistantStreamEvent>,
+    conversation_id: u32,
     question: String,
 ) -> Result<AssistantReply, AiError> {
+    // Taken before anything else, so a question waiting for another one can be cancelled
+    let mut cancelled = conversation.start(channel.clone());
     let settings = settings.read().unwrap().clone();
     let chosen = providers::active(pool)
         .await
         .map_err(AiError::Other)?
         .ok_or_else(|| AiError::Other("The assistant is off".into()))?;
     let id = chosen.provider;
-    let provider = assistant
+    let provider = conversation
         .provider(id)
         .ok_or_else(|| AiError::Other(format!("{} can't be used", id.name())))?;
 
-    // Taken before the conversation, so a question waiting for another one can be cancelled
-    let mut cancelled = assistant.start(channel.clone());
-    let mut conversation = assistant.conversation.lock().await;
-    if conversation.is_empty() {
-        *assistant.memories.lock().unwrap() =
+    let mut history = conversation.messages.lock().await;
+    if history.is_empty() {
+        *conversation.memories.lock().unwrap() =
             memory::memories(pool).await.map_err(AiError::Other)?;
     }
-    let system = context::system_prompt(&settings, &assistant.memories.lock().unwrap());
-    let mut messages = conversation.clone();
+    let system = context::system_prompt(&settings, &conversation.memories.lock().unwrap());
+    let mut messages = history.clone();
     messages.push(Message::user(vec![Part::Text(question)]));
     let request = ChatRequest {
+        conversation: conversation_id,
         model: id
             .model_or_default(chosen.model.as_deref().unwrap_or_default())
             .to_string(),
@@ -161,8 +169,8 @@ async fn ask(
     let lang = settings.language;
     let sink = |event| {
         // Replaces the status of a tool ended, so it doesn't turn into thinking later
-        status::superseded();
-        assistant.send(match event {
+        conversation.progress.superseded();
+        conversation.send(match event {
             StreamEvent::TextDelta(text) => AssistantStreamEvent::Delta(text),
             // Until the tool tells what it does, if it does
             StreamEvent::ToolUse => {
@@ -205,20 +213,35 @@ async fn ask(
             role: Role::Assistant,
             parts: turn.parts,
         });
-        *conversation = messages;
+        *history = messages;
     }
     Ok(AssistantReply { text, end })
 }
 
-/// Stops the question being answered, if any.
-pub fn cancel_assistant(assistant: &Assistant) {
-    assistant.cancel();
+/// A title for the conversation that starts with `question`, about `subject` if any, suggested by
+/// the model in use. `None` if it can't be had, which is only logged: the user didn't ask for it.
+pub async fn suggest_assistant_title(
+    pool: &DatabasePool,
+    settings: &SettingsLock,
+    question: String,
+    subject: Option<String>,
+) -> Option<String> {
+    title::suggest(pool, settings, &question, subject.as_deref())
+        .await
+        .inspect_err(|e| warn!("No title for the conversation: {e}"))
+        .ok()
 }
 
-/// Starts a new conversation, forgetting the current one.
-pub async fn reset_assistant(assistant: &Assistant) {
-    assistant.cancel();
-    assistant.conversation.lock().await.clear();
+/// Stops the question being answered in the conversation `id`, if any.
+pub fn cancel_assistant(assistant: &Assistant, id: u32) {
+    if let Some(conversation) = assistant.conversation(id) {
+        conversation.cancel();
+    }
+}
+
+/// Forgets the conversation `id`, stopping the question being answered in it, if any.
+pub fn close_assistant_conversation(assistant: &Assistant, id: u32) {
+    assistant.close(id);
 }
 
 /// Keeps `exchanges` as the conversation to export, until another one is.

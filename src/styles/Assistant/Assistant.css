@@ -6,14 +6,17 @@
   height: 100%;
 }
 
-/* Left edge, dragged to widen the panel */
+/* Left edge, dragged to change the width of the panel, with a grip halfway down that tells so */
 .assistant-resize {
   position: absolute;
   top: 0;
   bottom: 0;
   left: 0;
-  width: 6px;
+  width: 12px;
   z-index: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
   cursor: ew-resize;
   touch-action: none;
 }
@@ -27,13 +30,101 @@
   display: flex;
   align-items: center;
   gap: 4px;
-  padding: 8px 8px 8px 16px;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.12);
+  padding: 0 8px 0 12px;
+  background-color: rgba(0, 0, 0, 0.3);
 }
 
-.assistant-title {
+.assistant-resize .assistant-resize-grip {
+  flex-shrink: 0;
+  font-size: 20px;
+  opacity: 0.5;
+}
+
+.assistant-resize:hover .assistant-resize-grip,
+.assistant-resize:active .assistant-resize-grip {
+  opacity: 1;
+}
+
+/* The tabs of the conversations, which shrink as there are more and then scroll, with the button
+   to start another at the right end, by the other buttons */
+.assistant-tabs {
   flex: 1;
-  font-size: 1.1rem;
+  min-width: 0;
+  align-self: stretch;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.assistant-tab-list {
+  flex: 1;
+  align-self: flex-end;
+  display: flex;
+  min-width: 0;
+  padding-top: 8px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.assistant-tab {
+  flex: 0 1 200px;
+  min-width: 96px;
+  display: flex;
+  align-items: center;
+  padding-right: 4px;
+  border-radius: 8px 8px 0 0;
+  opacity: 0.7;
+
+  &:hover {
+    background-color: rgba(255, 255, 255, 0.06);
+  }
+
+  &.assistant-tab-active {
+    opacity: 1;
+    background-color: rgba(255, 255, 255, 0.14);
+  }
+}
+
+.assistant-tab-select {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 4px 10px 12px;
+  border: none;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-size: 0.9rem;
+  text-align: left;
+  cursor: pointer;
+}
+
+.assistant-tab-title {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* The conversations are stacked and only the active one is seen: the others keep their layout, so
+   they go on scrolling as their replies arrive */
+.assistant-tab-panels {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  border-top: 1px solid rgba(255, 255, 255, 0.12);
+}
+
+.assistant-tab-panel {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.assistant-tab-panel-hidden {
+  visibility: hidden;
 }
 
 /* The messages, with the button to go down to their end over them */
@@ -69,6 +160,9 @@
 .assistant-answer {
   overflow-wrap: anywhere;
   line-height: 1.45;
+  /* To copy it, unlike the rest of the app */
+  -webkit-user-select: text;
+  user-select: text;
 }
 
 /* The question is plain text with its line breaks; the reply is Markdown */
@@ -105,6 +199,16 @@
   margin-top: 6px;
 }
 
+/* When a bubble was written, left out of the text copied */
+.assistant-time {
+  margin-top: 2px;
+  font-size: 0.7rem;
+  text-align: right;
+  opacity: 0.6;
+  -webkit-user-select: none;
+  user-select: none;
+}
+
 .assistant-note {
   margin-top: 4px;
   color: var(--warning-color);
@@ -115,12 +219,12 @@
   display: flex;
   align-items: flex-end;
   gap: 4px;
-  padding: 8px;
+  padding: 8px 8px 8px 12px;
   border-top: 1px solid rgba(255, 255, 255, 0.12);
 }
 
 .assistant-subject {
-  padding: 8px 8px 0;
+  padding: 8px 8px 0 12px;
   border-top: 1px solid rgba(255, 255, 255, 0.12);
 }
 

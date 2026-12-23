@@ -1,6 +1,9 @@
-use std::sync::{
-    Arc, Mutex,
-    atomic::{AtomicU8, Ordering},
+use std::{
+    collections::HashMap,
+    sync::{
+        Arc, Mutex,
+        atomic::{AtomicU8, Ordering},
+    },
 };
 
 use tauri::ipc::Channel;
@@ -14,14 +17,50 @@ use crate::{
     },
     dao::assistant_memory::AssistantMemory,
     dto::assistant::{AssistantExchange, AssistantStreamEvent},
+    mcp::status::Progress,
 };
 
-/// The assistant of the app: its conversation lives in memory, until it's reset or the app closes.
+/// The assistant of the app: its conversations live in memory, until they're closed or the app is.
 #[derive(Default)]
 pub struct Assistant {
+    /// The open conversations, by the id the panel gives them
+    conversations: Mutex<HashMap<u32, Arc<Conversation>>>,
+    /// The conversation last exported, for the window that prints it
+    pub(in crate::logic::assistant) export: Mutex<Vec<AssistantExchange>>,
+}
+
+impl Assistant {
+    /// The conversation `id`, a new one if it isn't open.
+    pub(crate) fn open(&self, id: u32) -> Arc<Conversation> {
+        self.conversations
+            .lock()
+            .unwrap()
+            .entry(id)
+            .or_default()
+            .clone()
+    }
+
+    /// The conversation `id`, if it's open.
+    pub(crate) fn conversation(&self, id: u32) -> Option<Arc<Conversation>> {
+        self.conversations.lock().unwrap().get(&id).cloned()
+    }
+
+    /// Forgets the conversation `id`, stopping the question being answered in it, if any.
+    pub(crate) fn close(&self, id: u32) {
+        let closed = self.conversations.lock().unwrap().remove(&id);
+        if let Some(conversation) = closed {
+            conversation.cancel();
+        }
+    }
+}
+
+/// A conversation with the assistant. Each has its own client of the provider, so they are
+/// answered at the same time.
+#[derive(Default)]
+pub(crate) struct Conversation {
     /// Messages of the conversation, as the model sees them. Held for the whole of a question, so
-    /// questions go one at a time
-    pub(in crate::logic::assistant) conversation: tokio::sync::Mutex<Vec<Message>>,
+    /// the questions of a conversation go one at a time
+    pub(in crate::logic::assistant) messages: tokio::sync::Mutex<Vec<Message>>,
     /// The memories of the user as the conversation started: those saved since are in the
     /// conversation, and changing the instructions would restart the model
     pub(in crate::logic::assistant) memories: Mutex<Vec<AssistantMemory>>,
@@ -34,15 +73,15 @@ pub struct Assistant {
     /// Whether the user approved or declined every change of the question being answered, so
     /// they aren't asked to confirm each one: one of the `ANSWER_*` values
     answer_all: AtomicU8,
-    /// The conversation last exported, for the window that prints it
-    pub(in crate::logic::assistant) export: Mutex<Vec<AssistantExchange>>,
+    /// What the panel shows the assistant does in it
+    pub(crate) progress: Arc<Progress>,
 }
 
 const ANSWER_EACH: u8 = 0;
 const ANSWER_APPROVE_ALL: u8 = 1;
 const ANSWER_DECLINE_ALL: u8 = 2;
 
-impl Assistant {
+impl Conversation {
     /// Client of `id`, `None` while it can't be used.
     pub(in crate::logic::assistant) fn provider(
         &self,

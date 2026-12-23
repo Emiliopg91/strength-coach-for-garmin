@@ -26,7 +26,10 @@ import AutoAwesomeIcon from "@mui/icons-material/AutoAwesome";
 import { Assistant } from "../Assistant/Assistant";
 import { AiProviderInfo } from "@/utils/backend/models";
 import { AssistantContext } from "@/context/AssistantContext";
-import { AssistantSubject } from "@/utils/AssistantUtils";
+import {
+    initialConversations,
+    updateConversation,
+} from "@/utils/AssistantConversations";
 
 // Only Home is bundled eagerly; the rest is fetched in background once Home is shown
 const loadActivitiesList = () => import("../Activities/ActivityList");
@@ -77,9 +80,8 @@ export function App(): JSX.Element {
     const [tab, setTabState] = useState(Tabs.HOME);
     const [assistantOpened, setAssistantOpened] = useState(false);
     const [aiProviders, setAiProviders] = useState<AiProviderInfo[]>([]);
-    // What the next question is about, attached from the screen that shows it
-    const [assistantSubject, setAssistantSubject] =
-        useState<AssistantSubject | null>(null);
+    // Here so the screens can attach what the next question is about
+    const [conversations, setConversations] = useState(initialConversations);
     // The health metrics come from Connect, so their tab only shows while logged in to it
     const healthAvailable = connectUser != null;
     const assistantAvailable = aiProviders.some((p) => p.active && p.ready);
@@ -284,7 +286,13 @@ export function App(): JSX.Element {
                         value={{
                             available: assistantAvailable,
                             askAbout: (subject) => {
-                                setAssistantSubject(subject);
+                                setConversations((current) =>
+                                    updateConversation(
+                                        current,
+                                        current.activeId,
+                                        () => ({ subject }),
+                                    ),
+                                );
                                 setAssistantOpened(true);
                             },
                         }}
@@ -297,8 +305,8 @@ export function App(): JSX.Element {
                         <Assistant
                             open={assistantOpened}
                             onClose={() => setAssistantOpened(false)}
-                            subject={assistantSubject}
-                            onSubjectChange={setAssistantSubject}
+                            conversations={conversations}
+                            onConversationsChange={setConversations}
                             providers={aiProviders}
                             onProvidersChange={setAiProviders}
                         />

@@ -121,6 +121,8 @@ impl Message {
 /// A request for the next assistant message of a conversation.
 #[derive(Clone, Debug)]
 pub struct ChatRequest {
+    /// Id of the conversation, which the calls to the MCP server carry
+    pub conversation: u32,
     pub model: String,
     /// Instructions that don't change between requests, which providers may cache
     pub system: String,

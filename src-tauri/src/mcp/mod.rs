@@ -41,6 +41,13 @@ use crate::{mcp::server::CoachServer, utils::constants};
 /// Name the server gets in Claude Code, which prefixes its tools.
 pub(crate) const SERVER_NAME: &str = "strength-coach";
 
+/// Header with the id of the conversation of the assistant a request comes from.
+pub(crate) const CONVERSATION_HEADER: &str = "x-conversation";
+
+/// Environment variable Claude Code fills [`CONVERSATION_HEADER`] with, so the conversations share
+/// the config file.
+pub(crate) const CONVERSATION_ENV: &str = "ST4G_CONVERSATION";
+
 /// Claude Code config file with the address and token of the server, while the app runs.
 pub(crate) static CONFIG_FILE: LazyLock<PathBuf> = LazyLock::new(|| {
     constants::runtime_dir().join(format!(
@@ -143,7 +150,10 @@ fn write_config_file(port: u16, token: &str) -> std::io::Result<()> {
             SERVER_NAME: {
                 "type": "http",
                 "url": format!("http://127.0.0.1:{port}/mcp"),
-                "headers": { "Authorization": format!("Bearer {token}") },
+                "headers": {
+                    "Authorization": format!("Bearer {token}"),
+                    CONVERSATION_HEADER: format!("${{{CONVERSATION_ENV}}}"),
+                },
             }
         }
     });

@@ -1415,8 +1415,8 @@ assistant_ask_about:
   en: Ask the assistant
   es: Preguntar al asistente
 assistant_intro:
-  en: Ask about training, progression, recovery or nutrition. The conversation is forgotten when the app closes.
-  es: Pregunta sobre entrenamiento, progresión, recuperación o nutrición. La conversación se olvida al cerrar la app.
+  en: Ask about training, progression, recovery or nutrition. Each conversation is forgotten when its tab or the app is closed.
+  es: Pregunta sobre entrenamiento, progresión, recuperación o nutrición. Cada conversación se olvida al cerrar su pestaña o la app.
 assistant_placeholder:
   en: Write your question
   es: Escribe tu pregunta
@@ -1429,6 +1429,9 @@ assistant_stop:
 assistant_new_conversation:
   en: New conversation
   es: Nueva conversación
+assistant_close_conversation:
+  en: Close conversation
+  es: Cerrar conversación
 assistant_refused:
   en: The assistant declined to answer this question
   es: El asistente ha rehusado responder a esta pregunta

@@ -1,8 +1,12 @@
 //! The MCP server of the profile's data: what every tool shares, and the dispatch of their calls,
 //! logged for the audit. The tools are in [`super::tools`], one file per domain.
 
-use std::time::Instant;
+use std::{
+    sync::{Arc, OnceLock},
+    time::Instant,
+};
 
+use hyper::http::request::Parts;
 use rmcp::{
     ErrorData as McpError, RoleServer, ServerHandler,
     handler::server::{router::tool::ToolRouter, tool::ToolCallContext},
@@ -22,14 +26,15 @@ use crate::{
     SettingsLock,
     dto::{
         assistant::AssistantStreamEvent,
-        prompts::{CONFIRM_ALL, DECLINE_ALL, PromptKind},
+        prompts::{CONFIRM_ALL, DECLINE_ALL},
     },
     logic::{
-        assistant::helpers::state::Assistant,
+        assistant::helpers::state::{Assistant, Conversation},
         exercises,
-        prompts::helpers::requests::{Prompts, request_prompt},
+        prompts::helpers::requests::{Prompts, request_confirmation},
     },
     mcp::{
+        CONVERSATION_HEADER,
         audit::{self, Approval},
         output::Units,
         status,
@@ -56,6 +61,9 @@ pub(crate) struct CoachServer {
     pub(super) settings: SettingsLock,
     /// The app, which asks the user to confirm the changes and tells its views to reload
     pub(super) app: AppHandle,
+    /// Id of the conversation of the assistant that calls the tools, taken from its first call: each
+    /// one opens its own MCP session. `None` if the calls don't tell it
+    conversation: OnceLock<Option<u32>>,
     tool_router: ToolRouter<Self>,
 }
 
@@ -66,8 +74,15 @@ impl CoachServer {
             pool: app.state::<DatabasePool>().inner().clone(),
             settings: app.state::<SettingsLock>().inner().clone(),
             app,
+            conversation: OnceLock::new(),
             tool_router: Self::tools(),
         }
+    }
+
+    /// The conversation that calls the tools, if it's known and still open.
+    fn conversation(&self) -> Option<Arc<Conversation>> {
+        let id = self.conversation.get().copied().flatten()?;
+        self.app.state::<Assistant>().conversation(id)
     }
 
     pub(super) fn units(&self) -> Units {
@@ -79,8 +94,8 @@ impl CoachServer {
     /// Approved without asking if the user accepted every change of the question.
     pub(super) async fn confirm(&self, detail: String) -> Option<AppHandle> {
         let app = self.app.clone();
-        let assistant = app.state::<Assistant>();
-        match assistant.answer_all() {
+        let conversation = self.conversation();
+        match conversation.as_ref().and_then(|c| c.answer_all()) {
             Some(true) => {
                 audit::confirmation(Approval::ApprovedWithAll, &detail);
                 return Some(app);
@@ -91,12 +106,11 @@ impl CoachServer {
             }
             None => {}
         }
-        let answer = request_prompt(
+        let answer = request_confirmation(
             &app.state::<Prompts>(),
             &app,
-            PromptKind::Confirm,
-            None,
-            Some(detail.clone()),
+            self.conversation.get().copied().flatten(),
+            detail.clone(),
         )
         .await;
         let Some(answer) = answer else {
@@ -104,13 +118,17 @@ impl CoachServer {
             return None;
         };
         if answer.iter().any(|a| a == DECLINE_ALL) {
-            assistant.set_answer_all(false);
+            if let Some(conversation) = &conversation {
+                conversation.set_answer_all(false);
+            }
             audit::confirmation(Approval::Declined, &detail);
             return None;
         }
         audit::confirmation(Approval::Approved, &detail);
-        if answer.iter().any(|a| a == CONFIRM_ALL) {
-            assistant.set_answer_all(true);
+        if let Some(conversation) = &conversation
+            && answer.iter().any(|a| a == CONFIRM_ALL)
+        {
+            conversation.set_answer_all(true);
         }
         Some(app)
     }
@@ -131,6 +149,9 @@ impl ServerHandler for CoachServer {
         request: CallToolRequestParams,
         context: RequestContext<RoleServer>,
     ) -> Result<CallToolResponse, McpError> {
+        self.conversation
+            .get_or_init(|| conversation_id(context.extensions.get::<Parts>()));
+        let conversation = self.conversation();
         let tool = request.name.to_string();
         let arguments = request
             .arguments
@@ -141,10 +162,10 @@ impl ServerHandler for CoachServer {
         audit::tool_started(call, &tool, &arguments);
         let thinking = || translate("assistant_thinking", self.units().lang);
         let doing = status::status(request.arguments.as_ref()).unwrap_or_else(thinking);
-        self.app
-            .state::<Assistant>()
-            .send(AssistantStreamEvent::Activity(doing));
-        let running = status::Running::start();
+        let running = conversation.as_ref().map(|c| {
+            c.send(AssistantStreamEvent::Activity(doing));
+            status::Running::start(c.progress.clone())
+        });
         let started = Instant::now();
         let result = self
             .tool_router
@@ -153,11 +174,14 @@ impl ServerHandler for CoachServer {
         audit::tool_finished(call, &tool, &result, started.elapsed());
         // The model goes on with what the tools returned: once a while passes without anything
         // new, it is no longer doing what the last one said
-        if running.finish() {
-            let (app, thinking) = (self.app.clone(), thinking());
-            status::thinking_unless_superseded(move || {
-                app.state::<Assistant>()
-                    .send(AssistantStreamEvent::Activity(thinking));
+        let was_last = running.is_some_and(|r| r.finish());
+        if let Some(conversation) = conversation
+            && was_last
+        {
+            let thinking = thinking();
+            let progress = conversation.progress.clone();
+            progress.thinking_unless_superseded(move || {
+                conversation.send(AssistantStreamEvent::Activity(thinking));
             });
         }
         result
@@ -171,6 +195,17 @@ impl ServerHandler for CoachServer {
             ))
             .with_instructions(INSTRUCTIONS)
     }
+}
+
+/// The conversation of the assistant the HTTP request of a call tells, if any.
+pub(crate) fn conversation_id(request: Option<&Parts>) -> Option<u32> {
+    request?
+        .headers
+        .get(CONVERSATION_HEADER)?
+        .to_str()
+        .ok()?
+        .parse()
+        .ok()
 }
 
 pub(super) fn json<T: Serialize>(value: &T) -> Result<CallToolResult, McpError> {
