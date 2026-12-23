@@ -32,6 +32,7 @@
 
   /* Daily health */
   --health-hrv-color: #0ff;
+  --health-hrv-average-color: #fe4;
   --health-baseline-color: #00ffff26;
   --health-resting-hr-color: #f44;
   --health-sleep-color: #a6f;

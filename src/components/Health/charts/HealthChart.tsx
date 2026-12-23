@@ -39,7 +39,8 @@ const PERIOD_LABELS: Record<HealthChartPeriod, string> = {
 /** A line or bars of a view: its value in the points, label, color and axis. */
 type Series = {
     key: keyof HealthChartPoint;
-    label: string;
+    /** The same in every chart, or one for each period */
+    label: string | Record<HealthChartPeriod, string>;
     color: string;
     /** Values formatted for the tooltip */
     format?: (value: number) => string;
@@ -54,10 +55,30 @@ type Series = {
     daily?: boolean;
 };
 
+const labelOf = ({ label }: Series, period: HealthChartPeriod) =>
+    typeof label == "string" ? label : label[period];
+
 const yAxisOf = (series: Series) => series.axis ?? series.key;
 
 const SERIES: Record<HealthChartView, Series[]> = {
-    hrv: [{ key: "hrv", label: "hrv", color: "--health-hrv-color" }],
+    hrv: [
+        {
+            key: "hrv",
+            label: "hrv",
+            color: "--health-hrv-color",
+            axis: "hrv",
+        },
+        {
+            key: "hrvAverage",
+            label: {
+                daily: "hrv_average_daily",
+                weekly: "hrv_average_weekly",
+                monthly: "hrv_average_monthly",
+            },
+            color: "--health-hrv-average-color",
+            axis: "hrv",
+        },
+    ],
     sleep: [
         {
             key: "sleepHours",
@@ -169,12 +190,13 @@ function ChartTooltip({ active, payload, view, period }: TooltipProps) {
                         ` – ${formatDate(point.to / 1000)}`}
                 </b>
             </div>
-            {seriesOf(view, period).map(({ key, label, format, signed }) => {
+            {seriesOf(view, period).map((series) => {
+                const { key, format, signed } = series;
                 const value = point[key] as number | undefined;
                 return (
                     value != undefined && (
                         <div key={key}>
-                            {translate(label)}:{" "}
+                            {translate(labelOf(series, period))}:{" "}
                             {format
                                 ? format(value)
                                 : signed
@@ -293,13 +315,14 @@ export function HealthChart({ days }: Props) {
                             />
                         )}
                         {seriesOf(view, period).map((series) => {
-                            const { key, label, color } = series;
+                            const { key, color } = series;
+                            const name = translate(labelOf(series, period));
                             return series.bars ? (
                                 <Bar
                                     key={key}
                                     yAxisId={yAxisOf(series)}
                                     stackId={series.stack}
-                                    name={translate(label)}
+                                    name={name}
                                     dataKey={key}
                                     fill={`var(${color})`}
                                     isAnimationActive={false}
@@ -308,7 +331,7 @@ export function HealthChart({ days }: Props) {
                                 <Line
                                     key={key}
                                     yAxisId={yAxisOf(series)}
-                                    name={translate(label)}
+                                    name={name}
                                     dataKey={key}
                                     type="monotone"
                                     stroke={`var(${color})`}

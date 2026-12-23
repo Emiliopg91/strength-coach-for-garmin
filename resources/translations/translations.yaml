@@ -1486,6 +1486,15 @@ no_health_data_hint:
 hrv:
   en: HRV
   es: VFC
+hrv_average_daily:
+  en: HRV, 7-day average
+  es: VFC, media de 7 días
+hrv_average_weekly:
+  en: HRV, 4-week average
+  es: VFC, media de 4 semanas
+hrv_average_monthly:
+  en: HRV, 3-month average
+  es: VFC, media de 3 meses
 hrv_baseline:
   en: HRV baseline
   es: Línea base VFC

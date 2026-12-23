@@ -194,6 +194,33 @@ describe("HealthUtils", () => {
             ).toBeUndefined();
         });
 
+        it("averages the HRV of the 7 nights up to each day, pending days included", () => {
+            const days = [
+                day({ date: at(2026, 12, 22), hrv: 50, pending: true }),
+                day({ date: at(2026, 12, 21) }),
+                day({ date: at(2026, 12, 16), hrv: 70 }),
+                day({ date: at(2026, 12, 15), hrv: 60 }),
+            ];
+            const points = HealthUtils.periodPoints(days, "daily", now);
+            expect(points.map((p) => p.hrvAverage)).toEqual([60, 65, 65, 60]);
+        });
+
+        it("averages the HRV of the 4 weeks or 3 months up to each group", () => {
+            const days = [
+                day({ date: at(2026, 12, 22), hrv: 80 }),
+                day({ date: at(2026, 11, 25), hrv: 60 }),
+                day({ date: at(2026, 11, 24), hrv: 40 }),
+                day({ date: at(2026, 9, 23), hrv: 100 }),
+                day({ date: at(2026, 9, 22), hrv: 20 }),
+            ];
+            const averages = (period: "weekly" | "monthly") =>
+                HealthUtils.periodPoints(days, period, now).map(
+                    (p) => p.hrvAverage,
+                );
+            expect(averages("weekly")).toEqual([20, 60, 40, 50, 70]);
+            expect(averages("monthly")).toEqual([20, 60, 70]);
+        });
+
         it("averages weeks counted back from today, leaving out pending days", () => {
             const days = [
                 day({ date: at(2026, 12, 22), steps: 1000, pending: true }),
@@ -220,6 +247,7 @@ describe("HealthUtils", () => {
                     to: at(2026, 12, 22) * 1000,
                     steps: 9000,
                     hrv: 65,
+                    hrvAverage: 65,
                 },
             ]);
         });

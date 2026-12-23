@@ -9,6 +9,8 @@ export type HealthChartPoint = {
     /** Local midnight of the last day of the group, Unix milliseconds; undefined for a day */
     to?: number;
     hrv?: number;
+    /** Mean of the HRV of the nights of the average up to the end of this point: 7 days, 4 weeks or 3 months */
+    hrvAverage?: number;
     /** Low and high bounds of the balanced HRV baseline */
     baseline?: [number, number];
     restingHr?: number;
@@ -40,8 +42,12 @@ export type HealthChartPeriod = "daily" | "weekly" | "monthly";
 
 /** Days the daily chart shows. */
 const DAILY_DAYS = 28;
-/** Days of the moving average of the calorie balance, the day itself included. */
+/** Days of the moving averages of the HRV and the calorie balance, the day itself included. */
 const AVERAGE_DAYS = 7;
+/** Weeks of the moving average of the HRV in the weekly chart, the week itself included. */
+const AVERAGE_WEEKS = 4;
+/** Months of the moving average of the HRV in the monthly chart, the month itself included. */
+const AVERAGE_MONTHS = 3;
 /** Months the weekly chart covers. */
 const WEEKLY_MONTHS = 6;
 /** Months the monthly chart shows. */
@@ -148,15 +154,26 @@ export class HealthUtils {
                 days.filter((day) => day.date * 1000 >= from),
             ).map((point) => ({
                 ...point,
-                calorieBalanceAverage: HealthUtils.balanceAverage(
+                // The HRV of a pending day is final: its night is over
+                hrvAverage: HealthUtils.movingAverage(
                     days,
                     point.date,
+                    (day) => day.hrv ?? undefined,
+                ),
+                // The calories of a pending day aren't
+                calorieBalanceAverage: HealthUtils.movingAverage(
+                    days,
+                    point.date,
+                    (day) =>
+                        day.pending
+                            ? undefined
+                            : HealthUtils.calorieBalance(day),
                 ),
             }));
         }
 
-        // First and last day of each group, newest first
-        const groups: [Date, Date][] = [];
+        // First and last day of each group and first one of its moving average, newest first
+        const groups: [Date, Date, Date][] = [];
         if (period == "weekly") {
             const from = addDays(monthsBefore(today, WEEKLY_MONTHS), 1);
             // Whole weeks only
@@ -165,13 +182,18 @@ export class HealthUtils {
                 start >= from;
                 start = addDays(start, -7)
             ) {
-                groups.push([start, addDays(start, 6)]);
+                groups.push([
+                    start,
+                    addDays(start, 6),
+                    addDays(start, -7 * (AVERAGE_WEEKS - 1)),
+                ]);
             }
         } else {
             for (let i = 0; i < MONTHLY_MONTHS; i++) {
                 groups.push([
                     addDays(monthsBefore(today, i + 1), 1),
                     monthsBefore(today, i),
+                    addDays(monthsBefore(today, i + AVERAGE_MONTHS), 1),
                 ]);
             }
         }
@@ -179,7 +201,7 @@ export class HealthUtils {
         const points = HealthUtils.chartPoints(days.filter((d) => !d.pending));
         return groups
             .toReversed()
-            .map(([first, last]) => {
+            .map(([first, last, averageFrom]) => {
                 const start = first.getTime();
                 const end = addDays(last, 1).getTime();
                 const inGroup = points.filter(
@@ -195,6 +217,14 @@ export class HealthUtils {
                 for (const key of METRICS) {
                     point[key] = mean(inGroup.map((p) => p[key]));
                 }
+                point.hrvAverage = mean(
+                    points
+                        .filter(
+                            (p) =>
+                                p.date >= averageFrom.getTime() && p.date < end,
+                        )
+                        .map((p) => p.hrv),
+                );
                 const lows = mean(inGroup.map((p) => p.baseline?.[0]));
                 const highs = mean(inGroup.map((p) => p.baseline?.[1]));
                 if (lows !== undefined && highs !== undefined) {
@@ -206,24 +236,21 @@ export class HealthUtils {
     }
 
     /**
-     * Mean of the calorie balance of the days of the average up to the day at `date` (Unix
-     * milliseconds), leaving out those still pending, whose calories aren't final yet; undefined
-     * without any.
+     * Mean of the values of the days of the average up to the day at `date` (Unix milliseconds),
+     * leaving out those without one; undefined without any.
      */
-    private static balanceAverage(
+    private static movingAverage(
         days: DailyHealthItem[],
         date: number,
+        valueOf: (day: DailyHealthItem) => number | undefined,
     ): number | undefined {
         const from = addDays(new Date(date), 1 - AVERAGE_DAYS).getTime();
         return mean(
             days
                 .filter(
-                    (d) =>
-                        !d.pending &&
-                        d.date * 1000 >= from &&
-                        d.date * 1000 <= date,
+                    (d) => d.date * 1000 >= from && d.date * 1000 <= date,
                 )
-                .map((d) => HealthUtils.calorieBalance(d)),
+                .map(valueOf),
         );
     }
 
