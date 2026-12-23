@@ -46,7 +46,8 @@ pub(in crate::logic::assistant) fn system_prompt(
                 notes of activities, correct the sets of activities already done, register \
                 activities done without the watch (from a workout, a previous activity or \
                 scratch), record \
-                body composition and measurements and update their data (gender, birth date, height, daily \
+                body composition and measurements, delete activities, equipment and entries of \
+                body composition or measurements, and update their data (gender, birth date, height, daily \
                 activity, weight goal). Use \
                 them only when the user asks for the change, or after offering it and getting \
                 their yes. The app asks them to confirm each change; if they decline, say \

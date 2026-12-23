@@ -93,9 +93,19 @@ impl CoachServer {
     /// they do.
     /// Approved without asking if the user accepted every change of the question.
     pub(super) async fn confirm(&self, detail: String) -> Option<AppHandle> {
+        self.request(detail, false).await
+    }
+
+    /// As [`Self::confirm`], for a deletion: always asked, even if the user accepted every change of
+    /// the question. Declining them all does decline it.
+    pub(super) async fn confirm_deletion(&self, detail: String) -> Option<AppHandle> {
+        self.request(detail, true).await
+    }
+
+    async fn request(&self, detail: String, deletion: bool) -> Option<AppHandle> {
         let app = self.app.clone();
         let conversation = self.conversation();
-        match conversation.as_ref().and_then(|c| c.answer_all()) {
+        match unasked_answer(conversation.as_ref().and_then(|c| c.answer_all()), deletion) {
             Some(true) => {
                 audit::confirmation(Approval::ApprovedWithAll, &detail);
                 return Some(app);
@@ -139,6 +149,12 @@ impl CoachServer {
         let _ = ProgressionsAvailable(any_progression).emit(app);
         let _ = DataChanged.emit(app);
     }
+}
+
+/// The answer to a change without asking the user, given what they answered to all the changes of the
+/// question, if anything. A deletion is never approved so.
+pub(crate) fn unasked_answer(answer_all: Option<bool>, deletion: bool) -> Option<bool> {
+    answer_all.filter(|approved| !(deletion && *approved))
 }
 
 #[tool_handler(router = self.tool_router)]

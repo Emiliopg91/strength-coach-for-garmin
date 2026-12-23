@@ -22,7 +22,7 @@ use crate::{
             LoadingIssueOut, Units, date_time, heart_rate, parse_date_time, sets_heart_rate_of,
         },
         serve,
-        server::CoachServer,
+        server::{CoachServer, unasked_answer},
         status::{STATUS_ARG, status},
         tools::{
             activities::{NewSetParams, build_new_sets},
@@ -35,10 +35,13 @@ use crate::{
 };
 
 /// The tools that change something, the memories of the assistant included.
-const WRITE_TOOLS: [&str; 19] = [
+const WRITE_TOOLS: [&str; 22] = [
     "add_body_composition",
     "apply_progression_suggestion",
     "create_activity",
+    "delete_activity",
+    "delete_body_composition",
+    "delete_body_measurements",
     "delete_equipment",
     "forget",
     "remember",
@@ -99,6 +102,16 @@ async fn http_server_requires_the_token() {
     let response = post(Some("Bearer secret")).await.unwrap();
     assert_eq!(response.status(), 200);
     assert!(response.text().await.unwrap().contains("protocolVersion"));
+}
+
+#[test]
+fn deletions_are_asked_even_after_accepting_all() {
+    assert_eq!(unasked_answer(Some(true), false), Some(true));
+    assert_eq!(unasked_answer(Some(true), true), None);
+    for deletion in [false, true] {
+        assert_eq!(unasked_answer(Some(false), deletion), Some(false));
+        assert_eq!(unasked_answer(None, deletion), None);
+    }
 }
 
 #[test]

@@ -458,7 +458,7 @@ impl CoachServer {
             &[&bold(&workout), &bold(&date(day))],
             units.lang,
         );
-        let Some(app) = self.confirm(detail).await else {
+        let Some(app) = self.confirm_deletion(detail).await else {
             return Ok(declined());
         };
 

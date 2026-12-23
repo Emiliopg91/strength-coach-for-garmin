@@ -56,6 +56,12 @@ pub(super) struct BodyMeasurementsParams {
     thigh: Option<f32>,
 }
 
+#[derive(Deserialize, schemars::JsonSchema)]
+pub(super) struct BodyEntryParams {
+    /// The day of the entry, as YYYY-MM-DD
+    date: String,
+}
+
 #[tool_router(router = body_router, vis = "pub(crate)")]
 impl CoachServer {
     #[tool(
@@ -177,6 +183,66 @@ impl CoachServer {
         .map_err(failed)?;
         self.changed(&app).await;
         json(&value!({ "added": true, "date": date(day) }))
+    }
+
+    #[tool(
+        annotations(destructive_hint = true),
+        description = "Deletes the body weight and composition recorded on a day, for good, only \
+                       from the app: Garmin Connect keeps its own. The user confirms it in the \
+                       app first."
+    )]
+    async fn delete_body_composition(
+        &self,
+        Parameters(params): Parameters<BodyEntryParams>,
+    ) -> Result<CallToolResult, McpError> {
+        let day = parse_date(&params.date).map_err(invalid)?;
+        let stored = self
+            .pool
+            .run_in_connection(async move |conn| {
+                Ok(BodyComposition::get_by_range(conn, Some((day, day))).await?)
+            })
+            .await
+            .map_err(internal)?
+            .first()
+            .map(BodyCompositionItem::from)
+            .ok_or_else(|| invalid(format!("No body composition on {}", date(day))))?;
+
+        let units = self.units();
+        let weight = |kg: f32| format!("{} {}", units.weight(kg), units.weight_unit());
+        let percent = |value: f32| format!("{value} %");
+        // Those not measured are stored as 0
+        let values: Vec<Change> = [
+            ("weight", stored.weight, weight(stored.weight)),
+            ("fat_ratio", stored.fat_ratio, percent(stored.fat_ratio)),
+            (
+                "muscle_mass",
+                stored.muscle_mass,
+                weight(stored.muscle_mass),
+            ),
+            (
+                "water_ratio",
+                stored.water_ratio,
+                percent(stored.water_ratio),
+            ),
+        ]
+        .into_iter()
+        .filter(|(_, value, _)| *value > 0.0)
+        .map(|(key, _, text)| Change::new(units.text(key), text, NONE))
+        .collect();
+        let header = translate_and_replace(
+            "confirm_body_composition_delete",
+            &[&bold(&date(day))],
+            units.lang,
+        );
+        let Some(app) = self.confirm_deletion(detail(&units, header, &values)).await else {
+            return Ok(declined());
+        };
+
+        body::delete_body_composition(&self.pool, &self.settings, day)
+            .await
+            .map_err(failed)?;
+        self.changed(&app).await;
+        json(&value!({ "deleted": true, "date": date(day) }))
     }
 
     #[tool(
@@ -304,5 +370,55 @@ impl CoachServer {
         .map_err(failed)?;
         self.changed(&app).await;
         json(&value!({ "saved": true, "date": date(day) }))
+    }
+
+    #[tool(
+        annotations(destructive_hint = true),
+        description = "Deletes every body measurement (girths) recorded on a day, for good. The \
+                       user confirms it in the app first."
+    )]
+    async fn delete_body_measurements(
+        &self,
+        Parameters(params): Parameters<BodyEntryParams>,
+    ) -> Result<CallToolResult, McpError> {
+        let day = parse_date(&params.date).map_err(invalid)?;
+        let stored = self
+            .pool
+            .run_in_connection(async move |conn| {
+                Ok(BodyMeasurement::get_by_range(conn, Some((day, day))).await?)
+            })
+            .await
+            .map_err(internal)?
+            .first()
+            .map(BodyMeasurementsItem::from)
+            .ok_or_else(|| invalid(format!("No body measurements on {}", date(day))))?;
+
+        let units = self.units();
+        let values: Vec<Change> = [
+            ("measurement_chest", stored.chest),
+            ("measurement_waist", stored.waist),
+            ("measurement_hips", stored.hips),
+            ("measurement_arm", stored.arm),
+            ("measurement_thigh", stored.thigh),
+        ]
+        .into_iter()
+        .filter_map(|(key, value)| {
+            Some(Change::new(units.text(key), format!("{} cm", value?), NONE))
+        })
+        .collect();
+        let header = translate_and_replace(
+            "confirm_body_measurements_delete",
+            &[&bold(&date(day))],
+            units.lang,
+        );
+        let Some(app) = self.confirm_deletion(detail(&units, header, &values)).await else {
+            return Ok(declined());
+        };
+
+        body::delete_body_measurements(&self.pool, &self.settings, day)
+            .await
+            .map_err(failed)?;
+        self.changed(&app).await;
+        json(&value!({ "deleted": true, "date": date(day) }))
     }
 }

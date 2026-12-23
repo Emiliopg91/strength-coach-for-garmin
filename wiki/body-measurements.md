@@ -7,7 +7,7 @@ The **Measurements** tab keeps the girths of your body, taken with a tape: chest
 - The chart has a line per measurement, each at its own scale, to compare how they evolve and not their size.
 - **Compare**: right-click two or three entries to select them, then see them side by side.
 - The [progression report](activities.md#compare-and-report) includes those of its period, with the change from the first to the last one.
-- The [AI assistant](assistant.md) can read them and, once you confirm, record them.
+- The [AI assistant](assistant.md) can read them and, once you confirm, record or delete them.
 
 They stay in the app: they are neither imported from Garmin Connect nor sent to it.
 

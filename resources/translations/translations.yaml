@@ -908,8 +908,8 @@ accept_all:
   en: Accept all
   es: Aceptar todo
 accept_all_hint:
-  en: Also accepts, without asking, the rest of the changes the assistant makes while answering this question
-  es: Acepta también, sin preguntar, el resto de cambios que haga el asistente mientras responde a esta pregunta
+  en: Also accepts, without asking, the rest of the changes the assistant makes while answering this question, except deletions
+  es: Acepta también, sin preguntar, el resto de cambios que haga el asistente mientras responde a esta pregunta, salvo los borrados
 cancel_all_hint:
   en: Declines this change and, without asking, the rest of the changes the assistant asks for while answering this question
   es: Rechaza este cambio y, sin preguntar, el resto de cambios que pida el asistente mientras responde a esta pregunta
@@ -970,6 +970,18 @@ confirm_unschedule:
 confirm_activity:
   en: "Change the activity {} of {}:"
   es: "Cambiar la actividad {} del {}:"
+confirm_activity_delete:
+  en: "Delete the activity {} of {}. This can't be undone."
+  es: "Eliminar la actividad {} del {}. No se puede deshacer."
+confirm_activity_delete_connect:
+  en: "Delete the activity {} of {} from the app and from Garmin Connect. This can't be undone."
+  es: "Eliminar la actividad {} del {} de la aplicación y de Garmin Connect. No se puede deshacer."
+confirm_body_composition_delete:
+  en: "Delete the body composition of {}. This can't be undone:"
+  es: "Eliminar la composición corporal del {}. No se puede deshacer:"
+confirm_body_measurements_delete:
+  en: "Delete the body measurements of {}. This can't be undone:"
+  es: "Eliminar las medidas corporales del {}. No se puede deshacer:"
 confirm_activity_sets:
   en: "Change the sets of the activity {} of {}:"
   es: "Cambiar las series de la actividad {} del {}:"

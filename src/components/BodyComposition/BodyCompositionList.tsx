@@ -29,6 +29,8 @@ export function BodyCompositionList() {
         BackendListener.onBodyCompositionAdded,
         refreshQuietly,
     );
+    // The assistant may have added or deleted some
+    useBackendEvent<void>(BackendListener.onDataChanged, refreshQuietly);
     const showFfmi = bodyComposition.some(
         ({ weight, fatRatio }) =>
             BodyCompositionUtils.ffmi(weight, fatRatio, user.height) !=

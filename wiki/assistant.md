@@ -33,16 +33,16 @@ It has no access to your files, the web or the connectors of your Claude account
 
 - **Progression**: apply a suggestion, set where an exercise stands, and change its rep range and weight increment.
 - **Workouts**: create, edit, enable or disable them, turn their progression on or off, and schedule or unschedule them.
-- **Activities**: correct their sets, set the effort, feeling and notes, and [register the ones you did without the watch](activities.md#registering-an-activity-by-hand) from a workout, a previous activity or scratch. Tell it what was different, such as *"I did Push yesterday at 18:00, but only 6 reps in the last bench press set"*.
+- **Activities**: correct their sets, set the effort, feeling and notes, and [register the ones you did without the watch](activities.md#registering-an-activity-by-hand) from a workout, a previous activity or scratch. Tell it what was different, such as *"I did Push yesterday at 18:00, but only 6 reps in the last bench press set"*. It can delete them too, also from Garmin Connect if you are signed in.
 - **Equipment**: add, change or delete it, and choose how each exercise is loaded.
-- **Your data**: body composition, [body measurements](body-measurements.md) and user data.
+- **Your data**: record or delete body composition and [body measurements](body-measurements.md), and change your user data.
 
 It can also import from Garmin Connect and generate the progression report as a PDF.
 
 The app shows every change to your data before making it, with the current and new values:
 
 - **Accept** or **Reject** answers just that change.
-- **Accept all** also accepts, without asking, the rest of the changes of the same question.
+- **Accept all** also accepts, without asking, the rest of the changes of the same question, except deletions, which are always asked.
 - **Cancel** declines it and the rest of the changes of the same question.
 
 The tools it used and the changes you accepted or declined are recorded in `mcp-audit.log`, in the [logs of the profile](profiles.md#where-the-data-lives).

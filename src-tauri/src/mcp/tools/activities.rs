@@ -1,5 +1,5 @@
 //! The tools on the activities: their list, their sets and the sets by muscle, their corrections,
-//! and the creation of those done without a watch.
+//! the creation of those done without a watch and their deletion.
 
 use std::collections::BTreeSet;
 
@@ -434,6 +434,56 @@ impl CoachServer {
         }
         self.changed(&app).await;
         json(&value!({ "updated": true, "activity": name }))
+    }
+
+    #[tool(
+        annotations(destructive_hint = true),
+        description = "Deletes an activity with its sets, for good, from Garmin Connect too when \
+                       the user is signed in. The records, the loads as a percentage of the 1RM \
+                       and the progression suggestions are computed again without it. The user \
+                       confirms it in the app first."
+    )]
+    async fn delete_activity(
+        &self,
+        Parameters(params): Parameters<ActivityParams>,
+    ) -> Result<CallToolResult, McpError> {
+        let id = params.id;
+        let name = self
+            .pool
+            .run_in_connection(async move |conn| {
+                Ok(fetch_activities_details_checked(conn, id).await?)
+            })
+            .await
+            .map_err(internal)?
+            .ok_or_else(|| invalid(format!("No activity with id {id}")))?
+            .name;
+
+        let key = if self.app.state::<ConnectHandle>().logged_user().is_some() {
+            "confirm_activity_delete_connect"
+        } else {
+            "confirm_activity_delete"
+        };
+        let detail = translate_and_replace(
+            key,
+            &[&bold(&name), &bold(&date_time(id))],
+            self.units().lang,
+        );
+        let Some(app) = self.confirm_deletion(detail).await else {
+            return Ok(declined());
+        };
+
+        activities::delete_activity(
+            &self.pool,
+            &self.settings,
+            &app.state::<ConnectHandle>(),
+            &app.state::<MtpLock>(),
+            &app,
+            id,
+        )
+        .await
+        .map_err(failed)?;
+        self.changed(&app).await;
+        json(&value!({ "deleted": true, "activity": name }))
     }
 
     #[tool(
