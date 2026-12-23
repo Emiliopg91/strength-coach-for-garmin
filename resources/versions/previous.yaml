@@ -56,7 +56,7 @@ rust:
   rand: 0.10.5
   rayon: 1.12.0
   reqwest: 0.13.5
-  rmcp: 3.16.0
+  rmcp: 3.17.0
   rusqlite_orm: 4.0.0
   rustyfit: 0.11.3
   semver: 1.0.28
@@ -68,7 +68,7 @@ rust:
   tauri-plugin-autostart: 2.7.0
   tauri-plugin-dialog: 2.9.0
   tauri-plugin-log: 2.10.2
-  tauri-rs-ts-ipc: 0.3.0
+  tauri-rs-ts-ipc: 0.4.0
   tauri-winrt-notification: 0.8.1
   thiserror: 2.0.21
   tokio: 1.55.0
