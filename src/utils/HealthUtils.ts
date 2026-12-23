@@ -36,9 +36,10 @@ export type HealthChartView = "hrv" | "sleep" | "stress" | "steps" | "calories";
 
 /**
  * How far back the health chart goes and how it groups the days: the last 28 days one by one, or
- * the last 6 months by weeks, or the last 12 months by months, the groups counted back from today.
+ * the last 6 months by weeks, or the last 12 months by months, the groups counted back from today;
+ * or the last 28 days by the day of the week.
  */
-export type HealthChartPeriod = "daily" | "weekly" | "monthly";
+export type HealthChartPeriod = "daily" | "weekly" | "monthly" | "weekday";
 
 /** Days the daily chart shows. */
 const DAILY_DAYS = 28;
@@ -50,6 +51,8 @@ const AVERAGE_WEEKS = 4;
 const AVERAGE_MONTHS = 3;
 /** Months the weekly chart covers. */
 const WEEKLY_MONTHS = 6;
+/** Days the chart by day of the week covers: whole weeks, so each has as many days. */
+const WEEKDAY_DAYS = 28;
 /** Months the monthly chart shows. */
 const MONTHLY_MONTHS = 12;
 
@@ -144,7 +147,7 @@ export class HealthUtils {
      */
     public static periodPoints(
         days: DailyHealthItem[],
-        period: HealthChartPeriod,
+        period: Exclude<HealthChartPeriod, "weekday">,
         now: Date = new Date(),
     ): HealthChartPoint[] {
         const today = addDays(now, 0);
@@ -210,29 +213,65 @@ export class HealthUtils {
                 if (inGroup.length == 0) {
                     return undefined;
                 }
-                const point: HealthChartPoint = {
-                    date: start,
+                return {
+                    ...HealthUtils.averagePoint(start, inGroup),
                     to: last.getTime(),
+                    hrvAverage: mean(
+                        points
+                            .filter(
+                                (p) =>
+                                    p.date >= averageFrom.getTime() &&
+                                    p.date < end,
+                            )
+                            .map((p) => p.hrv),
+                    ),
                 };
-                for (const key of METRICS) {
-                    point[key] = mean(inGroup.map((p) => p[key]));
-                }
-                point.hrvAverage = mean(
-                    points
-                        .filter(
-                            (p) =>
-                                p.date >= averageFrom.getTime() && p.date < end,
-                        )
-                        .map((p) => p.hrv),
-                );
-                const lows = mean(inGroup.map((p) => p.baseline?.[0]));
-                const highs = mean(inGroup.map((p) => p.baseline?.[1]));
-                if (lows !== undefined && highs !== undefined) {
-                    point.baseline = [Math.round(lows), Math.round(highs)];
-                }
-                return point;
             })
             .filter((p) => p !== undefined);
+    }
+
+    /**
+     * The points of the chart by day of the week: the mean of the Mondays of the last 28 days, of
+     * the Tuesdays... Each is dated on its day of the week that starts at `weekStart`, which sets
+     * their order. Leaves out the days still pending and the days of the week without any.
+     */
+    public static weekdayPoints(
+        days: DailyHealthItem[],
+        weekStart: Date,
+        now: Date = new Date(),
+    ): HealthChartPoint[] {
+        const from = addDays(now, 1 - WEEKDAY_DAYS).getTime();
+        const points = HealthUtils.chartPoints(
+            days.filter((day) => !day.pending && day.date * 1000 >= from),
+        );
+        return Array.from({ length: 7 }, (_, i) => addDays(weekStart, i))
+            .map((date) => ({
+                date,
+                inGroup: points.filter(
+                    (p) => new Date(p.date).getDay() == date.getDay(),
+                ),
+            }))
+            .filter(({ inGroup }) => inGroup.length > 0)
+            .map(({ date, inGroup }) =>
+                HealthUtils.averagePoint(date.getTime(), inGroup),
+            );
+    }
+
+    /** A point at `date` with the mean of each metric, and of the baseline, of `points`. */
+    private static averagePoint(
+        date: number,
+        points: HealthChartPoint[],
+    ): HealthChartPoint {
+        const point: HealthChartPoint = { date };
+        for (const key of METRICS) {
+            point[key] = mean(points.map((p) => p[key]));
+        }
+        const low = mean(points.map((p) => p.baseline?.[0]));
+        const high = mean(points.map((p) => p.baseline?.[1]));
+        if (low !== undefined && high !== undefined) {
+            point.baseline = [Math.round(low), Math.round(high)];
+        }
+        return point;
     }
 
     /**

@@ -7,6 +7,7 @@ import {
     HealthUtils,
 } from "@/utils/HealthUtils";
 import { ToggleButton, ToggleButtonGroup } from "@mui/material";
+import { usePickerAdapter } from "@mui/x-date-pickers/hooks";
 import { useContext, useState } from "react";
 import {
     Area,
@@ -34,13 +35,14 @@ const PERIOD_LABELS: Record<HealthChartPeriod, string> = {
     daily: "health_period_daily",
     weekly: "health_period_weekly",
     monthly: "health_period_monthly",
+    weekday: "health_period_weekday",
 };
 
 /** A line or bars of a view: its value in the points, label, color and axis. */
 type Series = {
     key: keyof HealthChartPoint;
-    /** The same in every chart, or one for each period */
-    label: string | Record<HealthChartPeriod, string>;
+    /** The same in every chart, or one for each period, shown only in the charts of those */
+    label: string | Partial<Record<HealthChartPeriod, string>>;
     color: string;
     /** Values formatted for the tooltip */
     format?: (value: number) => string;
@@ -51,14 +53,10 @@ type Series = {
     stack?: string;
     /** Values with their sign in the tooltip */
     signed?: boolean;
-    /** Only in the daily chart */
-    daily?: boolean;
 };
 
-const labelOf = ({ label }: Series, period: HealthChartPeriod) =>
-    typeof label == "string" ? label : label[period];
-
-const yAxisOf = (series: Series) => series.axis ?? series.key;
+const yAxisOf = (series: Pick<Series, "axis" | "key">) =>
+    series.axis ?? series.key;
 
 const SERIES: Record<HealthChartView, Series[]> = {
     hrv: [
@@ -145,18 +143,23 @@ const SERIES: Record<HealthChartView, Series[]> = {
         },
         {
             key: "calorieBalanceAverage",
-            label: "calorie_balance_average",
+            label: { daily: "calorie_balance_average" },
             color: "--health-calories-average-color",
             // Its own axis: a balance can be negative, the bars start at zero
             signed: true,
-            daily: true,
         },
     ],
 };
 
-/** The series of `view` the chart of `period` shows. */
+/** The series of `view` the chart of `period` shows, with their label in it. */
 const seriesOf = (view: HealthChartView, period: HealthChartPeriod) =>
-    SERIES[view].filter((series) => !series.daily || period == "daily");
+    SERIES[view].flatMap((series) => {
+        const label =
+            typeof series.label == "string"
+                ? series.label
+                : series.label[period];
+        return label === undefined ? [] : [{ ...series, label }];
+    });
 
 /** Range of each axis: from zero those of totals, the rest around their values so the changes show */
 const DOMAINS: Record<string, AxisDomain> = {
@@ -171,7 +174,7 @@ type TooltipProps = TooltipContentProps & {
 };
 
 function ChartTooltip({ active, payload, view, period }: TooltipProps) {
-    const { translate, formatDate, formatNumber } =
+    const { translate, formatDate, formatWeekday, formatNumber } =
         useContext(I18nSettingsContext);
 
     if (!active || !payload || payload.length === 0) {
@@ -185,18 +188,20 @@ function ChartTooltip({ active, payload, view, period }: TooltipProps) {
         <div className="chart-tooltip">
             <div>
                 <b>
-                    {formatDate(point.date / 1000)}
+                    {period == "weekday"
+                        ? formatWeekday(point.date / 1000)
+                        : formatDate(point.date / 1000)}
                     {point.to !== undefined &&
                         ` – ${formatDate(point.to / 1000)}`}
                 </b>
             </div>
             {seriesOf(view, period).map((series) => {
-                const { key, format, signed } = series;
+                const { key, label, format, signed } = series;
                 const value = point[key] as number | undefined;
                 return (
                     value != undefined && (
                         <div key={key}>
-                            {translate(labelOf(series, period))}:{" "}
+                            {translate(label)}:{" "}
                             {format
                                 ? format(value)
                                 : signed
@@ -231,13 +236,17 @@ type Props = {
     days: DailyHealthItem[];
 };
 
-/** Health metrics by days, weeks or months, one view of them at a time. */
+/** Health metrics by days, weeks, months or days of the week, one view of them at a time. */
 export function HealthChart({ days }: Props) {
-    const { translate } = useContext(I18nSettingsContext);
+    const { translate, formatShortWeekday } = useContext(I18nSettingsContext);
+    const adapter = usePickerAdapter();
     const [view, setView] = useState<HealthChartView>("hrv");
     const [period, setPeriod] = useState<HealthChartPeriod>("daily");
 
-    const points = HealthUtils.periodPoints(days, period);
+    const points =
+        period == "weekday"
+            ? HealthUtils.weekdayPoints(days, adapter.startOfWeek(new Date()))
+            : HealthUtils.periodPoints(days, period);
 
     return (
         <div className="health-chart">
@@ -281,14 +290,30 @@ export function HealthChart({ days }: Props) {
                         data={points}
                         margin={{ top: 5, right: 15, left: 5, bottom: 5 }}
                     >
-                        <XAxis
-                            dataKey="date"
-                            type="number"
-                            domain={["dataMin", "dataMax"]}
-                            tick={false}
-                            height={0}
-                            stroke="var(--chart-axis-color)"
-                        />
+                        {period == "weekday" ? (
+                            <XAxis
+                                key="weekday"
+                                dataKey="date"
+                                type="category"
+                                scale="band"
+                                interval={0}
+                                height={20}
+                                tickFormatter={(date: number) =>
+                                    formatShortWeekday(date / 1000)
+                                }
+                                stroke="var(--chart-axis-color)"
+                            />
+                        ) : (
+                            <XAxis
+                                key="date"
+                                dataKey="date"
+                                type="number"
+                                domain={["dataMin", "dataMax"]}
+                                tick={false}
+                                height={0}
+                                stroke="var(--chart-axis-color)"
+                            />
+                        )}
                         {[...new Set(seriesOf(view, period).map(yAxisOf))].map(
                             (id) => (
                                 <YAxis
@@ -315,8 +340,8 @@ export function HealthChart({ days }: Props) {
                             />
                         )}
                         {seriesOf(view, period).map((series) => {
-                            const { key, color } = series;
-                            const name = translate(labelOf(series, period));
+                            const { key, label, color } = series;
+                            const name = translate(label);
                             return series.bars ? (
                                 <Bar
                                     key={key}

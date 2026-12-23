@@ -283,5 +283,47 @@ describe("HealthUtils", () => {
                 },
             ]);
         });
+
+        it("averages the last 28 days by day of the week, in the order of the week", () => {
+            const days = [
+                // A Tuesday
+                day({ date: at(2026, 12, 22), steps: 100, pending: true }),
+                day({ date: at(2026, 12, 21), steps: 8000 }),
+                day({ date: at(2026, 12, 20), steps: 3000 }),
+                day({
+                    date: at(2026, 12, 15),
+                    steps: 5000,
+                    hrvBaselineLow: 60,
+                    hrvBaselineHigh: 70,
+                }),
+                day({ date: at(2026, 12, 14), steps: 10000, hrv: 60 }),
+                day({ date: at(2026, 12, 1), steps: 7000 }),
+                day({ date: at(2026, 11, 24), steps: 1000 }),
+            ];
+            const monday = {
+                date: at(2026, 12, 21) * 1000,
+                steps: 9000,
+                hrv: 60,
+            };
+            const tuesday = {
+                date: at(2026, 12, 22) * 1000,
+                steps: 6000,
+                baseline: [60, 70],
+            };
+            expect(
+                HealthUtils.weekdayPoints(days, new Date(2026, 11, 21), now),
+            ).toEqual([
+                monday,
+                tuesday,
+                { date: at(2026, 12, 27) * 1000, steps: 3000 },
+            ]);
+            expect(
+                HealthUtils.weekdayPoints(days, new Date(2026, 11, 20), now),
+            ).toEqual([
+                { date: at(2026, 12, 20) * 1000, steps: 3000 },
+                monday,
+                tuesday,
+            ]);
+        });
     });
 });

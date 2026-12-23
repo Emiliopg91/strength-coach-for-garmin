@@ -1612,6 +1612,9 @@ health_period_weekly:
 health_period_monthly:
   en: Monthly
   es: Mensual
+health_period_weekday:
+  en: Day of the week
+  es: Día de la semana
 health_day_pending:
   en: The day wasn't over when downloaded; its totals are partial
   es: El día no había terminado al descargarlo; sus totales son parciales

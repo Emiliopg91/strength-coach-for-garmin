@@ -25,8 +25,9 @@ Choose what to see and how to group it:
 | Daily | The last 28 days | 7 days |
 | Weekly | The last 6 months, averaged by weeks | 4 weeks |
 | Monthly | The last 12 months, averaged by months | 3 months |
+| Day of the week | The last 28 days, averaged by day of the week: all the Mondays, all the Tuesdays... | Not shown |
 
-Weeks and months are counted back from today, and leave out the days still partial.
+Weeks and months are counted back from today. All but the daily chart leave out the days still partial.
 
 ## Days
 
