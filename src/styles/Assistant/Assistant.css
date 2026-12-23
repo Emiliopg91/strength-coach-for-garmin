@@ -232,8 +232,12 @@
   border-top: none;
 }
 
-.assistant-question-subject {
+/* On a line of its own over the text of the question, in a solid grey that stands out from the
+   bubble. Nested to win over the styles of the chip, which would leave it inline */
+.assistant-question .assistant-question-subject {
   display: flex;
+  background-color: #616161;
+  color: #fff;
   width: fit-content;
   max-width: 100%;
   margin-bottom: 6px;
