@@ -74,8 +74,9 @@ export function WorkoutModal({
     };
 
     useBackendEvent(BackendListener.onAddedWorkoutSteps, (ids) => {
+        // From the background: without the overlay
         if (ids.includes(initialWorkout.id)) {
-            reload();
+            BackendClient.getWorkoutDetails(initialWorkout.id).then(setWorkout);
         }
     });
 

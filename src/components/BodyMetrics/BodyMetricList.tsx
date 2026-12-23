@@ -21,11 +21,11 @@ export function BodyMetricList() {
         useContext(I18nSettingsContext);
     const { user, activitiesVersion } = useContext(AppContext);
 
-    const [bodyMetrics, , refreshList] = useBackendList(
+    const [bodyMetrics, , refreshList, , refreshQuietly] = useBackendList(
         BackendClient.getBodyMeasures,
         [],
     );
-    useBackendEvent<void>(BackendListener.onBodyMetricsAdded, refreshList);
+    useBackendEvent<void>(BackendListener.onBodyMetricsAdded, refreshQuietly);
     const showFfmi = bodyMetrics.some(
         ({ weight, fatRatio }) =>
             BodyMetricsUtils.ffmi(weight, fatRatio, user.height) != undefined,

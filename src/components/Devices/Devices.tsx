@@ -21,7 +21,7 @@ export function Devices({ onClose }: Props) {
 
     // The context tracks the live connection; how they were registered and the sync marks come
     // from the database, refreshed when those can change
-    const [registered, , refreshRegistered] = useBackendList(
+    const [registered, , , , refreshRegistered] = useBackendList(
         BackendClient.getRegisteredDevices,
         [],
     );

@@ -134,6 +134,11 @@ const calculateStats = (
     return stats;
 };
 
+// Follows a task, with the loading overlay or without it
+type TrackTask = <T>(promise: Promise<T>) => Promise<T>;
+
+const quietly: TrackTask = (promise) => promise;
+
 /**
  * Data of the home dashboard: training status, last activity and next workout. Fetched again when
  * activities are added, the locale changes or the day turns, and on `refresh`.
@@ -161,15 +166,19 @@ export function useHomeData() {
     );
 
     // Shown once its steps are fetched, so the card doesn't change size
-    const showWorkout = (details: WorkoutListItem, date?: number) =>
-        withLoading(BackendClient.getWorkoutDetails(details.id)).then(
-            ({ steps }) => setWorkout({ date, details, steps }),
+    const showWorkout = (
+        track: TrackTask,
+        details: WorkoutListItem,
+        date?: number,
+    ) =>
+        track(BackendClient.getWorkoutDetails(details.id)).then(({ steps }) =>
+            setWorkout({ date, details, steps }),
         );
 
-    const refresh = () => {
+    const load = (track: TrackTask) => {
         const today =
             new Date(new Date().setHours(0, 0, 0, 0)).getTime() / 1000;
-        withLoading(
+        track(
             BackendClient.getActivities(
                 today - ActivityUtils.LOAD_DAYS * 24 * 60 * 60,
             ),
@@ -180,7 +189,7 @@ export function useHomeData() {
                 .filter((a) => a.timestamp >= today)
                 .reduce((load, a) => load + a.trainingLoad, 0);
 
-            withLoading(BackendClient.getHeatmapData()).then((heatMap) => {
+            track(BackendClient.getHeatmapData()).then((heatMap) => {
                 setHeatMapData(heatMap);
                 setStats(calculateStats(activities, heatMap, today, adapter));
             });
@@ -191,14 +200,12 @@ export function useHomeData() {
                         1 - MUSCLE_MAP_WEEKS,
                     )
                     .getTime() / 1000;
-            withLoading(BackendClient.getMuscleSets(muscleSince)).then(
-                setMuscleSets,
-            );
+            track(BackendClient.getMuscleSets(muscleSince)).then(setMuscleSets);
             setStrengthWeeks(countStrengthWeeks(activities, muscleSince));
 
             Promise.all([
-                withLoading(BackendClient.getNextPlannedWorkout()),
-                withLoading(BackendClient.getWorkoutList()),
+                track(BackendClient.getNextPlannedWorkout()),
+                track(BackendClient.getWorkoutList()),
             ]).then(([next, workouts]) => {
                 const planned =
                     next !== null
@@ -207,7 +214,7 @@ export function useHomeData() {
 
                 if (next !== null && planned) {
                     setRest(false);
-                    return showWorkout(planned, next.date);
+                    return showWorkout(track, planned, next.date);
                 }
 
                 // No planned workout: fall back to the activity suggestion
@@ -225,7 +232,7 @@ export function useHomeData() {
                             }
                         }
                     }
-                    return showWorkout(oldest);
+                    return showWorkout(track, oldest);
                 }
                 setWorkout(undefined);
             });
@@ -237,6 +244,8 @@ export function useHomeData() {
         });
     };
 
+    const refresh = () => load(withLoading);
+
     useBackendEvent(BackendListener.onActivityLocationUpdate, (data) => {
         setLastActivity((prev) =>
             prev && prev.timestamp == data.activity
@@ -247,11 +256,18 @@ export function useHomeData() {
 
     useBackendEvent(BackendListener.onAddedWorkoutSteps, (ids) => {
         if (workout && ids.includes(workout.details.id)) {
-            showWorkout({ ...workout.details, hasSteps: true }, workout.date);
+            showWorkout(
+                quietly,
+                { ...workout.details, hasSteps: true },
+                workout.date,
+            );
         }
     });
 
-    const onRefreshTrigger = useEffectEvent(refresh);
+    // Once loaded, what triggers it comes from the background (a sync, the assistant)
+    const onRefreshTrigger = useEffectEvent(() =>
+        load(heatMapData === undefined ? withLoading : quietly),
+    );
 
     useEffect(() => {
         onRefreshTrigger();

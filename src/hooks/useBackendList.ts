@@ -2,8 +2,10 @@ import { DependencyList, useEffect, useEffectEvent, useState } from "react";
 
 import { useLoadingTask } from "./useLoadingTask";
 
-// Fetches a list from the backend with the loading overlay, refetching when deps change. Also
-// returns whether the list arrived once, to tell an empty list from one still loading
+// Fetches a list from the backend with the loading overlay. Once loaded, it's refetched without the
+// overlay when deps change, as that comes from the background (a sync, the assistant). Also returns
+// whether the list arrived once, to tell an empty list from one still loading, and a refresh without
+// the overlay for the background events
 export function useBackendList<T>(
     fetcher: () => Promise<T[]>,
     deps: DependencyList,
@@ -12,14 +14,23 @@ export function useBackendList<T>(
     const [items, setItems] = useState<T[]>([]);
     const [loaded, setLoaded] = useState(false);
 
-    const refresh = () => {
-        withLoading(fetcher()).then((list) => {
+    const refreshQuietly = () =>
+        fetcher().then((list) => {
             setItems(list);
             setLoaded(true);
         });
+
+    const refresh = () => {
+        withLoading(refreshQuietly());
     };
 
-    const onDepsChange = useEffectEvent(refresh);
+    const onDepsChange = useEffectEvent(() => {
+        if (loaded) {
+            refreshQuietly();
+        } else {
+            refresh();
+        }
+    });
 
     useEffect(() => {
         onDepsChange();
@@ -27,5 +38,5 @@ export function useBackendList<T>(
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, deps);
 
-    return [items, setItems, refresh, loaded] as const;
+    return [items, setItems, refresh, loaded, refreshQuietly] as const;
 }

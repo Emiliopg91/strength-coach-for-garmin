@@ -75,11 +75,11 @@ function HealthRow({
 export function HealthList() {
     const { translate } = useContext(I18nSettingsContext);
 
-    const [days, , refreshList, loaded] = useBackendList(
+    const [days, , refreshList, loaded, refreshQuietly] = useBackendList(
         BackendClient.getDailyHealth,
         [],
     );
-    useBackendEvent<void>(BackendListener.onDailyHealthAdded, refreshList);
+    useBackendEvent<void>(BackendListener.onDailyHealthAdded, refreshQuietly);
     const [visibleDays, sentinel] = useBatchedRows(days);
     const [details, setDetails] = useState<DailyHealthItem>();
     const withLoading = useLoadingTask();

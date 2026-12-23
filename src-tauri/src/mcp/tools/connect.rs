@@ -13,9 +13,7 @@ use crate::{
     ConnectHandle, MtpLock,
     logic::garmin,
     mcp::server::{CoachServer, invalid, json},
-    utils::events::{
-        ActivitiesAdded, BodyMetricsAdded, DailyHealthAdded, FinishLoading, StartLoading,
-    },
+    utils::events::{ActivitiesAdded, BodyMetricsAdded, DailyHealthAdded},
 };
 
 #[derive(Deserialize, schemars::JsonSchema)]
@@ -58,8 +56,8 @@ impl CoachServer {
             ));
         }
 
+        // Without the loading overlay: the user goes on using the app meanwhile
         let app = &self.app;
-        let _ = StartLoading.emit(app);
         let imported_activities = if activities {
             Some(
                 garmin::import_from_connect(
@@ -84,7 +82,6 @@ impl CoachServer {
         } else {
             None
         };
-        let _ = FinishLoading.emit(app);
 
         if let Some(Ok(1..)) = imported_activities {
             let _ = ActivitiesAdded.emit(app);
