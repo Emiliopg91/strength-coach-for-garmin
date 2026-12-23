@@ -4,6 +4,7 @@ use tauri_plugin_log::log::info;
 
 use crate::{
     SettingsLock,
+    ai::types::{Effort, ProviderId},
     dto::assistant::{
         AiProviderInfo, AssistantExchange, AssistantMemoryItem, AssistantReply,
         AssistantStreamEvent,
@@ -18,13 +19,42 @@ use crate::{
     },
 };
 
-/// The AI providers the assistant can use, with their models and whether each is ready.
+/// The AI providers the assistant can use, with their models, what the user chose for each and
+/// whether it's ready. On failure, shows a persistent error notification and rejects with the
+/// message.
 #[tauri_rs_ts_ipc::command]
-pub async fn get_ai_providers() -> Result<Vec<AiProviderInfo>, String> {
-    Ok(assistant::get_ai_providers())
+pub async fn get_ai_providers(
+    pool: State<'_, DatabasePool>,
+    settings: State<'_, SettingsLock>,
+) -> Result<Vec<AiProviderInfo>, String> {
+    assistant::get_ai_providers(&pool, &settings).await
 }
 
-/// Asks `question` to the assistant, with the provider, model and effort of the settings. The
+/// Makes the assistant use `provider`, or turns it off without one, and notifies it. On failure,
+/// shows a persistent error notification and rejects with the message.
+#[tauri_rs_ts_ipc::command]
+pub async fn select_ai_provider(
+    pool: State<'_, DatabasePool>,
+    settings: State<'_, SettingsLock>,
+    provider: Option<ProviderId>,
+) -> Result<(), String> {
+    assistant::select_ai_provider(&pool, &settings, provider).await
+}
+
+/// Stores the `model` and `effort` of `provider`, and notifies it. On failure, shows a persistent
+/// error notification and rejects with the message.
+#[tauri_rs_ts_ipc::command]
+pub async fn update_ai_provider(
+    pool: State<'_, DatabasePool>,
+    settings: State<'_, SettingsLock>,
+    provider: ProviderId,
+    model: String,
+    effort: Effort,
+) -> Result<(), String> {
+    assistant::update_ai_provider(&pool, &settings, provider, model, effort).await
+}
+
+/// Asks `question` to the assistant, with the provider in use, its model and effort. The
 /// reply, and what the assistant does meanwhile, arrive through `on_event`. Questions go one at a time: another one
 /// waits for this. On failure, shows a persistent error notification and rejects with the message.
 #[tauri_rs_ts_ipc::command(log_payload = false)]

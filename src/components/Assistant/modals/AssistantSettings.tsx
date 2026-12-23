@@ -6,7 +6,6 @@ import {
     AssistantMemoryItem,
     Effort,
     ProviderId,
-    SettingKey,
 } from "@/utils/backend/models";
 import {
     Accordion,
@@ -24,22 +23,21 @@ import { Modal } from "@/components/Dialogs/Modal";
 type Props = {
     /** Providers the assistant can use. */
     providers: AiProviderInfo[];
+    onProvidersChange: (providers: AiProviderInfo[]) => void;
     onClose: () => void;
 };
 
 /** Provider, model and effort of the assistant, and what it remembers of the user. */
-export function AssistantSettings({ providers, onClose }: Props) {
-    const { translate, settings, updateSettings } =
-        useContext(I18nSettingsContext);
+export function AssistantSettings({
+    providers,
+    onProvidersChange,
+    onClose,
+}: Props) {
+    const { translate } = useContext(I18nSettingsContext);
     const withLoading = useLoadingTask();
     const [memories, setMemories] = useState<AssistantMemoryItem[]>([]);
 
-    const provider = providers.find((p) => p.id === settings.aiProvider);
-    // A model the provider doesn't offer stands for its default one, the first
-    const shownModel =
-        provider && provider.models.includes(settings.aiModel)
-            ? settings.aiModel
-            : (provider?.models[0] ?? "");
+    const provider = providers.find((p) => p.active);
 
     const loadMemories = useEffectEvent(() => {
         BackendClient.getAssistantMemories()
@@ -51,27 +49,30 @@ export function AssistantSettings({ providers, onClose }: Props) {
         loadMemories();
     }, []);
 
-    const updateProvider = (value: ProviderId | null) => {
+    // Shows what is stored once `change` ends
+    const saveProviders = (change: Promise<void>) => {
         withLoading(
-            BackendClient.updateSettingsValue(
-                SettingKey.AiProvider,
-                value ?? "",
-            ),
-        ).then(() => updateSettings({ aiProvider: value }));
+            change
+                .then(() => BackendClient.getAiProviders())
+                .then(onProvidersChange),
+        );
     };
+
+    const selectProvider = (value: ProviderId | null) =>
+        saveProviders(BackendClient.selectAiProvider(value));
 
     // The conversation so far is kept
-    const updateModel = (value: string) => {
-        withLoading(
-            BackendClient.updateSettingsValue(SettingKey.AiModel, value),
-        ).then(() => updateSettings({ aiModel: value }));
-    };
-
-    const updateEffort = (value: Effort) => {
-        withLoading(
-            BackendClient.updateSettingsValue(SettingKey.AiEffort, value),
-        ).then(() => updateSettings({ aiEffort: value }));
-    };
+    const updateProvider = (
+        { id, model, effort }: AiProviderInfo,
+        changes: { model?: string; effort?: Effort },
+    ) =>
+        saveProviders(
+            BackendClient.updateAiProvider(
+                id,
+                changes.model ?? model,
+                changes.effort ?? effort,
+            ),
+        );
 
     const forgetMemory = (id: number) => {
         withLoading(BackendClient.deleteAssistantMemory(id)).then(() =>
@@ -97,12 +98,12 @@ export function AssistantSettings({ providers, onClose }: Props) {
                                     <Select
                                         size="small"
                                         fullWidth
-                                        value={settings.aiProvider ?? ""}
+                                        value={provider?.id ?? ""}
                                         displayEmpty
                                         onChange={(e) => {
                                             const value: string =
                                                 e.target.value;
-                                            updateProvider(
+                                            selectProvider(
                                                 value === ""
                                                     ? null
                                                     : (value as ProviderId),
@@ -139,9 +140,11 @@ export function AssistantSettings({ providers, onClose }: Props) {
                                             <Select
                                                 size="small"
                                                 fullWidth
-                                                value={shownModel}
+                                                value={provider.model}
                                                 onChange={(e) =>
-                                                    updateModel(e.target.value)
+                                                    updateProvider(provider, {
+                                                        model: e.target.value,
+                                                    })
                                                 }
                                             >
                                                 {provider.models.map((m) => (
@@ -158,12 +161,12 @@ export function AssistantSettings({ providers, onClose }: Props) {
                                             <Select
                                                 size="small"
                                                 fullWidth
-                                                value={settings.aiEffort}
+                                                value={provider.effort}
                                                 onChange={(e) =>
-                                                    updateEffort(
-                                                        e.target
+                                                    updateProvider(provider, {
+                                                        effort: e.target
                                                             .value as Effort,
-                                                    )
+                                                    })
                                                 }
                                             >
                                                 <MenuItem value={Effort.Low}>

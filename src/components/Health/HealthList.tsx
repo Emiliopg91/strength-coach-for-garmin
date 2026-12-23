@@ -57,11 +57,16 @@ function HealthRow({
                 {pair(day.bodyBatteryCharged, day.bodyBatteryDrained, true)}
             </td>
             <td className="num">{value(day.steps)}</td>
-            <td className="num">{value(day.caloriesActive)}</td>
             <td className="num">
-                {balance === undefined
-                    ? NONE
-                    : `${balance > 0 ? "+" : balance < 0 ? "−" : ""}${value(Math.abs(balance))}`}
+                {value(day.caloriesTotal)}
+                {day.caloriesTotal != null &&
+                    day.caloriesActive != null &&
+                    ` (${value(day.caloriesActive)})`}
+            </td>
+            <td className="num">
+                {value(day.caloriesConsumed)}
+                {balance !== undefined &&
+                    ` (${balance > 0 ? "+" : balance < 0 ? "−" : ""}${value(Math.abs(balance))})`}
             </td>
         </tr>
     );
@@ -115,10 +120,10 @@ export function HealthList() {
                                     {translate("daily_steps")}
                                 </th>
                                 <th className="num">
-                                    {translate("active_calories")}
+                                    {translate("total_calories")}
                                 </th>
                                 <th className="num">
-                                    {translate("calorie_balance")}
+                                    {translate("consumed_calories")}
                                 </th>
                             </tr>
                         </thead>

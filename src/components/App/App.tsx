@@ -68,7 +68,7 @@ const Profiles = lazy(() =>
 export function App(): JSX.Element {
     const { appReady, progressionsAvailable, connectUser } =
         useContext(AppContext);
-    const { translate, settings } = useContext(I18nSettingsContext);
+    const { translate } = useContext(I18nSettingsContext);
 
     const [settingsOpened, setSettingsOpened] = useState(false);
     const [equipmentOpened, setEquipmentOpened] = useState(false);
@@ -82,9 +82,7 @@ export function App(): JSX.Element {
         useState<AssistantSubject | null>(null);
     // The health metrics come from Connect, so their tab only shows while logged in to it
     const healthAvailable = connectUser != null;
-    const assistantAvailable = aiProviders.some(
-        (p) => p.id === settings.aiProvider && p.ready,
-    );
+    const assistantAvailable = aiProviders.some((p) => p.active && p.ready);
 
     useEffect(() => {
         if (!appReady) return;
@@ -302,6 +300,7 @@ export function App(): JSX.Element {
                             subject={assistantSubject}
                             onSubjectChange={setAssistantSubject}
                             providers={aiProviders}
+                            onProvidersChange={setAiProviders}
                         />
 
                         <div className="list-layer">

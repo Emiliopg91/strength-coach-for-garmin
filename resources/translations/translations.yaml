@@ -226,6 +226,9 @@ total_calories:
 consumed_calories:
   en: Consumed calories
   es: Calorías consumidas
+resting_calories:
+  en: Resting calories
+  es: Calorías en reposo
 active_calories:
   en: Active calories
   es: Calorías activas
@@ -310,6 +313,9 @@ maintenance_calories:
 calorie_balance:
   en: Calorie balance
   es: Balance calórico
+calorie_balance_average:
+  en: Balance, 7-day average
+  es: Balance, media de 7 días
 target_calories:
   en: Target
   es: Objetivo

@@ -40,15 +40,6 @@ pub async fn update_settings_value(
                 updated.start_boot = flag;
             }
             SettingKey::SyncOnStart => updated.sync_on_start = flag,
-            SettingKey::AiProvider => {
-                updated.ai_provider = match value {
-                    "" => None,
-                    value => Some(value.try_into()?),
-                };
-                // The model is kept: one the provider doesn't offer stands for its default one
-            }
-            SettingKey::AiModel => updated.ai_model = value.to_string(),
-            SettingKey::AiEffort => updated.ai_effort = value.try_into()?,
             SettingKey::Version => return Err("The version can't be set".to_string()),
         }
         Ok(())

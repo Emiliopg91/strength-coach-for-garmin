@@ -14,8 +14,7 @@ import "@/styles/Assistant/ConversationPrintView.css";
 /** The conversation with the assistant, as chat bubbles, printed to PDF once rendered. */
 export default function ConversationPrintView(): JSX.Element {
     const { appReady } = useContext(AppContext);
-    const { translate, formatTimeDate, settings } =
-        useContext(I18nSettingsContext);
+    const { translate, formatTimeDate } = useContext(I18nSettingsContext);
     const [exchanges, setExchanges] = useState<AssistantExchange[]>();
     const [providers, setProviders] = useState<AiProviderInfo[]>();
     // When it is exported, as it is printed
@@ -40,8 +39,7 @@ export default function ConversationPrintView(): JSX.Element {
         return <></>;
     }
 
-    const provider = providers.find((p) => p.id === settings.aiProvider);
-    const model = settings.aiModel || provider?.models[0];
+    const provider = providers.find((p) => p.active);
 
     const endNote = (end: AssistantReplyEnd) => {
         switch (end) {
@@ -61,10 +59,7 @@ export default function ConversationPrintView(): JSX.Element {
                 <span>
                     {[
                         formatTimeDate(now),
-                        provider &&
-                            (model
-                                ? `${provider.name} · ${model}`
-                                : provider.name),
+                        provider && `${provider.name} · ${provider.model}`,
                     ]
                         .filter(Boolean)
                         .join(" — ")}

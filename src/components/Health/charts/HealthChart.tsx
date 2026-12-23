@@ -48,6 +48,10 @@ type Series = {
     bars?: boolean;
     /** Bars stacked on the others of the same stack */
     stack?: string;
+    /** Values with their sign in the tooltip */
+    signed?: boolean;
+    /** Only in the daily chart */
+    daily?: boolean;
 };
 
 const yAxisOf = (series: Series) => series.axis ?? series.key;
@@ -95,19 +99,20 @@ const SERIES: Record<HealthChartView, Series[]> = {
     ],
     calories: [
         {
-            key: "caloriesTotal",
-            label: "maintenance_calories",
-            color: "--health-calories-total-color",
-            axis: "kcal",
-            bars: true,
-        },
-        {
             key: "caloriesConsumed",
             label: "consumed_calories",
             color: "--health-calories-consumed-color",
             axis: "kcal",
             bars: true,
-            stack: "eaten",
+        },
+        // The burned ones, at rest and by activity, make up the total
+        {
+            key: "caloriesResting",
+            label: "resting_calories",
+            color: "--health-calories-resting-color",
+            axis: "kcal",
+            bars: true,
+            stack: "burned",
         },
         {
             key: "caloriesActive",
@@ -115,10 +120,22 @@ const SERIES: Record<HealthChartView, Series[]> = {
             color: "--health-calories-active-color",
             axis: "kcal",
             bars: true,
-            stack: "eaten",
+            stack: "burned",
+        },
+        {
+            key: "calorieBalanceAverage",
+            label: "calorie_balance_average",
+            color: "--health-calories-average-color",
+            // Its own axis: a balance can be negative, the bars start at zero
+            signed: true,
+            daily: true,
         },
     ],
 };
+
+/** The series of `view` the chart of `period` shows. */
+const seriesOf = (view: HealthChartView, period: HealthChartPeriod) =>
+    SERIES[view].filter((series) => !series.daily || period == "daily");
 
 /** Range of each axis: from zero those of totals, the rest around their values so the changes show */
 const DOMAINS: Record<string, AxisDomain> = {
@@ -127,9 +144,12 @@ const DOMAINS: Record<string, AxisDomain> = {
 };
 const DEFAULT_DOMAIN: AxisDomain = ["dataMin - 5", "dataMax + 5"];
 
-type TooltipProps = TooltipContentProps & { view: HealthChartView };
+type TooltipProps = TooltipContentProps & {
+    view: HealthChartView;
+    period: HealthChartPeriod;
+};
 
-function ChartTooltip({ active, payload, view }: TooltipProps) {
+function ChartTooltip({ active, payload, view, period }: TooltipProps) {
     const { translate, formatDate, formatNumber } =
         useContext(I18nSettingsContext);
 
@@ -137,6 +157,9 @@ function ChartTooltip({ active, payload, view }: TooltipProps) {
         return null;
     }
     const point = payload[0].payload as HealthChartPoint;
+    const balance = HealthUtils.calorieBalance(point);
+    const withSign = (value: number) =>
+        `${Math.round(value) > 0 ? "+" : Math.round(value) < 0 ? "−" : ""}${formatNumber(Math.abs(value), 0)}`;
     return (
         <div className="chart-tooltip">
             <div>
@@ -146,13 +169,17 @@ function ChartTooltip({ active, payload, view }: TooltipProps) {
                         ` – ${formatDate(point.to / 1000)}`}
                 </b>
             </div>
-            {SERIES[view].map(({ key, label, format }) => {
+            {seriesOf(view, period).map(({ key, label, format, signed }) => {
                 const value = point[key] as number | undefined;
                 return (
                     value != undefined && (
                         <div key={key}>
                             {translate(label)}:{" "}
-                            {format ? format(value) : formatNumber(value, 0)}
+                            {format
+                                ? format(value)
+                                : signed
+                                  ? withSign(value)
+                                  : formatNumber(value, 0)}
                         </div>
                     )
                 );
@@ -161,6 +188,17 @@ function ChartTooltip({ active, payload, view }: TooltipProps) {
                 <div>
                     {translate("hrv_baseline")}: {point.baseline[0]}-
                     {point.baseline[1]}
+                </div>
+            )}
+            {view == "calories" && point.caloriesTotal !== undefined && (
+                <div>
+                    {translate("total_calories")}:{" "}
+                    {formatNumber(point.caloriesTotal, 0)}
+                </div>
+            )}
+            {view == "calories" && balance !== undefined && (
+                <div>
+                    {translate("calorie_balance")}: {withSign(balance)}
                 </div>
             )}
         </div>
@@ -229,15 +267,17 @@ export function HealthChart({ days }: Props) {
                             height={0}
                             stroke="var(--chart-axis-color)"
                         />
-                        {[...new Set(SERIES[view].map(yAxisOf))].map((id) => (
-                            <YAxis
-                                key={id}
-                                yAxisId={id}
-                                width={0}
-                                tick={false}
-                                domain={DOMAINS[id] ?? DEFAULT_DOMAIN}
-                            />
-                        ))}
+                        {[...new Set(seriesOf(view, period).map(yAxisOf))].map(
+                            (id) => (
+                                <YAxis
+                                    key={id}
+                                    yAxisId={id}
+                                    width={0}
+                                    tick={false}
+                                    domain={DOMAINS[id] ?? DEFAULT_DOMAIN}
+                                />
+                            ),
+                        )}
                         {view == "hrv" && (
                             <Area
                                 yAxisId="hrv"
@@ -252,7 +292,7 @@ export function HealthChart({ days }: Props) {
                                 isAnimationActive={false}
                             />
                         )}
-                        {SERIES[view].map((series) => {
+                        {seriesOf(view, period).map((series) => {
                             const { key, label, color } = series;
                             return series.bars ? (
                                 <Bar
@@ -283,7 +323,11 @@ export function HealthChart({ days }: Props) {
                             isAnimationActive={false}
                             cursor={{ fill: "var(--chart-cursor-color)" }}
                             content={(props) => (
-                                <ChartTooltip {...props} view={view} />
+                                <ChartTooltip
+                                    {...props}
+                                    view={view}
+                                    period={period}
+                                />
                             )}
                         />
                         <Legend />

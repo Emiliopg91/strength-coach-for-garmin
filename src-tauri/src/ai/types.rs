@@ -1,8 +1,6 @@
 //! Conversation types shared by every AI provider: the assistant only sees these, and each
 //! provider translates them to its own API.
 
-use std::fmt;
-
 /// An AI provider the assistant can use.
 #[tauri_rs_ts_ipc::model]
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -58,12 +56,6 @@ impl TryFrom<&str> for ProviderId {
     }
 }
 
-impl fmt::Display for ProviderId {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.write_str(self.as_str())
-    }
-}
-
 /// How much the model thinks before answering: more is slower and costs more.
 #[tauri_rs_ts_ipc::model]
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -72,6 +64,17 @@ pub enum Effort {
     Low,
     Medium,
     High,
+}
+
+impl Effort {
+    /// Text the effort is stored as.
+    pub fn as_str(&self) -> &'static str {
+        match self {
+            Effort::Low => "Low",
+            Effort::Medium => "Medium",
+            Effort::High => "High",
+        }
+    }
 }
 
 impl TryFrom<&str> for Effort {
@@ -84,16 +87,6 @@ impl TryFrom<&str> for Effort {
             "High" => Ok(Effort::High),
             other => Err(format!("Invalid Effort '{other}'")),
         }
-    }
-}
-
-impl fmt::Display for Effort {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.write_str(match self {
-            Effort::Low => "Low",
-            Effort::Medium => "Medium",
-            Effort::High => "High",
-        })
     }
 }
 

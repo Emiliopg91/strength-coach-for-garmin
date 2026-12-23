@@ -2,7 +2,7 @@
 
 import { Channel, invoke, InvokeArgs } from "@tauri-apps/api/core";
 
-import { ActivityDetails, ActivityListItem, ActivityUpdate, AiProviderInfo, AppEnvironment, AssistantExchange, AssistantMemoryItem, AssistantReply, AssistantStreamEvent, BodyMetricListItem, CatalogExercise, DailyHealthItem, DeviceListItem, EquipmentItem, EquipmentUpdate, ExerciseDetails, ExerciseListItem, ExerciseLoading, LoadingIssue, MuscleSets, PercentLoadBase, ProgressionSuggestion, ReportData, SettingKey, Settings, UserData, UserKey, Workout, WorkoutDetails, WorkoutListItem, WorkoutLoadingIssues, WorkoutPlanListItem, WorkoutStep } from "./models";
+import { ActivityDetails, ActivityListItem, ActivityUpdate, AiProviderInfo, AppEnvironment, AssistantExchange, AssistantMemoryItem, AssistantReply, AssistantStreamEvent, BodyMetricListItem, CatalogExercise, DailyHealthItem, DeviceListItem, Effort, EquipmentItem, EquipmentUpdate, ExerciseDetails, ExerciseListItem, ExerciseLoading, LoadingIssue, MuscleSets, PercentLoadBase, ProgressionSuggestion, ProviderId, ReportData, SettingKey, Settings, UserData, UserKey, Workout, WorkoutDetails, WorkoutListItem, WorkoutLoadingIssues, WorkoutPlanListItem, WorkoutStep } from "./models";
 
 export class BackendClient {
 
@@ -446,6 +446,12 @@ export class BackendClient {
 	}
 	
 
+	// From src-tauri/src/logic/assistant/commands.rs
+	public static selectAiProvider(provider: ProviderId | null): Promise<void> {
+	  return BackendClient.inner_invoke("select_ai_provider", { provider }); 
+	}
+	
+
 	// From src-tauri/src/logic/garmin/commands.rs
 	public static sendToConnect(workout: number, serial: string): Promise<void> {
 	  return BackendClient.inner_invoke("send_to_connect", { workout, serial }); 
@@ -539,6 +545,12 @@ export class BackendClient {
 	// From src-tauri/src/logic/app/commands.rs
 	public static takeFirstRun(): Promise<boolean> {
 	  return BackendClient.inner_invoke("take_first_run"); 
+	}
+	
+
+	// From src-tauri/src/logic/assistant/commands.rs
+	public static updateAiProvider(provider: ProviderId, model: string, effort: Effort): Promise<void> {
+	  return BackendClient.inner_invoke("update_ai_provider", { provider, model, effort }); 
 	}
 	
 

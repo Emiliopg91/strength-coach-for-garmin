@@ -17,7 +17,7 @@ const PRIMARY_WEIGHT = 1;
 const SECONDARY_WEIGHT = 0.3;
 // Weighted sets per week of each color stop: none, good, near the limit and excess, the target; past
 // it, whatever the excess, it shows as the target
-const SETS_COUNTS = [0, 16, 19, 25];
+const SETS_COUNTS = [0, 15, 20, 25];
 // Sets per week of each color stop, a CSS variable, from none to the target; the colors between two
 // stops are blended in hue
 const COLOR_STOPS: [number, string][] = [

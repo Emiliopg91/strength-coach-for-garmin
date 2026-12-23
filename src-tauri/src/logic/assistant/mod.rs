@@ -12,31 +12,98 @@ use crate::{
     SettingsLock,
     ai::{
         registry,
-        types::{AiError, ChatRequest, Message, Part, ProviderId, Role, StopReason, StreamEvent},
+        types::{
+            AiError, ChatRequest, Effort, Message, Part, ProviderId, Role, StopReason, StreamEvent,
+        },
     },
-    dto::assistant::{
-        AiProviderInfo, AssistantExchange, AssistantMemoryItem, AssistantReply, AssistantReplyEnd,
-        AssistantStreamEvent,
+    dto::{
+        assistant::{
+            AiProviderInfo, AssistantExchange, AssistantMemoryItem, AssistantReply,
+            AssistantReplyEnd, AssistantStreamEvent,
+        },
+        notifications::{NotificationDefinition, NotificationKind},
     },
     logic::{
-        assistant::helpers::{context, memory, state::Assistant},
+        assistant::helpers::{context, memory, providers, state::Assistant},
         report_error,
     },
     mcp::status,
-    utils::translations::translate,
+    utils::{notifications::show_notification, translations::translate},
 };
 
-/// The providers the assistant can use, and whether each is ready.
-pub fn get_ai_providers() -> Vec<AiProviderInfo> {
-    ProviderId::ALL
+/// The providers the assistant can use, what the user chose for each and whether it's ready.
+pub async fn get_ai_providers(
+    pool: &DatabasePool,
+    settings: &SettingsLock,
+) -> Result<Vec<AiProviderInfo>, String> {
+    let stored = providers::providers(pool).await.map_err(|e| {
+        report_error(
+            e,
+            settings,
+            "error_assistant",
+            "Error reading the AI providers",
+        )
+    })?;
+    Ok(stored
         .into_iter()
-        .map(|id| AiProviderInfo {
-            id,
-            name: id.name().to_string(),
-            models: id.models().iter().map(|m| m.to_string()).collect(),
-            ready: registry::is_ready(id),
+        .map(|p| {
+            let id = p.provider;
+            AiProviderInfo {
+                id,
+                name: id.name().to_string(),
+                models: id.models().iter().map(|m| m.to_string()).collect(),
+                model: id
+                    .model_or_default(p.model.as_deref().unwrap_or_default())
+                    .to_string(),
+                effort: p.effort,
+                active: p.active,
+                ready: registry::is_ready(id),
+            }
         })
-        .collect()
+        .collect())
+}
+
+/// Makes the assistant use `provider`, or turns it off if `None`. What was chosen for each
+/// provider is kept.
+pub async fn select_ai_provider(
+    pool: &DatabasePool,
+    settings: &SettingsLock,
+    provider: Option<ProviderId>,
+) -> Result<(), String> {
+    notify_saved(providers::select(pool, provider).await, settings)
+}
+
+/// Stores the `model` and `effort` of `provider`. The conversation so far is kept.
+pub async fn update_ai_provider(
+    pool: &DatabasePool,
+    settings: &SettingsLock,
+    provider: ProviderId,
+    model: String,
+    effort: Effort,
+) -> Result<(), String> {
+    notify_saved(
+        providers::update(pool, provider, model, effort).await,
+        settings,
+    )
+}
+
+/// Notifies how saving the settings of the assistant went.
+fn notify_saved(res: Result<(), String>, settings: &SettingsLock) -> Result<(), String> {
+    res.map_err(|e| {
+        report_error(
+            e,
+            settings,
+            "error_update_settings",
+            "Error updating the AI provider",
+        )
+    })?;
+    let lang = settings.read().unwrap().language;
+    show_notification(NotificationDefinition {
+        title: translate("ok_update_settings", lang),
+        body: String::new(),
+        kind: NotificationKind::Temporal,
+    });
+    Ok(())
 }
 
 /// Asks `question` to the assistant, in the conversation so far, sending the reply through
@@ -62,9 +129,11 @@ async fn ask(
     question: String,
 ) -> Result<AssistantReply, AiError> {
     let settings = settings.read().unwrap().clone();
-    let id = settings
-        .ai_provider
+    let chosen = providers::active(pool)
+        .await
+        .map_err(AiError::Other)?
         .ok_or_else(|| AiError::Other("The assistant is off".into()))?;
+    let id = chosen.provider;
     let provider = assistant
         .provider(id)
         .ok_or_else(|| AiError::Other(format!("{} can't be used", id.name())))?;
@@ -80,11 +149,13 @@ async fn ask(
     let mut messages = conversation.clone();
     messages.push(Message::user(vec![Part::Text(question)]));
     let request = ChatRequest {
-        model: id.model_or_default(&settings.ai_model).to_string(),
+        model: id
+            .model_or_default(chosen.model.as_deref().unwrap_or_default())
+            .to_string(),
         system,
         context: context::context(),
         messages,
-        effort: settings.ai_effort,
+        effort: chosen.effort,
     };
 
     let lang = settings.language;

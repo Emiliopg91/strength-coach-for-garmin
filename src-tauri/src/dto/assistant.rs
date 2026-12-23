@@ -1,4 +1,4 @@
-use crate::ai::types::ProviderId;
+use crate::ai::types::{Effort, ProviderId};
 
 /// An AI provider the assistant can use.
 #[tauri_rs_ts_ipc::model(serialize)]
@@ -9,6 +9,11 @@ pub struct AiProviderInfo {
     pub name: String,
     /// Models it offers, the default one first
     pub models: Vec<String>,
+    /// The one of `models` the user chose, or the default one
+    pub model: String,
+    pub effort: Effort,
+    /// Whether the assistant uses it: one at most, none while the assistant is off
+    pub active: bool,
     /// Whether it can be used, as it's installed
     pub ready: bool,
 }

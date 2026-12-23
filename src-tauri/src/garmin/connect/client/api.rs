@@ -187,6 +187,19 @@ impl GarminClient {
         Self::parse_json(path, &response)
     }
 
+    /// Like [`Self::get_json`], but the default of `T` when Connect answers with no body, as it
+    /// does with 204 No Content for a range without data
+    pub async fn get_json_or_default<T: DeserializeOwned + Default>(
+        &self,
+        path: &str,
+    ) -> Result<T> {
+        let response = self.send(Method::GET, path, |r| r).await?;
+        if response.body.is_empty() {
+            return Ok(T::default());
+        }
+        Self::parse_json(path, &response)
+    }
+
     /// Make an authenticated POST request with a JSON body and deserialize the JSON response
     pub async fn post_json<B: Serialize + ?Sized, T: DeserializeOwned>(
         &self,

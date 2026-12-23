@@ -27,8 +27,8 @@ impl CoachServer {
                        to 100; bodyBatteryAtWake is the Body Battery on waking up. A pending day \
                        wasn't over when downloaded, so its totals (steps, stress, Body Battery, \
                        intensity minutes, calories) are partial. caloriesConsumedKcal is what the \
-                       user logged eating in Connect, caloriesTotalKcal all burned (resting and \
-                       active), what keeps the weight. Values Connect lacks are left out. Defaults \
+                       user logged eating in Connect, caloriesTotalKcal all burned that day, \
+                       caloriesActiveKcal included: don't add them up. Values Connect lacks are left out. Defaults \
                        to the last 30 days."
     )]
     async fn get_daily_health(

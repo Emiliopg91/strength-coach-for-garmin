@@ -20,8 +20,12 @@ export type HealthChartPoint = {
     bodyBatteryAtWake?: number;
     steps?: number;
     caloriesConsumed?: number;
+    /** Mean of the calorie balance of the days of the average up to this one; daily points only */
+    calorieBalanceAverage?: number;
     caloriesActive?: number;
-    /** Burned in all: those that keep the weight */
+    /** Burned at rest: the total but the active ones */
+    caloriesResting?: number;
+    /** Burned in all, resting and active */
     caloriesTotal?: number;
 };
 
@@ -36,6 +40,8 @@ export type HealthChartPeriod = "daily" | "weekly" | "monthly";
 
 /** Days the daily chart shows. */
 const DAILY_DAYS = 28;
+/** Days of the moving average of the calorie balance, the day itself included. */
+const AVERAGE_DAYS = 7;
 /** Months the weekly chart covers. */
 const WEEKLY_MONTHS = 6;
 /** Months the monthly chart shows. */
@@ -53,6 +59,7 @@ const METRICS = [
     "steps",
     "caloriesConsumed",
     "caloriesActive",
+    "caloriesResting",
     "caloriesTotal",
 ] as const;
 
@@ -97,14 +104,16 @@ export class HealthUtils {
     }
 
     /**
-     * Calories eaten minus maintenance and active ones, in kcal: negative is a deficit. Undefined
-     * without the maintenance or the eaten ones; the active ones count as none when missing.
+     * Calories eaten minus those burned in all, active ones included, in kcal: negative is a
+     * deficit. Undefined without either. Of a day or of a point of the chart.
      */
-    public static calorieBalance(day: DailyHealthItem): number | undefined {
+    public static calorieBalance(day: {
+        caloriesConsumed?: number | null;
+        caloriesTotal?: number | null;
+    }): number | undefined {
         return day.caloriesTotal == null || day.caloriesConsumed == null
             ? undefined
-            : day.caloriesConsumed -
-                  (day.caloriesTotal + (day.caloriesActive ?? 0));
+            : day.caloriesConsumed - day.caloriesTotal;
     }
 
     private static hours(seconds: number | undefined): number | undefined {
@@ -137,7 +146,13 @@ export class HealthUtils {
             const from = addDays(today, 1 - DAILY_DAYS).getTime();
             return HealthUtils.chartPoints(
                 days.filter((day) => day.date * 1000 >= from),
-            );
+            ).map((point) => ({
+                ...point,
+                calorieBalanceAverage: HealthUtils.balanceAverage(
+                    days,
+                    point.date,
+                ),
+            }));
         }
 
         // First and last day of each group, newest first
@@ -190,6 +205,28 @@ export class HealthUtils {
             .filter((p) => p !== undefined);
     }
 
+    /**
+     * Mean of the calorie balance of the days of the average up to the day at `date` (Unix
+     * milliseconds), leaving out those still pending, whose calories aren't final yet; undefined
+     * without any.
+     */
+    private static balanceAverage(
+        days: DailyHealthItem[],
+        date: number,
+    ): number | undefined {
+        const from = addDays(new Date(date), 1 - AVERAGE_DAYS).getTime();
+        return mean(
+            days
+                .filter(
+                    (d) =>
+                        !d.pending &&
+                        d.date * 1000 >= from &&
+                        d.date * 1000 <= date,
+                )
+                .map((d) => HealthUtils.calorieBalance(d)),
+        );
+    }
+
     /** The points of the chart, oldest first, from the days as the backend lists them (newest first). */
     public static chartPoints(days: DailyHealthItem[]): HealthChartPoint[] {
         return days.toReversed().map((day) => ({
@@ -208,6 +245,10 @@ export class HealthUtils {
             steps: day.steps ?? undefined,
             caloriesConsumed: day.caloriesConsumed ?? undefined,
             caloriesActive: day.caloriesActive ?? undefined,
+            caloriesResting:
+                day.caloriesTotal != null && day.caloriesActive != null
+                    ? day.caloriesTotal - day.caloriesActive
+                    : undefined,
             caloriesTotal: day.caloriesTotal ?? undefined,
         }));
     }

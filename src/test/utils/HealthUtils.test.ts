@@ -55,7 +55,7 @@ describe("HealthUtils", () => {
         expect(HealthUtils.sleepSeconds(day({}))).toBeUndefined();
     });
 
-    it("works out the calorie balance from maintenance, active and consumed", () => {
+    it("works out the calorie balance from the burned and consumed ones", () => {
         expect(
             HealthUtils.calorieBalance(
                 day({
@@ -64,7 +64,7 @@ describe("HealthUtils", () => {
                     caloriesConsumed: 2625,
                 }),
             ),
-        ).toBe(-72);
+        ).toBe(298);
         expect(
             HealthUtils.calorieBalance(
                 day({ caloriesTotal: 3147, caloriesConsumed: 2677 }),
@@ -112,6 +112,8 @@ describe("HealthUtils", () => {
                 stress: 42,
                 bodyBatteryAtWake: 65,
                 steps: 14965,
+                caloriesActive: 615,
+                caloriesTotal: 2714,
             }),
         ]);
 
@@ -127,6 +129,9 @@ describe("HealthUtils", () => {
                 stress: 42,
                 bodyBatteryAtWake: 65,
                 steps: 14965,
+                caloriesActive: 615,
+                caloriesResting: 2099,
+                caloriesTotal: 2714,
             },
             {
                 date: 200_000,
@@ -158,6 +163,35 @@ describe("HealthUtils", () => {
             const points = HealthUtils.periodPoints(days, "daily", now);
             expect(points.map((p) => p.hrv)).toEqual([60, 70]);
             expect(points[0].to).toBeUndefined();
+        });
+
+        it("averages the calorie balance of the 7 days up to each day, leaving out pending days", () => {
+            const balance = (date: number, consumed: number, pending = false) =>
+                day({
+                    date,
+                    caloriesConsumed: consumed,
+                    caloriesTotal: 2000,
+                    pending,
+                });
+            const days = [
+                balance(at(2026, 12, 22), 500, true),
+                balance(at(2026, 12, 21), 2000),
+                balance(at(2026, 12, 16), 2300),
+                balance(at(2026, 12, 15), 1100),
+                day({ date: at(2026, 12, 14), caloriesConsumed: 1500 }),
+            ];
+            const points = HealthUtils.periodPoints(days, "daily", now);
+            expect(points.map((p) => p.calorieBalanceAverage)).toEqual([
+                undefined,
+                -900,
+                -300,
+                -200,
+                150,
+            ]);
+            expect(
+                HealthUtils.periodPoints(days, "weekly", now)[0]
+                    .calorieBalanceAverage,
+            ).toBeUndefined();
         });
 
         it("averages weeks counted back from today, leaving out pending days", () => {

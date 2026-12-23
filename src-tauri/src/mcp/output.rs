@@ -613,7 +613,7 @@ pub(super) struct DailyHealthOut {
     pub calories_consumed_kcal: Option<u16>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub calories_active_kcal: Option<u16>,
-    /// Burned in all, resting and active: those that keep the weight
+    /// Burned in all, resting and active ones
     #[serde(skip_serializing_if = "Option::is_none")]
     pub calories_total_kcal: Option<u16>,
     #[serde(skip_serializing_if = "std::ops::Not::not")]

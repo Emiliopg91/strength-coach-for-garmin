@@ -42,7 +42,8 @@
   --health-steps-color: #0cf;
   --health-calories-active-color: #f80;
   --health-calories-consumed-color: #0f8;
-  --health-calories-total-color: #f44;
+  --health-calories-resting-color: #f44;
+  --health-calories-average-color: #fe4;
 }
 
 .reps-chart-dot {

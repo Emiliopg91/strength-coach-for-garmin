@@ -78,7 +78,7 @@ export function HealthDetailsModal({ day, onClose }: Props) {
             [
                 ["consumed_calories", value(day.caloriesConsumed, " kcal")],
                 ["active_calories", value(day.caloriesActive, " kcal")],
-                ["maintenance_calories", value(day.caloriesTotal, " kcal")],
+                ["total_calories", value(day.caloriesTotal, " kcal")],
                 [
                     "calorie_balance",
                     balance === undefined

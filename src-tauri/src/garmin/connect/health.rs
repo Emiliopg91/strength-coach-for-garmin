@@ -60,10 +60,10 @@ impl ConnectClient {
         );
 
         let (summaries, sleeps, hrvs, batteries) = futures_util::try_join!(
-            with_retry(|| client.get_json::<DailySummaries>(&summaries_path)),
-            with_retry(|| client.get_json::<Vec<SleepSummary>>(&sleep_path)),
-            with_retry(|| client.get_json::<HrvSummaries>(&hrv_path)),
-            with_retry(|| client.get_json::<Vec<BodyBatteryReport>>(&battery_path)),
+            with_retry(|| client.get_json_or_default::<DailySummaries>(&summaries_path)),
+            with_retry(|| client.get_json_or_default::<Vec<SleepSummary>>(&sleep_path)),
+            with_retry(|| client.get_json_or_default::<HrvSummaries>(&hrv_path)),
+            with_retry(|| client.get_json_or_default::<Vec<BodyBatteryReport>>(&battery_path)),
         )
         .map_err(|e| {
             log_error(

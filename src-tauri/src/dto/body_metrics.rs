@@ -79,7 +79,7 @@ pub struct DailyHealthItem {
     pub calories_consumed: Option<u16>,
     /// Calories burned by activity, in kcal
     pub calories_active: Option<u16>,
-    /// Calories burned in all, resting and active: those that keep the weight, in kcal
+    /// Calories burned in all, resting and active ones, in kcal
     pub calories_total: Option<u16>,
     /// The day wasn't over when downloaded, so its totals are partial
     pub pending: bool,

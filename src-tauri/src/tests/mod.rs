@@ -4,6 +4,7 @@ mod additional_data;
 #[cfg(target_os = "linux")]
 mod appimage;
 mod assistant_memory;
+mod assistant_providers;
 mod backup;
 mod batch_queries;
 // On Windows the generator names the sources with backslashes

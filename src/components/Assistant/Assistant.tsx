@@ -51,6 +51,7 @@ type Props = {
     onSubjectChange: (subject: AssistantSubject | null) => void;
     /** Providers the assistant can use. */
     providers: AiProviderInfo[];
+    onProvidersChange: (providers: AiProviderInfo[]) => void;
 };
 
 type Exchange = {
@@ -106,8 +107,9 @@ export function Assistant({
     subject,
     onSubjectChange,
     providers,
+    onProvidersChange,
 }: Props) {
-    const { translate, settings } = useContext(I18nSettingsContext);
+    const { translate } = useContext(I18nSettingsContext);
     const loadingTask = useLoadingTask();
     const [settingsOpened, setSettingsOpened] = useState(false);
     const [exchanges, setExchanges] = useState<Exchange[]>([]);
@@ -130,7 +132,7 @@ export function Assistant({
     const [scrolledUp, setScrolledUp] = useState(false);
     const inputRef = useRef<HTMLTextAreaElement>(null);
 
-    const providerInfo = providers.find((p) => p.id === settings.aiProvider);
+    const providerInfo = providers.find((p) => p.active);
     // Why questions can't be asked, if they can't
     const unavailable = !providerInfo
         ? translate("assistant_off")
@@ -508,6 +510,7 @@ export function Assistant({
             {settingsOpened && (
                 <AssistantSettings
                     providers={providers}
+                    onProvidersChange={onProvidersChange}
                     onClose={() => setSettingsOpened(false)}
                 />
             )}

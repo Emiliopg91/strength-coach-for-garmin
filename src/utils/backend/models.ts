@@ -90,7 +90,10 @@ export interface ActivityUpdate {
 
 // From src-tauri/src/dto/assistant.rs
 export interface AiProviderInfo {
+  active: boolean;
+  effort: Effort;
   id: ProviderId;
+  model: string;
   models: string[];
   name: string;
   ready: boolean;
@@ -446,9 +449,6 @@ export interface ReportUser {
 
 // From src-tauri/src/dao/settings.rs
 export enum SettingKey {
-	AiProvider = "AiProvider",
-	AiModel = "AiModel",
-	AiEffort = "AiEffort",
 	DistanceUnit = "DistanceUnit",
 	Language = "Language",
 	StartOnBoot = "StartOnBoot",
@@ -459,9 +459,6 @@ export enum SettingKey {
 
 // From src-tauri/src/dto/app.rs
 export interface Settings {
-  aiEffort: Effort;
-  aiModel: string;
-  aiProvider: ProviderId | null;
   distanceUnit: DistanceUnit;
   language: Languages;
   startBoot: boolean;
