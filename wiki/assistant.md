@@ -1,0 +1,58 @@
+# AI assistant
+
+![The assistant answering about the bench press](../resources/screenshots/screenshot19.png)
+
+An optional chat about your training, progression, recovery and nutrition, which reads your data in the app to answer and can change it once you confirm. It is off until you choose a provider.
+
+## Setting it up
+
+1. Install [Claude Code](https://claude.com/claude-code) on your computer and sign in to it with your Claude account. The assistant uses that sign-in; the app doesn't ask for any key.
+2. Open the assistant from the top bar, and then its settings.
+3. Choose **Claude Code** as the provider, the model and the thinking effort: a higher one is slower and costs more of your plan.
+
+> [!IMPORTANT]
+> This is the one feature that sends your training data to an AI service: your questions, and the data the assistant reads to answer them, are processed by Claude under the terms of your account. With the provider set to **Off**, nothing is sent.
+
+## Asking
+
+- **Enter** sends the question and **Shift+Enter** adds a line. **Escape** or **Stop** stops the reply.
+- **Ask the assistant**, in the detail of an activity, an exercise or a workout, attaches it to your next question.
+- Each conversation has its own tab, and several can be answered at once. They are forgotten when you close their tab or the app.
+- **Export conversation as PDF** saves the one shown.
+- It answers in the language and units of the app.
+
+## What it can read
+
+Activities with their sets and heart rate, exercises with their history and records, progression suggestions, sets per muscle, workouts and their schedule, equipment, body metrics, daily health metrics and your user data.
+
+It has no access to your files, the web or the connectors of your Claude account.
+
+## What it can change
+
+![Confirmation of a change the assistant asks for](../resources/screenshots/screenshot20.png)
+
+- **Progression**: apply a suggestion, set where an exercise stands, and change its rep range and weight increment.
+- **Workouts**: create, edit, enable or disable them, turn their progression on or off, and schedule or unschedule them.
+- **Activities**: correct their sets, and set the effort, feeling and notes.
+- **Equipment**: add, change or delete it, and choose how each exercise is loaded.
+- **Your data**: body measures and user data.
+
+It can also import from Garmin Connect and generate the progression report as a PDF.
+
+The app shows every change to your data before making it, with the current and new values:
+
+- **Accept** or **Reject** answers just that change.
+- **Accept all** also accepts, without asking, the rest of the changes of the same question.
+- **Cancel** declines it and the rest of the changes of the same question.
+
+The tools it used and the changes you accepted or declined are recorded in `mcp-audit.log`, in the [logs of the profile](profiles.md#where-the-data-lives).
+
+## Memory
+
+![Assistant settings and what it remembers](../resources/screenshots/screenshot21.png)
+
+The assistant saves by itself the facts about you that will matter in later conversations, such as injuries, goals or preferences. See them, and delete any of them, in **What the assistant remembers**, in its settings. Each profile has its own.
+
+---
+
+[Home](../README.md) · [← Health](health.md) · [Watch and Garmin Connect →](sync.md)

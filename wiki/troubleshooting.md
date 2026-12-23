@@ -14,7 +14,7 @@ Changed workouts are sent the next time the watch is plugged in or through Garmi
 
 ### A step has no plate notes
 
-Check that the exercise has equipment assigned and **automatic notes** enabled, and that the weight can be built with your equipment; otherwise the workout lists it as a loading issue.
+Check that the exercise has equipment assigned, that the workout has **automatic notes** on, and that the weight can be built with your equipment; otherwise the workout lists it as a loading issue.
 
 ### No progression is suggested
 
@@ -23,6 +23,14 @@ Progression must be enabled for the exercise, with a rep range and weight increm
 ### An activity has the wrong exercise or reps
 
 Edit its sets in the activity detail; records, 1RM and progression follow the edit.
+
+### There is no Health tab
+
+It only appears while you are signed in to Garmin Connect, from **Profiles**.
+
+### The assistant says Claude Code is not installed
+
+Install [Claude Code](https://claude.com/claude-code), sign in to it and open the assistant again. The app looks for the `claude` command in the `PATH`, `~/.local/bin` and `~/.claude/local`.
 
 ### Windows warns about an unknown publisher
 

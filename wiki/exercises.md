@@ -1,6 +1,6 @@
 # Exercises and progression
 
-| ![Exercises with personal records and 1RM](../resources/screenshots/screenshot6.png) | ![Exercise detail with progression, 1RM and history](../resources/screenshots/screenshot7.png) |
+| ![Exercises with personal records and 1RM](../resources/screenshots/screenshot6.png) | ![Exercise detail with a progression suggestion and its history](../resources/screenshots/screenshot7.png) |
 | :---: | :---: |
 
 The exercise catalog is Garmin's own, translated, with the primary and secondary muscles of each exercise. Each one shows its personal record, estimated 1RM, 1RM relative to body weight and its full history.
@@ -33,9 +33,9 @@ An exercise counts as stalled when it misses the rep target in some set of each 
 
 For an exercise marked unilateral, the reps recorded per set are the sum of both sides: 24 reps are 12 with each arm or leg. Progression and 1RM take that into account.
 
-## Notes and automatic notes
+## Notes
 
-Each exercise can have its own notes, sent with every workout step that uses it. With **automatic notes** enabled, the notes of its steps are generated from its [equipment](equipment.md).
+Each exercise can have its own notes, sent with every workout step that uses it. In the workouts with [automatic notes](equipment.md#automatic-plate-notes) on, the steps of the exercises with equipment get generated ones instead.
 
 ---
 

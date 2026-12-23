@@ -29,8 +29,10 @@ On Windows, use `pnpm tauri dev` and `cargo test --lib` instead. The bindings an
 | `src-tauri/src/dao/` | One file per table, with rusqlite_orm. |
 | `src-tauri/src/dto/` | Types crossing the IPC boundary. |
 | `src-tauri/src/fit/` | FIT parser and writer. |
-| `src-tauri/src/mtp/`, `udev/` | USB access and udev rules. |
+| `src-tauri/src/garmin/mtp/`, `src-tauri/src/udev/` | USB access and udev rules. |
 | `src-tauri/src/garmin/connect/` | Garmin Connect client. |
+| `src-tauri/src/ai/` | AI providers of the assistant: runs Claude Code. |
+| `src-tauri/src/mcp/` | MCP server the assistant reads and changes the data through, with its tools in `tools/<domain>.rs`. It only listens on the loopback interface, with a token made at each start. |
 | `src-tauri/src/tests/` | Backend tests. |
 | `src/components/<Area>/` | React UI per tab. |
 | `src/utils/backend/` | Generated client, listener and models: never edit by hand. |

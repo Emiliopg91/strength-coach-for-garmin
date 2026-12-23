@@ -1,8 +1,28 @@
 # Activities
 
-| ![Activities list](../resources/screenshots/screenshot2.png) | ![Strength activity: worked muscles, heart rate and sets](../resources/screenshots/screenshot3.png) |
+| ![Activities, with the weekly chart by sport](../resources/screenshots/screenshot2.png) | ![Strength activity: worked muscles, intensity, performance and heart rate](../resources/screenshots/screenshot3.png) |
 | :---: | :---: |
-| ![Outdoor activity with map and heart rate zones](../resources/screenshots/screenshot4.png) | ![Comparison of two activities](../resources/screenshots/screenshot10.png) |
+| ![Outdoor activity with its map and heart rate](../resources/screenshots/screenshot4.png) | ![Sets of an activity with their intensity, performance and records](../resources/screenshots/screenshot12.png) |
+
+## The list
+
+Above the list, a chart shows each week of the last 6 months by sport: activities, time, load or active calories.
+
+**Add activity** imports activities from disk, Garmin Connect or a plugged watch, or registers one by hand.
+
+## Registering an activity by hand
+
+![Registering an activity by hand from a previous one](../resources/screenshots/screenshot13.png)
+
+For a strength session you did without the watch, choose **Add activity** → **Register manually** and what to start from:
+
+- **a workout**, with its sets as if done as planned;
+- **a previous activity**, with the sets you did in it;
+- **scratch**.
+
+Then adjust the name, start, duration and sets, by repetitions or by time, and optionally the effort, feeling and notes. The activity counts for records, 1RM and progression, and fulfills the plan of its workout for that day. It stays in the app: it is not uploaded to Garmin Connect.
+
+Calories, training load and heart rate need a watch, so they are shown as not measured, and the averages and calorie estimates leave the activity out.
 
 ## Strength activities
 
@@ -10,7 +30,17 @@
 - **Editing**: fix the exercise, weight or reps of any set, as the watch often gets them wrong. Edits are also sent to Garmin Connect when the activity came from there.
 - **Perceived effort** (1–10, from *Very light* to *Maximum*) and **feeling** (from *Very weak* to *Very strong*).
 - **Notes** for the whole activity.
-- **Worked muscles** on the body map, with the exercises that worked each one as a primary or secondary muscle when hovering it, and heart rate.
+- **Worked muscles** on the body map, with the exercises that worked each one as a primary or secondary muscle when hovering it, and heart rate. In the activities imported from version 7.1.0 on, the heart rate chart also tells the set of each moment.
+- **Records**: a gold trophy marks the sets that are a personal record, and a silver one those that were when you did them but have been beaten since.
+
+## Intensity and performance
+
+Each set with weight has two percentages, against the best estimated 1RM of its exercise in the 8 weeks up to the activity, itself included:
+
+- **Intensity**: the weight of the set, as a percentage of that 1RM.
+- **Performance**: the 1RM estimated from the weight and reps of the set, as a percentage of that 1RM. Matching your best set is 100 %.
+
+Activities, Home and the report show their averages. That of the performance takes only the best set of each exercise, so the fatigue of the later ones doesn't lower it.
 
 ## Cardio activities
 
@@ -18,8 +48,11 @@ Heart rate zones, speed, laps and the GPS track on a map (street or satellite vi
 
 ## Compare and report
 
+| ![Comparison of two activities](../resources/screenshots/screenshot10.png) | ![Progression report: average intensity and performance, and the sets of each activity](../resources/screenshots/screenshot14.png) |
+| :---: | :---: |
+
 - **Compare**: select two activities to see them side by side.
-- **Progression report**: a printable report of a period, also saved as PDF. Its cover names the profile with its user data, and its body composition includes the FFMI.
+- **Progression report**: a printable report of a period, also saved as PDF. Its cover names the profile with its user data, and its body composition includes the FFMI. It also gives the average intensity and performance.
 
 ## Keeping an activity out
 

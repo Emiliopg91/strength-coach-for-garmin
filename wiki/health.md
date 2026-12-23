@@ -1,0 +1,39 @@
+# Health
+
+![Health metrics with the HRV chart](../resources/screenshots/screenshot16.png)
+
+The **Health** tab shows the daily health metrics of your Garmin Connect account. It only appears while you are [signed in](sync.md#garmin-connect-optional).
+
+They are downloaded on every start with *Sync on startup*, or by hand with **Sync with Garmin Connect**. The first download brings the last 90 days, and the next ones only the days missing. A day downloaded before it was over is shown as partial and downloaded again on the next sync.
+
+## Chart
+
+![Calories consumed and burned each day, with their balance](../resources/screenshots/screenshot17.png)
+
+Choose what to see and how to group it:
+
+| View | What it shows |
+|---|---|
+| HRV | The HRV of the night, its moving average and your baseline. |
+| Sleep | Time asleep, sleep score and stress during the sleep. |
+| Stress | Average stress, resting heart rate and Body Battery at wake. |
+| Steps | Steps of the day. |
+| Calories | Calories consumed, as logged in Connect, next to those burned at rest and by activity. The daily chart adds the 7-day average of the balance. |
+
+| Period | Covers | HRV average |
+|---|---|---|
+| Daily | The last 28 days | 7 days |
+| Weekly | The last 6 months, averaged by weeks | 4 weeks |
+| Monthly | The last 12 months, averaged by months | 3 months |
+
+Weeks and months are counted back from today, and leave out the days still partial.
+
+## Days
+
+![Every health metric of a day](../resources/screenshots/screenshot18.png)
+
+The list has a row per day, with the HRV colored by whether it is below, within or above your baseline. Click a day to see all its metrics, including the sleep stages, the Body Battery charged and drained, the intensity minutes and the calorie balance: the calories consumed minus all those burned, so a negative one is a deficit.
+
+---
+
+[Home](../README.md) · [← Body metrics](body-metrics.md) · [AI assistant →](assistant.md)

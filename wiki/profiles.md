@@ -11,13 +11,19 @@ Several people can share an install. Each profile has its own database, files an
 
 ## User data
 
+![Profile dialog: user data, Garmin Connect and backups](../resources/screenshots/screenshot22.png)
+
 - **Name**: the name of the profile; renaming it restarts the app.
 - **Gender**: male or female, the body the muscle maps are drawn on.
 - **Date of birth**: optional, it can be left empty, saved with its **Apply** button.
 - **Height**: in meters, optional too, saved with its **Apply** button.
-- **Target weight**: optional, in the weight unit of the settings, for the [target calories](body-metrics.md#calories); saved with its **Apply** button.
+- **Goal**: keep your weight, or lose or gain a half, a quarter or an eighth of a kilo a week (with pounds, a pound, a half or a quarter), for the [target calories](body-metrics.md#calories).
 - **Daily activity**: how much you move through the day, training aside, for the [maintenance calories](body-metrics.md#calories): sitting most of the day (1.2), on foot at times (1.35, the default), on foot most of the day (1.5) or a physical job (1.7).
 - Gender and height left unset are taken from the next activity imported, from the user profile of the watch that recorded it. With a Garmin Connect session, gender, height and date of birth left unset are also taken from the Connect profile when syncing. None of them is changed once set.
+
+## Garmin Connect
+
+Sign in to Garmin Connect, or out of it, and enable *Sync on startup*. See [Watch and Garmin Connect](sync.md#garmin-connect-optional).
 
 ## Backups
 
@@ -29,7 +35,6 @@ Several people can share an install. Each profile has its own database, files an
 
 - Language (English, Spanish), weight unit and distance unit.
 - Startup mode: start on boot or manually.
-- Garmin Connect sign-in and *Sync on startup*.
 
 ## Where the data lives
 

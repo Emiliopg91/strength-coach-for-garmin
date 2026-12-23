@@ -5,10 +5,13 @@
 
 ## Editor
 
+![Workout editor with automatic notes](../resources/screenshots/screenshot15.png)
+
 - **Step types**: exercise, warm-up, cool-down, recovery, rest and other.
 - **Targets**: repetitions, time or the lap button, with a fixed weight, a percentage of the 1RM or bodyweight.
 - **Repeats**: repeat a group of steps a number of times. The exercises inside the same repeat are done in turns, as a superset.
-- **Notes** per step, and an **estimated duration** for the whole workout.
+- **Notes** for the workout and per step, or [automatic notes](equipment.md#automatic-plate-notes) that tell what to load.
+- **Estimated time** and **estimated weight** for the whole workout.
 - The detail view shows the muscles worked, the structure and the volume.
 
 ## Enabled workouts and progression
@@ -18,7 +21,8 @@ Only enabled workouts are kept up to date and sent to the watch. Workouts with p
 ## Planning
 
 - Plan a workout on a calendar day. The plans reach the watch over USB and through Garmin Connect.
-- The next planned workout appears on the Home page.
+- Select a day to see its workouts: before doing them, their average duration and load and when you last did them; once done, their time and load compared with the average.
+- The next planned workout appears on the Home page, and the list of workouts shows the next plan of each one.
 - **Export pending planning** writes the plans from today on as a FIT schedule file. Their workouts must be in Garmin Connect first; those that are not are left out.
 
 ## Getting a workout to the watch
