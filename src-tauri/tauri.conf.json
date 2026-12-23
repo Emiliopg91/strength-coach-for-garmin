@@ -51,13 +51,6 @@
         "width": 680,
         "height": 1009,
         "resizable": false
-      },
-      {
-        "label": "help",
-        "title": "Strength Coach for Garmin",
-        "create": false,
-        "width": 1100,
-        "height": 920
       }
     ],
     "security": {

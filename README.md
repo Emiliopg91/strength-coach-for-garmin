@@ -38,7 +38,7 @@ All the data in the screenshots, including locations, routes and maps, is fictit
 2. Follow [Getting started](wiki/getting-started.md) to import your first activities.
 3. Set up your [exercises](wiki/exercises.md) and [equipment](wiki/equipment.md), then build your [workouts](wiki/workouts.md).
 
-Inside the app, the **?** button opens the page of the documentation about the tab you are in.
+Inside the app, the **?** button opens the page of the documentation about the tab you are in, in your browser.
 
 ## Documentation
 

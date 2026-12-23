@@ -8,7 +8,7 @@
 
 ## Help
 
-The **?** button of the top bar opens the page of this wiki about the tab you are in, in a window of its own. It needs an internet connection; links to other sites open in your browser.
+The **?** button of the top bar opens the page of this wiki about the tab you are in, in your browser. It needs an internet connection.
 
 ## Import your activities
 

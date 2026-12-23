@@ -110,7 +110,7 @@ use crate::{
         DeviceDiscovered, FinishLoading, ProgressionsAvailable, PromptRequested, StartLoading,
         UserChanged,
     },
-    utils::{constants, single_instance::SingleInstance, ui::HELP_WINDOW},
+    utils::{constants, single_instance::SingleInstance},
 };
 
 /// Shared handles to the app state, cloned into the background tasks the logic spawns.
@@ -542,17 +542,6 @@ pub fn run(log_level: LevelFilter) {
             exit(constants::ExitCodes::TauriError.into())
         })
         .run(|app, event| {
-            // The app ends with its last window: the help alone must not keep it running
-            if let RunEvent::WindowEvent {
-                label,
-                event: WindowEvent::Destroyed,
-                ..
-            } = &event
-                && label == "main"
-                && let Some(help) = app.get_webview_window(HELP_WINDOW)
-            {
-                let _ = help.close();
-            }
             if let RunEvent::Exit = event {
                 // Tauri ends the process without dropping the managed state: closing the pool lets
                 // SQLite checkpoint the WAL and remove the -wal and -shm files

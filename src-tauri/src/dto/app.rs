@@ -49,6 +49,11 @@ impl HelpPage {
             Self::Health => "Health",
         }
     }
+
+    /// Address of the page in the published wiki.
+    pub fn url(self) -> String {
+        format!("{}/{}", constants::WIKI_URL, self.name())
+    }
 }
 
 #[tauri_rs_ts_ipc::model]
