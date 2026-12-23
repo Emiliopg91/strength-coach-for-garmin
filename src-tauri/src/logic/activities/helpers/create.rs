@@ -31,7 +31,6 @@ pub(in crate::logic::activities) async fn workout_draft(
             workout: Some(id),
             sets: unrolled_steps(&workout.steps)
                 .into_iter()
-                .filter(|step| step.ex_cat.is_some() && step.ex_id.is_some())
                 .map(planned_set)
                 .collect(),
         }))
@@ -53,17 +52,20 @@ pub(in crate::logic::activities) async fn activity_draft(
                 sets: activity
                     .steps
                     .iter()
-                    .filter(|step| !matches!(step.kind, StepType::Rest | StepType::Recovery))
-                    // Neither exercise nor reps: a warm-up or cool-down on its own
-                    .filter(|step| step.ex_cat.is_some() || step.reps.is_some_and(|r| r > 0))
+                    // Neither exercise nor reps: nothing was done
+                    .filter(|step| {
+                        step.kind != StepType::Exercise
+                            || step.ex_cat.is_some()
+                            || step.reps.is_some_and(|r| r > 0)
+                    })
                     .map(done_set)
                     .collect(),
             }
         }))
 }
 
-/// The steps in the order they are done, without rests and with the blocks of the repeats as many
-/// times as they say, nested ones included. Cut at the most sets an activity can have.
+/// The steps in the order they are done, rests included, with the blocks of the repeats as many
+/// times as they say, nested ones too. Cut at the most sets an activity can have.
 fn unrolled_steps(steps: &[WorkoutStep]) -> Vec<&WorkoutStep> {
     let mut unrolled: Vec<&WorkoutStep> = Vec::new();
     // Where each step starts in `unrolled`, by its index
@@ -79,7 +81,6 @@ fn unrolled_steps(steps: &[WorkoutStep]) -> Vec<&WorkoutStep> {
                     unrolled.extend(block.into_iter().cycle().take(more.min(MAX_SETS)));
                 }
             }
-            StepType::Rest | StepType::Recovery => {}
             _ => unrolled.push(step),
         }
         unrolled.truncate(MAX_SETS);
@@ -91,7 +92,7 @@ fn unrolled_steps(steps: &[WorkoutStep]) -> Vec<&WorkoutStep> {
 fn planned_set(step: &WorkoutStep) -> NewActivitySet {
     let reps = step.reps.flatten().filter(|reps| *reps > 0);
     // A step has a single target: the reps or the time
-    let duration = step.time.flatten().filter(|_| reps.is_none());
+    let duration = step.time.flatten().filter(|d| reps.is_none() && *d > 0);
     let weight = step.weight.filter(|weight| *weight > 0).map(to_kg);
     NewActivitySet {
         ex_cat: step.ex_cat,
@@ -123,6 +124,21 @@ fn done_set(step: &ActivityStep) -> NewActivitySet {
     }
 }
 
+/// Whether `set` has what its kind needs: an exercise and its reps or time, optional in the kinds
+/// that can go without exercise, like a warm-up. The rests have no exercise, and maybe no time.
+fn valid_set(set: &NewActivitySet) -> bool {
+    let done = set.reps > 0 || set.duration.is_some_and(|d| d > 0);
+    let valid = match (&set.kind, set.ex_cat, set.ex_id) {
+        (StepType::Repeat, _, _) => false,
+        (StepType::Rest, None, None) => true,
+        (StepType::Rest, _, _) => false,
+        (_, Some(_), Some(_)) => done,
+        (kind, None, None) => *kind != StepType::Exercise,
+        _ => false,
+    };
+    valid && set.weight.is_finite() && set.weight >= 0.0
+}
+
 /// Why `activity` can't be registered at `now` (Unix seconds), as a translation key, `None` if it
 /// can.
 pub(crate) fn invalid_reason(activity: &NewActivity, now: i64) -> Option<&'static str> {
@@ -130,17 +146,9 @@ pub(crate) fn invalid_reason(activity: &NewActivity, now: i64) -> Option<&'stati
         return Some("new_activity_in_future");
     }
     let sets_valid = (1..=MAX_SETS).contains(&activity.sets.len())
-        && activity.sets.iter().all(|set| {
-            set.ex_cat.is_some()
-                && set.ex_id.is_some()
-                && (set.reps > 0 || set.duration.is_some_and(|d| d > 0))
-                && set.weight.is_finite()
-                && set.weight >= 0.0
-                && !matches!(
-                    set.kind,
-                    StepType::Rest | StepType::Recovery | StepType::Repeat
-                )
-        });
+        && activity.sets.iter().all(valid_set)
+        // Not just rests and warm-ups
+        && activity.sets.iter().any(|set| set.ex_cat.is_some());
     let valid = sets_valid
         && !activity.name.trim().is_empty()
         && activity.timestamp > 0
@@ -183,9 +191,10 @@ impl From<NewActivity> for Activity {
                 idx,
                 ex_cat: set.ex_cat,
                 ex_id: set.ex_id,
-                reps: Some(set.reps),
+                // As in the imported ones, the rests have neither
+                reps: (set.kind != StepType::Rest).then_some(set.reps),
                 reps_ref: set.reps_ref,
-                weight: Some(from_kg(set.weight)),
+                weight: (set.kind != StepType::Rest).then(|| from_kg(set.weight)),
                 weight_ref: set.weight_ref.map(from_kg),
                 pr: false,
                 was_pr: false,

@@ -1,0 +1,66 @@
+/* Room for the label, which sits over the border */
+.MuiAutocomplete-root.new-activity-source {
+  margin-top: 12px;
+}
+
+.new-activity-fields {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding-top: 8px;
+}
+
+.new-activity-fields-row {
+  display: flex;
+  gap: 8px;
+}
+
+.MuiFormControl-root.new-activity-duration {
+  flex: none;
+  width: 140px;
+}
+
+.new-activity-sets {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding-top: 8px;
+}
+
+.new-activity-set {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.new-activity-set-position {
+  flex: none;
+  width: 2em;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.new-activity-set .MuiFormControl-root.step-type {
+  flex: none;
+  width: 150px;
+}
+
+.new-activity-set-no-weight {
+  flex: none;
+  width: 120px;
+}
+
+.new-activity-set-exercise {
+  flex: 1;
+  min-width: 0;
+}
+
+.MuiFormControl-root.new-activity-set-amount {
+  flex: none;
+  width: 120px;
+}
+
+.new-activity-set-actions {
+  flex: none;
+  white-space: nowrap;
+}

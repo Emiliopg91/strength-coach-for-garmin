@@ -2,6 +2,7 @@ import { I18nSettingsContext } from "@/context/I18nSettingsContext";
 import { StepType } from "@/utils/backend/models";
 import { LeafStep, UpdateSteps, WorkoutUtils } from "@/utils/WorkoutUtils";
 import { StepScroll } from "@/utils/StepScroll";
+import { TimeUtils } from "@/utils/TimeUtils";
 import { SelectChangeEvent } from "@mui/material";
 import { memo, useContext, useState } from "react";
 import { ExerciseOption } from "@/context/AppContext";
@@ -21,25 +22,6 @@ type Props = {
     // Must be stable, or every step would re-render on each keystroke
     updateSiblings: UpdateSteps;
 };
-
-/// Seconds as "MM:SS"
-function formatTime(seconds: number): string {
-    return `${String(Math.floor(seconds / 60)).padStart(2, "0")}:${String(seconds % 60).padStart(2, "0")}`;
-}
-
-/**
- * Seconds typed as "MM:SS", "M:S" or bare minutes, or null for keystrokes that break the pattern
- * (including seconds over 59), which are dropped.
- */
-function parseTime(value: string): number | null {
-    if (!/^\d{0,3}(:([0-5]\d?)?)?$/.test(value)) {
-        return null;
-    }
-    const [minutes, seconds = 0] = value
-        .split(":")
-        .map((p) => parseInt(p) || 0);
-    return minutes * 60 + seconds;
-}
 
 function SetLeaf({
     leaf,
@@ -75,9 +57,9 @@ function SetLeaf({
         : leaf.time != null
           ? LimitType.Time
           : LimitType.Lap;
-    const formattedTime = leaf.time != null ? formatTime(leaf.time) : "";
+    const formattedTime = leaf.time != null ? TimeUtils.format(leaf.time) : "";
     const formattedRest =
-        typeof leaf.rest === "number" ? formatTime(leaf.rest) : "";
+        typeof leaf.rest === "number" ? TimeUtils.format(leaf.rest) : "";
     const selected =
         exercisesCatalog.find(
             (e) => e.exCat == leaf.exCat && e.exId == leaf.exId,
@@ -203,7 +185,7 @@ function SetLeaf({
 
     const onTimeChange = (e: React.ChangeEvent<HTMLInputElement>) => {
         const value = e.target.value;
-        const time = parseTime(value);
+        const time = TimeUtils.parse(value);
         if (time == null) {
             return;
         }
@@ -228,7 +210,7 @@ function SetLeaf({
 
     const onRestTimeChange = (e: React.ChangeEvent<HTMLInputElement>) => {
         const value = e.target.value;
-        const rest = parseTime(value);
+        const rest = TimeUtils.parse(value);
         if (rest == null) {
             return;
         }

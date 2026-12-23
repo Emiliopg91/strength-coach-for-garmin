@@ -251,7 +251,8 @@ pub struct ActivityUpdate {
 #[derive(Clone, Debug, PartialEq)]
 #[serde(rename_all = "camelCase")]
 pub struct NewActivitySet {
-    /// `None` only in a draft, for sets whose exercise the watch didn't recognize
+    /// `None` in the rests, in the kinds that can go without it, like a warm-up, and in a draft for
+    /// the sets whose exercise the watch didn't recognize
     pub ex_cat: Option<u16>,
     pub ex_id: Option<u16>,
     pub kind: StepType,
@@ -262,7 +263,7 @@ pub struct NewActivitySet {
     pub weight: f32,
     /// In kg
     pub weight_ref: Option<f32>,
-    /// In seconds, only in the sets by time
+    /// In seconds, only in the sets by time and the rests, `None` in those that ended by hand
     pub duration: Option<u32>,
     pub duration_ref: Option<u32>,
 }

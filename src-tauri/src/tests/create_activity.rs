@@ -56,6 +56,16 @@ fn set(reps: u16, weight: f32) -> NewActivitySet {
     }
 }
 
+fn rest(duration: Option<u32>) -> NewActivitySet {
+    NewActivitySet {
+        ex_cat: None,
+        ex_id: None,
+        kind: StepType::Rest,
+        duration,
+        ..set(0, 0.0)
+    }
+}
+
 fn new_activity(sets: Vec<NewActivitySet>) -> NewActivity {
     NewActivity {
         name: "Push".to_string(),
@@ -118,12 +128,13 @@ async fn stored(db: &DatabasePool, date: u32) -> Activity {
 }
 
 #[tokio::test]
-async fn workout_draft_unrolls_nested_repeats_without_rests() {
+async fn workout_draft_unrolls_nested_repeats_with_their_rests() {
     let db = common::test_db().await;
     let id = store_workout(
         &db,
         vec![
-            active(0, 40.0, Some(10), None),
+            // A warm-up without exercise
+            WorkoutStep::active(0, 0, Intensity::WARMUP, None, 0, None, Some(300), None),
             active(1, 60.0, Some(8), None),
             WorkoutStep::rest(0, 2, Some(90), None),
             WorkoutStep::repeat(0, 3, 1, 2),
@@ -141,18 +152,26 @@ async fn workout_draft_unrolls_nested_repeats_without_rests() {
     let sets: Vec<_> = draft
         .sets
         .iter()
-        .map(|s| (s.reps, s.weight, s.duration))
+        .map(|s| (s.kind.clone(), s.reps, s.weight, s.duration))
         .collect();
-    let block = [(8, 60.0, None), (8, 60.0, None), (0, 0.0, Some(45))];
-    assert_eq!(sets[0], (10, 40.0, None));
-    assert_eq!(sets[1..], [block, block].concat());
+    let bench = (StepType::Exercise, 8, 60.0, None);
+    let rest = (StepType::Rest, 0, 0.0, Some(90));
+    let block = [
+        bench.clone(),
+        rest.clone(),
+        bench,
+        rest,
+        (StepType::Exercise, 0, 0.0, Some(45)),
+    ];
+    assert_eq!(sets[0], (StepType::Warmup, 0, 0.0, Some(300)));
+    assert_eq!(sets[1..], [block.clone(), block].concat());
     assert_eq!(draft.sets[1].reps_ref, Some(8));
     assert_eq!(draft.sets[1].weight_ref, Some(60.0));
-    assert_eq!(draft.sets[3].weight_ref, None);
+    assert_eq!(draft.sets[5].weight_ref, None);
 }
 
 #[tokio::test]
-async fn activity_draft_copies_the_sets_done_without_their_times() {
+async fn activity_draft_copies_the_rests_and_the_sets_without_their_times() {
     let db = common::test_db().await;
     db.run_in_transaction(async move |tx| {
         let mut activity = common::activity(START);
@@ -160,6 +179,7 @@ async fn activity_draft_copies_the_sets_done_without_their_times() {
         done.duration = Some(30);
         let mut rest = common::set(START, 1, BENCH, 0, 0.0);
         rest.kind = StepType::Rest;
+        (rest.ex_cat, rest.ex_id, rest.duration) = (None, None, Some(95));
         activity.steps = vec![done, rest];
         common::insert_activity(tx, activity).await;
         Ok(())
@@ -171,7 +191,7 @@ async fn activity_draft_copies_the_sets_done_without_their_times() {
         .await
         .unwrap();
 
-    assert_eq!(draft.sets, vec![set(8, 62.5)]);
+    assert_eq!(draft.sets, vec![set(8, 62.5), rest(Some(95))]);
 }
 
 #[tokio::test]
@@ -195,7 +215,7 @@ async fn created_activity_is_stored_with_its_records_and_fulfils_the_plan() {
     .await
     .unwrap();
 
-    let mut activity = new_activity(vec![set(8, 60.0), set(8, 62.5)]);
+    let mut activity = new_activity(vec![set(8, 60.0), rest(Some(90)), set(8, 62.5)]);
     activity.workout = Some(workout);
     create(&db, activity).await.unwrap();
 
@@ -206,8 +226,15 @@ async fn created_activity_is_stored_with_its_records_and_fulfils_the_plan() {
     let mut steps = activity.steps;
     steps.sort_by_key(|s| s.idx);
     assert_eq!(
-        steps.iter().map(|s| (s.weight, s.pr)).collect::<Vec<_>>(),
-        [(Some(600), false), (Some(625), true)]
+        steps
+            .iter()
+            .map(|s| (s.reps, s.weight, s.duration, s.pr))
+            .collect::<Vec<_>>(),
+        [
+            (Some(8), Some(600), None, false),
+            (None, None, Some(90), false),
+            (Some(8), Some(625), None, true)
+        ]
     );
     let plans = db
         .run_in_connection(async move |conn| Ok(WorkoutPlanning::get_all(conn).await?))
@@ -235,6 +262,10 @@ fn incomplete_or_future_activities_are_invalid() {
     let now = i64::from(START);
     let valid = new_activity(vec![set(8, 60.0)]);
     assert_eq!(invalid_reason(&valid, now), None);
+    let mut warmup = rest(None);
+    warmup.kind = StepType::Warmup;
+    let with_rests = new_activity(vec![warmup, set(8, 60.0), rest(None)]);
+    assert_eq!(invalid_reason(&with_rests, now), None);
     assert_eq!(
         invalid_reason(&valid, now - 1),
         Some("new_activity_in_future")
@@ -250,6 +281,7 @@ fn incomplete_or_future_activities_are_invalid() {
         new_activity(vec![]),
         new_activity(vec![set(0, 60.0)]),
         new_activity(vec![unknown]),
+        new_activity(vec![rest(Some(90))]),
         new_activity(vec![set(8, 60.0); 256]),
         no_duration,
         no_name,

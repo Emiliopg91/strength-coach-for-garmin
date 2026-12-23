@@ -223,9 +223,45 @@ period_average:
 performance_average_tooltip:
   en: Average of the best set of each exercise, so the fatigue of the sets after it doesn't lower it. Matching your best set of the last 8 weeks in every exercise is 100 %
   es: Media de la mejor serie de cada ejercicio, para que el cansancio de las series siguientes no la baje. Igualar en cada ejercicio tu mejor serie de las últimas 8 semanas es un 100 %
-import_activities:
-  en: Import activities
-  es: Importar actividades
+continue:
+  en: Continue
+  es: Continuar
+activity:
+  en: Activity
+  es: Actividad
+add_activity:
+  en: Add activity
+  es: Añadir actividad
+register_manually:
+  en: Register manually
+  es: Registrar manualmente
+register_activity:
+  en: Register activity
+  es: Registrar actividad
+new_activity_from_workout:
+  en: From a workout
+  es: A partir de un entrenamiento
+new_activity_from_activity:
+  en: From a previous activity
+  es: A partir de una actividad anterior
+new_activity_from_scratch:
+  en: From scratch
+  es: Desde cero
+activity_start:
+  en: Start
+  es: Inicio
+duration_minutes:
+  en: Duration (min)
+  es: Duración (min)
+add_set:
+  en: Add set
+  es: Añadir serie
+set_by_time:
+  en: Set by time
+  es: Serie por tiempo
+set_by_reps:
+  en: Set by repetitions
+  es: Serie por repeticiones
 import_from_device:
   en: From {}
   es: Desde {}
@@ -1382,8 +1418,8 @@ no_recent_activities:
   en: No recent activities
   es: Sin actividades recientes
 import_activities_hint:
-  en: Import them from disk, the watch or Garmin Connect with the button above
-  es: Impórtalas desde el disco, el reloj o Garmin Connect con el botón de arriba
+  en: Import them from disk, the watch or Garmin Connect, or register them manually, with the button above
+  es: Impórtalas desde el disco, el reloj o Garmin Connect, o regístralas manualmente, con el botón de arriba
 no_workouts:
   en: No workouts yet
   es: Sin entrenamientos

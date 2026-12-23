@@ -6,6 +6,7 @@ import { Button, Menu, MenuItem } from "@mui/material";
 import InputIcon from "@mui/icons-material/Input";
 import { DeviceContext } from "@/context/DeviceContext";
 import { AppContext } from "@/context/AppContext";
+import { NewActivityModal } from "../modals/create/NewActivityModal";
 
 type Props = {
     onImported: () => void;
@@ -27,6 +28,8 @@ export function ImportActivitiesMenu({
         top: number;
         left: number;
     } | null>(null);
+
+    const [registering, setRegistering] = useState(false);
 
     const usbDevices = devices.filter((ad) => ad.usb);
 
@@ -64,72 +67,73 @@ export function ImportActivitiesMenu({
 
     return (
         <>
-            {usbDevices.length == 0 && !connectUser && (
-                <Button
-                    id="import-file-toggle"
-                    {...buttonProps}
-                    onClick={importFromDisk}
+            <Button
+                id="import-file-toggle"
+                {...buttonProps}
+                onClick={(e) =>
+                    setImportMenuAnchor({
+                        top: e.clientY,
+                        left: e.clientX,
+                    })
+                }
+            >
+                {translate("add_activity")}
+            </Button>
+            <Menu
+                id="import-file-menu"
+                anchorReference="anchorPosition"
+                anchorPosition={importMenuAnchor ?? undefined}
+                open={Boolean(importMenuAnchor)}
+                onClose={() => setImportMenuAnchor(null)}
+                anchorOrigin={{ vertical: "top", horizontal: "left" }}
+                transformOrigin={{
+                    vertical: "bottom",
+                    horizontal: "left",
+                }}
+            >
+                <MenuItem
+                    onClick={() => {
+                        setImportMenuAnchor(null);
+                        setRegistering(true);
+                    }}
+                >
+                    {translate("register_manually")}
+                </MenuItem>
+                <MenuItem
+                    onClick={() => {
+                        setImportMenuAnchor(null);
+                        importFromDisk();
+                    }}
                 >
                     {translate("import_from_disk")}
-                </Button>
-            )}
-            {(usbDevices.length > 0 || connectUser) && (
-                <>
-                    <Button
-                        id="import-file-toggle"
-                        {...buttonProps}
-                        onClick={(e) =>
-                            setImportMenuAnchor({
-                                top: e.clientY,
-                                left: e.clientX,
-                            })
-                        }
-                    >
-                        {translate("import_activities")}
-                    </Button>
-                    <Menu
-                        id="import-file-menu"
-                        anchorReference="anchorPosition"
-                        anchorPosition={importMenuAnchor ?? undefined}
-                        open={Boolean(importMenuAnchor)}
-                        onClose={() => setImportMenuAnchor(null)}
-                        anchorOrigin={{ vertical: "top", horizontal: "left" }}
-                        transformOrigin={{
-                            vertical: "bottom",
-                            horizontal: "left",
+                </MenuItem>
+                {connectUser && (
+                    <MenuItem
+                        onClick={() => {
+                            setImportMenuAnchor(null);
+                            importFromGarminConnect();
                         }}
                     >
-                        <MenuItem
-                            onClick={() => {
-                                setImportMenuAnchor(null);
-                                importFromDisk();
-                            }}
-                        >
-                            {translate("import_from_disk")}
-                        </MenuItem>
-                        {connectUser && (
-                            <MenuItem
-                                onClick={() => {
-                                    setImportMenuAnchor(null);
-                                    importFromGarminConnect();
-                                }}
-                            >
-                                {translate("import_garmin_connect")}
-                            </MenuItem>
-                        )}
-                        {usbDevices.map((device, idx) => (
-                            <MenuItem
-                                key={"dev-" + idx}
-                                onClick={() => {
-                                    setImportMenuAnchor(null);
-                                    importDevice(device.serialNumber);
-                                }}
-                            >
-                                {translate("import_from_device", [device.name])}
-                            </MenuItem>
-                        ))}
-                    </Menu>
-                </>
+                        {translate("import_garmin_connect")}
+                    </MenuItem>
+                )}
+                {usbDevices.map((device, idx) => (
+                    <MenuItem
+                        key={"dev-" + idx}
+                        onClick={() => {
+                            setImportMenuAnchor(null);
+                            importDevice(device.serialNumber);
+                        }}
+                    >
+                        {translate("import_from_device", [device.name])}
+                    </MenuItem>
+                ))}
+            </Menu>
+            {registering && (
+                <NewActivityModal
+                    onClose={() => setRegistering(false)}
+                    onCreated={onImported}
+                />
             )}
         </>
     );
