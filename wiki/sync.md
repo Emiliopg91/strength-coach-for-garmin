@@ -32,4 +32,4 @@ Imports, new records and new releases are notified on the desktop.
 
 ---
 
-[Home](../README.md) · [← AI assistant](assistant.md) · [Profiles, settings and backups →](profiles.md)
+[Home](../README.md) · [← Coach](assistant.md) · [Profiles, settings and backups →](profiles.md)

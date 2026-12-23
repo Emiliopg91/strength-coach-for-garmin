@@ -908,17 +908,17 @@ accept_all:
   en: Accept all
   es: Aceptar todo
 accept_all_hint:
-  en: Also accepts, without asking, the rest of the changes the assistant makes while answering this question, except deletions
-  es: Acepta también, sin preguntar, el resto de cambios que haga el asistente mientras responde a esta pregunta, salvo los borrados
+  en: Also accepts, without asking, the rest of the changes the coach makes while answering this question, except deletions
+  es: Acepta también, sin preguntar, el resto de cambios que haga el coach mientras responde a esta pregunta, salvo los borrados
 cancel_all_hint:
-  en: Declines this change and, without asking, the rest of the changes the assistant asks for while answering this question
-  es: Rechaza este cambio y, sin preguntar, el resto de cambios que pida el asistente mientras responde a esta pregunta
+  en: Declines this change and, without asking, the rest of the changes the coach asks for while answering this question
+  es: Rechaza este cambio y, sin preguntar, el resto de cambios que pida el coach mientras responde a esta pregunta
 reject:
   en: Reject
   es: Rechazar
 reject_hint:
-  en: Declines only this change; the assistant may still ask for others
-  es: Rechaza solo este cambio; el asistente puede pedir otros
+  en: Declines only this change; the coach may still ask for others
+  es: Rechaza solo este cambio; el coach puede pedir otros
 prompt_connect_credentials:
   en: Sign in to Garmin Connect
   es: Inicia sesión en Garmin Connect
@@ -944,8 +944,8 @@ prompt_confirm:
   en: Confirm the change
   es: Confirma el cambio
 prompt_confirm_msg:
-  en: "The assistant, or another program connected to the app, asks to:"
-  es: "El asistente, u otro programa conectado a la app, pide:"
+  en: "The coach, or another program connected to the app, asks to:"
+  es: "El coach, u otro programa conectado a la app, pide:"
 confirm_progression_increase:
   en: "Apply the progression of {} in its workouts, which will be sent to the watch:"
   es: "Aplicar la progresión de {} en sus entrenamientos, que se enviarán al reloj:"
@@ -1484,8 +1484,8 @@ vs_average:
   en: "{} vs. average"
   es: "{} respecto a la media"
 assistant:
-  en: AI assistant
-  es: Asistente IA
+  en: Coach
+  es: Coach
 ai_provider:
   en: Provider
   es: Proveedor
@@ -1496,11 +1496,11 @@ ai_claude_code_missing:
   en: Claude Code is not installed on this computer. Install it and sign in with your Claude account to use it here
   es: Claude Code no está instalado en este ordenador. Instálalo e inicia sesión con tu cuenta de Claude para usarlo aquí
 assistant_off:
-  en: The assistant is off. Choose a provider in its settings to use it.
-  es: El asistente está desactivado. Elige un proveedor en sus ajustes para usarlo.
+  en: The coach is off. Choose a provider in its settings to use it.
+  es: El coach está desactivado. Elige un proveedor en sus ajustes para usarlo.
 assistant_settings:
-  en: Assistant settings
-  es: Ajustes del asistente
+  en: Coach settings
+  es: Ajustes del coach
 ai_effort:
   en: Thinking effort
   es: Esfuerzo de razonamiento
@@ -1514,11 +1514,11 @@ ai_effort_high:
   en: High (slower, costlier)
   es: Alto (más lento y caro)
 assistant_ask_about:
-  en: Ask the assistant
-  es: Preguntar al asistente
+  en: Ask the coach
+  es: Preguntar al coach
 assistant_intro:
-  en: Ask about training, progression, recovery or nutrition. Each conversation is forgotten when its tab or the app is closed.
-  es: Pregunta sobre entrenamiento, progresión, recuperación o nutrición. Cada conversación se olvida al cerrar su pestaña o la app.
+  en: Your AI coach. Ask about training, progression, recovery or nutrition. Each conversation is forgotten when its tab or the app is closed.
+  es: Tu coach con IA. Pregunta sobre entrenamiento, progresión, recuperación o nutrición. Cada conversación se olvida al cerrar su pestaña o la app.
 assistant_placeholder:
   en: Write your question
   es: Escribe tu pregunta
@@ -1535,8 +1535,8 @@ assistant_close_conversation:
   en: Close conversation
   es: Cerrar conversación
 assistant_refused:
-  en: The assistant declined to answer this question
-  es: El asistente ha rehusado responder a esta pregunta
+  en: The coach declined to answer this question
+  es: El coach ha rehusado responder a esta pregunta
 assistant_truncated:
   en: The reply was cut off for being too long
   es: La respuesta se ha cortado por ser demasiado larga
@@ -1544,11 +1544,11 @@ assistant_cancelled:
   en: Stopped
   es: Detenida
 error_assistant:
-  en: Error with the AI assistant
-  es: Error con el asistente IA
+  en: Error with the coach
+  es: Error con el coach
 error_assistant_memory:
-  en: Error with the memory of the assistant
-  es: Error con la memoria del asistente
+  en: Error with the memory of the coach
+  es: Error con la memoria del coach
 assistant_scroll_end:
   en: Go to the end
   es: Ir al final
@@ -1556,17 +1556,17 @@ assistant_export:
   en: Export conversation as PDF
   es: Exportar conversación como PDF
 assistant_conversation:
-  en: Conversation with the AI assistant
-  es: Conversación con el asistente IA
+  en: Conversation with the coach
+  es: Conversación con el coach
 assistant_thinking:
   en: Thinking
   es: Pensando
 assistant_memory:
-  en: What the assistant remembers
-  es: Lo que recuerda el asistente
+  en: What the coach remembers
+  es: Lo que recuerda el coach
 assistant_memory_empty:
-  en: Nothing yet. The assistant saves here what it learns about you that matters in later conversations.
-  es: Nada todavía. El asistente guarda aquí lo que aprende de ti que importa en conversaciones posteriores.
+  en: Nothing yet. The coach saves here what it learns about you that matters in later conversations.
+  es: Nada todavía. El coach guarda aquí lo que aprende de ti que importa en conversaciones posteriores.
 assistant_memory_forget:
   en: Forget
   es: Olvidar

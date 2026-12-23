@@ -22,7 +22,7 @@ For a strength session you did without the watch, choose **Add activity** → **
 
 Then adjust the name, start, duration and sets, by repetitions or by time, and optionally the effort, feeling and notes. The activity counts for records, 1RM and progression, and fulfills the plan of its workout for that day. It stays in the app: it is not uploaded to Garmin Connect.
 
-The [AI assistant](assistant.md#what-it-can-change) can register it too, from what you tell it.
+The [Coach](assistant.md#what-it-can-change) can register it too, from what you tell it.
 
 Calories, training load and heart rate need a watch, so they are shown as not measured, and the averages and calorie estimates leave the activity out.
 

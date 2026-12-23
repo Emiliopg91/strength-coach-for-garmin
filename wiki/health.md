@@ -37,4 +37,4 @@ The list has a row per day, with the HRV colored by whether it is below, within 
 
 ---
 
-[Home](../README.md) · [← Body measurements](body-measurements.md) · [AI assistant →](assistant.md)
+[Home](../README.md) · [← Body measurements](body-measurements.md) · [Coach →](assistant.md)

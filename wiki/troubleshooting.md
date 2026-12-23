@@ -28,9 +28,9 @@ Edit its sets in the activity detail; records, 1RM and progression follow the ed
 
 It only appears while you are signed in to Garmin Connect, from **Profiles**.
 
-### The assistant says Claude Code is not installed
+### The coach says Claude Code is not installed
 
-Install [Claude Code](https://claude.com/claude-code), sign in to it and open the assistant again. The app looks for the `claude` command in the `PATH`, `~/.local/bin` and `~/.claude/local`.
+Install [Claude Code](https://claude.com/claude-code), sign in to it and open the coach again. The app looks for the `claude` command in the `PATH`, `~/.local/bin` and `~/.claude/local`.
 
 ### Windows warns about an unknown publisher
 
@@ -38,7 +38,7 @@ The installer is not signed: choose **More info** and then **Run anyway**.
 
 ### Where are the logs?
 
-In the `logs/` folder of each profile, `profiles/<name>/logs/` in the data folder (see [Where the data lives](profiles.md#where-the-data-lives)). Next to the app log, `mcp-audit.log` records every tool the assistant used and every change you approved or declined.
+In the `logs/` folder of each profile, `profiles/<name>/logs/` in the data folder (see [Where the data lives](profiles.md#where-the-data-lives)). Next to the app log, `mcp-audit.log` records every tool the coach used and every change you approved or declined.
 
 ---
 

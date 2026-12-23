@@ -7,7 +7,7 @@
 
 **Strength training for Garmin watches on Linux and Windows: offline, with your data in a local file.**
 
-Plug in your watch and your activities are imported, analyzed and turned into your next workout, which goes back to the watch. No account needed; Garmin Connect sync and the AI assistant are optional.
+Plug in your watch and your activities are imported, analyzed and turned into your next workout, which goes back to the watch. No account needed; Garmin Connect sync and the AI coach are optional.
 
 ## Screenshots
 
@@ -16,7 +16,7 @@ Plug in your watch and your activities are imported, analyzed and turned into yo
 | ![Strength activity: worked muscles, intensity, performance and heart rate](resources/screenshots/screenshot3.png) | ![Outdoor activity with its map and heart rate](resources/screenshots/screenshot4.png) |
 | ![Workouts and planning calendar](resources/screenshots/screenshot5.png) | ![Workout detail: muscles, structure and loads](resources/screenshots/screenshot9.png) |
 | ![Exercises with personal records and 1RM](resources/screenshots/screenshot6.png) | ![Exercise detail with a progression suggestion and its history](resources/screenshots/screenshot7.png) |
-| ![Health metrics with the HRV chart](resources/screenshots/screenshot16.png) | ![The assistant answering about the bench press](resources/screenshots/screenshot19.png) |
+| ![Health metrics with the HRV chart](resources/screenshots/screenshot16.png) | ![The coach answering about the bench press](resources/screenshots/screenshot19.png) |
 | ![Body composition and daily calories](resources/screenshots/screenshot8.png) | ![Equipment: adjustable dumbbells and the weights they can be set to](resources/screenshots/screenshot11.png) |
 
 All the data in the screenshots, including locations, routes and maps, is fictitious.
@@ -28,7 +28,7 @@ All the data in the screenshots, including locations, routes and maps, is fictit
 - **[Equipment](wiki/equipment.md)**: Your bars, dumbbells, plates, bands and ballast, turned into notes that tell what to load for every set.
 - **[Analysis](wiki/home.md)**: Training load as Garmin computes it, intensity and performance of every set, muscle body maps, heatmaps, activity comparison and a printable progression report.
 - **[Body and health](wiki/health.md)**: Weight, body composition, [body measurements](wiki/body-measurements.md) and calorie targets, and your sleep, HRV, stress, steps and calories from Garmin Connect.
-- **[AI assistant](wiki/assistant.md)**: An optional chat, through Claude Code, that reads your training data and, only after you confirm, changes it: it edits your workouts, applies progressions or registers a session you did without the watch.
+- **[Coach](wiki/assistant.md)**: An optional AI chat, through Claude Code, that reads your training data and, only after you confirm, changes it: it edits your workouts, applies progressions or registers a session you did without the watch.
 - **[Sync](wiki/sync.md)**: USB import when the watch is plugged in, optional Garmin Connect sync, FIT import and export, and strength activities [registered by hand](wiki/activities.md#registering-an-activity-by-hand).
 - **[Your data](wiki/profiles.md)**: Several profiles, each with its own local SQLite database, backups to a file and restore from them.
 
@@ -54,7 +54,7 @@ Inside the app, the **?** button opens the page of the documentation about the t
 - [Body composition](wiki/body-composition.md)
 - [Body measurements](wiki/body-measurements.md)
 - [Health](wiki/health.md)
-- [AI assistant](wiki/assistant.md)
+- [Coach](wiki/assistant.md)
 - [Watch and Garmin Connect](wiki/sync.md)
 - [Profiles, settings and backups](wiki/profiles.md)
 - [Troubleshooting](wiki/troubleshooting.md)
