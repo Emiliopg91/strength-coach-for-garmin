@@ -28,7 +28,7 @@ import { AiProviderInfo, HelpPage } from "@/utils/backend/models";
 import { AssistantContext } from "@/context/AssistantContext";
 import {
     initialConversations,
-    updateConversation,
+    openConversationAbout,
 } from "@/utils/AssistantConversations";
 
 // Only Home is bundled eagerly; the rest is fetched in background once Home is shown
@@ -299,11 +299,7 @@ export function App(): JSX.Element {
                             available: assistantAvailable,
                             askAbout: (subject) => {
                                 setConversations((current) =>
-                                    updateConversation(
-                                        current,
-                                        current.activeId,
-                                        () => ({ subject }),
-                                    ),
+                                    openConversationAbout(current, subject),
                                 );
                                 setAssistantOpened(true);
                             },

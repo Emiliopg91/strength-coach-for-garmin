@@ -95,6 +95,21 @@ export function updateConversation(
     };
 }
 
+/**
+ * Shows a new conversation with `subject` attached to its first question. The one shown is used if
+ * nothing was asked in it yet, instead of leaving it empty.
+ */
+export function openConversationAbout(
+    state: Conversations,
+    subject: AssistantSubject,
+): Conversations {
+    const active = state.list.find((c) => c.id === state.activeId);
+    const unused =
+        active && active.exchanges.length === 0 && active.pending === null;
+    const opened = unused ? state : openConversation(state);
+    return updateConversation(opened, opened.activeId, () => ({ subject }));
+}
+
 /** The question a conversation starts with, `null` until there is one. */
 function firstQuestion(conversation: Conversation): string | null {
     return (

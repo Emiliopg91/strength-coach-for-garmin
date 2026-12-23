@@ -16,7 +16,7 @@ An optional chat about your training, progression, recovery and nutrition, which
 ## Asking
 
 - **Enter** sends the question and **Shift+Enter** adds a line. **Escape** or **Stop** stops the reply.
-- **Ask the coach**, in the detail of an activity, an exercise or a workout, attaches it to your next question.
+- **Ask the coach**, in the detail of an activity, an exercise or a workout, starts a new conversation with it attached to your first question.
 - Each conversation has its own tab, and several can be answered at once. They are forgotten when you close their tab or the app.
 - **Export conversation as PDF** saves the one shown.
 - It answers in the language and units of the app.

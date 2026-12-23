@@ -4,6 +4,7 @@ import {
     conversationTitle,
     initialConversations,
     openConversation,
+    openConversationAbout,
     suggestTitle,
     updateConversation,
 } from "@/utils/AssistantConversations";
@@ -18,6 +19,26 @@ describe("openConversation", () => {
         const state = three();
         expect(ids(state)).toEqual([1, 2, 3]);
         expect(state.activeId).toBe(3);
+    });
+});
+
+describe("openConversationAbout", () => {
+    const subject = { kind: "workout", id: "7", label: "Pierna" } as const;
+    const pending = { question: "¿Qué tal?", subject: null, askedAt: 1 };
+
+    it("starts another conversation when the one shown has questions", () => {
+        const asked = updateConversation(initialConversations(), 1, () => ({
+            pending,
+        }));
+        const state = openConversationAbout(asked, subject);
+        expect(state.activeId).toBe(2);
+        expect(state.list.map((c) => c.subject)).toEqual([null, subject]);
+    });
+
+    it("uses the one shown when nothing was asked in it", () => {
+        const state = openConversationAbout(initialConversations(), subject);
+        expect(ids(state)).toEqual([1]);
+        expect(state.list[0].subject).toEqual(subject);
     });
 });
 

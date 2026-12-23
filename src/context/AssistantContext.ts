@@ -4,7 +4,7 @@ import { createContext } from "react";
 export type AssistantContextType = {
     /** Whether the assistant is set up and can be asked. */
     available: boolean;
-    /** Opens the assistant with an activity, exercise or workout attached to the next question. */
+    /** Opens a new conversation with an activity, exercise or workout attached to its first question. */
     askAbout: (subject: AssistantSubject) => void;
 };
 
