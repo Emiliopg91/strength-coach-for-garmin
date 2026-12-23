@@ -199,7 +199,9 @@ function ChartTooltip({ active, payload, view, period }: TooltipProps) {
                 const { key, label, format, signed } = series;
                 const value = point[key] as number | undefined;
                 return (
-                    value != undefined && (
+                    value != undefined &&
+                    // Below the total ones instead, to compare them
+                    key != "caloriesConsumed" && (
                         <div key={key}>
                             {translate(label)}:{" "}
                             {format
@@ -221,6 +223,12 @@ function ChartTooltip({ active, payload, view, period }: TooltipProps) {
                 <div>
                     {translate("total_calories")}:{" "}
                     {formatNumber(point.caloriesTotal, 0)}
+                </div>
+            )}
+            {view == "calories" && point.caloriesConsumed !== undefined && (
+                <div>
+                    {translate("consumed_calories")}:{" "}
+                    {formatNumber(point.caloriesConsumed, 0)}
                 </div>
             )}
             {view == "calories" && balance !== undefined && (
