@@ -247,9 +247,7 @@ export class HealthUtils {
         const from = addDays(new Date(date), 1 - AVERAGE_DAYS).getTime();
         return mean(
             days
-                .filter(
-                    (d) => d.date * 1000 >= from && d.date * 1000 <= date,
-                )
+                .filter((d) => d.date * 1000 >= from && d.date * 1000 <= date)
                 .map(valueOf),
         );
     }
