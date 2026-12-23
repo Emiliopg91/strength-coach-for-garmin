@@ -6,6 +6,8 @@ mod appimage;
 mod assistant_conversations;
 mod assistant_memory;
 mod assistant_providers;
+#[cfg(target_os = "linux")]
+mod autostart;
 mod backup;
 mod batch_queries;
 // On Windows the generator names the sources with backslashes

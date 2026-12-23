@@ -3,10 +3,12 @@ import { I18nSettingsContext } from "@/context/I18nSettingsContext";
 import { useLoadingTask } from "@/hooks/useLoadingTask";
 import {
     DailyActivity,
+    DistanceUnit,
     Gender,
-    SettingKey,
+    Languages,
     UserKey,
     WeightGoal,
+    WeightUnit,
 } from "@/utils/backend/models";
 import { BodyMetricsUtils } from "@/utils/BodyMetricsUtils";
 import { BackendClient } from "@/utils/backend/client";
@@ -38,8 +40,14 @@ const MAX_HEIGHT = 2.5;
 const PROFILE_NAME_PATTERN = /^[A-Za-z0-9_-][A-Za-z0-9._-]*$/;
 
 export function Profiles({ onClose }: Props) {
-    const { translate, formatNumber, getWeightUnit, settings, updateSettings } =
-        useContext(I18nSettingsContext);
+    const {
+        translate,
+        formatNumber,
+        getWeightUnit,
+        settings,
+        updateSettings,
+        refreshTranslations,
+    } = useContext(I18nSettingsContext);
     const { user, updateUser, connectUser } = useContext(AppContext);
     const withLoading = useLoadingTask();
 
@@ -47,14 +55,35 @@ export function Profiles({ onClose }: Props) {
 
     const updateSyncOnStart = (value: boolean) => {
         withLoading(
-            BackendClient.updateSettingsValue(
-                SettingKey.SyncOnStart,
+            BackendClient.updateUserValue(
+                UserKey.SyncOnStart,
                 value ? "true" : "false",
             ),
         ).then(() => {
             setSyncOnStart(value);
             updateSettings({ syncOnStart: value });
         });
+    };
+
+    const updateLanguage = (language: Languages) => {
+        withLoading(
+            BackendClient.updateUserValue(UserKey.Language, language),
+        ).then(() => {
+            updateSettings({ language });
+            refreshTranslations();
+        });
+    };
+
+    const updateWeightUnit = (weightUnit: WeightUnit) => {
+        withLoading(
+            BackendClient.updateUserValue(UserKey.WeightUnit, weightUnit),
+        ).then(() => updateSettings({ weightUnit }));
+    };
+
+    const updateDistanceUnit = (distanceUnit: DistanceUnit) => {
+        withLoading(
+            BackendClient.updateUserValue(UserKey.DistanceUnit, distanceUnit),
+        ).then(() => updateSettings({ distanceUnit }));
     };
 
     const connectLogin = () => {
@@ -533,6 +562,94 @@ export function Profiles({ onClose }: Props) {
                                                     </MenuItem>
                                                 ),
                                             )}
+                                        </Select>
+                                    </td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </fieldset>
+                    <br />
+                    <fieldset>
+                        <legend>{translate("interface_settings")}</legend>
+                        <table>
+                            <colgroup>
+                                <col className="col-250"></col>
+                                <col className="col-280"></col>
+                            </colgroup>
+                            <tbody>
+                                <tr>
+                                    <td>{translate("language")}</td>
+                                    <td>
+                                        <Select
+                                            size="small"
+                                            fullWidth
+                                            value={settings.language}
+                                            onChange={(e) =>
+                                                updateLanguage(e.target.value)
+                                            }
+                                        >
+                                            <MenuItem value={Languages.English}>
+                                                {translate("lang_en")}
+                                            </MenuItem>
+                                            <MenuItem value={Languages.Spanish}>
+                                                {translate("lang_es")}
+                                            </MenuItem>
+                                        </Select>
+                                    </td>
+                                </tr>
+                                <tr>
+                                    <td>{translate("weight_unit")}</td>
+                                    <td>
+                                        <Select
+                                            size="small"
+                                            fullWidth
+                                            value={settings.weightUnit}
+                                            onChange={(e) =>
+                                                updateWeightUnit(e.target.value)
+                                            }
+                                        >
+                                            <MenuItem
+                                                value={WeightUnit.Kilograms}
+                                            >
+                                                {translate(
+                                                    "weight_unit_kilograms",
+                                                )}
+                                            </MenuItem>
+                                            <MenuItem value={WeightUnit.Pounds}>
+                                                {translate(
+                                                    "weight_unit_pounds",
+                                                )}
+                                            </MenuItem>
+                                        </Select>
+                                    </td>
+                                </tr>
+                                <tr>
+                                    <td>{translate("distance_unit")}</td>
+                                    <td>
+                                        <Select
+                                            size="small"
+                                            fullWidth
+                                            value={settings.distanceUnit}
+                                            onChange={(e) =>
+                                                updateDistanceUnit(
+                                                    e.target.value,
+                                                )
+                                            }
+                                        >
+                                            <MenuItem
+                                                value={DistanceUnit.Kilometers}
+                                            >
+                                                {translate(
+                                                    "distance_unit_kilometers",
+                                                )}
+                                            </MenuItem>
+                                            <MenuItem
+                                                value={DistanceUnit.Miles}
+                                            >
+                                                {translate(
+                                                    "distance_unit_miles",
+                                                )}
+                                            </MenuItem>
                                         </Select>
                                     </td>
                                 </tr>

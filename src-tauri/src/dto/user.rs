@@ -15,7 +15,7 @@ pub struct UserData {
 }
 
 impl UserData {
-    /// The value `key` as it is stored, `None` if not given.
+    /// The value `key` as it is stored, `None` if not given or if it is one of the settings.
     pub fn value(&self, key: UserKey) -> Option<String> {
         match key {
             UserKey::Gender => self.gender.map(|g| g.to_string()),
@@ -23,6 +23,10 @@ impl UserData {
             UserKey::DailyActivity => Some(self.daily_activity.to_string()),
             UserKey::Height => self.height.map(|h| h.to_string()),
             UserKey::WeightGoal => Some(self.weight_goal.to_string()),
+            UserKey::DistanceUnit
+            | UserKey::Language
+            | UserKey::SyncOnStart
+            | UserKey::WeightUnit => None,
         }
     }
 

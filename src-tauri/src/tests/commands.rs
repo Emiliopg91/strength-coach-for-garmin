@@ -13,9 +13,7 @@ use crate::{
     dao::{
         activity::Activity,
         device::{Device, DeviceRepository},
-        settings::SettingKey,
-        settings::{DistanceUnit, WeightUnit},
-        user::{Gender, User, UserKey},
+        user::{DistanceUnit, Gender, User, UserKey, WeightUnit},
         workout::Workout,
         workout_device::WorkoutDeviceRepository,
         workout_planning::{WorkoutPlanning, WorkoutPlanningRepository},
@@ -32,7 +30,7 @@ use crate::{
     fit::{parser::FitParser, writer::FitWriter},
     garmin::{connect::ConnectClient, mtp::MtpClient},
     logic::garmin::helpers::connect::profile::lacks_user_data,
-    logic::settings,
+    logic::user as user_logic,
     logic::{
         activities, app, body_metrics, exercises, garmin,
         prompts::{
@@ -181,45 +179,16 @@ async fn insert_activity(app: &TestApp, date: u32, reps: u16, weight: f32) {
 #[tokio::test]
 async fn settings_are_read_and_updated_in_memory_and_database() {
     let app = test_app().await;
-    settings::update_settings_value(
-        &app.pool,
-        &app.settings,
-        SettingKey::DistanceUnit,
-        "Miles",
-        |_| Ok(()),
-    )
-    .await
-    .unwrap();
+    user_logic::update_user_value(&app.pool, &app.settings, UserKey::DistanceUnit, "Miles")
+        .await
+        .unwrap();
 
-    let settings = settings::get_settings(&app.settings).await.unwrap();
+    let settings = user_logic::get_settings(&app.settings).await;
     assert!(matches!(settings.distance_unit, DistanceUnit::Miles));
     assert!(matches!(
         Settings::load(&app.pool).await.distance_unit,
         DistanceUnit::Miles
     ));
-}
-
-#[tokio::test]
-async fn start_on_boot_is_kept_when_the_system_rejects_it() {
-    let app = test_app().await;
-    let before = settings::get_settings(&app.settings)
-        .await
-        .unwrap()
-        .start_boot;
-
-    let res = settings::update_settings_value(
-        &app.pool,
-        &app.settings,
-        SettingKey::StartOnBoot,
-        &(!before).to_string(),
-        |_| Err("rejected".to_string()),
-    )
-    .await;
-
-    assert!(res.is_err());
-    let settings = settings::get_settings(&app.settings).await.unwrap();
-    assert_eq!(settings.start_boot, before);
-    assert_eq!(Settings::load(&app.pool).await.start_boot, before);
 }
 
 #[tokio::test]

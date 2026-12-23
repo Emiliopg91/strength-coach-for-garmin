@@ -3,7 +3,7 @@ use std::ops::Range;
 use serde::{Deserialize, Serialize};
 
 use crate::dao::{
-    settings,
+    user,
     workout::Workout,
     workout_step::{self},
 };
@@ -21,7 +21,7 @@ pub struct ConnectWorkout {
 }
 
 impl ConnectWorkout {
-    pub fn from(value: &Workout, weight_unit: settings::WeightUnit) -> Self {
+    pub fn from(value: &Workout, weight_unit: user::WeightUnit) -> Self {
         ConnectWorkout {
             workout_id: value.connect_id.as_ref().map(|v| v.parse().unwrap()),
             workout_name: value.name.clone(),
@@ -86,7 +86,7 @@ impl WorkoutStep {
     /// `inherit_notes`, as workouts with progression do.
     pub fn from_workout(
         steps: &[workout_step::WorkoutStep],
-        weight_unit: settings::WeightUnit,
+        weight_unit: user::WeightUnit,
         inherit_notes: bool,
     ) -> Vec<Self> {
         let mut res = Self::from_range(steps, 0..steps.len(), weight_unit, inherit_notes);
@@ -130,7 +130,7 @@ impl WorkoutStep {
     fn from_range(
         steps: &[workout_step::WorkoutStep],
         range: Range<usize>,
-        weight_unit: settings::WeightUnit,
+        weight_unit: user::WeightUnit,
         inherit_notes: bool,
     ) -> Vec<Self> {
         let mut res: Vec<WorkoutStep> = Vec::new();
@@ -183,8 +183,8 @@ impl WorkoutStep {
                 | workout_step::StepType::Warmup => {
                     // Weights are stored in tenths of a kg, while Connect reads `weightValue` in `weightUnit`
                     let unit = match weight_unit {
-                        settings::WeightUnit::Kilograms => WeightUnit::kilogram(),
-                        settings::WeightUnit::Pounds => WeightUnit::pound(),
+                        user::WeightUnit::Kilograms => WeightUnit::kilogram(),
+                        user::WeightUnit::Pounds => WeightUnit::pound(),
                     };
                     // Time wins over reps, as in the FIT writer, so both paths build the same step
                     let (end_condition, end_condition_value) =

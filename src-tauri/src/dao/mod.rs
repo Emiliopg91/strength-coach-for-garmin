@@ -16,7 +16,6 @@ pub mod exercise_category;
 pub mod exercise_equipment;
 pub mod muscle;
 pub mod muscle_exercise;
-pub mod settings;
 pub mod sport;
 pub mod sub_sport;
 pub mod user;

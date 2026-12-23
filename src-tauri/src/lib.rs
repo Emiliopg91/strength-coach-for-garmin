@@ -38,10 +38,7 @@ use tauri_rs_ts_ipc::TsEvent;
 use tokio::signal::unix::{SignalKind, signal};
 
 use crate::{
-    dao::{
-        settings::{self, SettingKey},
-        workout_step::WorkoutStep,
-    },
+    dao::workout_step::WorkoutStep,
     dto::app::Settings,
     garmin::connect::ConnectClient,
     garmin::mtp::MtpClient,
@@ -95,8 +92,7 @@ use crate::{
             helpers::requests::{AppPrompter, Prompts},
         },
         report::commands::{get_report_data, load_report, report_ready},
-        settings::commands::{get_settings, update_settings_value},
-        user::commands::{get_user, update_user_value},
+        user::commands::{get_settings, get_user, update_user_value},
         workouts::{
             commands::{
                 add_planned_workout, delete_planned_workout, export_planning, export_workout,
@@ -167,14 +163,6 @@ fn initialize<R: Runtime>(
 
                 debug!("Loading settings...");
                 let settings = Settings::load(&database).await;
-
-                settings::Settings::set(
-                    &database,
-                    SettingKey::Version,
-                    &*constants::APP_SEM_VERSION,
-                )
-                .await
-                .unwrap();
 
                 // Sets leave the 1RM window as days go by, and an update may change how the notes are
                 // generated. Only the workouts that change are queued: they reach USB devices on
@@ -360,7 +348,6 @@ tauri_rs_ts_ipc::ipc! {
         open_help,
         get_settings,
         get_user,
-        update_settings_value,
         update_user_value,
         get_translations,
         get_profile_name,
@@ -424,7 +411,6 @@ pub fn run(log_level: LevelFilter) {
     SingleInstance::acquire();
 
     tauri::Builder::default()
-        .plugin(tauri_plugin_autostart::Builder::new().build())
         .plugin(tauri_plugin_dialog::init())
         .plugin(
             tauri_plugin_log::Builder::new()
@@ -504,6 +490,8 @@ pub fn run(log_level: LevelFilter) {
                     Err(e) => warn!("Could not delete the old logs folder: {e}"),
                 }
             }
+
+            utils::autostart::remove_entry();
 
             let prompts = Prompts::default();
             // Opening the database creates it, so it is only missing on the first start

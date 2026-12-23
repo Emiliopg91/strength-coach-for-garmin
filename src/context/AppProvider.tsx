@@ -30,7 +30,6 @@ export function AppProvider({
         weightGoal: WeightGoal.Maintain,
     });
     const [userLoaded, setUserLoaded] = useState(false);
-    const [environment, setEnvironment] = useState(AppEnvironment.Release);
     const [backendNotified, setBackendNotified] = useState(false);
     const [activitiesVersion, setActivitiesVersion] = useState(0);
     const [progressionsAvailable, setProgressionsAvailableVal] =
@@ -90,8 +89,6 @@ export function AppProvider({
         loadUser();
 
         BackendClient.getEnvironment().then((env) => {
-            setEnvironment(env);
-
             if (env != AppEnvironment.Debug) {
                 document.addEventListener("contextmenu", (e) => {
                     e.preventDefault();
@@ -202,7 +199,6 @@ export function AppProvider({
 
     const value = {
         appReady,
-        environment,
         activitiesVersion,
         exercisesCatalog,
         reloadCatalog,

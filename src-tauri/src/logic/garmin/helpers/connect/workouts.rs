@@ -3,7 +3,7 @@ use tauri_plugin_log::log::{error, info};
 
 use crate::{
     ConnectHandle, SettingsLock,
-    dao::{device::Device, settings::WeightUnit, workout::Workout, workout_device::WorkoutDevice},
+    dao::{device::Device, user::WeightUnit, workout::Workout, workout_device::WorkoutDevice},
     dto::connect::ConnectWorkout,
     logic::{
         garmin::helpers::deliveries::{PUSH_LOCK, finish_push, workout_name},

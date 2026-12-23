@@ -50,7 +50,8 @@ async fn migrated(name: &str, values: &'static str) -> (Vec<Assistant>, u32) {
     })
     .await
     .unwrap();
-    db.create_schema(&ddls).await.unwrap();
+    // The next one drops the settings
+    db.create_schema(&ddls[..14]).await.unwrap();
     let left = db
         .run_in_connection(async |conn| {
             Ok(conn.query_row(

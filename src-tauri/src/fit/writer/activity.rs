@@ -20,7 +20,7 @@ use crate::{
         activity_data::{ActivityData, HrZones},
         activity_step::ActivityStep,
         device::Device,
-        settings::WeightUnit,
+        user::WeightUnit,
         workout::Workout,
         workout_step::{StepType, WorkoutStep},
     },

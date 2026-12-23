@@ -25,7 +25,7 @@ fit together and the conventions the code follows.
 | `src-tauri/src/mtp/`, `udev/` | USB device access and udev rules |
 | `src-tauri/src/connect/` | Garmin Connect client — own code; HTTP through the shared reqwest client in `utils/http.rs` |
 | `src-tauri/src/tests/` | Backend tests (`#[cfg(test)] mod tests` in `lib.rs`) |
-| `src/components/<Area>/` | React UI per tab: Home, Activities, Exercises, Workouts, BodyMetrics, Settings, Report |
+| `src/components/<Area>/` | React UI per tab: Home, Activities, Exercises, Workouts, BodyMetrics, Profiles, Report |
 | `src/context/` | Providers: App, Device, I18nSettings, Loading |
 | `src/hooks/` | `useBackendList`, `useBackendEvent`, `useLoadingTask`, … |
 | `src/utils/backend/` | **Generated** `client.ts`, `listener.ts`, `models.ts` — never edit by hand |
@@ -60,7 +60,7 @@ Extra entry points: `workout.html`/`src/workout.tsx` (printable workout),
    generated TS), annotated `#[tauri_rs_ts_ipc::command]` (it adds `#[tauri::command]` itself:
    never add that one too), then list it in the `ipc!` of `lib.rs`. The command
    extracts the `State`s and passes them down; anything needing the `AppHandle` (file dialogs,
-   opening/printing windows, autostart, `app.exit`) is done here, using the helpers in
+   opening/printing windows, `app.exit`) is done here, using the helpers in
    `utils/ui.rs`, and the logic gets the result (a path) or a callback.
 5. **Events** (backend → frontend) — as with tauri-specta, each event is its own type in
    `utils/events.rs`, `#[derive(TsEvent)]` (it implements `Serialize` too), named after the type

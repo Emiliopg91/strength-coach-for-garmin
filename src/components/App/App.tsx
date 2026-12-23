@@ -15,7 +15,6 @@ import { NavBar, NavBarItem } from "../NavBar/NavBar";
 import "@/styles/app.css";
 import { Tabs } from "@/models/tabs";
 import { Loading } from "../Loading/Loading";
-import SettingsIcon from "@mui/icons-material/Settings";
 import { Home } from "../Home/Home";
 import PriorityHighIcon from "@mui/icons-material/PriorityHigh";
 import { PromptDialog } from "../Dialogs/PromptDialog";
@@ -40,7 +39,6 @@ const loadHealthList = () => import("../Health/HealthList");
 const loadWorkoutsList = () => import("../Workouts/WorkoutList");
 const loadEquipment = () => import("../Equipment/Equipment");
 const loadDevices = () => import("../Devices/Devices");
-const loadSettings = () => import("../Settings/Settings");
 const loadProfiles = () => import("../Profiles/Profiles");
 
 const ActivitiesList = lazy(() =>
@@ -62,9 +60,6 @@ const Equipment = lazy(() =>
     loadEquipment().then((m) => ({ default: m.Equipment })),
 );
 const Devices = lazy(() => loadDevices().then((m) => ({ default: m.Devices })));
-const Settings = lazy(() =>
-    loadSettings().then((m) => ({ default: m.Settings })),
-);
 const Profiles = lazy(() =>
     loadProfiles().then((m) => ({ default: m.Profiles })),
 );
@@ -84,7 +79,6 @@ export function App(): JSX.Element {
         useContext(AppContext);
     const { translate } = useContext(I18nSettingsContext);
 
-    const [settingsOpened, setSettingsOpened] = useState(false);
     const [equipmentOpened, setEquipmentOpened] = useState(false);
     const [devicesOpened, setDevicesOpened] = useState(false);
     const [profilesOpened, setProfilesOpened] = useState(false);
@@ -106,7 +100,6 @@ export function App(): JSX.Element {
         void loadWorkoutsList();
         void loadEquipment();
         void loadDevices();
-        void loadSettings();
         void loadProfiles();
     }, [appReady]);
 
@@ -116,15 +109,6 @@ export function App(): JSX.Element {
     };
 
     // Even when preloaded, lazy suspends once on first render; a transition avoids hiding the tab and React's fallback throttle
-    const showSettings = () => {
-        startTransition(() => setSettingsOpened(true));
-    };
-
-    const closeSettings = () => {
-        setSettingsOpened(false);
-    };
-
-    // Like settings: a transition avoids the fallback while the lazy dialog resolves
     const showEquipment = () => {
         startTransition(() => setEquipmentOpened(true));
     };
@@ -133,7 +117,7 @@ export function App(): JSX.Element {
         setEquipmentOpened(false);
     };
 
-    // Like settings: a transition avoids the fallback while the lazy dialog resolves
+    // Like the equipment: a transition avoids the fallback while the lazy dialog resolves
     const showDevices = () => {
         startTransition(() => setDevicesOpened(true));
     };
@@ -142,7 +126,7 @@ export function App(): JSX.Element {
         setDevicesOpened(false);
     };
 
-    // Like settings: a transition avoids the fallback while the lazy dialog resolves
+    // Like the equipment: a transition avoids the fallback while the lazy dialog resolves
     const showProfiles = () => {
         startTransition(() => setProfilesOpened(true));
     };
@@ -265,17 +249,6 @@ export function App(): JSX.Element {
         {
             label: (
                 <span>
-                    <SettingsIcon />
-                </span>
-            ),
-            onSelected: () => {
-                showSettings();
-            },
-            selected: false,
-        },
-        {
-            label: (
-                <span>
                     <PersonIcon />
                 </span>
             ),
@@ -342,9 +315,6 @@ export function App(): JSX.Element {
                                 {tab == Tabs.BODY_METRICS && <BodyMetricList />}
                                 {tab == Tabs.HEALTH && healthAvailable && (
                                     <HealthList />
-                                )}
-                                {settingsOpened && (
-                                    <Settings onClose={closeSettings} />
                                 )}
                                 {equipmentOpened && (
                                     <Equipment onClose={closeEquipment} />

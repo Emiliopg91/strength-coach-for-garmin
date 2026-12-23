@@ -427,9 +427,6 @@ ok_delete_body_entry:
 speed:
   en: Speed
   es: Velocidad
-settings:
-  en: Settings
-  es: Configuración
 weight_unit:
   en: Weight unit
   es: Unidad de peso
@@ -454,15 +451,6 @@ steps:
 name:
   en: Name
   es: Nombre
-start_on_boot:
-  en: Startup mode
-  es: Modo de inicio
-start_on_boot_true:
-  en: On boot
-  es: Al arrancar
-start_on_boot_false:
-  en: Manually
-  es: Manualmente
 sync_on_start:
   en: Sync on startup
   es: Sincronizar al inicio
@@ -487,9 +475,6 @@ lang_en:
 lang_es:
   en: Español
   es: Español
-application:
-  en: Application
-  es: Aplicación
 ok_import_activities:
   en: Activities imported succesfully
   es: Actividades importadas con éxito
@@ -553,9 +538,9 @@ activity_suggestion:
 rest_recommended:
   en: Good job! Let's take a rest!
   es: ¡Buen trabajo! Ahora toca descansar
-user_settings:
-  en: User settings
-  es: Ajustes de usuario
+interface_settings:
+  en: Interface settings
+  es: Ajustes de interfaz
 month_1:
   en: January
   es: Enero

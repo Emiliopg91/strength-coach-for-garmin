@@ -1,8 +1,8 @@
-use rusqlite_orm::database::DatabasePool;
+use rusqlite_orm::{dao::Repository, database::DatabasePool};
 
 use crate::{
-    dao::settings::{self, DistanceUnit, SettingKey, WeightUnit},
-    utils::translations::Languages,
+    dao::user::{DistanceUnit, User, UserKey, UserRepository, WeightUnit},
+    utils::{constants, translations::Languages},
 };
 
 #[tauri_rs_ts_ipc::model(serialize)]
@@ -57,39 +57,58 @@ impl HelpPage {
 pub struct Settings {
     pub distance_unit: DistanceUnit,
     pub weight_unit: WeightUnit,
-    pub start_boot: bool,
     /// Whether the activities and body metrics of Garmin Connect are imported when the app starts
     pub sync_on_start: bool,
     pub language: Languages,
 }
 
 impl Settings {
-    /// Reads every persisted setting, falling back to its default when unset.
+    /// Reads the persisted settings, each its default when unset, invalid or unreadable.
     pub async fn load(database: &DatabasePool) -> Self {
-        Self {
-            distance_unit: settings::Settings::get_distance_unit(database).await,
-            language: settings::Settings::get_language(database).await,
-            start_boot: settings::Settings::get_start_on_boot(database).await,
-            sync_on_start: settings::Settings::get_sync_on_start(database).await,
-            weight_unit: settings::Settings::get_weight_unit(database).await,
+        let mut settings = Self {
+            distance_unit: DistanceUnit::Kilometers,
+            weight_unit: WeightUnit::Kilograms,
+            sync_on_start: false,
+            language: *constants::SYSTEM_LANGUAGE,
+        };
+        let rows = UserRepository::select()
+            .fetch(database)
+            .await
+            .unwrap_or_default();
+        for User { name, value } in rows {
+            let value = value.as_str();
+            match name {
+                UserKey::DistanceUnit => {
+                    settings.distance_unit = value.try_into().unwrap_or(DistanceUnit::Kilometers)
+                }
+                UserKey::WeightUnit => {
+                    settings.weight_unit = value.try_into().unwrap_or(WeightUnit::Kilograms)
+                }
+                UserKey::SyncOnStart => settings.sync_on_start = value == "true",
+                UserKey::Language => settings.language = Languages::from(value),
+                // Those of `UserData`
+                UserKey::BirthDate
+                | UserKey::DailyActivity
+                | UserKey::Gender
+                | UserKey::Height
+                | UserKey::WeightGoal => {}
+            }
         }
+        settings
     }
 
-    /// Persists the setting `key` alone, as it is in `self`.
-    pub async fn save_setting(
-        &self,
-        database: &DatabasePool,
-        key: SettingKey,
-    ) -> rusqlite_orm::errors::Result<()> {
-        let value = match key {
-            SettingKey::DistanceUnit => self.distance_unit.to_string(),
-            SettingKey::WeightUnit => self.weight_unit.to_string(),
-            SettingKey::StartOnBoot => self.start_boot.to_string(),
-            SettingKey::SyncOnStart => self.sync_on_start.to_string(),
-            SettingKey::Language => self.language.to_string(),
-            // Not one of these settings: the app stores it on its own
-            SettingKey::Version => return Ok(()),
-        };
-        settings::Settings::set(database, key, value).await
+    /// The setting `key` as it is stored, `None` if it is one of the data of the user.
+    pub fn value(&self, key: UserKey) -> Option<String> {
+        match key {
+            UserKey::DistanceUnit => Some(self.distance_unit.to_string()),
+            UserKey::WeightUnit => Some(self.weight_unit.to_string()),
+            UserKey::SyncOnStart => Some(self.sync_on_start.to_string()),
+            UserKey::Language => Some(self.language.to_string()),
+            UserKey::BirthDate
+            | UserKey::DailyActivity
+            | UserKey::Gender
+            | UserKey::Height
+            | UserKey::WeightGoal => None,
+        }
     }
 }

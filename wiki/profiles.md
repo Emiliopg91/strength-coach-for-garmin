@@ -31,10 +31,9 @@ Sign in to Garmin Connect, or out of it, and enable *Sync on startup*. See [Watc
 - **Restore** replaces the data of the current profile with a backup, after asking, and restarts the app. The backup is checked first; one from an older version is migrated, and one from a newer version is rejected. The replaced data is kept next to the database as `database.db.before-restore`.
 - The Garmin Connect session is not part of the backup: it lives in the system keyring.
 
-## Settings
+## Interface settings
 
-- Language (English, Spanish), weight unit and distance unit.
-- Startup mode: start on boot or manually.
+Language (English, Spanish), weight unit and distance unit, in **Profiles**. Each profile has its own.
 
 ## Where the data lives
 

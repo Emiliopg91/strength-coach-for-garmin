@@ -2,7 +2,7 @@
 
 import { Channel, invoke, InvokeArgs } from "@tauri-apps/api/core";
 
-import { ActivityDetails, ActivityDraft, ActivityListItem, ActivityUpdate, AiProviderInfo, AppEnvironment, AssistantExchange, AssistantMemoryItem, AssistantReply, AssistantStreamEvent, BodyMetricListItem, CatalogExercise, DailyHealthItem, DeviceListItem, Effort, EquipmentItem, EquipmentUpdate, ExerciseDetails, ExerciseListItem, ExerciseLoading, HelpPage, LoadingIssue, MuscleSets, NewActivity, PercentLoadBase, ProgressionSuggestion, ProviderId, ReportData, SettingKey, Settings, UserData, UserKey, Workout, WorkoutDetails, WorkoutListItem, WorkoutLoadingIssues, WorkoutPlanListItem, WorkoutStep } from "./models";
+import { ActivityDetails, ActivityDraft, ActivityListItem, ActivityUpdate, AiProviderInfo, AppEnvironment, AssistantExchange, AssistantMemoryItem, AssistantReply, AssistantStreamEvent, BodyMetricListItem, CatalogExercise, DailyHealthItem, DeviceListItem, Effort, EquipmentItem, EquipmentUpdate, ExerciseDetails, ExerciseListItem, ExerciseLoading, HelpPage, LoadingIssue, MuscleSets, NewActivity, PercentLoadBase, ProgressionSuggestion, ProviderId, ReportData, Settings, UserData, UserKey, Workout, WorkoutDetails, WorkoutListItem, WorkoutLoadingIssues, WorkoutPlanListItem, WorkoutStep } from "./models";
 
 export class BackendClient {
 
@@ -314,7 +314,7 @@ export class BackendClient {
 	}
 	
 
-	// From src-tauri/src/logic/settings/commands.rs
+	// From src-tauri/src/logic/user/commands.rs
 	public static getSettings(): Promise<Settings> {
 	  return BackendClient.inner_invoke("get_settings"); 
 	}
@@ -581,12 +581,6 @@ export class BackendClient {
 	// From src-tauri/src/logic/assistant/commands.rs
 	public static updateAiProvider(provider: ProviderId, model: string, effort: Effort): Promise<void> {
 	  return BackendClient.inner_invoke("update_ai_provider", { provider, model, effort }); 
-	}
-	
-
-	// From src-tauri/src/logic/settings/commands.rs
-	public static updateSettingsValue(key: SettingKey, value: string): Promise<void> {
-	  return BackendClient.inner_invoke("update_settings_value", { key, value }); 
 	}
 	
 

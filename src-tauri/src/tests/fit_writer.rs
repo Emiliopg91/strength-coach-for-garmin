@@ -8,7 +8,7 @@ use crate::{
     dao::{
         activity::Activity,
         exercise::GENERIC_EXERCISE_ID,
-        settings::WeightUnit,
+        user::WeightUnit,
         workout::Workout,
         workout_planning::WorkoutPlanning,
         workout_step::{StepType, WorkoutStep},

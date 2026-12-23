@@ -1,17 +1,16 @@
+use std::sync::RwLock;
+
 use rusqlite_orm::dao::Repository;
 use rusqlite_orm::database::DatabasePool;
-use semver::Version;
 
 use crate::{
-    dao::{
-        settings::{DistanceUnit, SettingKey, Settings, SettingsRepository, WeightUnit},
-        user::{
-            DailyActivity, Gender, User, UserKey, UserRepository, WeightGoal, parse_birth_date,
-            parse_height,
-        },
+    SettingsLock,
+    dao::user::{
+        DailyActivity, DistanceUnit, Gender, User, UserKey, UserRepository, WeightGoal, WeightUnit,
+        parse_birth_date, parse_height,
     },
-    dto::app,
-    dto::user::UserData,
+    dto::{app::Settings, user::UserData},
+    logic::user::update_user_value,
     tests::common,
     utils::translations::Languages,
 };
@@ -52,86 +51,50 @@ fn units_parse_and_display_roundtrip() {
 async fn seeded_defaults() {
     let db = common::test_db().await;
 
-    assert!(!Settings::get_start_on_boot(&db).await);
-    assert!(!Settings::get_sync_on_start(&db).await);
-    assert!(matches!(
-        Settings::get_weight_unit(&db).await,
-        WeightUnit::Kilograms
-    ));
-    assert!(matches!(
-        Settings::get_distance_unit(&db).await,
-        DistanceUnit::Kilometers
-    ));
+    let settings = Settings::load(&db).await;
+    assert!(!settings.sync_on_start);
+    assert!(matches!(settings.weight_unit, WeightUnit::Kilograms));
+    assert!(matches!(settings.distance_unit, DistanceUnit::Kilometers));
     assert_eq!(User::get(&db).await, UserData::default());
-    assert_eq!(Settings::get_version(&db).await, Version::new(0, 1, 0));
 }
 
 #[tokio::test]
-async fn setters_roundtrip() {
+async fn settings_and_user_data_share_the_table() {
     let db = common::test_db().await;
 
-    for (name, value) in [
-        (SettingKey::StartOnBoot, "true".to_string()),
-        (SettingKey::WeightUnit, WeightUnit::Pounds.to_string()),
-        (SettingKey::DistanceUnit, DistanceUnit::Miles.to_string()),
-        (SettingKey::Language, Languages::Spanish.to_string()),
-        (SettingKey::Version, Version::new(2, 5, 0).to_string()),
+    for (key, value) in [
+        (UserKey::SyncOnStart, "true"),
+        (UserKey::WeightUnit, "Pounds"),
+        (UserKey::DistanceUnit, "Miles"),
+        (UserKey::Language, "es"),
+        (UserKey::Height, "175"),
     ] {
-        Settings::set(&db, name, value).await.unwrap();
+        set_user_value(&db, key, value).await;
     }
 
-    assert!(Settings::get_start_on_boot(&db).await);
-    assert!(matches!(
-        Settings::get_weight_unit(&db).await,
-        WeightUnit::Pounds
-    ));
-    assert!(matches!(
-        Settings::get_distance_unit(&db).await,
-        DistanceUnit::Miles
-    ));
-    assert!(matches!(
-        Settings::get_language(&db).await,
-        Languages::Spanish
-    ));
-    assert_eq!(Settings::get_version(&db).await, Version::new(2, 5, 0));
-
-    let settings = app::Settings::load(&db).await;
-    assert!(settings.start_boot);
+    let settings = Settings::load(&db).await;
+    assert!(settings.sync_on_start);
     assert!(matches!(settings.weight_unit, WeightUnit::Pounds));
     assert!(matches!(settings.distance_unit, DistanceUnit::Miles));
     assert!(matches!(settings.language, Languages::Spanish));
+    assert_eq!(
+        User::get(&db).await,
+        UserData {
+            height: Some(175),
+            ..Default::default()
+        }
+    );
 }
 
 #[tokio::test]
-async fn invalid_stored_values_fall_back_to_defaults() {
+async fn invalid_stored_settings_fall_back_to_defaults() {
     let db = common::test_db().await;
+    set_user_value(&db, UserKey::WeightUnit, "Stones").await;
+    set_user_value(&db, UserKey::DistanceUnit, "Leagues").await;
 
-    for (name, value) in [
-        (SettingKey::WeightUnit, "Stones"),
-        (SettingKey::DistanceUnit, "Leagues"),
-        (SettingKey::Version, "not-a-version"),
-    ] {
-        SettingsRepository::insert()
-            .or_replace()
-            .item(&mut Settings {
-                name,
-                value: value.to_string(),
-            })
-            .execute(&db)
-            .await
-            .unwrap();
-    }
-
-    assert!(matches!(
-        Settings::get_weight_unit(&db).await,
-        WeightUnit::Kilograms
-    ));
-    assert!(matches!(
-        Settings::get_distance_unit(&db).await,
-        DistanceUnit::Kilometers
-    ));
-    assert_eq!(User::get(&db).await, UserData::default());
-    assert_eq!(Settings::get_version(&db).await, Version::new(0, 1, 0));
+    let settings = Settings::load(&db).await;
+    assert!(matches!(settings.weight_unit, WeightUnit::Kilograms));
+    assert!(matches!(settings.distance_unit, DistanceUnit::Kilometers));
 }
 
 #[tokio::test]
@@ -153,18 +116,27 @@ async fn the_weight_goal_is_stored_and_maintains_by_default() {
 }
 
 #[tokio::test]
-async fn saving_a_setting_persists_that_one_alone() {
+async fn updating_a_setting_persists_that_one_alone() {
     let db = common::test_db().await;
+    let mut in_memory = Settings::load(&db).await;
+    // Not saved
+    in_memory.distance_unit = DistanceUnit::Miles;
+    let settings = SettingsLock::new(RwLock::new(in_memory));
 
-    let mut settings = app::Settings::load(&db).await;
-    settings.weight_unit = WeightUnit::Pounds;
-    settings.distance_unit = DistanceUnit::Miles;
-    settings
-        .save_setting(&db, SettingKey::WeightUnit)
+    update_user_value(&db, &settings, UserKey::WeightUnit, "Pounds")
         .await
         .unwrap();
+    assert!(
+        update_user_value(&db, &settings, UserKey::WeightUnit, "Stones")
+            .await
+            .is_err()
+    );
 
-    let loaded = app::Settings::load(&db).await;
+    assert!(matches!(
+        settings.read().unwrap().weight_unit,
+        WeightUnit::Pounds
+    ));
+    let loaded = Settings::load(&db).await;
     assert!(matches!(loaded.weight_unit, WeightUnit::Pounds));
     assert!(matches!(loaded.distance_unit, DistanceUnit::Kilometers));
 }

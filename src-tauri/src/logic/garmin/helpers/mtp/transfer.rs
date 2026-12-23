@@ -3,7 +3,7 @@ use tauri_plugin_log::log::{error, info};
 
 use crate::{
     MtpLock,
-    dao::{settings::WeightUnit, workout::Workout, workout_device::WorkoutDevice},
+    dao::{user::WeightUnit, workout::Workout, workout_device::WorkoutDevice},
     fit::writer::FitWriter,
     utils::{constants, translations::Languages},
 };

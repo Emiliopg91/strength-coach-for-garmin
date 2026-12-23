@@ -16,7 +16,7 @@ use rustyfit::{
 };
 
 use crate::{
-    dao::settings::WeightUnit,
+    dao::user::WeightUnit,
     fit::writer::errors::WriteFitFileError,
     utils::{constants, translations::Languages},
 };

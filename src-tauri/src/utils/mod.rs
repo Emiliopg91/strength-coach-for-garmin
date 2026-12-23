@@ -1,5 +1,6 @@
 #[cfg(target_os = "linux")]
 pub mod appimage;
+pub mod autostart;
 pub mod constants;
 pub mod events;
 pub mod heart_rate;

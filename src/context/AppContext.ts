@@ -1,9 +1,4 @@
-import {
-    AppEnvironment,
-    DailyActivity,
-    WeightGoal,
-    UserData,
-} from "@/utils/backend/models";
+import { DailyActivity, WeightGoal, UserData } from "@/utils/backend/models";
 import { createContext } from "react";
 
 export type ExerciseOption = {
@@ -28,7 +23,6 @@ export type ExerciseOption = {
 
 interface AppContexType {
     appReady: boolean;
-    environment: AppEnvironment;
     activitiesVersion: number;
     // Empty until loaded, or if loading failed
     exercisesCatalog: ExerciseOption[];
@@ -47,7 +41,6 @@ interface AppContexType {
 
 const defaultValue: AppContexType = {
     appReady: false,
-    environment: AppEnvironment.Release,
     activitiesVersion: 0,
     exercisesCatalog: [],
     reloadCatalog: () => {

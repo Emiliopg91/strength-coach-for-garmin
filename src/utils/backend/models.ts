@@ -212,7 +212,7 @@ export interface DeviceListItem {
   usbRegistered: boolean;
 }
 
-// From src-tauri/src/dao/settings.rs
+// From src-tauri/src/dao/user.rs
 export enum DistanceUnit {
 	Kilometers = "Kilometers",
 	Miles = "Miles",
@@ -490,21 +490,10 @@ export interface ReportUser {
   name: string;
 }
 
-// From src-tauri/src/dao/settings.rs
-export enum SettingKey {
-	DistanceUnit = "DistanceUnit",
-	Language = "Language",
-	StartOnBoot = "StartOnBoot",
-	SyncOnStart = "SyncOnStart",
-	WeightUnit = "WeightUnit",
-	Version = "Version",
-}
-
 // From src-tauri/src/dto/app.rs
 export interface Settings {
   distanceUnit: DistanceUnit;
   language: Languages;
-  startBoot: boolean;
   syncOnStart: boolean;
   weightUnit: WeightUnit;
 }
@@ -533,9 +522,13 @@ export interface UserData {
 export enum UserKey {
 	BirthDate = "BirthDate",
 	DailyActivity = "DailyActivity",
+	DistanceUnit = "DistanceUnit",
 	Gender = "Gender",
 	Height = "Height",
+	Language = "Language",
+	SyncOnStart = "SyncOnStart",
 	WeightGoal = "WeightGoal",
+	WeightUnit = "WeightUnit",
 }
 
 // From src-tauri/src/dao/user.rs
@@ -549,7 +542,7 @@ export enum WeightGoal {
 	GainHalf = "GainHalf",
 }
 
-// From src-tauri/src/dao/settings.rs
+// From src-tauri/src/dao/user.rs
 export enum WeightUnit {
 	Kilograms = "Kilograms",
 	Pounds = "Pounds",

@@ -17,7 +17,7 @@ use crate::{
     ConnectHandle, MtpLock, SettingsLock,
     dao::{
         exercise::Exercise,
-        settings::WeightUnit,
+        user::WeightUnit,
         workout::Workout,
         workout_device::WorkoutDevice,
         workout_planning::WorkoutPlanning,

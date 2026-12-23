@@ -22,7 +22,7 @@ use crate::{
     dao::{
         activity_pending::ActivityPending,
         device::{Device, DeviceRepository},
-        settings::WeightUnit,
+        user::WeightUnit,
         workout::Workout,
         workout_device::WorkoutDeviceRepository,
         workout_planning::WorkoutPlanning,

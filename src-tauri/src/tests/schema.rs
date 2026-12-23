@@ -6,13 +6,13 @@ use crate::{
         activity_data::ActivityDataRepository,
         activity_lap::ActivityLapRepository,
         activity_step::{ActivityStep, ActivityStepRepository},
-        settings::{Settings, WeightUnit},
-        user::{Gender, User, WeightGoal},
+        user::{DistanceUnit, Gender, User, WeightGoal, WeightUnit},
         workout::{Workout, WorkoutRepository},
     },
-    dto::user::UserData,
+    dto::{app::Settings, user::UserData},
     schema_ddls,
     tests::common,
+    utils::translations::Languages,
 };
 
 #[tokio::test]
@@ -243,7 +243,7 @@ async fn catalogs_in_use_cannot_be_deleted() {
 }
 
 #[tokio::test]
-async fn the_user_data_moves_from_the_settings_to_its_table() {
+async fn the_settings_move_to_the_table_of_the_user() {
     let db = rusqlite_orm::database::builder::DatabaseConnectionBuilder::default()
         .enable_foreign_keys()
         .build("user_migration")
@@ -254,7 +254,8 @@ async fn the_user_data_moves_from_the_settings_to_its_table() {
         conn.execute_batch(
             "INSERT OR REPLACE INTO SETTINGS (name, value) VALUES
                  ('gender', 'Female'), ('birth_date', ''), ('height', '175'),
-                 ('weight_unit', 'Pounds'), ('start_boot', 'true');",
+                 ('weight_unit', 'Pounds'), ('start_boot', 'true'),
+                 ('sync_on_start', 'true'), ('language', 'es');",
         )?;
         Ok(())
     })
@@ -276,7 +277,7 @@ async fn the_user_data_moves_from_the_settings_to_its_table() {
     let left: u32 = db
         .run_in_connection(async move |conn| {
             Ok(conn.query_row(
-                "SELECT COUNT(*) FROM SETTINGS WHERE name IN ('gender', 'birth_date', 'height')",
+                "SELECT COUNT(*) FROM sqlite_master WHERE name = 'SETTINGS'",
                 [],
                 |r| r.get(0),
             )?)
@@ -284,11 +285,11 @@ async fn the_user_data_moves_from_the_settings_to_its_table() {
         .await
         .unwrap();
     assert_eq!(left, 0);
-    assert!(matches!(
-        Settings::get_weight_unit(&db).await,
-        WeightUnit::Pounds
-    ));
-    assert!(Settings::get_start_on_boot(&db).await);
+    let settings = Settings::load(&db).await;
+    assert!(matches!(settings.weight_unit, WeightUnit::Pounds));
+    assert!(matches!(settings.distance_unit, DistanceUnit::Kilometers));
+    assert!(matches!(settings.language, Languages::Spanish));
+    assert!(settings.sync_on_start);
 }
 
 #[tokio::test]

@@ -20,7 +20,6 @@
     "@mui/material": "^9.6.0",
     "@mui/x-date-pickers": "^9.20.0",
     "@tauri-apps/api": "^2.13.0",
-    "@tauri-apps/plugin-autostart": "^2.7.0",
     "@tauri-apps/plugin-log": "^2.10.2",
     "date-fns": "^4.4.0",
     "leaflet": "^1.9.4",

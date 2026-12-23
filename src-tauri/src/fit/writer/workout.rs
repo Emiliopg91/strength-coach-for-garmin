@@ -14,7 +14,7 @@ use rustyfit::{
 use crate::utils::weight::to_kg;
 use crate::{
     dao::{
-        settings::WeightUnit,
+        user::WeightUnit,
         workout::Workout,
         workout_step::{StepType, WorkoutStep},
     },

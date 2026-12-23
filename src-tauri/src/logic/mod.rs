@@ -7,7 +7,6 @@ pub mod exercises;
 pub mod garmin;
 pub mod prompts;
 pub mod report;
-pub mod settings;
 pub mod user;
 pub mod workouts;
 
@@ -17,7 +16,7 @@ use tauri_plugin_log::log::{error, warn};
 
 use crate::{
     SettingsLock,
-    dao::settings::WeightUnit,
+    dao::user::WeightUnit,
     dto::notifications::{NotificationDefinition, NotificationKind},
     fit::FitFile,
     utils::notifications::show_notification,

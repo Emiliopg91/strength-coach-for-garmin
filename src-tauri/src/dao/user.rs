@@ -15,15 +15,19 @@ use serde::{Deserialize, Serialize};
 
 use crate::dto::user::UserData;
 
-/// Name of a value of the data of the user.
+/// Name of a value of the data of the user or of their interface settings.
 #[tauri_rs_ts_ipc::model]
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum UserKey {
     BirthDate,
     DailyActivity,
+    DistanceUnit,
     Gender,
     Height,
+    Language,
+    SyncOnStart,
     WeightGoal,
+    WeightUnit,
 }
 
 impl UserKey {
@@ -32,9 +36,13 @@ impl UserKey {
         match self {
             UserKey::BirthDate => "BirthDate",
             UserKey::DailyActivity => "DailyActivity",
+            UserKey::DistanceUnit => "DistanceUnit",
             UserKey::Gender => "Gender",
             UserKey::Height => "Height",
+            UserKey::Language => "Language",
+            UserKey::SyncOnStart => "SyncOnStart",
             UserKey::WeightGoal => "WeightGoal",
+            UserKey::WeightUnit => "WeightUnit",
         }
     }
 }
@@ -46,9 +54,13 @@ impl TryFrom<&str> for UserKey {
         match value {
             "BirthDate" => Ok(UserKey::BirthDate),
             "DailyActivity" => Ok(UserKey::DailyActivity),
+            "DistanceUnit" => Ok(UserKey::DistanceUnit),
             "Gender" => Ok(UserKey::Gender),
             "Height" => Ok(UserKey::Height),
+            "Language" => Ok(UserKey::Language),
+            "SyncOnStart" => Ok(UserKey::SyncOnStart),
             "WeightGoal" => Ok(UserKey::WeightGoal),
+            "WeightUnit" => Ok(UserKey::WeightUnit),
             other => Err(format!("Invalid UserKey '{other}'")),
         }
     }
@@ -72,7 +84,7 @@ impl From<UserKey> for Value {
     }
 }
 
-/// Data of the user of the profile, stored like the settings: one row per value, empty or missing
+/// Data of the user of the profile and their interface settings: one row per value, empty or missing
 /// while not given.
 #[derive(Entity, Serialize, Deserialize)]
 #[primary_key(name)]
@@ -146,6 +158,11 @@ impl From<Vec<User>> for UserData {
                 UserKey::WeightGoal => {
                     data.weight_goal = WeightGoal::try_from(value.as_str()).unwrap_or_default()
                 }
+                // Those of `Settings`
+                UserKey::DistanceUnit
+                | UserKey::Language
+                | UserKey::SyncOnStart
+                | UserKey::WeightUnit => {}
             }
         }
         data
@@ -265,6 +282,64 @@ impl fmt::Display for WeightGoal {
             WeightGoal::GainEighth => "GainEighth",
             WeightGoal::GainQuarter => "GainQuarter",
             WeightGoal::GainHalf => "GainHalf",
+        };
+        write!(f, "{s}")
+    }
+}
+
+#[tauri_rs_ts_ipc::model]
+#[derive(Debug, Clone)]
+pub enum DistanceUnit {
+    Kilometers,
+    Miles,
+}
+
+impl TryFrom<&str> for DistanceUnit {
+    type Error = String;
+
+    fn try_from(value: &str) -> Result<Self, Self::Error> {
+        match value {
+            "Kilometers" => Ok(DistanceUnit::Kilometers),
+            "Miles" => Ok(DistanceUnit::Miles),
+            other => Err(format!("Invalid DistanceUnit '{other}'")),
+        }
+    }
+}
+
+impl fmt::Display for DistanceUnit {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        let s = match self {
+            DistanceUnit::Kilometers => "Kilometers",
+            DistanceUnit::Miles => "Miles",
+        };
+        write!(f, "{s}")
+    }
+}
+
+#[tauri_rs_ts_ipc::model]
+#[derive(Debug, Clone, Copy)]
+pub enum WeightUnit {
+    Kilograms,
+    Pounds,
+}
+
+impl TryFrom<&str> for WeightUnit {
+    type Error = String;
+
+    fn try_from(value: &str) -> Result<Self, Self::Error> {
+        match value {
+            "Kilograms" => Ok(WeightUnit::Kilograms),
+            "Pounds" => Ok(WeightUnit::Pounds),
+            other => Err(format!("Invalid WeightUnit '{other}'")),
+        }
+    }
+}
+
+impl fmt::Display for WeightUnit {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        let s = match self {
+            WeightUnit::Kilograms => "Kilograms",
+            WeightUnit::Pounds => "Pounds",
         };
         write!(f, "{s}")
     }

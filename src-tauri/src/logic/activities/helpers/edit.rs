@@ -15,7 +15,7 @@ use crate::{
         activity_device::ActivityDevice,
         activity_step::ActivityStep,
         device::Device,
-        settings::WeightUnit,
+        user::WeightUnit,
     },
     dto::activities::ActivityUpdate,
     fit::writer::FitWriter,

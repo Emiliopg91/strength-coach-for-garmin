@@ -29,7 +29,7 @@ chmod +x Strength_Coach_for_Garmin.AppImage
 ./Strength_Coach_for_Garmin.AppImage
 ```
 
-Requires `sudo`, `udev`, `notify-send` and `xdg-open`. If you move the file, enable starting on boot again. Tools such as AppImageUpdate or Gear Lever can update it, downloading only what changed.
+Requires `sudo`, `udev`, `notify-send` and `xdg-open`. Tools such as AppImageUpdate or Gear Lever can update it, downloading only what changed.
 
 ## Windows 10 / 11 (64-bit)
 

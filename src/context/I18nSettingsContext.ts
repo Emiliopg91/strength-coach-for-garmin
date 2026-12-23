@@ -12,7 +12,6 @@ export const KM_TO_MI = 0.621371;
 export const DEFAULT_SETTINGS: Settings = {
     distanceUnit: DistanceUnit.Kilometers,
     weightUnit: WeightUnit.Kilograms,
-    startBoot: false,
     syncOnStart: false,
     language: Languages.English,
 };

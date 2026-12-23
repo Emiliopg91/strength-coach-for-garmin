@@ -6,8 +6,8 @@ set -euo pipefail
 
 cd "$(dirname "$0")/../../.."
 BUNDLE_DIR=src-tauri/target/release/bundle/appimage
-# Without version, so an update replaces the file and keeps what points to it, such as the autostart
-# entry, and without spaces, which GitHub replaces in the names of the release files
+# Without version, so an update replaces the file and keeps what points to it, such as a
+# launcher, and without spaces, which GitHub replaces in the names of the release files
 NAME=Strength_Coach_for_Garmin.AppImage
 
 # The bundling tools are AppImages themselves, and containers have no FUSE to mount them
