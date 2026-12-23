@@ -332,6 +332,16 @@ export enum Gender {
 	Female = "Female",
 }
 
+// From src-tauri/src/dto/app.rs
+export enum HelpPage {
+	Home = "Home",
+	Activities = "Activities",
+	Workouts = "Workouts",
+	Exercises = "Exercises",
+	BodyMetrics = "BodyMetrics",
+	Health = "Health",
+}
+
 // From src-tauri/src/dao/activity_data.rs
 export interface HrZones {
   boundaries: number[];

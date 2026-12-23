@@ -154,6 +154,9 @@ ok_workout_send:
 ok_workout_delete:
   en: Workout deleted from device succesfully
   es: Entrenamiento eliminado del dispositivo correctamente
+help:
+  en: Help
+  es: Ayuda
 activities:
   en: Activities
   es: Actividades

@@ -5,11 +5,11 @@ use std::path::PathBuf;
 use tauri::{Runtime, WebviewWindow};
 use tauri_plugin_log::log::{error, info};
 
+use crate::utils::open::open;
+
 #[cfg(target_os = "linux")]
 pub(super) fn print<R: Runtime>(w: WebviewWindow<R>, file: PathBuf) -> Result<(), String> {
     use webkit2gtk::{PrintOperation, PrintOperationExt};
-
-    use crate::utils::appimage::system_command;
 
     let uri = format!("file://{}", file.display());
     w.clone()
@@ -36,14 +36,7 @@ pub(super) fn print<R: Runtime>(w: WebviewWindow<R>, file: PathBuf) -> Result<()
             // Emitted after `failed` too, so the hidden window is always released here
             op.connect_finished(move |_| {
                 info!("PDF printed to {uri}");
-                // Runs on the GTK main thread, so the viewer is launched without waiting for it
-                let uri = uri.clone();
-                tauri::async_runtime::spawn(async move {
-                    let _ = tokio::process::Command::from(system_command("xdg-open"))
-                        .arg(&uri)
-                        .status()
-                        .await;
-                });
+                open(uri.as_ref());
                 let _ = w.close();
             });
             op.print();
@@ -118,7 +111,7 @@ fn print_styled<R: Runtime>(
         match res {
             Ok(()) if written => {
                 info!("PDF printed to {}", file.display());
-                open_file(&file);
+                open(file.as_os_str());
             }
             // As when another program has the file open
             Ok(()) => error!("PDF print failed: could not write {}", file.display()),
@@ -144,34 +137,5 @@ fn print_styled<R: Runtime>(
         webview
             .cast::<ICoreWebView2_7>()?
             .PrintToPdf(&path, &settings, &printed)
-    }
-}
-
-/// Opens `file` with the program the user has for its type.
-#[cfg(windows)]
-fn open_file(file: &std::path::Path) {
-    use windows::{
-        Win32::UI::{Shell::ShellExecuteW, WindowsAndMessaging::SW_SHOWNORMAL},
-        core::{HSTRING, PCWSTR, w},
-    };
-
-    let path = HSTRING::from(file);
-    let res = unsafe {
-        ShellExecuteW(
-            None,
-            w!("open"),
-            &path,
-            PCWSTR::null(),
-            PCWSTR::null(),
-            SW_SHOWNORMAL,
-        )
-    };
-    // An error code under 32, else a meaningless handle
-    if res.0 as usize <= 32 {
-        error!(
-            "Could not open {}: error {}",
-            file.display(),
-            res.0 as usize
-        );
     }
 }

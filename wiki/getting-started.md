@@ -6,6 +6,10 @@
 2. Pick your language and units in **Settings**: English or Spanish, kilograms or pounds, kilometres or miles.
 3. A profile named after your system user is created and used, and its dialog opens for you to fill in your data. You can rename it or add more later in **Profiles**.
 
+## Help
+
+The **?** button of the top bar opens the page of this wiki about the tab you are in, in a window of its own. It needs an internet connection; links to other sites open in your browser.
+
 ## Import your activities
 
 Choose any of these; you can combine them.

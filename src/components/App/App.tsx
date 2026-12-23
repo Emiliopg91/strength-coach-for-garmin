@@ -22,9 +22,10 @@ import { PromptDialog } from "../Dialogs/PromptDialog";
 import FitnessCenterIcon from "@mui/icons-material/FitnessCenter";
 import WatchIcon from "@mui/icons-material/Watch";
 import PersonIcon from "@mui/icons-material/Person";
+import HelpOutlinedIcon from "@mui/icons-material/HelpOutlined";
 import AutoAwesomeIcon from "@mui/icons-material/AutoAwesome";
 import { Assistant } from "../Assistant/Assistant";
-import { AiProviderInfo } from "@/utils/backend/models";
+import { AiProviderInfo, HelpPage } from "@/utils/backend/models";
 import { AssistantContext } from "@/context/AssistantContext";
 import {
     initialConversations,
@@ -67,6 +68,16 @@ const Settings = lazy(() =>
 const Profiles = lazy(() =>
     loadProfiles().then((m) => ({ default: m.Profiles })),
 );
+
+/** Page of the wiki about each tab. */
+const HELP_PAGES: Record<Tabs, HelpPage> = {
+    [Tabs.HOME]: HelpPage.Home,
+    [Tabs.ACTIVITIES]: HelpPage.Activities,
+    [Tabs.WORKOUTS]: HelpPage.Workouts,
+    [Tabs.EXERCISES]: HelpPage.Exercises,
+    [Tabs.BODY_METRICS]: HelpPage.BodyMetrics,
+    [Tabs.HEALTH]: HelpPage.Health,
+};
 
 export function App(): JSX.Element {
     const { appReady, progressionsAvailable, connectUser } =
@@ -270,6 +281,17 @@ export function App(): JSX.Element {
             ),
             onSelected: () => {
                 showProfiles();
+            },
+            selected: false,
+        },
+        {
+            label: (
+                <span title={translate("help")}>
+                    <HelpOutlinedIcon />
+                </span>
+            ),
+            onSelected: () => {
+                void BackendClient.openHelp(HELP_PAGES[tab]);
             },
             selected: false,
         },

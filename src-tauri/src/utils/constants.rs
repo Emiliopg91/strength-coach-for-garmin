@@ -38,6 +38,9 @@ pub static PID_FILE: LazyLock<PathBuf> = LazyLock::new(|| {
 pub static URL: &str =
     "https://api.github.com/repos/Emiliopg91/strength-coach-for-garmin/releases/latest";
 
+/// Wiki of the app, published from the `wiki` folder of the repository.
+pub const WIKI_URL: &str = "https://github.com/Emiliopg91/strength-coach-for-garmin/wiki";
+
 #[cfg(target_os = "linux")]
 pub static RULE_FILE: &str = "/etc/udev/rules.d/99-strength-coach-for-garmin.rules";
 /// Rules files written by releases prior to each rename, removed when the new one is written.

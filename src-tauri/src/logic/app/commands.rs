@@ -8,7 +8,7 @@ use tauri_plugin_log::log::{error, info};
 
 use crate::{
     ConnectHandle, FirstRun, MtpLock, SettingsLock, constants,
-    dto::app::AppEnvironment,
+    dto::app::{AppEnvironment, HelpPage},
     logic::{
         app::{
             self,
@@ -18,7 +18,7 @@ use crate::{
         settings_language,
     },
     utils::translations::translate,
-    utils::ui::{ask_open_path, ask_save_path, show_main_window},
+    utils::ui::{ask_open_path, ask_save_path, show_help, show_main_window},
 };
 
 /// Signals that the main window has mounted. Shows it and, in the background: installs the udev rules if missing (exits the app if that fails), syncs the
@@ -65,6 +65,17 @@ pub async fn notify_frontend_ready(
 #[tauri_rs_ts_ipc::command]
 pub async fn get_environment() -> AppEnvironment {
     app::get_environment().await
+}
+
+/// Shows `page` of the online wiki in the help window, opening it if it isn't yet.
+#[tauri_rs_ts_ipc::command]
+pub async fn open_help(
+    app: AppHandle,
+    settings: State<'_, SettingsLock>,
+    page: HelpPage,
+) -> Result<(), String> {
+    let title = translate("help", settings_language(&settings));
+    show_help(&app, page, &format!("{title} - {}", *constants::APP_NAME)).map_err(|e| e.to_string())
 }
 
 /// Every translation key resolved to the current language, to bootstrap the frontend i18n.

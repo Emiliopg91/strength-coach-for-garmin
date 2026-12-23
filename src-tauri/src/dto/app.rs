@@ -14,6 +14,43 @@ pub enum AppEnvironment {
     AppImage,
 }
 
+/// A page of the wiki the help opens.
+#[tauri_rs_ts_ipc::model]
+#[derive(Debug, Clone, Copy)]
+pub enum HelpPage {
+    Home,
+    Activities,
+    Workouts,
+    Exercises,
+    BodyMetrics,
+    Health,
+}
+
+impl HelpPage {
+    #[cfg(test)]
+    pub const ALL: [Self; 6] = [
+        Self::Home,
+        Self::Activities,
+        Self::Workouts,
+        Self::Exercises,
+        Self::BodyMetrics,
+        Self::Health,
+    ];
+
+    /// Name of the page in the published wiki: its title with dashes, see
+    /// `resources/scripts/build_wiki.py`.
+    pub fn name(self) -> &'static str {
+        match self {
+            Self::Home => "Home-and-training-load",
+            Self::Activities => "Activities",
+            Self::Workouts => "Workouts-and-planning",
+            Self::Exercises => "Exercises-and-progression",
+            Self::BodyMetrics => "Body-metrics",
+            Self::Health => "Health",
+        }
+    }
+}
+
 #[tauri_rs_ts_ipc::model]
 #[derive(Debug, Clone)]
 #[serde(rename_all = "camelCase")]

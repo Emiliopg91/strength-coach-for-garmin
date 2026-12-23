@@ -6,6 +6,7 @@ pub mod heart_rate;
 pub mod http;
 pub mod isolation;
 pub mod notifications;
+mod open;
 mod pdf;
 pub mod single_instance;
 pub mod strength;

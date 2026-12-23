@@ -55,7 +55,7 @@ use crate::{
         },
         app::commands::{
             backup_profile, create_profile, get_environment, get_profile_name, get_profiles,
-            get_translations, notify_frontend_ready, rename_profile, restore_profile,
+            get_translations, notify_frontend_ready, open_help, rename_profile, restore_profile,
             switch_profile, take_first_run,
         },
         assistant::{
@@ -114,7 +114,7 @@ use crate::{
         DeviceDiscovered, FinishLoading, ProgressionsAvailable, PromptRequested, StartLoading,
         UserChanged,
     },
-    utils::{constants, single_instance::SingleInstance},
+    utils::{constants, single_instance::SingleInstance, ui::HELP_WINDOW},
 };
 
 /// Shared handles to the app state, cloned into the background tasks the logic spawns.
@@ -357,6 +357,7 @@ tauri_rs_ts_ipc::ipc! {
         notify_frontend_ready,
         get_report_data,
         get_environment,
+        open_help,
         get_settings,
         get_user,
         update_settings_value,
@@ -553,6 +554,17 @@ pub fn run(log_level: LevelFilter) {
             exit(constants::ExitCodes::TauriError.into())
         })
         .run(|app, event| {
+            // The app ends with its last window: the help alone must not keep it running
+            if let RunEvent::WindowEvent {
+                label,
+                event: WindowEvent::Destroyed,
+                ..
+            } = &event
+                && label == "main"
+                && let Some(help) = app.get_webview_window(HELP_WINDOW)
+            {
+                let _ = help.close();
+            }
             if let RunEvent::Exit = event {
                 // Tauri ends the process without dropping the managed state: closing the pool lets
                 // SQLite checkpoint the WAL and remove the -wal and -shm files
