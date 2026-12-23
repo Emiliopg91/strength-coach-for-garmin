@@ -85,7 +85,7 @@ describe("weeklyBySport", () => {
             activity(new Date(2026, 11, 16, 8), 2, { trainingLoad: 90 }),
             activity(new Date(2026, 11, 17, 8), 3, { trainingLoad: 0 }),
         ];
-        const [, sports] = weeklyBySport(
+        const [weeks, sports] = weeklyBySport(
             activities,
             "load",
             today,
@@ -93,5 +93,6 @@ describe("weeklyBySport", () => {
             mondayStart,
         );
         expect(sports).toEqual([2, 1]);
+        expect(weeks.at(-1)!.totals).toEqual({ 1: 10, 2: 90 });
     });
 });

@@ -1,3 +1,4 @@
+import { ActivityUtils } from "@/utils/ActivityUtils";
 import { I18nSettingsContext } from "@/context/I18nSettingsContext";
 import { HeatmapDay, heatmapWeeks } from "@/utils/HeatmapUtils";
 import { usePickerAdapter } from "@mui/x-date-pickers/hooks";
@@ -247,7 +248,11 @@ export function Heatmap({ data }: HeatmapProps) {
                         <br />
                         {translate("workout_load") +
                             ": " +
-                            formatNumber(hover.day.load, 0)}
+                            (hover.day.activities > 0
+                                ? ActivityUtils.measured(hover.day.load, (v) =>
+                                      formatNumber(v, 0),
+                                  )
+                                : formatNumber(0, 0))}
                         <br />
                         {translate("records") +
                             ": " +

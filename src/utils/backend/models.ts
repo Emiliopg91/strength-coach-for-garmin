@@ -598,6 +598,7 @@ export interface WorkoutListItem {
   hasSteps: boolean;
   id: number;
   latestActivity: number | null;
+  loadActivities: number;
   name: string;
 }
 

@@ -1,7 +1,7 @@
 import { AppContext } from "@/context/AppContext";
 import { I18nSettingsContext } from "@/context/I18nSettingsContext";
 import { Fragment, useContext } from "react";
-import { ActivityFrontDetails } from "@/utils/ActivityUtils";
+import { ActivityFrontDetails, ActivityUtils } from "@/utils/ActivityUtils";
 import { ActivityStepDto } from "@/utils/backend/models";
 import { Modal } from "@/components/Dialogs/Modal";
 import "@/styles/Activities/ActivityModal.css";
@@ -58,6 +58,8 @@ export function ActivitiesCompareModal({ activities, onClose }: Props) {
         pos++;
     }
 
+    const formatWhole = (value: number) => formatNumber(value, 0);
+
     return (
         <Modal
             onClose={onClose}
@@ -89,25 +91,31 @@ export function ActivitiesCompareModal({ activities, onClose }: Props) {
                         <tr>
                             <td>{translate("time")}</td>
                             <td>
-                                {formatDuration(activities[0].activeTime) +
-                                    " / " +
-                                    formatDuration(activities[0].timerTime)}
+                                {ActivityUtils.times(
+                                    activities[0],
+                                    formatDuration,
+                                )}
                             </td>
                             <td>
-                                {formatDuration(activities[1].activeTime) +
-                                    " / " +
-                                    formatDuration(activities[1].timerTime)}
+                                {ActivityUtils.times(
+                                    activities[1],
+                                    formatDuration,
+                                )}
                             </td>
                         </tr>
                         <tr>
                             <td>{translate("calories")}</td>
                             <td>
-                                {formatNumber(activities[0].activeCalories, 0)}{" "}
-                                Kcal
+                                {ActivityUtils.measured(
+                                    activities[0].activeCalories,
+                                    (v) => `${formatWhole(v)} Kcal`,
+                                )}
                             </td>
                             <td>
-                                {formatNumber(activities[1].activeCalories, 0)}{" "}
-                                Kcal
+                                {ActivityUtils.measured(
+                                    activities[1].activeCalories,
+                                    (v) => `${formatWhole(v)} Kcal`,
+                                )}
                             </td>
                         </tr>
                         <tr>
@@ -124,10 +132,16 @@ export function ActivitiesCompareModal({ activities, onClose }: Props) {
                         <tr>
                             <td>{translate("workout_load")}</td>
                             <td>
-                                {formatNumber(activities[0].trainingLoad, 0)}
+                                {ActivityUtils.measured(
+                                    activities[0].trainingLoad,
+                                    formatWhole,
+                                )}
                             </td>
                             <td>
-                                {formatNumber(activities[1].trainingLoad, 0)}
+                                {ActivityUtils.measured(
+                                    activities[1].trainingLoad,
+                                    formatWhole,
+                                )}
                             </td>
                         </tr>
                         <tr>

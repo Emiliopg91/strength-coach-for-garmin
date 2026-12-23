@@ -62,6 +62,10 @@ export function weeklyBySport(
         }
         const index = starts.findLastIndex((start) => start <= time);
         const value = metricOf(activity, metric);
+        // Not measured, as in the activities registered by hand
+        if (value == 0) {
+            continue;
+        }
         const totals = result[index].totals;
         totals[activity.sport] = (totals[activity.sport] ?? 0) + value;
         sportTotals.set(

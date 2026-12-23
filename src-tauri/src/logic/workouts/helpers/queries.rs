@@ -24,6 +24,8 @@ struct WorkoutStats {
     total_time: u32,
     latest_activity: Option<u32>,
     total_load: f32,
+    /// Activities `total_load` adds up: those registered by hand have none
+    load_activities: u32,
 }
 
 /// Every workout with its activity stats (count, average time and load, latest date), by name.
@@ -45,7 +47,10 @@ pub(crate) async fn workout_list(
         stats.activities += 1;
         stats.total_time += s.timer_time;
         stats.latest_activity.get_or_insert(s.date);
-        stats.total_load += s.training_load;
+        if s.training_load > 0.0 {
+            stats.total_load += s.training_load;
+            stats.load_activities += 1;
+        }
     }
 
     let with_steps = WorkoutStep::get_workouts_with_steps(conn).await?;
@@ -60,11 +65,12 @@ pub(crate) async fn workout_list(
                 enabled: workout.enabled,
                 activities: stats.activities,
                 avg_time: stats.total_time.checked_div(stats.activities).unwrap_or(0),
-                avg_load: if stats.activities > 0 {
-                    stats.total_load / stats.activities as f32
+                avg_load: if stats.load_activities > 0 {
+                    stats.total_load / stats.load_activities as f32
                 } else {
                     0.0
                 },
+                load_activities: stats.load_activities,
                 latest_activity: stats.latest_activity,
                 name: workout.name,
             }

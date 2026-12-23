@@ -1,5 +1,6 @@
 import { I18nSettingsContext } from "@/context/I18nSettingsContext";
 import { ActivityListItem } from "@/utils/backend/models";
+import { ActivityUtils } from "@/utils/ActivityUtils";
 import { useContext } from "react";
 import { RecordTrophy } from "@/components/Activities/RecordTrophy";
 
@@ -18,6 +19,7 @@ export function ActivityRow({
 }: Props) {
     const { translate, formatTimeDate, formatNumber, formatDuration } =
         useContext(I18nSettingsContext);
+    const formatWhole = (value: number) => formatNumber(value, 0);
 
     return (
         <tr
@@ -45,8 +47,12 @@ export function ActivityRow({
             </td>
             <td>{activity.name}</td>
             <td className="num">{formatDuration(activity.timerTime)}</td>
-            <td className="num">{formatNumber(activity.activeCalories, 0)}</td>
-            <td className="num">{formatNumber(activity.trainingLoad, 0)}</td>
+            <td className="num">
+                {ActivityUtils.measured(activity.activeCalories, formatWhole)}
+            </td>
+            <td className="num">
+                {ActivityUtils.measured(activity.trainingLoad, formatWhole)}
+            </td>
         </tr>
     );
 }

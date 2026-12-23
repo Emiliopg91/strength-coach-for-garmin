@@ -92,15 +92,22 @@ export default function ActivitiesSection({
                                         )}
                                     <br />
                                     <b>{translate("time") + ": "}</b>
-                                    {formatDuration(activity.activeTime) +
-                                        " / " +
-                                        formatDuration(activity.timerTime)}
+                                    {ActivityUtils.times(
+                                        activity,
+                                        formatDuration,
+                                    )}
                                     <br />
                                     <b>{translate("active_calories") + ": "}</b>
-                                    {activity.activeCalories}
+                                    {ActivityUtils.measured(
+                                        activity.activeCalories,
+                                        String,
+                                    )}
                                     <br />
                                     <b>{translate("workout_load") + ": "}</b>
-                                    {formatNumber(activity.trainingLoad, 0)}
+                                    {ActivityUtils.measured(
+                                        activity.trainingLoad,
+                                        (v) => formatNumber(v, 0),
+                                    )}
                                     {percentageLines([activity.steps])}
                                 </div>
                                 <br />

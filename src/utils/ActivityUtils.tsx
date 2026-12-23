@@ -443,6 +443,26 @@ export class ActivityUtils {
     public static STRENGTH_SPORT = 10;
     public static STRENGTH_SUB_SPORT = 20;
 
+    /** Load or calories of an activity, "-" for the 0 of those registered by hand, not measured. */
+    public static measured(
+        value: number,
+        format: (value: number) => string,
+    ): string {
+        return value > 0 ? format(value) : "-";
+    }
+
+    /** Active and total time of an activity, just the total when the active one wasn't measured. */
+    public static times(
+        activity: { activeTime: number; timerTime: number },
+        formatDuration: (seconds: number) => string,
+    ): string {
+        return (
+            (activity.activeTime > 0
+                ? formatDuration(activity.activeTime) + " / "
+                : "") + formatDuration(activity.timerTime)
+        );
+    }
+
     /** Whether the activity is a strength training session. */
     public static isStrength(activity: {
         sport: number;
@@ -569,10 +589,13 @@ export class ActivityUtils {
      * - acute: weighted sum of the daily loads of the last 10 days,
      * - chronic: weighted sum of the daily loads of the last 35 days, at least 100,
      * - optimal range: between 0.8 and 1.5 times the chronic load.
+     *
+     * The activities without load, registered by hand, don't count: empty if there are no others.
      */
     public static calculateWorkoutLoad(
-        data: ActivityListItem[],
+        activities: ActivityListItem[],
     ): WorkoutLoad[] {
+        const data = activities.filter((a) => a.trainingLoad > 0);
         if (data.length === 0) {
             return [];
         }

@@ -63,23 +63,24 @@ export class BodyMetricsUtils {
 
     /**
      * Average active calories per day of `activities` at `now`, in ms: over the days recorded
-     * since the first one, up to the last 28.
+     * since the first one, up to the last 28. Those without calories, registered by hand, don't count.
      */
     public static dailyTrainingCalories(
         activities: ActivityListItem[],
         now: number,
     ): number {
-        if (activities.length == 0) {
+        const measured = activities.filter((a) => a.activeCalories > 0);
+        if (measured.length == 0) {
             return 0;
         }
         const day = 24 * 60 * 60;
         const seconds = now / 1000;
-        const first = Math.min(...activities.map(({ timestamp }) => timestamp));
+        const first = Math.min(...measured.map(({ timestamp }) => timestamp));
         const days = Math.min(
             MAINTENANCE_DAYS,
             Math.max(1, Math.ceil((seconds - first) / day)),
         );
-        const total = activities
+        const total = measured
             .filter(({ timestamp }) => timestamp >= seconds - days * day)
             .reduce((sum, { activeCalories }) => sum + activeCalories, 0);
         return total / days;

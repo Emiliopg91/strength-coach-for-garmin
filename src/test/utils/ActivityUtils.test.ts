@@ -666,6 +666,10 @@ describe("ActivityUtils.calculateWorkoutLoad", () => {
 
     it("returns nothing without activities", () => {
         expect(ActivityUtils.calculateWorkoutLoad([])).toEqual([]);
+        // Nor with just some without load
+        expect(ActivityUtils.calculateWorkoutLoad([activity(0, 0)])).toEqual(
+            [],
+        );
     });
 
     it("returns one entry per day for the last chronic window, ending today", () => {
@@ -1015,6 +1019,20 @@ describe("ActivityUtils.isStrength", () => {
         );
         // Running
         expect(ActivityUtils.isStrength({ sport: 1, subSport: 0 })).toBe(false);
+    });
+});
+
+describe("ActivityUtils without measured data", () => {
+    it("shows a dash instead of the values that weren't measured", () => {
+        expect(ActivityUtils.measured(0, String)).toBe("-");
+        expect(ActivityUtils.measured(85, String)).toBe("85");
+    });
+
+    it("leaves out the active time when it wasn't measured", () => {
+        const times = (activeTime: number) =>
+            ActivityUtils.times({ activeTime, timerTime: 3600 }, String);
+        expect(times(0)).toBe("3600");
+        expect(times(1200)).toBe("1200 / 3600");
     });
 });
 

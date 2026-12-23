@@ -425,8 +425,12 @@ pub(super) struct ActivitySummaryOut {
     pub name: String,
     pub sport: String,
     pub minutes: u32,
-    pub calories: u16,
-    pub training_load: f32,
+    /// Missing when not measured, as in the activities registered by hand
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub calories: Option<u16>,
+    /// Missing when not measured, as in the activities registered by hand
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub training_load: Option<f32>,
     pub has_sets: bool,
     /// Whether any set is a current personal record
     pub has_record: bool,
@@ -444,8 +448,12 @@ pub(super) struct ActivityOut {
     pub sport: String,
     pub minutes: u32,
     pub active_minutes: u32,
-    pub calories: u16,
-    pub training_load: f32,
+    /// Missing when not measured, as in the activities registered by hand
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub calories: Option<u16>,
+    /// Missing when not measured, as in the activities registered by hand
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub training_load: Option<f32>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub aerobic_effect: Option<f32>,
     #[serde(skip_serializing_if = "Option::is_none")]

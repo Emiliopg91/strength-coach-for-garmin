@@ -19,6 +19,7 @@ use crate::{
     logic::activities::{
         create_activity, get_activity_draft, get_workout_draft, helpers::create::invalid_reason,
     },
+    logic::workouts::get_workout_list,
     tests::common,
     utils::{time::local_midnight, weight::from_kg},
 };
@@ -241,6 +242,29 @@ async fn created_activity_is_stored_with_its_records_and_fulfils_the_plan() {
         .await
         .unwrap();
     assert_eq!(plans[0].activity, Some(START));
+}
+
+#[tokio::test]
+async fn activities_without_load_are_left_out_of_the_average_of_the_workout() {
+    let db = common::test_db().await;
+    let workout = store_workout(&db, vec![active(0, 60.0, Some(8), None)]).await;
+    db.run_in_transaction(async move |tx| {
+        let mut measured = common::activity(START - 86_400);
+        measured.workout = Some(workout);
+        common::insert_activity(tx, measured).await;
+        Ok(())
+    })
+    .await
+    .unwrap();
+    let mut by_hand = new_activity(vec![set(8, 60.0)]);
+    by_hand.workout = Some(workout);
+    create(&db, by_hand).await.unwrap();
+
+    let listed = get_workout_list(&db, &settings(&db).await).await.unwrap();
+
+    let item = listed.iter().find(|w| w.id == workout).unwrap();
+    assert_eq!((item.activities, item.load_activities), (2, 1));
+    assert_eq!(item.avg_load, 80.0);
 }
 
 #[tokio::test]

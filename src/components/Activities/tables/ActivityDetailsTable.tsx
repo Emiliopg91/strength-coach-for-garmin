@@ -24,6 +24,7 @@ export function ActivityDetailsTable({ activity, onStatsChange }: Props) {
         formatTimeDate,
         formatNumber,
     } = useContext(I18nSettingsContext);
+    const formatWhole = (value: number) => formatNumber(value, 0);
     const [rpe, setRpe] = useState(activity.rpe);
     const [feeling, setFeeling] = useState(activity.feeling);
     const [hideStats, setHideStats] = useState(activity.hideStats);
@@ -70,15 +71,16 @@ export function ActivityDetailsTable({ activity, onStatsChange }: Props) {
                 </tr>
                 <tr>
                     <td>{translate("time")}:</td>
-                    <td>
-                        {(activity.activeTime > 0
-                            ? formatDuration(activity.activeTime) + " / "
-                            : "") + formatDuration(activity.timerTime)}
-                    </td>
+                    <td>{ActivityUtils.times(activity, formatDuration)}</td>
                 </tr>
                 <tr>
                     <td>{translate("calories")}:</td>
-                    <td>{formatNumber(activity.activeCalories, 0)} Kcal</td>
+                    <td>
+                        {ActivityUtils.measured(
+                            activity.activeCalories,
+                            (v) => `${formatWhole(v)} Kcal`,
+                        )}
+                    </td>
                 </tr>
                 {activity.distance != null && activity.distance > 0 && (
                     <>
@@ -148,7 +150,12 @@ export function ActivityDetailsTable({ activity, onStatsChange }: Props) {
                 )}
                 <tr>
                     <td>{translate("workout_load")}:</td>
-                    <td>{formatNumber(activity.trainingLoad, 0)}</td>
+                    <td>
+                        {ActivityUtils.measured(
+                            activity.trainingLoad,
+                            formatWhole,
+                        )}
+                    </td>
                 </tr>
                 {activity.aerobicEffect != null &&
                     activity.anaerobicEffect != null && (

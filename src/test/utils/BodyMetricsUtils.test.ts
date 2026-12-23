@@ -51,6 +51,17 @@ describe("BodyMetricsUtils", () => {
         expect(average([])).toBe(0);
         expect(average([40, 45])).toBeCloseTo(56, 2);
         expect(average([2, 30, 40])).toBeCloseTo(20, 2);
+        // One without calories doesn't start the days recorded
+        expect(
+            BodyMetricsUtils.dailyTrainingCalories(
+                [
+                    { ...activity(30 * day), activeCalories: 0 },
+                    activity(40 * day),
+                    activity(45 * day),
+                ],
+                50 * day * 1000,
+            ),
+        ).toBeCloseTo(56, 2);
     });
 
     it("adds the training to the basal rate scaled by the daily activity", () => {

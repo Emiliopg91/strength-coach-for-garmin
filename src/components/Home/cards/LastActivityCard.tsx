@@ -31,6 +31,7 @@ export function LastActivityCard({ activity, onOpen }: Props) {
         );
     }
 
+    const formatWhole = (value: number) => formatNumber(value, 0);
     const hasName = activity.name.length > 0;
     const when = translate("day_at_time", [
         formatRelativeDay(activity.timestamp, hasName),
@@ -68,8 +69,11 @@ export function LastActivityCard({ activity, onOpen }: Props) {
             </div>
             <div className="home-muted">
                 {translate("active_kcal_load", [
-                    formatNumber(activity.activeCalories, 0),
-                    formatNumber(activity.trainingLoad, 0),
+                    ActivityUtils.measured(
+                        activity.activeCalories,
+                        formatWhole,
+                    ),
+                    ActivityUtils.measured(activity.trainingLoad, formatWhole),
                 ])}
             </div>
         </div>

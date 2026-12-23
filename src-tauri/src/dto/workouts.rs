@@ -11,7 +11,10 @@ pub struct WorkoutListItem {
     pub latest_activity: Option<u32>,
     pub activities: u32,
     pub avg_time: u32,
+    /// Over the activities with load, 0 without any
     pub avg_load: f32,
+    /// Activities with load, those `avg_load` is over
+    pub load_activities: u32,
     pub enabled: bool,
     pub has_steps: bool,
 }

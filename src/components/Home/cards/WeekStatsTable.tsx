@@ -1,4 +1,5 @@
 import { I18nSettingsContext } from "@/context/I18nSettingsContext";
+import { ActivityUtils } from "@/utils/ActivityUtils";
 import { useContext } from "react";
 import { HomeStats, PERIODS, PeriodStats } from "../useHomeData";
 
@@ -20,9 +21,15 @@ export function WeekStatsTable({ stats }: Props) {
     const formatAverage = (sum: number, sets: number) =>
         sets > 0 ? `${formatNumber(sum / sets, 0)} %` : "-";
 
+    // A period with activities but none measured has no total, unlike one without activities
+    const formatMeasured = (p: PeriodStats, total: number) =>
+        p.activities > 0
+            ? ActivityUtils.measured(total, (v) => formatNumber(v, 0))
+            : formatNumber(0, 0);
+
     const rows: [string, (p: PeriodStats) => string][] = [
         ["activities", (p) => formatNumber(p.activities, 0)],
-        ["total_load", (p) => formatNumber(p.load, 0)],
+        ["total_load", (p) => formatMeasured(p, p.load)],
         ["intensity", (p) => formatAverage(p.intensitySum, p.intensitySets)],
         [
             "performance",
@@ -30,7 +37,7 @@ export function WeekStatsTable({ stats }: Props) {
         ],
         ["records", (p) => formatNumber(p.records, 0)],
         ["active_time", (p) => formatHoursMinutes(p.time)],
-        ["active_calories", (p) => formatNumber(p.kcal, 0)],
+        ["active_calories", (p) => formatMeasured(p, p.kcal)],
     ];
     const headers: Record<(typeof PERIODS)[number], string> = {
         today: "today",

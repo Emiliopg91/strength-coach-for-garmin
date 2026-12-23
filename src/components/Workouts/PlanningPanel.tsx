@@ -200,7 +200,7 @@ export function PlanningPanel({
                             "workload",
                             plan.result.load,
                             workout.avgLoad,
-                            workout.activities,
+                            workout.loadActivities,
                             (n) => formatNumber(n, 0),
                         )}
                 </div>
