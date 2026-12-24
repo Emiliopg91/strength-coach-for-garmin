@@ -52,6 +52,25 @@ or remove those that stop being true. Nothing personal about the user goes here.
 - **No database views**, materialized or not. *Why*: tried in December 2026 and reverted; on real data they
   were no faster, several 2-7x slower.
 
+- **Past plans are kept**: a planned workout missed stays on its day as a record; rescheduling it plans it again
+  on the new day instead of moving it.
+- **Screenshots on the demo database** (`resources/demo/`, restored with `demo-database.py`), never on a real
+  profile nor on newly made-up data. *Why*: they must be consistent between versions. Only the database is kept in
+  the repository, not scripts that take the screenshots: rejected.
+
+## Coach
+
+- **Internet asked once per question**, not per search, and only when the user asks for it, plainly or by what
+  they want. *Why*: a prompt for each search was a nuisance. Allowing it approves no change to the data, nor the
+  other way around, so a web page can't slip changes in.
+- **Accept or decline all only with several changes**; declining goes on the left of the prompts, accepting on the
+  right.
+- **Claude Code opens some sites without asking** (seen with `docs.python.org`), even with a permission prompt
+  tool: the `ask` rule in the `--settings` of `ai/claude_code.rs` is what makes it always ask.
+- **Claude Code runs the tools that change something one at a time**, so the app can't see the changes to come: the
+  model tells it in the `moreChanges` argument.
+- **No images in the replies**: the app has no CSP, so showing one would download it without permission.
+
 ## Garmin
 
 - **Workout import on the watch** (seen on an EPIX, November 2026): a workout pushed to `GARMIN/NewFiles` is

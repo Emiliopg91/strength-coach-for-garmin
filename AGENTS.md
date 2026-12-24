@@ -10,7 +10,26 @@ progressions and pushes workouts back to the watch. Offline-first, several profi
 `.claude/skills/strength-coach-guide/SKILL.md` is the detailed working guide (feature flow, events, bindings,
 platforms, data locations, debug flags). Read it before non-trivial work.
 
-`MEMORY.md` keeps what was learned working on the project: decisions with their reasons. Read it too.
+## Memory
+
+`MEMORY.md` keeps what was learned working on the project. Read it before starting, and write in it, without
+being asked, whatever is worth remembering in later sessions: corrections and preferences of the user on how to
+work here, decisions with their reasons, rejected ideas, and quirks found the hard way (Garmin, Connect, tools).
+
+- One entry per fact, short, with its *why*, in the section it belongs to. Update or remove the entry that covers
+  it already instead of adding another.
+- Leave out what the code, the git history or this file already tell, and what only matters to the task at hand.
+- Nothing personal about the user (health, equipment, routines, credentials): the repository is on GitHub. That
+  goes in the agent's private memory, if it has one.
+
+## Skills
+
+Use these when they are installed; without them, go on as usual:
+
+- **`grill-me`** (it runs `grilling`, the one an agent can call): before building a feature or a change with design
+  decisions still open, to settle them with the user. Not for small or already clear requests.
+- **`frontend-design`**: when creating a view or component or reshaping an existing one, within the look of the
+  app (MUI, dark theme only).
 
 ## Commands
 
