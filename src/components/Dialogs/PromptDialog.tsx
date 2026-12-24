@@ -248,6 +248,8 @@ function PromptForm({ request, several, onAnswer, onAnswerAll }: FormProps) {
                             {translate("reject")}
                         </Button>
                     )}
+                    {/* Declining on the left, accepting on the right */}
+                    <div className="dialog-actions-spacer" />
                     {several && (
                         <Button
                             onClick={() => onAnswerAll(true)}

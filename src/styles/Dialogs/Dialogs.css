@@ -30,6 +30,11 @@
   gap: 16px;
 }
 
+/* Pushes the actions after it to the right */
+.dialog-actions-spacer {
+  flex: 1;
+}
+
 /* Room for the label of the first field, which sits over its border */
 .dialog-fields-labelled {
   padding-top: 8px;
