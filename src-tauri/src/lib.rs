@@ -99,8 +99,8 @@ use crate::{
                 add_planned_workout, delete_planned_workout, export_planning, export_workout,
                 get_loading_issues, get_next_planned_workout, get_percent_load_bases,
                 get_planned_workouts, get_workout_details, get_workout_list, import_workouts,
-                load_workout_page, recalculate_workout_notes, save_workout,
-                set_workout_progression, set_workout_status, workout_print_ready,
+                load_workout_page, recalculate_workout_notes, reschedule_planned_workout,
+                save_workout, set_workout_progression, set_workout_status, workout_print_ready,
             },
             helpers::plate_notes::refresh_plate_notes,
         },
@@ -336,6 +336,7 @@ tauri_rs_ts_ipc::ipc! {
         get_percent_load_bases,
         delete_planned_workout,
         add_planned_workout,
+        reschedule_planned_workout,
         get_next_planned_workout,
         //Devices
         import_from_device,

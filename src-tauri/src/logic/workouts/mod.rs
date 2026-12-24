@@ -616,6 +616,68 @@ pub async fn add_planned_workout(
     }
 }
 
+/// Moves a plan not done yet from `date` to `new_date`, from today on, then in the background updates
+/// Connect and the plugged in devices. A past plan stays on its day as the record of what was
+/// missed, and the workout is planned again on `new_date`.
+pub async fn reschedule_planned_workout(
+    pool: &DatabasePool,
+    settings: &SettingsLock,
+    connect: &ConnectHandle,
+    mtp: &MtpLock,
+    date: u32,
+    workout: u16,
+    new_date: u32,
+) -> Result<(), String> {
+    let old_connect_id = pool
+        .run_in_transaction(async move |tx| {
+            let today = today_local_midnight().unwrap_or_default();
+            if new_date < today {
+                return Err("Workouts can't be planned on past days".into());
+            }
+            let Some(entry) = WorkoutPlanning::get(tx, date, workout).await? else {
+                return Err("The workout isn't planned on that day".into());
+            };
+            if entry.activity.is_some() {
+                return Err("Done planned workouts can't be rescheduled".into());
+            }
+            if !WorkoutPlanning::insert_or_ignore(tx, new_date, workout).await? {
+                return Err("The workout is already planned on the new day".into());
+            }
+            if entry.date < today {
+                return Ok(None);
+            }
+            entry.delete_by_id_in(tx).await?;
+            // Queued first, so it's retried later if Connect can't be reached now
+            if let Some(id) = &entry.connect_id {
+                WorkoutPlanningDeleted::add(tx, id).await?;
+            }
+            Ok(entry.connect_id)
+        })
+        .await
+        .map_err(|e| {
+            report_error(
+                e,
+                settings,
+                "error_update_planning",
+                "Error rescheduling planned workout",
+            )
+        })?;
+
+    let (pool, settings, connect, mtp) =
+        (pool.clone(), settings.clone(), connect.clone(), mtp.clone());
+    tauri::async_runtime::spawn(async move {
+        // Pushed first, as when adding a plan: it can upload the workout, which gives it the
+        // Connect creation time the schedule needs
+        push_plan_to_connect(&pool, &settings, &connect, new_date, workout).await;
+        send_schedule_to_connected(&pool, &settings, &mtp).await;
+        if let Some(id) = old_connect_id {
+            delete_plan_from_connect(&pool, &settings, &connect, &id).await;
+        }
+    });
+
+    Ok(())
+}
+
 pub async fn get_next_planned_workout(
     pool: &DatabasePool,
 ) -> Result<Option<WorkoutPlanListItem>, String> {

@@ -22,6 +22,7 @@ Only enabled workouts are kept up to date and sent to the watch. Workouts with p
 
 - Plan a workout on a calendar day. The plans reach the watch over USB and through Garmin Connect.
 - Select a day to see its workouts: before doing them, their average duration and load and when you last did them; once done, their time and load compared with the average.
+- **Reschedule**, beside a workout planned on the selected day and not done yet, moves it to another day. If its day has passed, the missed plan stays there as a record and the workout is planned again on the new day.
 - The next planned workout appears on the Home page, and the list of workouts shows the next plan of each one.
 - **Export pending planning** writes the plans from today on as a FIT schedule file. Their workouts must be in Garmin Connect first; those that are not are left out.
 

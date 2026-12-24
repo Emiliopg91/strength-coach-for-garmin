@@ -33,7 +33,7 @@ It has no access to your files, the web or the connectors of your Claude account
 ![Confirmation of a change the coach asks for](../resources/screenshots/screenshot20.png)
 
 - **Progression**: apply a suggestion, set where an exercise stands, and change its rep range and weight increment.
-- **Workouts**: create, edit, enable or disable them, turn their progression on or off, and schedule or unschedule them.
+- **Workouts**: create, edit, enable or disable them, turn their progression on or off, and schedule, reschedule or unschedule them.
 - **Activities**: correct their sets, set the effort, feeling and notes, and [register the ones you did without the watch](activities.md#registering-an-activity-by-hand) from a workout, a previous activity or scratch. Tell it what was different, such as *"I did Push yesterday at 18:00, but only 6 reps in the last bench press set"*. It can delete them too, also from Garmin Connect if you are signed in.
 - **Equipment**: add, change or delete it, and choose how each exercise is loaded.
 - **Your data**: record or delete body composition and [body measurements](body-measurements.md), and change your user data.

@@ -446,6 +446,12 @@ export class BackendClient {
 	}
 	
 
+	// From src-tauri/src/logic/workouts/commands.rs
+	public static reschedulePlannedWorkout(date: number, workout: number, newDate: number): Promise<void> {
+	  return BackendClient.inner_invoke("reschedule_planned_workout", { date, workout, newDate }); 
+	}
+	
+
 	// From src-tauri/src/logic/app/commands.rs
 	public static restoreProfile(): Promise<void> {
 	  return BackendClient.inner_invoke("restore_profile"); 

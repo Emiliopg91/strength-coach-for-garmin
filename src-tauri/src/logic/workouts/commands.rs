@@ -225,6 +225,21 @@ pub async fn add_planned_workout(
     workouts::add_planned_workout(&pool, &settings, &connect, &mtp, dates, workout).await
 }
 
+/// Move a planned workout not done yet to another day; a past one is kept and planned again.
+#[tauri_rs_ts_ipc::command]
+pub async fn reschedule_planned_workout(
+    pool: State<'_, DatabasePool>,
+    settings: State<'_, SettingsLock>,
+    connect: State<'_, ConnectHandle>,
+    mtp: State<'_, MtpLock>,
+    date: u32,
+    workout: u16,
+    new_date: u32,
+) -> Result<(), String> {
+    workouts::reschedule_planned_workout(&pool, &settings, &connect, &mtp, date, workout, new_date)
+        .await
+}
+
 /// get next planned workout.
 #[tauri_rs_ts_ipc::command]
 pub async fn get_next_planned_workout(

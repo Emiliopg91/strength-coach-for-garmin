@@ -110,6 +110,17 @@ pub(super) struct UnscheduleParams {
 
 #[derive(Deserialize, schemars::JsonSchema)]
 #[serde(rename_all = "camelCase")]
+pub(super) struct RescheduleParams {
+    /// The `id` of the workout, as `list_workouts` gives it
+    workout_id: u16,
+    /// The day it is scheduled on, as YYYY-MM-DD
+    date: String,
+    /// The day to do it instead, as YYYY-MM-DD, from today on
+    new_date: String,
+}
+
+#[derive(Deserialize, schemars::JsonSchema)]
+#[serde(rename_all = "camelCase")]
 pub(super) struct WorkoutStatusParams {
     /// The `id` of the workout, as `list_workouts` gives it
     id: u16,
@@ -474,6 +485,73 @@ impl CoachServer {
         .map_err(failed)?;
         self.changed(&app).await;
         json(&value!({ "unscheduled": true, "workout": workout, "date": date(day) }))
+    }
+
+    #[tool(
+        description = "Moves a scheduled workout not done yet to another day; the watch and Garmin \
+                       Connect are updated. One missed on a past day is kept there as a record and \
+                       scheduled again on the new day. The user confirms it in the app first."
+    )]
+    async fn reschedule_workout(
+        &self,
+        Parameters(params): Parameters<RescheduleParams>,
+    ) -> Result<CallToolResult, McpError> {
+        let day = parse_date(&params.date).map_err(invalid)?;
+        let new_day = parse_date(&params.new_date).map_err(invalid)?;
+        if new_day < today_local_midnight().unwrap_or_default() {
+            return Err(invalid(format!("{} is in the past", params.new_date)));
+        }
+        let workout_id = params.workout_id;
+        let (entry, existing) = self
+            .pool
+            .run_in_connection(async move |conn| {
+                Ok((
+                    WorkoutPlanning::get(conn, day, workout_id).await?,
+                    WorkoutPlanning::get(conn, new_day, workout_id).await?,
+                ))
+            })
+            .await
+            .map_err(internal)?;
+        let entry = entry.ok_or_else(|| {
+            invalid(format!(
+                "The workout {workout_id} is not scheduled on {}",
+                params.date
+            ))
+        })?;
+        if entry.activity.is_some() {
+            return Err(invalid("That scheduled workout is done already".into()));
+        }
+        if existing.is_some() {
+            return Err(invalid(format!(
+                "The workout {workout_id} is already scheduled on {}",
+                params.new_date
+            )));
+        }
+        let workout = self.workout_name(workout_id).await?;
+
+        let units = self.units();
+        let detail = translate_and_replace(
+            "confirm_reschedule",
+            &[&bold(&workout), &bold(&date(day)), &bold(&date(new_day))],
+            units.lang,
+        );
+        let Some(app) = self.confirm(detail).await else {
+            return Ok(declined());
+        };
+
+        workouts::reschedule_planned_workout(
+            &self.pool,
+            &self.settings,
+            &app.state::<ConnectHandle>(),
+            &app.state::<MtpLock>(),
+            day,
+            workout_id,
+            new_day,
+        )
+        .await
+        .map_err(failed)?;
+        self.changed(&app).await;
+        json(&value!({ "rescheduled": true, "workout": workout, "date": date(new_day) }))
     }
 
     #[tool(

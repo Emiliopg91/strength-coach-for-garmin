@@ -16,6 +16,7 @@ import { BackendListener } from "@/utils/backend/listener";
 import { useFilterList } from "@/hooks/useFilterList";
 import { PlanningPanel } from "./PlanningPanel";
 import { PlanWorkoutModal } from "./modals/PlanWorkoutModal";
+import { ReschedulePlanModal } from "./modals/ReschedulePlanModal";
 import { WorkoutPlanListItem } from "@/utils/backend/models";
 import { useCurrentDay } from "@/hooks/useCurrentDay";
 import { isSameDay, startOfDay } from "date-fns";
@@ -59,6 +60,9 @@ export function WorkoutsList() {
     );
     const [isEdit, setIsEdit] = useState(false);
     const [planning, setPlanning] = useState(false);
+    const [rescheduling, setRescheduling] = useState<
+        WorkoutPlanListItem | undefined
+    >(undefined);
     const [selectedDays, setSelectedDays] = useState(() => [
         startOfDay(new Date()),
     ]);
@@ -116,6 +120,19 @@ export function WorkoutsList() {
         withLoading(
             BackendClient.deletePlannedWorkout(plan.date, plan.workout),
         ).then(refreshPlans);
+    };
+
+    const reschedulePlan = (plan: WorkoutPlanListItem, day: Date) => {
+        withLoading(
+            BackendClient.reschedulePlannedWorkout(
+                plan.date,
+                plan.workout,
+                startOfDay(day).getTime() / 1000,
+            ),
+        ).then(() => {
+            setRescheduling(undefined);
+            refreshPlans();
+        });
     };
 
     const openEdit = (workout: WorkoutDetails | undefined, edit: boolean) => {
@@ -292,6 +309,16 @@ export function WorkoutsList() {
                 />
             )}
 
+            {rescheduling && (
+                <ReschedulePlanModal
+                    plan={rescheduling}
+                    plans={plans}
+                    workoutName={workoutsById.get(rescheduling.workout)?.name}
+                    onReschedule={(day) => reschedulePlan(rescheduling, day)}
+                    onClose={() => setRescheduling(undefined)}
+                />
+            )}
+
             <div className="list-action-bar equal-width-children">
                 <Button
                     className="full-width-button"
@@ -315,6 +342,7 @@ export function WorkoutsList() {
                 selectedDays={selectedDays}
                 onSelectDays={setSelectedDays}
                 onRemove={removePlan}
+                onReschedule={setRescheduling}
                 onPlan={() => setPlanning(true)}
                 onExport={() => withLoading(BackendClient.exportPlanning())}
                 canPlan={!hasPastDay && availableWorkouts.length > 0}

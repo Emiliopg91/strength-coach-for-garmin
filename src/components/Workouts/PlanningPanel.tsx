@@ -4,6 +4,7 @@ import { DateCalendar } from "@mui/x-date-pickers/DateCalendar";
 import DeleteIcon from "@mui/icons-material/Delete";
 import DownloadIcon from "@mui/icons-material/Download";
 import EventIcon from "@mui/icons-material/Event";
+import EventRepeatIcon from "@mui/icons-material/EventRepeat";
 import { addMonths, format } from "date-fns";
 import { I18nSettingsContext } from "@/context/I18nSettingsContext";
 import { useCurrentDay } from "@/hooks/useCurrentDay";
@@ -31,6 +32,8 @@ type Props = {
     selectedDays: Date[];
     onSelectDays: (days: Date[]) => void;
     onRemove: (plan: WorkoutPlanListItem) => void;
+    /** Opens the day picker to move a plan not done yet. */
+    onReschedule: (plan: WorkoutPlanListItem) => void;
     /** Opens the workout picker for the selected days. */
     onPlan: () => void;
     canPlan: boolean;
@@ -46,6 +49,7 @@ export function PlanningPanel({
     selectedDays,
     onSelectDays,
     onRemove,
+    onReschedule,
     onPlan,
     canPlan,
     onExport,
@@ -338,6 +342,15 @@ export function PlanningPanel({
                                     className={`planning-item-dot ${dotClass(plan)}`}
                                 />
                                 {planItemBody(plan, workouts.get(plan.workout))}
+                                {!isDone(plan) && (
+                                    <IconButton
+                                        size="small"
+                                        title={translate("reschedule")}
+                                        onClick={() => onReschedule(plan)}
+                                    >
+                                        <EventRepeatIcon fontSize="small" />
+                                    </IconButton>
+                                )}
                                 {!isPast(plan) && !isDone(plan) && (
                                     <IconButton
                                         size="small"

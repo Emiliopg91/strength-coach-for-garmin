@@ -739,6 +739,87 @@ async fn deleting_a_plan_twice_is_harmless() {
 }
 
 #[tokio::test]
+async fn plans_are_rescheduled_keeping_those_missed() {
+    const DAY: u32 = 86_400;
+    let app = test_app().await;
+    save_workout(
+        &app,
+        false,
+        workout("Push", vec![step(0, Intensity::ACTIVE, 60.0, 10)]),
+    )
+    .await;
+    let id = workout_id(&app, "Push").await;
+    let today = today_local_midnight().unwrap();
+    app.pool
+        .run_in_transaction(async move |tx| {
+            common::insert_activity(tx, common::activity(today + 3600)).await;
+            for date in [today - DAY, today, today + DAY] {
+                WorkoutPlanning::insert_or_ignore(tx, date, id).await?;
+            }
+            WorkoutPlanning::set_schedule_id(tx, today, id, "123").await?;
+            WorkoutPlanningRepository::insert()
+                .item(&mut WorkoutPlanning {
+                    date: today + 5 * DAY,
+                    workout: id,
+                    activity: Some(today + 3600),
+                    connect_id: None,
+                    workout_obj: None,
+                })
+                .execute_in(tx)
+                .await?;
+            Ok(())
+        })
+        .await
+        .unwrap();
+    let reschedule = |from, to| {
+        workouts::reschedule_planned_workout(
+            &app.pool,
+            &app.settings,
+            &app.connect,
+            &app.mtp,
+            from,
+            id,
+            to,
+        )
+    };
+
+    // Onto a day that has it, onto the past, one not planned and one done
+    for (from, to) in [
+        (today, today + DAY),
+        (today, today),
+        (today, today - 2 * DAY),
+        (today + 9 * DAY, today + 10 * DAY),
+        (today + 5 * DAY, today + 10 * DAY),
+    ] {
+        assert!(reschedule(from, to).await.is_err());
+    }
+    reschedule(today, today + 2 * DAY).await.unwrap();
+    reschedule(today - DAY, today + 3 * DAY).await.unwrap();
+
+    let (mut dates, queued) = app
+        .pool
+        .run_in_connection(async |conn| {
+            let plans = WorkoutPlanning::get_all(conn).await?;
+            let dates: Vec<_> = plans.iter().map(|p| p.date).collect();
+            Ok((dates, WorkoutPlanningDeleted::get_ids(conn).await?))
+        })
+        .await
+        .unwrap();
+    dates.sort();
+    assert_eq!(
+        dates,
+        [
+            today - DAY,
+            today + DAY,
+            today + 2 * DAY,
+            today + 3 * DAY,
+            today + 5 * DAY
+        ]
+    );
+    assert_eq!(queued, ["123"]);
+}
+
+#[tokio::test]
 async fn deleted_plans_scheduled_on_connect_are_queued_until_removed() {
     let app = test_app().await;
     save_workout(
