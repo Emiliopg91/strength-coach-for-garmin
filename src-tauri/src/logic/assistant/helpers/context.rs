@@ -42,11 +42,13 @@ pub(in crate::logic::assistant) fn system_prompt(
                 schedule, the equipment of their training zones, body composition and body measurements. When an answer depends on their data, read it \
                 instead of asking them for it, and base the advice on it. Other tools change \
                 that data: apply progression suggestions, change the progression settings of \
-                exercises, create, edit and schedule workouts, set the effort, feeling and \
+                exercises, create, edit and schedule workouts, add, edit and delete training zones \
+                and their equipment, choose how each exercise is loaded in each zone and the \
+                zone of each workout, set the effort, feeling and \
                 notes of activities, correct the sets of activities already done, register \
                 activities done without the watch (from a workout, a previous activity or \
                 scratch), record \
-                body composition and measurements, delete activities, equipment and entries of \
+                body composition and measurements, delete activities and entries of \
                 body composition or measurements, and update their data (gender, birth date, height, daily \
                 activity, weight goal). Use \
                 them only when the user asks for the change, or after offering it and getting \
