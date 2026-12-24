@@ -426,6 +426,7 @@ fn workout_envelope() {
         steps: vec![reps(0, 10, Some(60.0))],
         progression: true,
         auto_notes: true,
+        deleted: false,
     };
     let json = serde_json::to_value(ConnectWorkout::from(&workout, WeightUnit::Kilograms)).unwrap();
 
@@ -453,6 +454,7 @@ fn new_workout_omits_id_and_description() {
         steps: Vec::new(),
         progression: true,
         auto_notes: true,
+        deleted: false,
     };
     let json = serde_json::to_value(ConnectWorkout::from(&workout, WeightUnit::Kilograms)).unwrap();
 

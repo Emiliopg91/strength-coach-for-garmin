@@ -2,7 +2,10 @@ use rusqlite_orm::{database::DatabasePool, errors::DatabaseError};
 use tauri_plugin_log::log::{error, info};
 
 use crate::{
-    dao::{workout::Workout, workout_device::WorkoutDevice},
+    dao::{
+        workout::Workout,
+        workout_device::{DeviceStatus, WorkoutDevice},
+    },
     dto::notifications::{NotificationDefinition, NotificationKind},
     utils::notifications::show_notification,
     utils::translations::{Languages, translate},
@@ -25,17 +28,16 @@ pub(in crate::logic::garmin) async fn register_workout_on_device(
     .await
 }
 
-/// Records the workout for the device `serial`, `pending` of being sent or already sent,
-/// replacing any existing entry.
+/// Records the workout for the device `serial` with `status`, replacing any existing entry.
 pub(in crate::logic::garmin) async fn set_workout_on_device(
     pool: &DatabasePool,
     workout: u16,
     serial: &str,
-    pending: bool,
+    status: DeviceStatus,
 ) -> Result<usize, DatabaseError> {
     let serial = serial.to_string();
     pool.run_in_connection(async move |conn| {
-        Ok(WorkoutDevice::insert_or_replace(conn, workout, &serial, pending).await?)
+        Ok(WorkoutDevice::insert_or_replace(conn, workout, &serial, status).await?)
     })
     .await
 }

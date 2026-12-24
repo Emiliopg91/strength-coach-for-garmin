@@ -14,6 +14,7 @@ import { Button } from "@mui/material";
 import { WorkoutUtils } from "@/utils/WorkoutUtils";
 import { BackendListener } from "@/utils/backend/listener";
 import { useFilterList } from "@/hooks/useFilterList";
+import { ConfirmDialog } from "@/components/Dialogs/ConfirmDialog";
 import { PlanningPanel } from "./PlanningPanel";
 import { PlanWorkoutModal } from "./modals/PlanWorkoutModal";
 import { ReschedulePlanModal } from "./modals/ReschedulePlanModal";
@@ -22,8 +23,12 @@ import { useCurrentDay } from "@/hooks/useCurrentDay";
 import { isSameDay, startOfDay } from "date-fns";
 
 export function WorkoutsList() {
-    const { activitiesVersion, unloadableWorkouts, reloadUnloadableWorkouts } =
-        useContext(AppContext);
+    const {
+        activitiesVersion,
+        connectUser,
+        unloadableWorkouts,
+        reloadUnloadableWorkouts,
+    } = useContext(AppContext);
     const { translate, toKg, formatTimeDate } = useContext(I18nSettingsContext);
     const withLoading = useLoadingTask();
 
@@ -63,6 +68,9 @@ export function WorkoutsList() {
     const [planning, setPlanning] = useState(false);
     const [rescheduling, setRescheduling] = useState<
         WorkoutPlanListItem | undefined
+    >(undefined);
+    const [deleting, setDeleting] = useState<
+        { id: number; name: string } | undefined
     >(undefined);
     const [selectedDays, setSelectedDays] = useState(() => [
         startOfDay(new Date()),
@@ -133,6 +141,16 @@ export function WorkoutsList() {
         ).then(() => {
             setRescheduling(undefined);
             refreshPlans();
+        });
+    };
+
+    const deleteWorkout = (id: number) => {
+        setDeleting(undefined);
+        withLoading(BackendClient.deleteWorkout(id)).then(() => {
+            setWorkoutDetails(undefined);
+            refreshList();
+            refreshPlans();
+            reloadUnloadableWorkouts();
         });
     };
 
@@ -285,6 +303,9 @@ export function WorkoutsList() {
                                     onSelect={getWorkoutDetails}
                                     onOpenEdit={openEditById}
                                     onOpenDuplicate={openDuplicateById}
+                                    onDelete={(id, name) =>
+                                        setDeleting({ id, name })
+                                    }
                                 />
                             ))}
                         </tbody>
@@ -311,6 +332,12 @@ export function WorkoutsList() {
                         onClose={() => setWorkoutDetails(undefined)}
                         onUpdate={setWorkoutState}
                         onOpenEdit={(workout) => openEdit(workout, true)}
+                        onDelete={() =>
+                            setDeleting({
+                                id: workoutDetails.id,
+                                name: workoutDetails.name,
+                            })
+                        }
                         onEnabledChange={(enabled) =>
                             changeEnabled(workoutDetails.id, enabled)
                         }
@@ -330,6 +357,21 @@ export function WorkoutsList() {
                     />
                 )}
             </div>
+
+            {deleting && (
+                <ConfirmDialog
+                    title="delete_workout"
+                    message={
+                        connectUser
+                            ? "confirm_delete_workout_connect"
+                            : "confirm_delete_workout"
+                    }
+                    messageValues={[deleting.name]}
+                    confirmLabel="delete"
+                    onConfirm={() => deleteWorkout(deleting.id)}
+                    onCancel={() => setDeleting(undefined)}
+                />
+            )}
 
             {planning && (
                 <PlanWorkoutModal

@@ -37,6 +37,8 @@ or remove those that stop being true. Nothing personal about the user goes here.
 - **Migrations grouped until the release**: extend the first unreleased DDL file, even if already committed,
   instead of adding another. *Why*: one migration per release; the versions between only existed on development
   profiles, which need the change applied by hand.
+- **Flags in the existing tables rather than new tables** for pending states, as `deleted` in `WORKOUT`, whose rows
+  stay hidden until their copies are gone. *Why*: the user rejected new queue tables for it.
 - **The Garmin Connect client is owned code**, not vendored: edit it when needed, and reuse
   `utils::http::client()` instead of building new `reqwest::Client`s.
 

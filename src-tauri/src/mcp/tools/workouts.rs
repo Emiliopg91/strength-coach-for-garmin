@@ -346,6 +346,7 @@ impl CoachServer {
                 connect_created_time: None,
                 progression: params.progression.unwrap_or(true),
                 auto_notes: true,
+                deleted: false,
                 steps,
             },
         };

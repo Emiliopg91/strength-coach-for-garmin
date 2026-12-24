@@ -42,6 +42,8 @@ pub enum ConnectError {
     CreateWorkout(#[source] GarminError),
     #[error("Error updating workout '{0}': {1}")]
     UpdateWorkout(u64, #[source] GarminError),
+    #[error("Error deleting workout '{0}': {1}")]
+    DeleteWorkout(u64, #[source] GarminError),
     #[error("Error fetching activity '{0}': {1}")]
     FetchActivity(u64, #[source] GarminError),
     #[error("Error updating activity '{0}': {1}")]

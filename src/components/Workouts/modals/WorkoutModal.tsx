@@ -11,6 +11,7 @@ import {
 } from "@mui/material";
 import ExpandMoreIcon from "@mui/icons-material/ExpandMore";
 import AutoAwesomeIcon from "@mui/icons-material/AutoAwesome";
+import DeleteIcon from "@mui/icons-material/Delete";
 import { AssistantContext } from "@/context/AssistantContext";
 import { BackendClient } from "@/utils/backend/client";
 import { AppContext } from "@/context/AppContext";
@@ -33,6 +34,8 @@ type Props = {
     onUpdate?: (id: number, status: boolean) => void;
     onOpenEdit: (workout: WorkoutDetails) => void;
     onOpenDuplicate?: (workout: WorkoutDetails) => void;
+    /** Offers to delete it. */
+    onDelete?: () => void;
 };
 
 export function WorkoutModal({
@@ -42,6 +45,7 @@ export function WorkoutModal({
     onUpdate,
     onOpenEdit,
     onOpenDuplicate,
+    onDelete,
     onEnabledChange: onSuggestChange = undefined,
 }: Props) {
     const withLoading = useLoadingTask();
@@ -151,6 +155,16 @@ export function WorkoutModal({
                                     onClick={askAssistant}
                                 >
                                     <AutoAwesomeIcon />
+                                </IconButton>
+                            </Tooltip>
+                        )}
+                        {onDelete && (
+                            <Tooltip title={translate("delete_workout")}>
+                                <IconButton
+                                    aria-label={translate("delete_workout")}
+                                    onClick={onDelete}
+                                >
+                                    <DeleteIcon />
                                 </IconButton>
                             </Tooltip>
                         )}

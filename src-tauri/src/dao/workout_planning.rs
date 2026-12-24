@@ -89,6 +89,17 @@ impl WorkoutPlanning {
         WorkoutPlanningRepository::select().fetch_in(conn).await
     }
 
+    /// Every plan of `workout`, done or not.
+    pub async fn get_by_workout(
+        conn: &Connection,
+        workout: u16,
+    ) -> rusqlite_orm::errors::Result<Vec<WorkoutPlanning>> {
+        WorkoutPlanningRepository::select()
+            .where_(Where::Eq(entity::columns::WORKOUT, workout.into()))
+            .fetch_in(conn)
+            .await
+    }
+
     /// The plan of `workout` on `date`, `None` if there is none.
     pub async fn get(
         conn: &Connection,

@@ -10,8 +10,11 @@ use crate::utils::{translations::translate, weight::from_kg};
 use crate::{
     ConnectHandle, MtpLock, SettingsLock,
     dao::{
-        activity_step::ActivityStep, exercise::Exercise, exercise_equipment::ExerciseEquipment,
-        workout_device::WorkoutDevice, workout_step::WorkoutStep,
+        activity_step::ActivityStep,
+        exercise::Exercise,
+        exercise_equipment::ExerciseEquipment,
+        workout_device::{DeviceStatus, WorkoutDevice},
+        workout_step::WorkoutStep,
     },
     dto::{
         equipment::WorkoutLoadingIssues,
@@ -231,7 +234,7 @@ pub async fn apply_progression_suggestion(
             )
             .await?;
             // Committed with the change, so the upload is retried if the background one never runs
-            WorkoutDevice::set_connect_pending(tx, &workouts, true).await?;
+            WorkoutDevice::set_connect_status(tx, &workouts, DeviceStatus::PendingUpload).await?;
             Ok((modified, refresh_plate_notes(tx, workouts).await?))
         })
         .await
@@ -295,7 +298,7 @@ pub async fn set_progression_status(
             let (modified, workouts) =
                 WorkoutStep::apply_progression(tx, category, id, weight, reps, deload).await?;
             // Committed with the change, so the upload is retried if the background one never runs
-            WorkoutDevice::set_connect_pending(tx, &workouts, true).await?;
+            WorkoutDevice::set_connect_status(tx, &workouts, DeviceStatus::PendingUpload).await?;
             Ok(Some((modified, refresh_plate_notes(tx, workouts).await?)))
         })
         .await
@@ -349,7 +352,7 @@ pub async fn save_exercise_notes(
         .run_in_transaction(async move |tx| {
             let workouts = Exercise::update_notes(tx, category, id, notes.clone()).await?;
             // Committed with the change, so the upload is retried if the background one never runs
-            WorkoutDevice::set_connect_pending(tx, &workouts, true).await?;
+            WorkoutDevice::set_connect_status(tx, &workouts, DeviceStatus::PendingUpload).await?;
             Ok(workouts)
         })
         .await

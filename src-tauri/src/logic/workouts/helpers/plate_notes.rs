@@ -12,7 +12,7 @@ use crate::{
         exercise::Exercise,
         exercise_equipment::ExerciseEquipment,
         workout::Workout,
-        workout_device::WorkoutDevice,
+        workout_device::{DeviceStatus, WorkoutDevice},
         workout_step::{StepType, WorkoutStep},
     },
     logic::workouts::helpers::{
@@ -116,7 +116,7 @@ async fn write_plate_notes(
     }
     WorkoutDevice::requeue_on_devices(tx, &changed).await?;
     // Also those never uploaded to Connect, which have no entry for it yet
-    WorkoutDevice::set_connect_pending(tx, &changed, true).await?;
+    WorkoutDevice::set_connect_status(tx, &changed, DeviceStatus::PendingUpload).await?;
     Ok(changed)
 }
 

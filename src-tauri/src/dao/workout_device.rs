@@ -1,10 +1,13 @@
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 
 use rusqlite_orm::{
     Entity,
     dao::Repository,
-    rusqlite::Connection,
-    types::{order_by::OrderBy, where_clause::Where},
+    rusqlite::{
+        Connection, ToSql,
+        types::{FromSql, FromSqlError, FromSqlResult, ToSqlOutput, ValueRef},
+    },
+    types::{order_by::OrderBy, value::Value, where_clause::Where},
 };
 
 use crate::{
@@ -15,6 +18,38 @@ use crate::{
     utils::constants,
 };
 
+/// What is left to do with the copy of a workout on a device or in Connect. Stored as its number.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum DeviceStatus {
+    /// Nothing: it's up to date or, if the workout is disabled, already deleted
+    Ok = 0,
+    PendingUpload = 1,
+    PendingDelete = 2,
+}
+
+impl ToSql for DeviceStatus {
+    fn to_sql(&self) -> rusqlite_orm::rusqlite::Result<ToSqlOutput<'_>> {
+        Ok(ToSqlOutput::from(*self as i64))
+    }
+}
+
+impl FromSql for DeviceStatus {
+    fn column_result(value: ValueRef<'_>) -> FromSqlResult<Self> {
+        match value.as_i64()? {
+            0 => Ok(DeviceStatus::Ok),
+            1 => Ok(DeviceStatus::PendingUpload),
+            2 => Ok(DeviceStatus::PendingDelete),
+            other => Err(FromSqlError::OutOfRange(other)),
+        }
+    }
+}
+
+impl From<DeviceStatus> for Value {
+    fn from(value: DeviceStatus) -> Self {
+        Value::Int64(value as i64)
+    }
+}
+
 #[derive(Entity)]
 #[entity("workout_device")]
 #[primary_key(workout, device)]
@@ -22,28 +57,28 @@ use crate::{
 pub struct WorkoutDevice {
     pub workout: u16,
     pub device: String,
-    pub pending: bool,
+    pub status: DeviceStatus,
     /// Name the workout had when last sent to the device, if renamed since: its file there is
     /// still named after it and has to be deleted before the next push
     pub previous_name: Option<String>,
 }
 
 impl WorkoutDevice {
-    pub fn new(workout: u16, device: &str, pending: bool) -> Self {
+    pub fn new(workout: u16, device: &str, status: DeviceStatus) -> Self {
         Self {
             workout,
             device: device.to_string(),
-            pending,
+            status,
             previous_name: None,
         }
     }
 
-    /// Records in `workout_device` whether each of `workouts` still has to be uploaded to Connect.
+    /// Records in `workout_device` the status of each of `workouts` in Connect.
     /// The upserts are idempotent, so a partial run (several statements for a huge list) is harmless.
-    pub async fn set_connect_pending(
+    pub async fn set_connect_status(
         conn: &rusqlite_orm::rusqlite::Connection,
         workouts: &[u16],
-        pending: bool,
+        status: DeviceStatus,
     ) -> rusqlite_orm::errors::Result<()> {
         if workouts.is_empty() {
             return Ok(());
@@ -51,7 +86,7 @@ impl WorkoutDevice {
         let mut insert = WorkoutDeviceRepository::insert().or_replace();
         let mut entries: Vec<WorkoutDevice> = workouts
             .iter()
-            .map(|workout| WorkoutDevice::new(*workout, constants::CONNECT_DEVICE_SERIAL, pending))
+            .map(|workout| WorkoutDevice::new(*workout, constants::CONNECT_DEVICE_SERIAL, status))
             .collect();
         for entry in &mut entries {
             insert = insert.item(entry);
@@ -60,8 +95,8 @@ impl WorkoutDevice {
         Ok(())
     }
 
-    /// Queues `workouts` again for every device that has them, Connect aside. Their Connect id and
-    /// creation time key their files on devices, so a file written before those changed is stale.
+    /// Queues `workouts` again for every device that has them, Connect aside, leaving out the
+    /// disabled ones, which aren't kept on devices: enabling them queues their upload.
     pub async fn requeue_on_devices(
         conn: &rusqlite_orm::rusqlite::Connection,
         workouts: &[u16],
@@ -70,11 +105,18 @@ impl WorkoutDevice {
             return Ok(());
         }
         WorkoutDeviceRepository::update()
-            .set(entity::columns::PENDING, true.into())
+            .set(entity::columns::STATUS, DeviceStatus::PendingUpload.into())
             .where_(Where::And(vec![
                 Where::In(
                     entity::columns::WORKOUT,
                     workouts.iter().map(|w| (*w).into()).collect(),
+                ),
+                Where::InSub(
+                    entity::columns::WORKOUT,
+                    WorkoutRepository::select()
+                        .columns(&[workout_cols::ID])
+                        .where_(Where::Eq(workout_cols::ENABLED, true.into()))
+                        .to_subquery(),
                 ),
                 Where::NotEq(
                     entity::columns::DEVICE,
@@ -86,7 +128,64 @@ impl WorkoutDevice {
         Ok(())
     }
 
-    /// Devices linked to the Connect account where `workout` is still pending.
+    /// Queues the removal of `workout` from every device that has it, Connect aside.
+    pub async fn queue_removal_from_devices(
+        conn: &Connection,
+        workout: u16,
+    ) -> rusqlite_orm::errors::Result<()> {
+        WorkoutDeviceRepository::update()
+            .set(entity::columns::STATUS, DeviceStatus::PendingDelete.into())
+            .where_(Where::And(vec![
+                Where::Eq(entity::columns::WORKOUT, workout.into()),
+                Where::NotEq(
+                    entity::columns::DEVICE,
+                    constants::CONNECT_DEVICE_SERIAL.into(),
+                ),
+            ]))
+            .execute_in(conn)
+            .await?;
+        Ok(())
+    }
+
+    /// Deleted workouts whose files are still on the device `serial`, as `(id, name, previous name)`.
+    pub async fn get_deleted(
+        conn: &Connection,
+        serial: &str,
+    ) -> rusqlite_orm::errors::Result<Vec<(u16, String, Option<String>)>> {
+        let mut previous: HashMap<u16, Option<String>> = WorkoutDeviceRepository::select()
+            .where_(Where::Eq(entity::columns::DEVICE, serial.into()))
+            .fetch_in(conn)
+            .await?
+            .into_iter()
+            .map(|entry| (entry.workout, entry.previous_name))
+            .collect();
+        Ok(WorkoutRepository::select()
+            .where_(Where::Eq(workout_cols::DELETED, true.into()))
+            .order_by(OrderBy::Asc(workout_cols::ID))
+            .fetch_in(conn)
+            .await?
+            .into_iter()
+            .filter_map(|workout| {
+                let previous = previous.remove(&workout.id)?;
+                Some((workout.id, workout.name, previous))
+            })
+            .collect())
+    }
+
+    /// Forgets that the device `serial` has the workout, once its file is gone.
+    pub async fn remove(
+        conn: &Connection,
+        workout: u16,
+        serial: &str,
+    ) -> rusqlite_orm::errors::Result<()> {
+        WorkoutDeviceRepository::delete()
+            .where_(by_key(workout, serial))
+            .execute_in(conn)
+            .await
+            .map(|_| ())
+    }
+
+    /// Devices linked to the Connect account `workout` still has to be uploaded to.
     pub async fn get_pending_connect_devices(
         conn: &rusqlite_orm::rusqlite::Connection,
         workout: u16,
@@ -95,7 +194,7 @@ impl WorkoutDevice {
             .columns(&[entity::columns::DEVICE])
             .where_(Where::And(vec![
                 Where::Eq(entity::columns::WORKOUT, workout.into()),
-                Where::Eq(entity::columns::PENDING, true.into()),
+                Where::Eq(entity::columns::STATUS, DeviceStatus::PendingUpload.into()),
                 Where::InSub(
                     entity::columns::DEVICE,
                     DeviceRepository::select()
@@ -119,21 +218,21 @@ impl WorkoutDevice {
     ) -> rusqlite_orm::errors::Result<usize> {
         WorkoutDeviceRepository::insert()
             .or_ignore()
-            .item(&mut WorkoutDevice::new(workout, device, false))
+            .item(&mut WorkoutDevice::new(workout, device, DeviceStatus::Ok))
             .execute_in(conn)
             .await
     }
 
-    /// Records the workout for the device, replacing the `pending` flag of the entry if any. The
+    /// Records the workout for the device, replacing the status of the entry if any. The
     /// previous name of an existing entry is kept, as its file is still on the device.
     pub async fn insert_or_replace(
         conn: &Connection,
         workout: u16,
         device: &str,
-        pending: bool,
+        status: DeviceStatus,
     ) -> rusqlite_orm::errors::Result<usize> {
         let updated = WorkoutDeviceRepository::update()
-            .set(entity::columns::PENDING, pending.into())
+            .set(entity::columns::STATUS, status.into())
             .where_(by_key(workout, device))
             .execute_in(conn)
             .await?;
@@ -141,7 +240,7 @@ impl WorkoutDevice {
             return Ok(updated);
         }
         WorkoutDeviceRepository::insert()
-            .item(&mut WorkoutDevice::new(workout, device, pending))
+            .item(&mut WorkoutDevice::new(workout, device, status))
             .execute_in(conn)
             .await
     }
@@ -198,29 +297,29 @@ impl WorkoutDevice {
         Ok(())
     }
 
-    /// Workouts queued for the device `serial`, as `(id, name)` by name. With `enabled`, only the
-    /// enabled ones (to upload) or the disabled ones (to delete from it).
-    pub async fn get_pending(
+    /// Workouts with `status` on the device `serial`, as `(id, name)` by name. The deleted ones are
+    /// left out: see [`WorkoutDevice::get_deleted`].
+    pub async fn get_by_status(
         conn: &Connection,
         serial: &str,
-        enabled: Option<bool>,
+        status: DeviceStatus,
     ) -> rusqlite_orm::errors::Result<Vec<(u16, String)>> {
-        let mut conditions = vec![Where::InSub(
+        let on_device = Where::InSub(
             workout_cols::ID,
             WorkoutDeviceRepository::select()
                 .columns(&[entity::columns::WORKOUT])
                 .where_(Where::And(vec![
                     Where::Eq(entity::columns::DEVICE, serial.into()),
-                    Where::Eq(entity::columns::PENDING, true.into()),
+                    Where::Eq(entity::columns::STATUS, status.into()),
                 ]))
                 .to_subquery(),
-        )];
-        if let Some(enabled) = enabled {
-            conditions.push(Where::Eq(workout_cols::ENABLED, enabled.into()));
-        }
+        );
         Ok(WorkoutRepository::select()
             .columns(&[workout_cols::ID, workout_cols::NAME])
-            .where_(Where::And(conditions))
+            .where_(Where::And(vec![
+                on_device,
+                Where::Eq(workout_cols::DELETED, false.into()),
+            ]))
             .order_by(OrderBy::Asc(workout_cols::NAME))
             .fetch_in(conn)
             .await?
@@ -243,7 +342,7 @@ impl WorkoutDevice {
             .columns(&[entity::columns::WORKOUT])
             .where_(Where::And(vec![
                 Where::Eq(entity::columns::DEVICE, serial.into()),
-                Where::Eq(entity::columns::PENDING, false.into()),
+                Where::Eq(entity::columns::STATUS, DeviceStatus::Ok.into()),
             ]))
             .fetch_in(conn)
             .await
@@ -261,7 +360,7 @@ impl WorkoutDevice {
         device: &str,
     ) -> rusqlite_orm::errors::Result<usize> {
         WorkoutDeviceRepository::update()
-            .set(entity::columns::PENDING, false.into())
+            .set(entity::columns::STATUS, DeviceStatus::Ok.into())
             .where_(by_key(workout, device))
             .execute_in(conn)
             .await

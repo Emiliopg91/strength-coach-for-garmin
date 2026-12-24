@@ -16,7 +16,7 @@ use crate::dao::{
         self, MuscleExercise, MuscleExerciseRepository, entity::columns as muscle_exercise_cols,
     },
     workout::{WorkoutRepository, entity::columns as workout_cols},
-    workout_device::{WorkoutDeviceRepository, entity::columns as workout_device_cols},
+    workout_device::WorkoutDevice,
     workout_step::{StepType, WorkoutStepRepository, entity::columns as workout_step_cols},
 };
 
@@ -405,27 +405,7 @@ impl Exercise {
             .map(|r| r.get_u16(workout_step_cols::WORKOUT.as_ref()))
             .collect();
 
-        if !workouts.is_empty() {
-            // On a disabled workout `pending` means deletion from the device; enabling it queues
-            // the upload
-            WorkoutDeviceRepository::update()
-                .set(workout_device_cols::PENDING, true.into())
-                .where_(Where::And(vec![
-                    Where::In(
-                        workout_device_cols::WORKOUT,
-                        workouts.iter().map(|w| (*w).into()).collect(),
-                    ),
-                    Where::InSub(
-                        workout_device_cols::WORKOUT,
-                        WorkoutRepository::select()
-                            .distinct(&[workout_cols::ID])
-                            .where_(Where::Eq(workout_cols::ENABLED, true.into()))
-                            .to_subquery(),
-                    ),
-                ]))
-                .execute_in(tx)
-                .await?;
-        }
+        WorkoutDevice::requeue_on_devices(tx, &workouts).await?;
 
         Ok(workouts)
     }

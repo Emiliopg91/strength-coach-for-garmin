@@ -4,7 +4,7 @@ use crate::{
     dao::{
         device::{Device, DeviceRepository},
         workout::{Workout, WorkoutRepository},
-        workout_device::{WorkoutDevice, WorkoutDeviceRepository},
+        workout_device::{DeviceStatus, WorkoutDevice, WorkoutDeviceRepository},
         workout_planning::{WorkoutPlanning, WorkoutPlanningRepository},
     },
     tests::common,
@@ -45,6 +45,7 @@ async fn setup(plans: &[(u32, &'static str)]) -> DatabasePool {
                     connect_created_time: created,
                     progression: true,
                     auto_notes: true,
+                    deleted: false,
                 })
                 .execute_in(tx)
                 .await?;
@@ -128,7 +129,11 @@ async fn link(db: &DatabasePool, links: Vec<(&'static str, &'static str, bool)>)
                 .item(&mut WorkoutDevice {
                     workout: id(workout),
                     device: device.to_string(),
-                    pending,
+                    status: if pending {
+                        DeviceStatus::PendingUpload
+                    } else {
+                        DeviceStatus::Ok
+                    },
                     previous_name: None,
                 })
                 .execute_in(tx)
@@ -146,7 +151,7 @@ async fn pending_links(db: &DatabasePool) -> Vec<(u16, String)> {
         .await
         .unwrap()
         .into_iter()
-        .filter(|l| l.pending)
+        .filter(|l| l.status == DeviceStatus::PendingUpload)
         .map(|l| (l.workout, l.device))
         .collect();
     links.sort();

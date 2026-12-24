@@ -98,6 +98,22 @@ pub async fn save_workout(
     workouts::save_workout(&pool, &settings, &connect, &mtp, edit, workout).await
 }
 
+/// Deletes `workout` with its plans, keeping its activities. In the background it is removed from the
+/// connected USB devices and from Connect; what can't be reached now is retried later. Notifies on
+/// success and emits `progressions_available`. On failure, shows a persistent error notification and
+/// rejects with the message.
+#[tauri_rs_ts_ipc::command]
+pub async fn delete_workout(
+    app: AppHandle,
+    pool: State<'_, DatabasePool>,
+    settings: State<'_, SettingsLock>,
+    connect: State<'_, ConnectHandle>,
+    mtp: State<'_, MtpLock>,
+    workout: u16,
+) -> Result<(), String> {
+    workouts::delete_workout(&pool, &settings, &connect, &mtp, &app, workout).await
+}
+
 /// Asks for `.fit` files and stores the workouts in them as new ones, uploading them to Connect in
 /// the background. Files without a strength workout, with a name already taken or with exercises
 /// missing from the catalog are left out. Notifies the result and each file left out. Resolves to

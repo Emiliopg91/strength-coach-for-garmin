@@ -265,6 +265,7 @@ impl TryFrom<FitParser> for Activity {
                 steps: Vec::new(),
                 progression: true,
                 auto_notes: true,
+                deleted: false,
             })
         });
 

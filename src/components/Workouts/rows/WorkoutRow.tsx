@@ -15,6 +15,7 @@ type Props = {
     onSelect: (id: number) => void;
     onOpenEdit: (id: number) => void;
     onOpenDuplicate: (id: number) => void;
+    onDelete: (id: number, name: string) => void;
 };
 
 export function WorkoutRow({
@@ -24,6 +25,7 @@ export function WorkoutRow({
     onSelect,
     onOpenEdit,
     onOpenDuplicate,
+    onDelete,
 }: Props) {
     const {
         translate,
@@ -77,6 +79,7 @@ export function WorkoutRow({
                         workoutName={workout.name}
                         onOpenEdit={() => onOpenEdit(workout.id)}
                         onOpenDuplicate={() => onOpenDuplicate(workout.id)}
+                        onDelete={() => onDelete(workout.id, workout.name)}
                         send={workout.enabled}
                         dense
                     />

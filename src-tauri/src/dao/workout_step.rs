@@ -16,9 +16,7 @@ use crate::{
         activity_step::{ActivityStep, exercise_key_values},
         exercise::{self, Exercise},
         workout::{WorkoutRepository, entity::columns as workout_cols},
-        workout_device::{
-            WorkoutDevice, WorkoutDeviceRepository, entity::columns as workout_device_cols,
-        },
+        workout_device::{DeviceStatus, WorkoutDevice},
     },
     utils::{
         strength::{estimate_1rm, percent_load},
@@ -307,17 +305,8 @@ impl WorkoutStep {
                 .iter()
                 .map(|r| r.get_u16(entity::columns::WORKOUT.as_ref()))
                 .collect();
-            WorkoutDeviceRepository::update()
-                .set(workout_device_cols::PENDING, true.into())
-                .where_(Where::InSub(
-                    workout_device_cols::WORKOUT,
-                    WorkoutStepRepository::select()
-                        .distinct(&[entity::columns::WORKOUT])
-                        .where_(Where::And(of_exercise()))
-                        .to_subquery(),
-                ))
-                .execute_in(tx)
-                .await?;
+            WorkoutDevice::requeue_on_devices(tx, &workouts).await?;
+            WorkoutDevice::set_connect_status(tx, &workouts, DeviceStatus::PendingUpload).await?;
         }
 
         Ok((modified > 0, workouts))
@@ -394,16 +383,9 @@ impl WorkoutStep {
 
         let changed: Vec<u16> = changed.into_iter().collect();
         if !changed.is_empty() {
-            WorkoutDeviceRepository::update()
-                .set(workout_device_cols::PENDING, true.into())
-                .where_(Where::In(
-                    workout_device_cols::WORKOUT,
-                    changed.iter().map(|&w| w.into()).collect(),
-                ))
-                .execute_in(tx)
-                .await?;
+            WorkoutDevice::requeue_on_devices(tx, &changed).await?;
             // Also those never uploaded to Connect, which have no entry for it yet
-            WorkoutDevice::set_connect_pending(tx, &changed, true).await?;
+            WorkoutDevice::set_connect_status(tx, &changed, DeviceStatus::PendingUpload).await?;
         }
 
         Ok(changed)

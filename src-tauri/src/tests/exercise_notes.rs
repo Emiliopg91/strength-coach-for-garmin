@@ -6,7 +6,7 @@ use crate::{
         device::{Device, DeviceRepository},
         exercise::{Exercise, ExerciseRepository},
         workout::{Workout, WorkoutRepository},
-        workout_device::{WorkoutDevice, WorkoutDeviceRepository},
+        workout_device::{DeviceStatus, WorkoutDevice, WorkoutDeviceRepository},
         workout_step::{WorkoutStep, WorkoutStepRepository},
     },
     tests::common,
@@ -35,6 +35,7 @@ async fn program(db: &DatabasePool, name: &str, steps: &[((u16, u16), Option<&st
             connect_created_time: None,
             progression: true,
             auto_notes: true,
+            deleted: false,
         };
         WorkoutRepository::insert()
             .item(&mut workout)
@@ -69,7 +70,7 @@ async fn program(db: &DatabasePool, name: &str, steps: &[((u16, u16), Option<&st
                 .item(&mut WorkoutDevice {
                     workout: id,
                     device: device.to_string(),
-                    pending: false,
+                    status: DeviceStatus::Ok,
                     previous_name: None,
                 })
                 .execute_in(tx)
@@ -109,9 +110,10 @@ async fn setup() -> DatabasePool {
 async fn disable(db: &DatabasePool, name: &str) {
     let name = name.to_string();
     db.run_in_transaction(async move |tx| {
-        let mut workout = WorkoutRepository::select_by_name_in(tx, &name)
-            .await?
-            .unwrap();
+        let mut workout = {
+            let id = common::workout_id(tx, &name).await;
+            Workout::get(tx, id).await?.unwrap()
+        };
         workout.enabled = false;
         Ok(workout.update_by_id_in(tx).await?)
     })
@@ -122,9 +124,10 @@ async fn disable(db: &DatabasePool, name: &str) {
 async fn disable_progression(db: &DatabasePool, name: &str) {
     let name = name.to_string();
     db.run_in_transaction(async move |tx| {
-        let mut workout = WorkoutRepository::select_by_name_in(tx, &name)
-            .await?
-            .unwrap();
+        let mut workout = {
+            let id = common::workout_id(tx, &name).await;
+            Workout::get(tx, id).await?.unwrap()
+        };
         workout.progression = false;
         Ok(workout.update_by_id_in(tx).await?)
     })
@@ -154,7 +157,8 @@ async fn pending(db: &DatabasePool, workout: &str, device: &str) -> bool {
         .await
         .unwrap()
         .unwrap()
-        .pending
+        .status
+        != DeviceStatus::Ok
 }
 
 async fn all_pending(db: &DatabasePool, workout: &str) -> bool {
@@ -263,7 +267,7 @@ async fn clearing_notes_queues_workouts() {
         let mut device = WorkoutDeviceRepository::select_by_id_in(tx, push, WATCH)
             .await?
             .unwrap();
-        device.pending = false;
+        device.status = DeviceStatus::Ok;
         Ok(device.update_by_id_in(tx).await?)
     })
     .await

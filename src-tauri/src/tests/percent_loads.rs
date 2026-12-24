@@ -7,7 +7,9 @@ use crate::{
     dao::{
         exercise::{self, Exercise, ExerciseRepository},
         workout::{Workout, WorkoutRepository},
-        workout_device::{WorkoutDevice, WorkoutDeviceRepository, entity::columns as wd_cols},
+        workout_device::{
+            DeviceStatus, WorkoutDevice, WorkoutDeviceRepository, entity::columns as wd_cols,
+        },
         workout_step::{
             StepType, WorkoutStep, WorkoutStepRepository, entity::columns as step_cols,
         },
@@ -97,6 +99,7 @@ async fn program(db: &DatabasePool, pct: u8, fixed: f32) -> u16 {
             connect_created_time: None,
             progression: true,
             auto_notes: true,
+            deleted: false,
         };
         WorkoutRepository::insert()
             .item(&mut workout)
@@ -120,7 +123,7 @@ async fn program(db: &DatabasePool, pct: u8, fixed: f32) -> u16 {
         percent.one_rm_pct = Some(pct);
         let mut steps = vec![percent, step(1, fixed)];
         WorkoutStep::insert_all(tx, &mut steps).await?;
-        WorkoutDevice::set_connect_pending(tx, &[workout.id], false).await?;
+        WorkoutDevice::set_connect_status(tx, &[workout.id], DeviceStatus::Ok).await?;
         Ok(workout.id)
     })
     .await
@@ -161,7 +164,7 @@ async fn connect_pending(db: &DatabasePool, workout: u16) -> bool {
             ]))
             .fetch_one_in(conn)
             .await?
-            .is_some_and(|d| d.pending))
+            .is_some_and(|d| d.status == DeviceStatus::PendingUpload))
     })
     .await
     .unwrap()
@@ -191,7 +194,7 @@ async fn unchanged_percent_load_queues_nothing() {
     let workout = program(&db, 70, 60.0).await;
     refresh(&db).await;
     db.run_in_connection(async move |conn| {
-        Ok(WorkoutDevice::set_connect_pending(conn, &[workout], false).await?)
+        Ok(WorkoutDevice::set_connect_status(conn, &[workout], DeviceStatus::Ok).await?)
     })
     .await
     .unwrap();

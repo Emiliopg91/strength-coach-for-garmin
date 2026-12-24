@@ -105,6 +105,7 @@ async fn store_workout(db: &DatabasePool, steps: Vec<WorkoutStep>) -> u16 {
             steps: Vec::new(),
             progression: true,
             auto_notes: false,
+            deleted: false,
         };
         WorkoutRepository::insert()
             .item(&mut workout)

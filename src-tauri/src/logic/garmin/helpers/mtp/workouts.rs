@@ -5,7 +5,10 @@ use tauri_rs_ts_ipc::TsEvent;
 
 use crate::{
     MtpLock, SettingsLock,
-    dao::{workout::Workout, workout_device::WorkoutDevice},
+    dao::{
+        workout::Workout,
+        workout_device::{DeviceStatus, WorkoutDevice},
+    },
     dto::notifications::{NotificationDefinition, NotificationKind},
     fit::{FitFile, parser::FitParser},
     logic::{
@@ -13,7 +16,8 @@ use crate::{
         garmin::helpers::{
             deliveries::{PUSH_LOCK, clear_workout_pending, finish_push},
             mtp::transfer::{
-                delete_workouts_from_device, forget_previous_name, send_workouts_to_device,
+                delete_removed_workouts, delete_workouts_from_device, forget_previous_name,
+                send_workouts_to_device,
             },
         },
         settings_language, store_pending_files,
@@ -21,7 +25,10 @@ use crate::{
     },
     utils::events::AddedWorkoutSteps,
     utils::notifications::show_notification,
-    utils::{constants, translations::translate},
+    utils::{
+        constants,
+        translations::{Languages, translate},
+    },
 };
 
 /// Uploads by USB to `device` the workouts queued while it was unplugged, removing each queue entry once sent.
@@ -38,7 +45,7 @@ pub(super) async fn push_pending_workouts(
 
     let pending = match pool
         .run_in_connection(async move |conn| {
-            Ok(WorkoutDevice::get_pending(conn, &serial_q, Some(true)).await?)
+            Ok(WorkoutDevice::get_by_status(conn, &serial_q, DeviceStatus::PendingUpload).await?)
         })
         .await
     {
@@ -64,7 +71,7 @@ pub(super) async fn push_pending_workouts(
     }
 }
 
-/// Deletes from `device` the disabled workouts queued while it was disconnected, removing each queue entry once deleted.
+/// Deletes from `device` the disabled and deleted workouts queued while it was disconnected, removing each queue entry once deleted.
 pub(super) async fn delete_pending_workouts(
     pool: &DatabasePool,
     settings: &SettingsLock,
@@ -74,11 +81,24 @@ pub(super) async fn delete_pending_workouts(
     // Held for the whole run: a waiting caller re-reads the queue after this one has cleared it
     let _guard = PUSH_LOCK.lock().await;
     let serial = serial.to_string();
+    let lang = settings_language(settings);
+
+    match delete_removed_workouts(pool, mtp, &serial).await {
+        Ok(deleted) => {
+            for workout in deleted {
+                notify_workout_deleted(workout, lang);
+            }
+        }
+        Err(e) => error!("Error removing deleted workouts from {serial}: {e}"),
+    }
+
     let serial_q = serial.clone();
     let pending = match pool
         .run_in_connection(async move |conn| {
             let mut pending = Vec::new();
-            for (id, workout) in WorkoutDevice::get_pending(conn, &serial_q, Some(false)).await? {
+            for (id, workout) in
+                WorkoutDevice::get_by_status(conn, &serial_q, DeviceStatus::PendingDelete).await?
+            {
                 // A workout renamed since sent is still under its old name on the device
                 let previous = WorkoutDevice::get_previous_name(conn, id, &serial_q).await?;
                 pending.push((id, workout, previous));
@@ -108,7 +128,6 @@ pub(super) async fn delete_pending_workouts(
         .await
         .into_iter();
 
-    let lang = settings_language(settings);
     for (id, workout, previous) in &pending {
         let previous_outcome = previous
             .as_ref()
@@ -130,11 +149,7 @@ pub(super) async fn delete_pending_workouts(
                 clear_workout_pending(pool, workout, *id, &serial).await;
                 if deleted {
                     info!("Workout '{workout}' deleted from device {serial}");
-                    show_notification(NotificationDefinition {
-                        title: workout.clone(),
-                        body: translate("ok_workout_delete", lang),
-                        kind: NotificationKind::Temporal,
-                    });
+                    notify_workout_deleted(workout.clone(), lang);
                 }
             }
             Err(e) => {
@@ -142,6 +157,15 @@ pub(super) async fn delete_pending_workouts(
             }
         }
     }
+}
+
+/// Tells the user the workout was deleted from a device.
+fn notify_workout_deleted(workout: String, lang: Languages) {
+    show_notification(NotificationDefinition {
+        title: workout,
+        body: translate("ok_workout_delete", lang),
+        kind: NotificationKind::Temporal,
+    });
 }
 
 /// Downloads from `device` the step definitions of workouts that have activities recorded on it but no steps stored yet.

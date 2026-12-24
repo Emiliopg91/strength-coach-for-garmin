@@ -24,7 +24,7 @@ use crate::{
         device::{Device, DeviceRepository},
         user::WeightUnit,
         workout::Workout,
-        workout_device::WorkoutDeviceRepository,
+        workout_device::{DeviceStatus, WorkoutDeviceRepository},
         workout_planning::WorkoutPlanning,
         workout_step::WorkoutStep,
     },
@@ -682,6 +682,7 @@ async fn workout_sent_to_a_plugged_device_lands_in_new_files() {
             )],
             progression: true,
             auto_notes: true,
+            deleted: false,
         },
     )
     .await
@@ -710,5 +711,5 @@ async fn workout_sent_to_a_plugged_device_lands_in_new_files() {
         .iter()
         .find(|e| e.workout == id && e.device == watch.serial)
         .unwrap();
-    assert!(!entry.pending);
+    assert_eq!(entry.status, DeviceStatus::Ok);
 }

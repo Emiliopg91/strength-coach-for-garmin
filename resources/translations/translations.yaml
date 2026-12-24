@@ -88,6 +88,24 @@ ok_delete_activity:
 error_deleting_activity:
   en: Error deleting activity
   es: Error eliminando actividad
+delete_workout:
+  en: Delete workout
+  es: Eliminar entrenamiento
+confirm_delete_workout:
+  en: "'{}' and its plans will be deleted, also from the watch. The activities done with it are kept. This can't be undone."
+  es: "'{}' y sus planificaciones se eliminarán, también del reloj. Las actividades hechas con él se conservan. No se puede deshacer."
+confirm_delete_workout_connect:
+  en: "'{}' and its plans will be deleted, also from the watch and from Garmin Connect. The activities done with it are kept. This can't be undone."
+  es: "'{}' y sus planificaciones se eliminarán, también del reloj y de Garmin Connect. Las actividades hechas con él se conservan. No se puede deshacer."
+ok_delete_workout:
+  en: Workout deleted successfully
+  es: Entrenamiento eliminado correctamente
+error_deleting_workout:
+  en: Error deleting workout
+  es: Error eliminando el entrenamiento
+error_deleting_workout_connect:
+  en: Error deleting workout from Garmin Connect. It will be retried later
+  es: Error eliminando el entrenamiento de Garmin Connect. Se reintentará más adelante
 confirm_delete_body_entry:
   en: The entry will be deleted. This can't be undone.
   es: La entrada se eliminará. No se puede deshacer.

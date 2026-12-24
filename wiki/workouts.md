@@ -19,6 +19,13 @@
 
 Only enabled workouts are kept up to date and sent to the watch. Workouts with progression enabled are the ones updated when you accept a progression suggestion.
 
+## Deleting a workout
+
+**Delete workout**, in the menu of each workout and in its details, deletes it with all its plans, past ones included. The activities done with it are kept, no longer linked to a workout. Its copies are removed too:
+
+- from **Garmin Connect**, right away if you are signed in, or the next time it can be reached;
+- from the **watch**, over USB: now if it is plugged in, or the next time you plug it in.
+
 ## Planning
 
 ![Moving a planned workout to another day](../resources/screenshots/screenshot26.png)

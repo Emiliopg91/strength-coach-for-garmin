@@ -450,6 +450,7 @@ impl Activity {
                     connect_created_time: None,
                     progression: true,
                     auto_notes: true,
+                    deleted: false,
                 };
                 WorkoutRepository::insert()
                     .item(&mut item)

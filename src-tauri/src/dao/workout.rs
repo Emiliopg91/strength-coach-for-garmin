@@ -11,17 +11,19 @@ use crate::dao::{
     activity::{ActivityRepository, entity::columns as activity_cols},
     exercise::Exercise,
     workout_device::{
-        WorkoutDevice, WorkoutDeviceRepository, entity::columns as workout_device_cols,
+        DeviceStatus, WorkoutDevice, WorkoutDeviceRepository,
+        entity::columns as workout_device_cols,
     },
+    workout_planning::{WorkoutPlanningRepository, entity::columns as workout_planning_cols},
     workout_step::{
         self, WorkoutStep, WorkoutStepRepository, entity::columns as workout_step_cols,
     },
 };
+use crate::utils::constants;
 
 #[tauri_rs_ts_ipc::model]
 #[derive(Entity, Clone)]
 #[primary_key(id)]
-#[unique("name", (name))]
 #[serde(rename_all = "camelCase")]
 pub struct Workout {
     /// Assigned by the database on insert; 0 until then
@@ -36,6 +38,9 @@ pub struct Workout {
     pub progression: bool,
     /// Whether the notes of the steps with equipment and the workout notes are generated
     pub auto_notes: bool,
+    /// Deleted, but with copies still to be removed from Connect or the devices
+    #[serde(skip)]
+    pub deleted: bool,
 
     #[relationship((id, workout_step::entity::columns::WORKOUT))]
     pub steps: Vec<WorkoutStep>,
@@ -57,7 +62,7 @@ impl Workout {
         conn: &Connection,
         id: u16,
     ) -> rusqlite_orm::errors::Result<Option<Workout>> {
-        let Some(mut workout) = WorkoutRepository::select_by_id_in(conn, id).await? else {
+        let Some(mut workout) = Workout::get(conn, id).await? else {
             return Ok(None);
         };
         workout.fetch_steps_relationship_in(conn).await?;
@@ -152,7 +157,12 @@ impl Workout {
         conn: &Connection,
         name: &str,
     ) -> rusqlite_orm::errors::Result<Option<u16>> {
-        Ok(WorkoutRepository::select_by_name_in(conn, name)
+        Ok(WorkoutRepository::select()
+            .where_(Where::And(vec![
+                Where::Eq(entity::columns::NAME, name.into()),
+                Where::Eq(entity::columns::DELETED, false.into()),
+            ]))
+            .fetch_one_in(conn)
             .await?
             .map(|workout| workout.id))
     }
@@ -236,12 +246,115 @@ impl Workout {
 
     /// Every workout, without its steps.
     pub async fn get_all(conn: &Connection) -> rusqlite_orm::errors::Result<Vec<Workout>> {
-        WorkoutRepository::select().fetch_in(conn).await
+        WorkoutRepository::select()
+            .where_(Where::Eq(entity::columns::DELETED, false.into()))
+            .fetch_in(conn)
+            .await
     }
 
     /// The workout, without its steps, `None` if it doesn't exist.
     pub async fn get(conn: &Connection, id: u16) -> rusqlite_orm::errors::Result<Option<Workout>> {
-        WorkoutRepository::select_by_id_in(conn, id).await
+        Ok(WorkoutRepository::select_by_id_in(conn, id)
+            .await?
+            .filter(|workout| !workout.deleted))
+    }
+
+    /// Flags the workout as deleted, which leaves it out of every other query, and queues it for removal
+    /// from the devices that have it. Its steps and plans are deleted and its activities are left without
+    /// workout. [`Workout::purge_deleted`] deletes it for good.
+    pub async fn mark_deleted(tx: &Transaction<'_>, id: u16) -> rusqlite_orm::errors::Result<()> {
+        ActivityRepository::update()
+            .set(activity_cols::WORKOUT, Option::<u16>::None.into())
+            .where_(Where::Eq(activity_cols::WORKOUT, id.into()))
+            .execute_in(tx)
+            .await?;
+        WorkoutStepRepository::delete()
+            .where_(Where::Eq(workout_step_cols::WORKOUT, id.into()))
+            .execute_in(tx)
+            .await?;
+        WorkoutPlanningRepository::delete()
+            .where_(Where::Eq(workout_planning_cols::WORKOUT, id.into()))
+            .execute_in(tx)
+            .await?;
+        // Disabled too, so nothing looking for enabled workouts finds it
+        WorkoutRepository::update()
+            .set(entity::columns::DELETED, true.into())
+            .set(entity::columns::ENABLED, false.into())
+            .where_(Where::Eq(entity::columns::ID, id.into()))
+            .execute_in(tx)
+            .await?;
+        WorkoutDevice::queue_removal_from_devices(tx, id).await
+    }
+
+    /// Connect ids of the deleted workouts still to be removed from Connect.
+    pub async fn get_deleted_connect_ids(
+        conn: &Connection,
+    ) -> rusqlite_orm::errors::Result<Vec<String>> {
+        Ok(WorkoutRepository::select()
+            .where_(Where::And(vec![
+                Where::Eq(entity::columns::DELETED, true.into()),
+                Where::NotNull(entity::columns::CONNECT_ID),
+            ]))
+            .fetch_in(conn)
+            .await?
+            .into_iter()
+            .filter_map(|workout| workout.connect_id)
+            .collect())
+    }
+
+    /// Stores the Connect id of the workout `id`, deleted while it was being uploaded.
+    pub async fn set_deleted_connect_id(
+        conn: &Connection,
+        id: u16,
+        connect_id: &str,
+    ) -> rusqlite_orm::errors::Result<()> {
+        WorkoutRepository::update()
+            .set(entity::columns::CONNECT_ID, connect_id.into())
+            .where_(Where::And(vec![
+                Where::Eq(entity::columns::ID, id.into()),
+                Where::Eq(entity::columns::DELETED, true.into()),
+            ]))
+            .execute_in(conn)
+            .await
+            .map(|_| ())
+    }
+
+    /// Forgets the Connect id of the deleted workout that had it, once removed from Connect.
+    pub async fn clear_deleted_connect_id(
+        conn: &Connection,
+        connect_id: &str,
+    ) -> rusqlite_orm::errors::Result<()> {
+        WorkoutRepository::update()
+            .set(entity::columns::CONNECT_ID, Option::<String>::None.into())
+            .where_(Where::And(vec![
+                Where::Eq(entity::columns::CONNECT_ID, connect_id.into()),
+                Where::Eq(entity::columns::DELETED, true.into()),
+            ]))
+            .execute_in(conn)
+            .await
+            .map(|_| ())
+    }
+
+    /// Deletes for good the deleted workouts without copies left in Connect nor on any device.
+    pub async fn purge_deleted(conn: &Connection) -> rusqlite_orm::errors::Result<()> {
+        WorkoutRepository::delete()
+            .where_(Where::And(vec![
+                Where::Eq(entity::columns::DELETED, true.into()),
+                Where::Null(entity::columns::CONNECT_ID),
+                Where::NotInSub(
+                    entity::columns::ID,
+                    WorkoutDeviceRepository::select()
+                        .distinct(&[workout_device_cols::WORKOUT])
+                        .where_(Where::NotEq(
+                            workout_device_cols::DEVICE,
+                            constants::CONNECT_DEVICE_SERIAL.into(),
+                        ))
+                        .to_subquery(),
+                ),
+            ]))
+            .execute_in(conn)
+            .await
+            .map(|_| ())
     }
 
     /// Stores the notes of the workout, empty ones as NULL.
@@ -274,7 +387,11 @@ impl Workout {
             .await?;
 
         // The enabled flag only exists on devices, so Connect is left as it was
-        WorkoutDevice::requeue_on_devices(tx, &[workout]).await
+        if status {
+            WorkoutDevice::requeue_on_devices(tx, &[workout]).await
+        } else {
+            WorkoutDevice::queue_removal_from_devices(tx, workout).await
+        }
     }
 
     /// Inserts the workout, or replaces the name, notes, progression and automatic notes flags and steps of the existing
@@ -320,12 +437,9 @@ impl Workout {
                 .execute_in(tx)
                 .await?;
 
-            // Re-send the edited workout to every device that already has it
-            WorkoutDeviceRepository::update()
-                .set(workout_device_cols::PENDING, true.into())
-                .where_(Where::Eq(workout_device_cols::WORKOUT, id.into()))
-                .execute_in(tx)
-                .await?;
+            // Re-send the edited workout to every device that already has it, and to Connect
+            WorkoutDevice::requeue_on_devices(tx, &[id]).await?;
+            WorkoutDevice::set_connect_status(tx, &[id], DeviceStatus::PendingUpload).await?;
             id
         } else {
             let mut item = workout.clone();
@@ -363,13 +477,6 @@ impl Workout {
             .execute_in(tx)
             .await?;
 
-        // On a disabled workout `pending` means deletion from the device
-        if WorkoutRepository::select_by_id_in(tx, workout)
-            .await?
-            .is_some_and(|w| w.enabled)
-        {
-            WorkoutDevice::requeue_on_devices(tx, &[workout]).await?;
-        }
-        Ok(())
+        WorkoutDevice::requeue_on_devices(tx, &[workout]).await
     }
 }

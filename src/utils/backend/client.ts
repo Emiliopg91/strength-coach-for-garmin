@@ -134,6 +134,12 @@ export class BackendClient {
 	}
 	
 
+	// From src-tauri/src/logic/workouts/commands.rs
+	public static deleteWorkout(workout: number): Promise<void> {
+	  return BackendClient.inner_invoke("delete_workout", { workout }); 
+	}
+	
+
 	// From src-tauri/src/logic/exercises/commands.rs
 	public static dismissProgressionSuggestion(category: number, id: number): Promise<void> {
 	  return BackendClient.inner_invoke("dismiss_progression_suggestion", { category, id }); 

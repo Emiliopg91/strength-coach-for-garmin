@@ -3,7 +3,10 @@ use tauri_plugin_log::log::{error, info};
 
 use crate::{
     MtpLock, SettingsLock,
-    dao::{workout_device::WorkoutDevice, workout_planning::WorkoutPlanning},
+    dao::{
+        workout_device::{DeviceStatus, WorkoutDevice},
+        workout_planning::WorkoutPlanning,
+    },
     fit::writer::{FitWriter, ToFitMessages},
     logic::{
         fit_settings,
@@ -127,7 +130,7 @@ async fn upload_missing_workouts(
             continue;
         }
 
-        if let Err(e) = set_workout_on_device(pool, id, serial, false).await {
+        if let Err(e) = set_workout_on_device(pool, id, serial, DeviceStatus::Ok).await {
             error!("Error registering workout '{workout}' for device {serial}: {e}");
         }
     }

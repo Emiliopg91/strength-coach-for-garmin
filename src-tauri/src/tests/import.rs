@@ -1,11 +1,11 @@
-use rusqlite_orm::{dao::Repository, database::DatabasePool};
+use rusqlite_orm::{dao::Repository, database::DatabasePool, types::where_clause::Where};
 
 use crate::{
     dao::{
         activity::{Activity, ActivityRepository},
         device::{Device, DeviceRepository},
         user::{Gender, User, UserKey},
-        workout::{Workout, WorkoutRepository},
+        workout::{Workout, WorkoutRepository, entity},
     },
     dto::user::UserData,
     fit::{FitFile, parser::FitParser},
@@ -150,6 +150,7 @@ fn activity_of_workout(date: u32, notes: &str) -> Activity {
         connect_created_time: None,
         progression: true,
         auto_notes: true,
+        deleted: false,
     });
     activity
 }
@@ -173,7 +174,9 @@ async fn workout_keeps_the_notes_of_its_latest_activity() {
         .unwrap();
 
     assert_eq!(imported.activities, [1, 2, 3]);
-    let workout = WorkoutRepository::select_by_name(&db, "Legs")
+    let workout = WorkoutRepository::select()
+        .where_(Where::Eq(entity::columns::NAME, "Legs".into()))
+        .fetch_one(&db)
         .await
         .unwrap()
         .unwrap();

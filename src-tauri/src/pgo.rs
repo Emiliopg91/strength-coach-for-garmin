@@ -518,6 +518,7 @@ async fn edit_workouts(app: &App<'_>, workout_list: &[WorkoutListItem], latest: 
             steps: details.steps,
             progression: details.progression,
             auto_notes: details.auto_notes,
+            deleted: false,
         };
         workouts::save_workout(
             app.pool,

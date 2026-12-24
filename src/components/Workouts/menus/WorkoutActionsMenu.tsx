@@ -29,6 +29,7 @@ type Props = {
     send: boolean;
     onOpenEdit: () => void;
     onOpenDuplicate?: () => void;
+    onDelete?: () => void;
     /** Called once the notes of the steps have been recalculated. */
     onNotesRecalculated?: () => void;
     /** Offers to ask the assistant about it; off where the screen has its own button for it. */
@@ -41,6 +42,7 @@ export function WorkoutActionsMenu({
     send,
     onOpenEdit,
     onOpenDuplicate = undefined,
+    onDelete = undefined,
     onNotesRecalculated = undefined,
     ask = true,
     dense = false,
@@ -218,6 +220,18 @@ export function WorkoutActionsMenu({
                         }}
                     >
                         <ListItemText>{translate("duplicate")}</ListItemText>
+                    </MenuItem>
+                )}
+                {onDelete && (
+                    <MenuItem
+                        onClick={() => {
+                            closeMenus();
+                            onDelete();
+                        }}
+                    >
+                        <ListItemText>
+                            {translate("delete_workout")}
+                        </ListItemText>
                     </MenuItem>
                 )}
             </Menu>

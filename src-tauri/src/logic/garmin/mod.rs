@@ -9,7 +9,7 @@ use tauri_plugin_log::log::{error, info};
 
 use crate::{
     ConnectHandle, MtpLock, SettingsLock,
-    dao::{activity_pending::ActivityPending, device::Device},
+    dao::{activity_pending::ActivityPending, device::Device, workout_device::DeviceStatus},
     dto::devices::DeviceListItem,
     garmin::DownloadedFiles,
     logic::{
@@ -325,7 +325,7 @@ pub async fn send_to_connect(
         queue_workout_on_connect(pool, settings, connect, id, serial).await?;
 
         // Register the pair so later changes (e.g. progressions) get re-sent once plugged by USB
-        set_workout_on_device(pool, id, serial, false)
+        set_workout_on_device(pool, id, serial, DeviceStatus::Ok)
             .await
             .map_err(|e| e.to_string())?;
 
@@ -383,7 +383,7 @@ pub async fn send_to_device(
             Err(e) => Err(e),
         }
     } else {
-        set_workout_on_device(pool, id, serial, true)
+        set_workout_on_device(pool, id, serial, DeviceStatus::PendingUpload)
             .await
             .map_err(|e| e.to_string())?;
 

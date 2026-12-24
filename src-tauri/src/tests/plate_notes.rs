@@ -9,7 +9,7 @@ use crate::{
         equipment::{Equipment, EquipmentKind},
         equipment_weight::EquipmentWeight,
         workout::Workout,
-        workout_device::WorkoutDevice,
+        workout_device::{DeviceStatus, WorkoutDevice},
         workout_step::{StepType, WorkoutStep},
     },
     dto::{app::Settings, equipment::ExerciseLoading, exercises::ProgressionSuggestion},
@@ -218,6 +218,7 @@ impl App {
             steps,
             progression: true,
             auto_notes: true,
+            deleted: false,
         };
         workouts::save_workout(
             &self.pool,
@@ -467,11 +468,15 @@ async fn only_workouts_whose_notes_change_are_queued() {
     let refresh = async || {
         app.pool
             .run_in_transaction(async move |tx| {
-                WorkoutDevice::set_connect_pending(tx, &[workout], false).await?;
+                WorkoutDevice::set_connect_status(tx, &[workout], DeviceStatus::Ok).await?;
                 let changed =
                     workouts::helpers::plate_notes::refresh_plate_notes(tx, Vec::new()).await?;
-                let pending =
-                    WorkoutDevice::get_pending(tx, constants::CONNECT_DEVICE_SERIAL, None).await?;
+                let pending = WorkoutDevice::get_by_status(
+                    tx,
+                    constants::CONNECT_DEVICE_SERIAL,
+                    DeviceStatus::PendingUpload,
+                )
+                .await?;
                 Ok((changed, !pending.is_empty()))
             })
             .await

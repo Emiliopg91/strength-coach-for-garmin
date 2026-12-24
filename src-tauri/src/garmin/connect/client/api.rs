@@ -156,6 +156,12 @@ impl GarminClient {
             .await
     }
 
+    /// Delete the workout `id`.
+    pub async fn delete_workout(&self, id: u64) -> Result<()> {
+        self.delete(&format!("/workout-service/workout/{}", id))
+            .await
+    }
+
     /// Schedule the workout `workout_id` on `date`.
     pub async fn schedule_workout(
         &self,

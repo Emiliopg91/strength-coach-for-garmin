@@ -176,6 +176,26 @@ impl ConnectClient {
         Ok(())
     }
 
+    /// Deletes the Connect workout `id`. A workout already gone counts as deleted.
+    pub async fn delete_workout(&self, id: u64) -> Result<()> {
+        info!("Deleting workout {}...", id);
+
+        let client = self.api_client().await?;
+        // Retried: a retry after a delete that did reach Connect just finds it gone
+        match with_retry(|| client.delete_workout(id)).await {
+            Ok(()) => info!("Deleted workout {}.", id),
+            Err(GarminError::NotFound(_)) => warn!("Workout {} not found, already deleted", id),
+            Err(e) => {
+                return Err(log_error(
+                    "Error deleting workout",
+                    ConnectError::DeleteWorkout(id, e),
+                ));
+            }
+        }
+
+        Ok(())
+    }
+
     /// Queues the Connect workout `workout_id`, named `name`, for delivery to the device `unit_id`
     /// on its next sync.
     pub async fn send_workout_to_device(

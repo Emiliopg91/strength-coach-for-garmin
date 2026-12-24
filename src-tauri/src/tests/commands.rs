@@ -14,8 +14,8 @@ use crate::{
         activity::Activity,
         device::{Device, DeviceRepository},
         user::{DistanceUnit, Gender, User, UserKey, WeightUnit},
-        workout::Workout,
-        workout_device::WorkoutDeviceRepository,
+        workout::{Workout, WorkoutRepository},
+        workout_device::{DeviceStatus, WorkoutDevice, WorkoutDeviceRepository},
         workout_planning::{WorkoutPlanning, WorkoutPlanningRepository},
         workout_planning_deleted::WorkoutPlanningDeleted,
         workout_step::{StepType, WorkoutStep},
@@ -139,6 +139,7 @@ fn workout(name: &str, steps: Vec<WorkoutStep>) -> Workout {
         steps,
         progression: true,
         auto_notes: true,
+        deleted: false,
     }
 }
 
@@ -471,15 +472,15 @@ async fn saved_workout_is_pending_for_connect_once_the_command_returns() {
     let id = workout_id(&app, "Push").await;
 
     // Marked in the command's own transaction, not by the background upload
-    let pending: Vec<bool> = WorkoutDeviceRepository::select()
+    let status: Vec<_> = WorkoutDeviceRepository::select()
         .fetch(&app.pool)
         .await
         .unwrap()
         .into_iter()
         .filter(|e| e.workout == id && e.device == constants::CONNECT_DEVICE_SERIAL)
-        .map(|e| e.pending)
+        .map(|e| e.status)
         .collect();
-    assert_eq!(pending, [true]);
+    assert_eq!(status, [DeviceStatus::PendingUpload]);
 }
 
 #[tokio::test]
@@ -868,6 +869,132 @@ async fn deleted_plans_scheduled_on_connect_are_queued_until_removed() {
 }
 
 #[tokio::test]
+async fn deleting_a_workout_keeps_its_activities_and_queues_its_copies() {
+    let app = test_app().await;
+    for name in ["Push", "Pull"] {
+        save_workout(
+            &app,
+            false,
+            workout(name, vec![step(0, Intensity::ACTIVE, 60.0, 10)]),
+        )
+        .await;
+    }
+    let id = workout_id(&app, "Push").await;
+    let other = workout_id(&app, "Pull").await;
+    let today = today_local_midnight().unwrap();
+    let done = today - 86_400 + 3600;
+    app.pool
+        .run_in_transaction(async move |tx| {
+            DeviceRepository::insert()
+                .item(&mut Device {
+                    serial: "watch".to_string(),
+                    model: "model".to_string(),
+                    name: "model".to_string(),
+                    last_activity_sync: None,
+                    last_body_composition_sync: None,
+                    usb: true,
+                    connect: false,
+                    strength_workout: true,
+                })
+                .execute_in(tx)
+                .await?;
+            WorkoutDevice::insert_or_ignore(tx, id, "watch").await?;
+            WorkoutDevice::insert_or_ignore(tx, other, "watch").await?;
+            WorkoutDevice::set_previous_name(tx, id, "Old push").await?;
+
+            let mut stored = Workout::get(tx, id).await?.unwrap();
+            stored.connect_id = Some("77".to_string());
+            stored.set_connect_keys(tx).await?;
+
+            let mut activity = common::activity(done);
+            activity.workout = Some(id);
+            common::insert_activity(tx, activity).await;
+
+            for (date, workout) in [(today, id), (today + 86_400, id), (today, other)] {
+                WorkoutPlanning::insert_or_ignore(tx, date, workout).await?;
+            }
+            Ok(WorkoutPlanning::set_schedule_id(tx, today, id, "123").await?)
+        })
+        .await
+        .unwrap();
+
+    // Deleting it again does nothing
+    for _ in 0..2 {
+        workouts::delete_workout(
+            &app.pool,
+            &app.settings,
+            &app.connect,
+            &app.mtp,
+            &app.handle,
+            id,
+        )
+        .await
+        .unwrap();
+    }
+
+    app.pool
+        .run_in_connection(async move |conn| {
+            assert!(Workout::get(conn, id).await?.is_none());
+            assert!(Workout::get(conn, other).await?.is_some());
+            let plans = WorkoutPlanning::get_all(conn).await?;
+            assert_eq!(plans.len(), 1);
+            assert_eq!(plans[0].workout, other);
+            let activity = Activity::get_by_dates(conn, &[done.into()]).await?;
+            assert_eq!(activity.len(), 1);
+            assert_eq!(activity[0].workout, None);
+
+            assert_eq!(WorkoutPlanningDeleted::get_ids(conn).await?, ["123"]);
+            assert_eq!(Workout::get_deleted_connect_ids(conn).await?, ["77"]);
+            assert_eq!(
+                WorkoutDevice::get_deleted(conn, "watch").await?,
+                [(id, "Push".to_string(), Some("Old push".to_string()))]
+            );
+            // Not taken for one just disabled
+            assert!(
+                WorkoutDevice::get_by_status(conn, "watch", DeviceStatus::PendingDelete)
+                    .await?
+                    .iter()
+                    .all(|(workout, _)| *workout != id)
+            );
+            Ok(())
+        })
+        .await
+        .unwrap();
+
+    // Its name can be used again meanwhile
+    save_workout(
+        &app,
+        false,
+        workout("Push", vec![step(0, Intensity::ACTIVE, 60.0, 10)]),
+    )
+    .await;
+    assert_ne!(workout_id(&app, "Push").await, id);
+
+    // Kept until both copies are gone
+    app.pool
+        .run_in_connection(async move |conn| {
+            Workout::clear_deleted_connect_id(conn, "77").await?;
+            Workout::purge_deleted(conn).await?;
+            assert!(
+                WorkoutRepository::select_by_id_in(conn, id)
+                    .await?
+                    .is_some()
+            );
+            WorkoutDevice::remove(conn, id, "watch").await?;
+            Workout::purge_deleted(conn).await?;
+            assert!(
+                WorkoutRepository::select_by_id_in(conn, id)
+                    .await?
+                    .is_none()
+            );
+            assert_eq!(Workout::get_all(conn).await?.len(), 2);
+            Ok(())
+        })
+        .await
+        .unwrap();
+}
+
+#[tokio::test]
 async fn workout_for_an_unplugged_device_is_left_pending() {
     let app = test_app().await;
     save_workout(
@@ -906,7 +1033,11 @@ async fn workout_for_an_unplugged_device_is_left_pending() {
         .await
         .unwrap();
     assert_eq!(entries.len(), 2);
-    assert!(entries.iter().all(|e| e.pending));
+    assert!(
+        entries
+            .iter()
+            .all(|e| e.status == DeviceStatus::PendingUpload)
+    );
     // Saved while logged out, so it is also left pending of upload to Connect
     assert!(entries.iter().any(|e| e.device == "watch"));
     assert!(

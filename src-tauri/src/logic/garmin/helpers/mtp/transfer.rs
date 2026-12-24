@@ -5,6 +5,7 @@ use crate::{
     MtpLock,
     dao::{user::WeightUnit, workout::Workout, workout_device::WorkoutDevice},
     fit::writer::FitWriter,
+    logic::garmin::helpers::connect::workouts::purge_deleted_workouts,
     utils::{constants, translations::Languages},
 };
 
@@ -42,6 +43,12 @@ pub(super) async fn send_workouts_to_device(
     ids: &[u16],
     serial: &str,
 ) -> Vec<Result<(), String>> {
+    // First, as a workout to upload may have the name of a deleted one, whose file would clash with
+    // the new one or take it away when deleted later
+    if let Err(e) = delete_removed_workouts(pool, mtp, serial).await {
+        return vec![Err(e); ids.len()];
+    }
+
     let mut outcomes: Vec<Result<(), String>> = Vec::with_capacity(ids.len());
     // Index in `outcomes` of each file to upload
     let mut slots = Vec::new();
@@ -179,6 +186,50 @@ pub(super) async fn forget_previous_name(
     })
     .await
     .map_err(|e| e.to_string())
+}
+
+/// Deletes from the device `serial` the files of the workouts deleted from the app. Returns the names
+/// of those whose file was there. If any fails it's left for the next attempt and its error returned.
+pub(super) async fn delete_removed_workouts(
+    pool: &DatabasePool,
+    mtp: &MtpLock,
+    serial: &str,
+) -> Result<Vec<String>, String> {
+    let device = serial.to_string();
+    let workouts = pool
+        .run_in_connection(async move |conn| Ok(WorkoutDevice::get_deleted(conn, &device).await?))
+        .await
+        .map_err(|e| e.to_string())?;
+
+    let mut deleted = Vec::new();
+    let mut res = Ok(());
+    let mut any_gone = false;
+    for (id, name, previous) in workouts {
+        // A workout renamed since sent is still under its old name on the device
+        let files: Vec<&str> = previous.as_deref().into_iter().chain([&*name]).collect();
+        let outcomes = delete_workouts_from_device(mtp, &files, serial).await;
+        match outcomes.into_iter().collect::<Result<Vec<bool>, String>>() {
+            Ok(found) => {
+                let device = serial.to_string();
+                pool.run_in_connection(async move |conn| {
+                    Ok(WorkoutDevice::remove(conn, id, &device).await?)
+                })
+                .await
+                .map_err(|e| e.to_string())?;
+                any_gone = true;
+                if found.contains(&true) {
+                    info!("Deleted workout '{name}' removed from device {serial}");
+                    deleted.push(name);
+                }
+            }
+            Err(e) => res = Err(format!("{name}: {e}")),
+        }
+    }
+
+    if any_gone {
+        purge_deleted_workouts(pool).await;
+    }
+    res.map(|()| deleted)
 }
 
 /// Deletes from the device `serial` the files of the workouts named `workouts`, opening it once for

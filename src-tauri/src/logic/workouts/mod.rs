@@ -19,7 +19,7 @@ use crate::{
         exercise::Exercise,
         user::WeightUnit,
         workout::Workout,
-        workout_device::WorkoutDevice,
+        workout_device::{DeviceStatus, WorkoutDevice},
         workout_planning::WorkoutPlanning,
         workout_planning_deleted::WorkoutPlanningDeleted,
         workout_step::{WorkoutStep, current_one_rms},
@@ -35,8 +35,14 @@ use crate::{
         fit_settings,
         garmin::helpers::{
             connect::{
-                plans::{delete_plan_from_connect, push_plan_to_connect},
-                workouts::{send_enabled_workout_to_connect_devices, sync_workouts_connect},
+                plans::{
+                    delete_pending_plans_from_connect, delete_plan_from_connect,
+                    push_plan_to_connect,
+                },
+                workouts::{
+                    delete_pending_workouts_from_connect, purge_deleted_workouts,
+                    send_enabled_workout_to_connect_devices, sync_workouts_connect,
+                },
             },
             mtp::{
                 pending::{delete_pending_from_connected, push_pending_to_usb},
@@ -45,6 +51,7 @@ use crate::{
         },
         report_error, safe_file_name, settings_language,
         workouts::helpers::{
+            delete::apply_delete_workout,
             import::{notify_workout_import, parse_workout_files, store_imported_workouts},
             loading_issues::{unloadable_workouts, unsaved_loading_issues, warmup_loads},
             plate_notes::{refresh_loads, refresh_plate_notes, refresh_workout_plate_notes},
@@ -149,7 +156,7 @@ pub async fn set_workout_progression<R: Runtime>(
         .run_in_transaction(async move |tx| {
             Workout::set_progression(tx, workout, value).await?;
             // Committed with the change, so the upload is retried if the background one never runs
-            WorkoutDevice::set_connect_pending(tx, &[workout], true).await?;
+            WorkoutDevice::set_connect_status(tx, &[workout], DeviceStatus::PendingUpload).await?;
             Ok(!progression_suggestions(tx).await?.is_empty())
         })
         .await;
@@ -438,7 +445,7 @@ pub async fn save_workout(
                 workouts.push(id);
             }
             // Committed with the change, so the upload is retried if the background one never runs
-            WorkoutDevice::set_connect_pending(tx, &workouts, true).await?;
+            WorkoutDevice::set_connect_status(tx, &workouts, DeviceStatus::PendingUpload).await?;
             Ok(workouts)
         })
         .await;
@@ -462,6 +469,67 @@ pub async fn save_workout(
             "Error saving workout",
         )),
     }
+}
+
+/// Deletes `workout` with its plans, keeping its activities, then in the background removes it from the
+/// plugged in devices and Connect. The rest of the devices, and Connect if it can't be reached, stay
+/// queued. Does nothing if it was already deleted.
+pub async fn delete_workout<R: Runtime>(
+    pool: &DatabasePool,
+    settings: &SettingsLock,
+    connect: &ConnectHandle,
+    mtp: &MtpLock,
+    app: &AppHandle<R>,
+    workout: u16,
+) -> Result<(), String> {
+    let today = today_local_midnight().unwrap_or_default();
+    let deleted = pool
+        .run_in_transaction(async move |tx| Ok(apply_delete_workout(tx, workout, today).await?))
+        .await
+        .map_err(|e| {
+            report_error(
+                e,
+                settings,
+                "error_deleting_workout",
+                "Error deleting workout",
+            )
+        })?;
+    let Some(deleted) = deleted else {
+        return Ok(());
+    };
+
+    info!("Deleted workout '{}'", deleted.name);
+    show_notification(NotificationDefinition {
+        title: deleted.name,
+        body: translate("ok_delete_workout", settings_language(settings)),
+        kind: NotificationKind::Temporal,
+    });
+    let _ = ProgressionsAvailable(deleted.any_progression).emit(app);
+
+    let (pool, settings, connect, mtp) =
+        (pool.clone(), settings.clone(), connect.clone(), mtp.clone());
+    tauri::async_runtime::spawn(async move {
+        delete_pending_from_connected(&pool, &settings, &mtp).await;
+        if deleted.planned {
+            send_schedule_to_connected(&pool, &settings, &mtp).await;
+        }
+        if connect.logged_user().is_none() {
+            // Nothing else would, if it had no copies
+            purge_deleted_workouts(&pool).await;
+            return;
+        }
+        delete_pending_plans_from_connect(&pool, &connect).await;
+        if let Err(e) = delete_pending_workouts_from_connect(&pool, &connect).await {
+            report_error(
+                e,
+                &settings,
+                "error_deleting_workout_connect",
+                "Error deleting workout from Garmin Connect",
+            );
+        }
+    });
+
+    Ok(())
 }
 
 /// What can't be loaded with the gym equipment in a workout with those `steps`, stored or not, once

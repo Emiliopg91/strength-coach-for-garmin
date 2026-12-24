@@ -7,7 +7,11 @@ use rusqlite_orm::rusqlite::{Connection, Transaction};
 use tauri_plugin_log::log::{info, warn};
 
 use crate::{
-    dao::{exercise::Exercise, workout::Workout, workout_device::WorkoutDevice},
+    dao::{
+        exercise::Exercise,
+        workout::Workout,
+        workout_device::{DeviceStatus, WorkoutDevice},
+    },
     dto::notifications::{NotificationDefinition, NotificationKind},
     fit::{FitFile, parser::FitParser},
     utils::notifications::show_notification,
@@ -77,7 +81,7 @@ pub(in crate::logic::workouts) async fn store_imported_workouts(
             .push(Workout::store(tx, &workout, false).await?);
     }
     // Committed with the workouts, so the upload is retried if the background one never runs
-    WorkoutDevice::set_connect_pending(tx, &res.workouts, true).await?;
+    WorkoutDevice::set_connect_status(tx, &res.workouts, DeviceStatus::PendingUpload).await?;
     Ok(res)
 }
 

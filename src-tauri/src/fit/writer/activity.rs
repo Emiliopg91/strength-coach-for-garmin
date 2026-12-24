@@ -213,6 +213,7 @@ fn workout_messages(
             .collect(),
         progression: true,
         auto_notes: true,
+        deleted: false,
     };
 
     let mut messages = workout.to_fit_messages(lang, weight_unit)?;

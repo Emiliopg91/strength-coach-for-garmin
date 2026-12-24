@@ -138,7 +138,7 @@ pub async fn delete_plan_from_connect(
 
 /// Retries the removal from Connect of the schedules of deleted plans that are still queued.
 /// Failures are only logged.
-pub(super) async fn delete_pending_plans_from_connect(
+pub(crate) async fn delete_pending_plans_from_connect(
     pool: &DatabasePool,
     connect: &ConnectHandle,
 ) {

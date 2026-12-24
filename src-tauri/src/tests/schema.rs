@@ -116,6 +116,7 @@ async fn activity_roundtrip_with_relationships() {
             connect_created_time: None,
             progression: true,
             auto_notes: true,
+            deleted: false,
         };
         WorkoutRepository::insert()
             .item(&mut workout)
