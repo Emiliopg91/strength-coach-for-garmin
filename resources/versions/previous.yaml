@@ -8,7 +8,6 @@ node:
   '@mui/x-date-pickers': 9.20.0
   '@tauri-apps/api': 2.13.0
   '@tauri-apps/cli': 2.13.1
-  '@tauri-apps/plugin-autostart': 2.7.0
   '@tauri-apps/plugin-log': 2.10.2
   '@testing-library/react': 16.3.3
   '@types/leaflet': 1.9.23
@@ -30,7 +29,7 @@ node:
   recharts: 3.11.3
   remark-gfm: 4.0.1
   typescript: 5.8.3
-  typescript-eslint: 8.76.0
+  typescript-eslint: 8.77.0
   vite: 7.3.8
   vite-plugin-checker: 0.14.5
   vitest: 5.1.2
@@ -65,16 +64,15 @@ rust:
   sha1: 0.11.0
   tauri: 2.13.1
   tauri-build: 2.8.1
-  tauri-plugin-autostart: 2.7.0
   tauri-plugin-dialog: 2.9.0
   tauri-plugin-log: 2.10.2
   tauri-rs-ts-ipc: 0.4.0
   tauri-winrt-notification: 0.8.1
-  thiserror: 2.0.21
+  thiserror: 2.0.24
   tokio: 1.55.0
   tower-service: 0.3.3
   url: 2.5.9
   webkit2gtk: 3.1.0
   webview2-com: 0.39.1
   windows: 0.62.2
-  zip: 9.10.0
+  zip: 9.10.1
