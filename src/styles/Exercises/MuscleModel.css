@@ -1,8 +1,9 @@
-/* Muscles an exercise works. A hue of its own, as the map of the home goes from blue to red by the load
-   of each muscle, which these colors say nothing about */
+/* Muscles an exercise works: the color of the app for the primary ones, and dimmed for the secondary
+   ones. Darkened to about halfway from the body to the background, to stand out of both; fading it to
+   gray would lose the hue */
 :root {
-  --primary-muscle-color: #c096e4;
-  --secondary-muscle-color: #75589a;
+  --primary-muscle-color: var(--primary-color);
+  --secondary-muscle-color: color-mix(in srgb, var(--primary-color) 70%, black);
 }
 
 .muscle-model {

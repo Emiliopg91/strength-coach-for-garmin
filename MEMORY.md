@@ -54,7 +54,8 @@ or remove those that stop being true. Nothing personal about the user goes here.
 - **One palette and five text sizes**: charts take the `--data-*` colors of `styles/charts.css` and text the
   `--font-*` sizes of `styles/typography.css`. *Why*: pure colors and some 20 sizes had piled up. The primary blue is
   too dark as text: use `--primary-text-color`.
-- **Muscles worked are purple**, not red or yellow: the map of the home already uses blue to red for the load.
+- **Muscles worked take the primary color of the app**, dimmed for the secondary ones. Rejected: purple, and red
+  with yellow. *Why*: the user wants the tone of the app, and red read as overloaded.
 
 - **Past plans are kept**: a planned workout missed stays on its day as a record; rescheduling it plans it again
   on the new day instead of moving it.
