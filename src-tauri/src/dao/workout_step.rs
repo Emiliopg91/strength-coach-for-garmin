@@ -324,14 +324,13 @@ impl WorkoutStep {
     }
 
     /// Resolves the steps loaded with a percentage of the 1RM, of the exercises in `exercises` or
-    /// of every exercise with `None`, against the best estimated 1RM of the sets performed in the
-    /// [`ONE_RM_WINDOW_WEEKS`] before `now`, rounded to the weight increment of the exercise. A
-    /// step without sets to estimate from goes unloaded. Workouts with a changed load are queued
-    /// for the devices that have them and for Connect; returns their ids.
+    /// of every exercise with `None`, as [`percent_loads`] does at `now`. Workouts with a changed
+    /// load are queued for the devices that have them and for Connect; returns their ids.
     pub async fn refresh_percent_loads(
         tx: &Transaction<'_>,
         exercises: Option<&HashSet<(u16, u16)>>,
         now: u32,
+        warmup_load: impl Fn(&PercentStep, f32, u16) -> u16,
     ) -> rusqlite_orm::errors::Result<Vec<u16>> {
         let mut conditions = vec![
             Where::NotEq(entity::columns::KIND, StepType::Rest.into()),
@@ -349,18 +348,11 @@ impl WorkoutStep {
             ));
         }
 
-        struct PercentStep {
-            workout: u16,
-            idx: u16,
-            exercise: (u16, u16),
-            weight: Option<u16>,
-            pct: u8,
-        }
-
-        let steps: Vec<PercentStep> = WorkoutStepRepository::select()
+        let rows = WorkoutStepRepository::select()
             .columns(&[
                 entity::columns::WORKOUT,
                 entity::columns::IDX,
+                entity::columns::KIND,
                 entity::columns::EX_CAT,
                 entity::columns::EX_ID,
                 entity::columns::WEIGHT,
@@ -368,48 +360,27 @@ impl WorkoutStep {
             ])
             .where_(Where::And(conditions))
             .fetch_in(tx)
-            .await?
+            .await?;
+        let steps: Vec<PercentStep> = rows
             .iter()
             .map(|row| PercentStep {
-                workout: row.get_u16(entity::columns::WORKOUT.as_ref()),
-                idx: row.get_u16(entity::columns::IDX.as_ref()),
                 exercise: (
                     row.get_u16(entity::columns::EX_CAT.as_ref()),
                     row.get_u16(entity::columns::EX_ID.as_ref()),
                 ),
-                weight: row.get_u16_nullable(entity::columns::WEIGHT.as_ref()),
+                warmup: row.get_text(entity::columns::KIND.as_ref()) == StepType::Warmup.as_str(),
                 pct: row.get_u8(entity::columns::ONE_RM_PCT.as_ref()),
             })
             .collect();
-        if steps.is_empty() {
-            return Ok(Vec::new());
-        }
-
-        let keys: HashSet<(u16, u16)> = steps.iter().map(|s| s.exercise).collect();
-        let exercises: HashMap<(u16, u16), Exercise> = Exercise::get_by_keys(tx, &keys)
-            .await?
-            .into_iter()
-            .map(|e| ((e.category, e.id), e))
-            .collect();
-        let one_rms = current_one_rms(tx, Some(&keys), &exercises, now).await?;
+        let loads = percent_loads(tx, &steps, now, warmup_load).await?;
 
         let mut changed: BTreeSet<u16> = BTreeSet::new();
-        for PercentStep {
-            workout,
-            idx,
-            exercise,
-            weight,
-            pct,
-        } in steps
-        {
-            let increment = exercises.get(&exercise).map_or(0, |e| e.weight);
-            let load = one_rms
-                .get(&exercise)
-                .map(|&one_rm| percent_load(one_rm, pct, increment))
-                .filter(|&load| load > 0);
-            if load == weight {
+        for (row, load) in rows.iter().zip(loads) {
+            if load == row.get_u16_nullable(entity::columns::WEIGHT.as_ref()) {
                 continue;
             }
+            let workout = row.get_u16(entity::columns::WORKOUT.as_ref());
+            let idx = row.get_u16(entity::columns::IDX.as_ref());
             WorkoutStepRepository::update()
                 .set(entity::columns::WEIGHT, load.into())
                 .where_(Where::And(vec![
@@ -437,6 +408,49 @@ impl WorkoutStep {
 
         Ok(changed)
     }
+}
+
+/// A step loaded with a percentage of the 1RM of its exercise.
+pub struct PercentStep {
+    pub exercise: (u16, u16),
+    /// Whether it is a warm-up, never loaded over its percentage
+    pub warmup: bool,
+    pub pct: u8,
+}
+
+/// Loads `steps` resolve to, in tenths of a kg, against the best estimated 1RM of the sets performed
+/// in the [`ONE_RM_WINDOW_WEEKS`] before `now`, rounded to the weight increment of the exercise.
+/// Those of the warm-ups are told by `warmup_load`, given the 1RM (kg) and the increment (tenths of a
+/// kg). A step without sets to estimate from goes unloaded.
+pub async fn percent_loads(
+    conn: &Connection,
+    steps: &[PercentStep],
+    now: u32,
+    warmup_load: impl Fn(&PercentStep, f32, u16) -> u16,
+) -> rusqlite_orm::errors::Result<Vec<Option<u16>>> {
+    if steps.is_empty() {
+        return Ok(Vec::new());
+    }
+    let keys: HashSet<(u16, u16)> = steps.iter().map(|s| s.exercise).collect();
+    let exercises: HashMap<(u16, u16), Exercise> = Exercise::get_by_keys(conn, &keys)
+        .await?
+        .into_iter()
+        .map(|e| ((e.category, e.id), e))
+        .collect();
+    let one_rms = current_one_rms(conn, Some(&keys), &exercises, now).await?;
+    Ok(steps
+        .iter()
+        .map(|step| {
+            let increment = exercises.get(&step.exercise).map_or(0, |e| e.weight);
+            let one_rm = *one_rms.get(&step.exercise)?;
+            let load = if step.warmup {
+                warmup_load(step, one_rm, increment)
+            } else {
+                percent_load(one_rm, step.pct, increment)
+            };
+            Some(load).filter(|&load| load > 0)
+        })
+        .collect())
 }
 
 /// Best estimated 1RM of the sets performed in the [`ONE_RM_WINDOW_WEEKS`] before `now`, of the

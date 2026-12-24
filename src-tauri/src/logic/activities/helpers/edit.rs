@@ -196,7 +196,7 @@ pub(in crate::logic::activities) async fn apply_hide_stats(
         .collect();
     ActivityStep::update_prs(tx, &exercises, &[]).await?;
     ActivityStep::update_percentages(tx, &exercises).await?;
-    let refreshed_workouts = refresh_loads(tx, &exercises).await?;
+    let refreshed_workouts = refresh_loads(tx, Some(&exercises)).await?;
 
     Ok(Some(AppliedStatsChange {
         any_progression: !progression_suggestions(tx).await?.is_empty(),
@@ -221,7 +221,7 @@ pub(in crate::logic::activities) async fn apply_delete_activity(
 
     ActivityStep::update_prs(tx, &exercises, &[]).await?;
     ActivityStep::update_percentages(tx, &exercises).await?;
-    let refreshed_workouts = refresh_loads(tx, &exercises).await?;
+    let refreshed_workouts = refresh_loads(tx, Some(&exercises)).await?;
 
     Ok(Some(AppliedStatsChange {
         any_progression: !progression_suggestions(tx).await?.is_empty(),
@@ -295,7 +295,7 @@ pub(in crate::logic::activities) async fn apply_activity_sets(
 
     let new_prs = ActivityStep::update_prs(tx, &exercises, &[details.timestamp]).await?;
     ActivityStep::update_percentages(tx, &exercises).await?;
-    let refreshed_workouts = refresh_loads(tx, &exercises).await?;
+    let refreshed_workouts = refresh_loads(tx, Some(&exercises)).await?;
 
     // Evaluated once: tells both which exercises now progress and whether any does
     let suggested_after = progression_suggestions(tx).await?;

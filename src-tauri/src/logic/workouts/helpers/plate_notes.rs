@@ -28,14 +28,19 @@ use crate::{
 /// Longest notes a step can store.
 const MAX_NOTES: usize = 200;
 
-/// Resolves the percentage loads of `exercises` and then generates the plate notes, as they depend on
+/// Resolves the percentage loads of `exercises`, or of every exercise with `None`, and then generates the plate notes, as they depend on
 /// the loads. Returns the workouts changed by either, already queued for their devices and for
 /// Connect.
 pub(crate) async fn refresh_loads(
     tx: &Transaction<'_>,
-    exercises: &HashSet<(u16, u16)>,
+    exercises: Option<&HashSet<(u16, u16)>>,
 ) -> rusqlite_orm::errors::Result<Vec<u16>> {
-    let refreshed = WorkoutStep::refresh_percent_loads(tx, Some(exercises), now()).await?;
+    let gym = Gym::load(tx).await?;
+    let refreshed =
+        WorkoutStep::refresh_percent_loads(tx, exercises, now(), |step, one_rm, increment| {
+            gym.warmup_load(step, one_rm, increment)
+        })
+        .await?;
     refresh_plate_notes(tx, refreshed).await
 }
 
@@ -378,7 +383,7 @@ impl Gym {
     }
 
     /// How the step loads its bar or plates, `None` if it has neither or no weight.
-    fn loading(
+    pub(super) fn loading(
         &self,
         step: &WorkoutStep,
         equipment: &ExerciseEquipment,

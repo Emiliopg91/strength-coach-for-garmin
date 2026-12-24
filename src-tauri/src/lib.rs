@@ -38,7 +38,6 @@ use tauri_rs_ts_ipc::TsEvent;
 use tokio::signal::unix::{SignalKind, signal};
 
 use crate::{
-    dao::workout_step::WorkoutStep,
     dto::app::Settings,
     garmin::connect::ConnectClient,
     garmin::mtp::MtpClient,
@@ -98,12 +97,12 @@ use crate::{
             commands::{
                 add_planned_workout, delete_planned_workout, export_planning, export_workout,
                 get_loading_issues, get_next_planned_workout, get_percent_load_bases,
-                get_planned_workouts, get_unloadable_workouts, get_workout_details,
-                get_workout_list, import_workouts, load_workout_page, recalculate_workout_notes,
-                reschedule_planned_workout, save_workout, set_workout_progression,
-                set_workout_status, workout_print_ready,
+                get_planned_workouts, get_unloadable_workouts, get_warmup_loads,
+                get_workout_details, get_workout_list, import_workouts, load_workout_page,
+                recalculate_workout_notes, reschedule_planned_workout, save_workout,
+                set_workout_progression, set_workout_status, workout_print_ready,
             },
-            helpers::plate_notes::refresh_plate_notes,
+            helpers::plate_notes::refresh_loads,
         },
     },
     utils::events::{
@@ -170,12 +169,7 @@ fn initialize<R: Runtime>(
                 // generated. Only the workouts that change are queued: they reach USB devices on
                 // their next push and Connect with the pending uploads retried once logged in
                 match database
-                    .run_in_transaction(async |tx| {
-                        let refreshed =
-                            WorkoutStep::refresh_percent_loads(tx, None, utils::time::now())
-                                .await?;
-                        Ok(refresh_plate_notes(tx, refreshed).await?)
-                    })
+                    .run_in_transaction(async |tx| Ok(refresh_loads(tx, None).await?))
                     .await
                 {
                     Ok(changed) => info!(
@@ -325,6 +319,7 @@ tauri_rs_ts_ipc::ipc! {
         get_workout_details,
         get_loading_issues,
         get_unloadable_workouts,
+        get_warmup_loads,
         set_workout_status,
         set_workout_progression,
         recalculate_workout_notes,

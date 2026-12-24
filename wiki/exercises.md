@@ -28,6 +28,7 @@ An exercise counts as stalled when it misses the rep target in some set of each 
 
 - The 1RM is estimated from every set, with the Brzycki formula for low reps and Epley for higher ones.
 - A workout step can load a percentage of the 1RM instead of a fixed weight. It uses the best estimated 1RM of the last 8 weeks, rounded to the exercise weight increment, and is recomputed and sent again whenever that 1RM changes.
+- In the warm-ups, the percentage goes down to the closest weight your [equipment](equipment.md) can load, or to the weight increment without equipment, and is recomputed when the equipment changes too. If nothing so light can be loaded, the workout [says so](equipment.md#loading-issues).
 
 ## Unilateral exercises
 

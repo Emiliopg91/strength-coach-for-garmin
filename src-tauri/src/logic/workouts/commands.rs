@@ -171,7 +171,7 @@ pub async fn workout_print_ready(window: WebviewWindow, workout: &str) -> Result
 }
 
 /// What can't be loaded with the gym equipment in a workout with those `steps`, as it is being
-/// edited. Percentage loads must come resolved.
+/// edited. Percentage loads are resolved as saving it would.
 #[tauri_rs_ts_ipc::command]
 pub async fn get_loading_issues(
     pool: State<'_, DatabasePool>,
@@ -184,6 +184,18 @@ pub async fn get_loading_issues(
 #[tauri_rs_ts_ipc::command]
 pub async fn get_unloadable_workouts(pool: State<'_, DatabasePool>) -> Result<Vec<u16>, String> {
     workouts::get_unloadable_workouts(&pool).await
+}
+
+/// Loads, in kg, the warm-ups of the exercise resolve to at each of `pcts` percent of its 1RM: the
+/// heaviest the gym equipment can load without going over it. `null` without a recent 1RM.
+#[tauri_rs_ts_ipc::command]
+pub async fn get_warmup_loads(
+    pool: State<'_, DatabasePool>,
+    category: u16,
+    id: u16,
+    pcts: Vec<u8>,
+) -> Result<Vec<Option<f32>>, String> {
+    workouts::get_warmup_loads(&pool, category, id, pcts).await
 }
 
 /// Current estimated 1RM (best of the last weeks) and weight increment of every exercise with

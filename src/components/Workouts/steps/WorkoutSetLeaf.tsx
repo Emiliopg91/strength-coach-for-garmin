@@ -1,6 +1,12 @@
 import { I18nSettingsContext } from "@/context/I18nSettingsContext";
 import { StepType } from "@/utils/backend/models";
-import { LeafStep, UpdateSteps, WorkoutUtils } from "@/utils/WorkoutUtils";
+import { useWarmupLoads } from "@/hooks/useWarmupLoads";
+import {
+    LeafStep,
+    RampUpSet,
+    UpdateSteps,
+    WorkoutUtils,
+} from "@/utils/WorkoutUtils";
 import { StepScroll } from "@/utils/StepScroll";
 import { TimeUtils } from "@/utils/TimeUtils";
 import { SelectChangeEvent } from "@mui/material";
@@ -13,6 +19,8 @@ import { LimitControls } from "./leaf/LimitControls";
 import { RestControls } from "./leaf/RestControls";
 import { StepNotesField } from "./leaf/StepNotesField";
 import { StepActions } from "./leaf/StepActions";
+import { WarmupTypeSelect } from "./leaf/WarmupTypeSelect";
+import { RampUpSets } from "./leaf/RampUpSets";
 
 type Props = {
     leaf: LeafStep;
@@ -64,27 +72,46 @@ function SetLeaf({
         exercisesCatalog.find(
             (e) => e.exCat == leaf.exCat && e.exId == leaf.exId,
         ) ?? undefined;
-    // Live preview of the load a percentage resolves to; until the 1RMs load (oneRm undefined),
-    // the load it resolved to when last saved
-    const percentPreview: string | null = (() => {
-        if (leaf.oneRmPct == null || errors.oneRmPct) {
+    // Those of the warm-ups depend on the equipment, so the backend tells them
+    const sets = leaf.rampUp ?? [leaf];
+    const warmupLoads = useWarmupLoads(
+        leaf.exCat,
+        leaf.exId,
+        leaf.kind == StepType.Warmup ? sets.map((s) => s.oneRmPct ?? 0) : [],
+    );
+    // Live preview of the load a percentage resolves to; until it is known (the 1RMs still loading,
+    // with oneRm undefined), the load it resolved to when last saved
+    const percentPreview = (
+        set: RampUpSet,
+        warmupLoad: number | null | undefined,
+    ): string | null => {
+        if (
+            set.oneRmPct == null ||
+            WorkoutUtils.rampUpSetErrors(set).oneRmPct
+        ) {
             return null;
         }
-        if (selected?.oneRm === undefined) {
-            return leaf.weight != null
-                ? "≈ " + formatNumber(leaf.weight, 1) + " " + getWeightUnit()
-                : null;
-        }
-        if (selected.oneRm === null) {
+        if (selected?.oneRm === null) {
             return translate("no_recent_one_rm");
         }
-        const kg = WorkoutUtils.percentLoad(
-            selected.oneRm,
-            leaf.oneRmPct,
-            selected.increment ?? 0,
-        );
-        return "≈ " + formatNumber(fromKg(kg), 1) + " " + getWeightUnit();
-    })();
+        const load =
+            leaf.kind == StepType.Warmup
+                ? warmupLoad
+                : selected?.oneRm !== undefined
+                  ? WorkoutUtils.percentLoad(
+                        selected.oneRm,
+                        set.oneRmPct,
+                        selected.increment ?? 0,
+                    )
+                  : undefined;
+        const weight = load != null ? fromKg(load) : set.weight;
+        return weight != null
+            ? "≈ " + formatNumber(weight, 1) + " " + getWeightUnit()
+            : null;
+    };
+    const percentPreviews = sets.map((set, idx) =>
+        percentPreview(set, warmupLoads[idx]),
+    );
     const notesPlaceholder =
         leaf.kind == StepType.Exercise
             ? (selected?.notes ?? undefined)
@@ -164,15 +191,21 @@ function SetLeaf({
         }
     };
 
-    // Integers only; clearing the field leaves it invalid until a value is typed
-    const onPercentChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-        const value = e.target.value;
-        if (!/^\d{0,3}$/.test(value)) {
-            return;
-        }
+    const onPercentChange = (oneRmPct: number) => {
+        onChange({ ...leaf, oneRmPct });
+    };
+
+    // Either way it starts with the defaults, for the exercise already picked
+    const onWarmupTypeChange = (rampUp: boolean) => {
+        setRestInput(null);
         onChange({
-            ...leaf,
-            oneRmPct: value == "" ? 0 : parseInt(value),
+            ...structuredClone(
+                rampUp
+                    ? WorkoutUtils.DEFAULT_RAMP_UP
+                    : WorkoutUtils.DEFAULT_WARMUP,
+            ),
+            exCat: leaf.exCat,
+            exId: leaf.exId,
         });
     };
 
@@ -227,8 +260,27 @@ function SetLeaf({
             weight: leaf.oneRmPct != null ? null : leaf.weight,
             // Nor do the notes generated for it, or the typed ones if they are to be generated
             notes: selected?.autoNotes || opt?.autoNotes ? "" : leaf.notes,
+            ...(leaf.rampUp && {
+                rampUp: leaf.rampUp.map((set) => ({
+                    ...set,
+                    weight: set.oneRmPct != null ? null : set.weight,
+                    notes:
+                        selected?.autoNotes || opt?.autoNotes ? "" : set.notes,
+                })),
+            }),
         });
     };
+
+    const restControls = (
+        <RestControls
+            restType={restType}
+            error={errors.rest}
+            timeValue={restInput ?? formattedRest}
+            onRestTypeChange={onRestTypeChange}
+            onRestTimeChange={onRestTimeChange}
+            onRestTimeBlur={() => setRestInput(null)}
+        />
+    );
 
     return (
         <div
@@ -237,14 +289,23 @@ function SetLeaf({
         >
             <div className="step-leaf-header">
                 <StepTypeSelect value={leaf.kind} onChange={onTypeChange} />
+                {leaf.kind == StepType.Warmup && (
+                    <WarmupTypeSelect
+                        rampUp={leaf.rampUp != null}
+                        onChange={onWarmupTypeChange}
+                    />
+                )}
                 {isActive && (
                     <ExerciseField
                         selected={selected}
                         singleLine
-                        error={errors.exercise}
+                        error={
+                            errors.exercise ||
+                            (leaf.rampUp != null && leaf.exCat == null)
+                        }
                         onChange={(opt) => onExerciseChange(opt!)}
                         onClear={
-                            leaf.kind != StepType.Exercise
+                            leaf.kind != StepType.Exercise && !leaf.rampUp
                                 ? () =>
                                       onChange({
                                           ...leaf,
@@ -272,43 +333,45 @@ function SetLeaf({
                 />
             </div>
 
-            <div className="step-leaf-fields">
-                <LimitControls
-                    leaf={leaf}
-                    isActive={isActive}
-                    errors={errors}
-                    limit={limit}
-                    loadType={loadType}
-                    timeValue={timeInput ?? formattedTime}
-                    percentPreview={percentPreview}
-                    onLimitChange={onLimitChange}
-                    onRepsChange={onRepsChange}
-                    onTimeChange={onTimeChange}
-                    onTimeBlur={() => setTimeInput(null)}
-                    onLoadTypeChange={onLoadTypeChange}
-                    onWeightChange={onWeightChange}
-                    onPercentChange={onPercentChange}
+            {leaf.rampUp ? (
+                <RampUpSets
+                    sets={leaf.rampUp}
+                    previews={percentPreviews}
+                    notesPlaceholder={notesPlaceholder}
+                    generatedNotes={!!selected?.autoNotes}
+                    rest={restControls}
+                    onChange={(rampUp) => onChange({ ...leaf, rampUp })}
                 />
-                {/* The rest selector always stays on the line of the notes */}
-                <div className="step-leaf-rest">
-                    {isActive && (
-                        <RestControls
-                            restType={restType}
-                            error={errors.rest}
-                            timeValue={restInput ?? formattedRest}
-                            onRestTypeChange={onRestTypeChange}
-                            onRestTimeChange={onRestTimeChange}
-                            onRestTimeBlur={() => setRestInput(null)}
-                        />
-                    )}
-                    <StepNotesField
-                        value={leaf.notes ?? ""}
-                        placeholder={notesPlaceholder}
-                        generated={isActive && !!selected?.autoNotes}
-                        onChange={(notes) => onChange({ ...leaf, notes })}
+            ) : (
+                <div className="step-leaf-fields">
+                    <LimitControls
+                        leaf={leaf}
+                        isActive={isActive}
+                        errors={errors}
+                        limit={limit}
+                        loadType={loadType}
+                        timeValue={timeInput ?? formattedTime}
+                        percentPreview={percentPreviews[0]}
+                        onLimitChange={onLimitChange}
+                        onRepsChange={onRepsChange}
+                        onTimeChange={onTimeChange}
+                        onTimeBlur={() => setTimeInput(null)}
+                        onLoadTypeChange={onLoadTypeChange}
+                        onWeightChange={onWeightChange}
+                        onPercentChange={onPercentChange}
                     />
+                    {/* The rest selector always stays on the line of the notes */}
+                    <div className="step-leaf-rest">
+                        {isActive && restControls}
+                        <StepNotesField
+                            value={leaf.notes ?? ""}
+                            placeholder={notesPlaceholder}
+                            generated={isActive && !!selected?.autoNotes}
+                            onChange={(notes) => onChange({ ...leaf, notes })}
+                        />
+                    </div>
                 </div>
-            </div>
+            )}
         </div>
     );
 }

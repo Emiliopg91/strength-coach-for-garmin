@@ -238,20 +238,6 @@ describe("WorkoutUtils", () => {
         expect(WorkoutUtils.percentLoad(101, 50, 0)).toBe(50.5);
     });
 
-    it("resolves the percentage loads of the steps with their 1RM", () => {
-        const steps = [
-            exerciseStep({ exCat: 0, exId: 1, oneRmPct: 70, weight: null }),
-            exerciseStep({ exCat: 2, exId: 3, oneRmPct: 70, weight: 40 }),
-            exerciseStep({ exCat: 0, exId: 1, oneRmPct: null, weight: 60 }),
-        ];
-        const bases = [{ exCat: 0, exId: 1, oneRm: 120, increment: 2.5 }];
-
-        expect(
-            WorkoutUtils.withPercentLoads(steps, bases).map((s) => s.weight),
-            // Without a 1RM it goes unloaded
-        ).toEqual([85, null, 60]);
-    });
-
     it("rejects percentages outside 1-100 or with decimals", () => {
         for (const oneRmPct of [0, 101, 72.5]) {
             const steps = parse(exerciseStep({ reps: 5, oneRmPct }));
@@ -379,5 +365,120 @@ describe("WorkoutUtils", () => {
         const steps = [{ laps: 2, wrapped: [group] }];
 
         expect(WorkoutUtils.validateSteps(steps)).toBe(false);
+    });
+
+    const warmup = (overrides: Partial<WorkoutStep>): WorkoutStep =>
+        exerciseStep({
+            kind: StepType.Warmup,
+            weight: null,
+            oneRmPct: 40,
+            reps: 8,
+            ...overrides,
+        });
+
+    const foldAll = (steps: WorkoutStep[]) =>
+        WorkoutUtils.foldSteps(
+            WorkoutUtils.parseWorkoutSteps(steps, (kg) => kg),
+        );
+
+    it("folds the warm-ups alike into ramp-up sets and writes them back as they were", () => {
+        // 3 warm-ups with their rests, then 3x [ex + rest]
+        const steps: WorkoutStep[] = [
+            warmup({ idx: 0, notes: "(5)---(5)" }),
+            restStep({ idx: 1, time: 60 }),
+            warmup({ idx: 2, reps: 5, oneRmPct: 55 }),
+            restStep({ idx: 3, time: 60 }),
+            warmup({ idx: 4, reps: 3, oneRmPct: 70 }),
+            restStep({ idx: 5, time: 60 }),
+            exerciseStep({ idx: 6, reps: 8 }),
+            restStep({ idx: 7, time: 120 }),
+            repeatStep({ idx: 8, beginIdx: 6, reps: 3 }),
+        ];
+        const folded = foldAll(steps);
+
+        expect(folded).toHaveLength(2);
+        expect(folded[0]).toMatchObject({
+            kind: StepType.Warmup,
+            rest: 60,
+            rampUp: [
+                { reps: 8, oneRmPct: 40, notes: "(5)---(5)" },
+                { reps: 5, oneRmPct: 55 },
+                { reps: 3, oneRmPct: 70 },
+            ],
+        });
+        expect(WorkoutUtils.validateSteps(folded)).toBe(true);
+        expect(WorkoutUtils.stepOffsets(folded)).toEqual([0, 6, 9]);
+
+        const shape = (step: WorkoutStep) => ({
+            ...step,
+            notes: step.notes || null,
+        });
+        expect(
+            WorkoutUtils.toWorkoutSteps(folded, (kg) => kg).map(shape),
+        ).toEqual(steps.map(shape));
+    });
+
+    it("estimates ramp-up sets as their separate warm-ups", () => {
+        const steps = [
+            warmup({ idx: 0, oneRmPct: null, weight: 20, reps: 10 }),
+            restStep({ idx: 1, time: 60 }),
+            warmup({ idx: 2, oneRmPct: null, weight: 40, reps: 5 }),
+            restStep({ idx: 3, time: 60 }),
+        ];
+        const folded = foldAll(steps);
+
+        expect(folded).toHaveLength(1);
+        expect(WorkoutUtils.calculateWeight(folded)).toBe(400);
+        expect(WorkoutUtils.calculateTime(folded, [])).toBe(15 * 4.5 + 120);
+    });
+
+    it("keeps apart the warm-ups that differ in more than the set", () => {
+        const others: Partial<WorkoutStep>[] = [
+            { exId: 17 },
+            { exCat: null, exId: null, oneRmPct: null },
+            { oneRmPct: null, weight: 20 },
+            { oneRmPct: null, weight: null },
+            { reps: null, time: 60 },
+            { kind: StepType.Cooldown },
+        ];
+        for (const other of others) {
+            const folded = foldAll([
+                warmup({ idx: 0 }),
+                warmup({ idx: 1, ...other }),
+            ]);
+            expect(folded).toHaveLength(2);
+        }
+        // Different rests
+        expect(
+            foldAll([
+                warmup({ idx: 0 }),
+                restStep({ idx: 1, time: 60 }),
+                warmup({ idx: 2 }),
+            ]),
+        ).toHaveLength(2);
+    });
+
+    it("requires the exercise and the load of the ramp-up sets", () => {
+        const ramp = structuredClone(WorkoutUtils.DEFAULT_RAMP_UP);
+        expect(WorkoutUtils.validateSteps([ramp])).toBe(false);
+
+        const picked = { ...ramp, exCat: 7, exId: 16 };
+        expect(WorkoutUtils.validateSteps([picked])).toBe(true);
+
+        const byWeight = WorkoutUtils.rampUpLoadedBy(picked.rampUp!, false);
+        expect(
+            WorkoutUtils.validateSteps([{ ...picked, rampUp: byWeight }]),
+        ).toBe(false);
+        expect(
+            WorkoutUtils.validateSteps([
+                {
+                    ...picked,
+                    rampUp: byWeight.map((set) => ({ ...set, weight: 20 })),
+                },
+            ]),
+        ).toBe(true);
+        expect(WorkoutUtils.rampUpLoadedBy(byWeight, true)).toEqual(
+            ramp.rampUp,
+        );
     });
 });

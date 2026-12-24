@@ -4,15 +4,15 @@ import { I18nSettingsContext } from "@/context/I18nSettingsContext";
 import { LeafErrors, LeafStep } from "@/utils/WorkoutUtils";
 import {
     FormControl,
-    InputAdornment,
     InputLabel,
     MenuItem,
     Select,
     SelectChangeEvent,
     TextField,
-    Tooltip,
 } from "@mui/material";
 import { useContext, useId } from "react";
+import { StepType } from "@/utils/backend/models";
+import { PercentField } from "./PercentField";
 import { LimitType, LoadType } from "./types";
 
 type Props = {
@@ -31,7 +31,7 @@ type Props = {
     onTimeBlur: () => void;
     onLoadTypeChange: (e: SelectChangeEvent<number>) => void;
     onWeightChange: (weight: number | null) => void;
-    onPercentChange: (e: React.ChangeEvent<HTMLInputElement>) => void;
+    onPercentChange: (pct: number) => void;
 };
 
 /** Limit of the step (time, lap or reps) and, for active steps, its load. */
@@ -149,30 +149,13 @@ export function LimitControls({
                 />
             )}
             {isActive && loadType == LoadType.OneRmPercent && (
-                <Tooltip title={translate("one_rm_pct_hint")}>
-                    <TextField
-                        label={"% " + translate("rm")}
-                        error={errors.oneRmPct}
-                        size="small"
-                        className="step-percent"
-                        value={leaf.oneRmPct || ""}
-                        slotProps={{
-                            htmlInput: {
-                                inputMode: "numeric",
-                                className: "text-center",
-                            },
-                            input: {
-                                endAdornment:
-                                    percentPreview != null ? (
-                                        <InputAdornment position="end">
-                                            {percentPreview}
-                                        </InputAdornment>
-                                    ) : undefined,
-                            },
-                        }}
-                        onChange={onPercentChange}
-                    />
-                </Tooltip>
+                <PercentField
+                    value={leaf.oneRmPct}
+                    error={errors.oneRmPct}
+                    warmup={leaf.kind == StepType.Warmup}
+                    preview={percentPreview}
+                    onChange={onPercentChange}
+                />
             )}
         </>
     );

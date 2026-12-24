@@ -357,6 +357,12 @@ export class BackendClient {
 	
 
 	// From src-tauri/src/logic/workouts/commands.rs
+	public static getWarmupLoads(category: number, id: number, pcts: number[]): Promise<(number | null)[]> {
+	  return BackendClient.inner_invoke("get_warmup_loads", { category, id, pcts }); 
+	}
+	
+
+	// From src-tauri/src/logic/workouts/commands.rs
 	public static getWorkoutDetails(id: number): Promise<WorkoutDetails> {
 	  return BackendClient.inner_invoke("get_workout_details", { id }); 
 	}

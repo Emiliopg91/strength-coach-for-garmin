@@ -23,6 +23,17 @@ pub fn estimate_1rm(weight: f32, reps: u16, unilateral: bool) -> f32 {
     estimate.trunc() as f32
 }
 
+/// `weight`, in tenths of a kg, rounded down to a multiple of `increment` (tenths of a kg; 0.5 kg
+/// without one), but never below one.
+pub fn round_down(weight: u16, increment: u16) -> u16 {
+    let increment = if increment > 0 {
+        increment
+    } else {
+        DEFAULT_INCREMENT
+    };
+    (weight / increment).max(1).saturating_mul(increment)
+}
+
 /// `pct` percent of `one_rm` (kg), in tenths of a kg, rounded to the nearest multiple of
 /// `increment` (tenths of a kg; 0.5 kg without one).
 pub fn percent_load(one_rm: f32, pct: u8, increment: u16) -> u16 {

@@ -84,16 +84,16 @@ export function WorkoutStepsModal({ workout, isEdit, onClose }: Props) {
     const [name, setName] = useState(workout?.name);
     const [notes, setNotes] = useState(workout?.notes);
     const [originalNotes] = useState(() => workout?.notes);
-    // Rests are edited as an option of the step before them
+    // Rests are edited as an option of the step before them, and ramp-up sets as a single step
     const [originalSteps] = useState(() =>
         JSON.stringify(
-            WorkoutUtils.foldRests(
+            WorkoutUtils.foldSteps(
                 WorkoutUtils.parseWorkoutSteps(workout!.steps, fromKg),
             ),
         ),
     );
     const [steps, setSteps] = useState(() =>
-        WorkoutUtils.foldRests(
+        WorkoutUtils.foldSteps(
             WorkoutUtils.parseWorkoutSteps(workout!.steps, fromKg),
         ),
     );
@@ -106,10 +106,10 @@ export function WorkoutStepsModal({ workout, isEdit, onClose }: Props) {
     );
     // What is asked about, without the notes so typing them doesn't ask again
     const loadedSteps = JSON.stringify(
-        WorkoutUtils.withPercentLoads(
-            WorkoutUtils.toWorkoutSteps(steps, toKg),
-            loadBases ?? [],
-        ).map((step) => ({ ...step, notes: null })),
+        WorkoutUtils.toWorkoutSteps(steps, toKg).map((step) => ({
+            ...step,
+            notes: null,
+        })),
     );
 
     // Debounced, and only the answer to the latest steps counts

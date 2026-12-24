@@ -9,6 +9,7 @@
 
 - **Step types**: exercise, warm-up, cool-down, recovery, rest and other.
 - **Targets**: repetitions, time or the lap button, with a fixed weight, a percentage of the 1RM or bodyweight.
+- **Ramp-up sets**: a warm-up can be a single set or several, lighter ones up to the working weight. They are edited together, with their exercise and rest in common, and loaded either by a percentage of the 1RM or by the weights you type. The watch gets each as a warm-up step, so they don't count for records, 1RM or progression. Consecutive warm-ups alike, of the same exercise, are shown this way too.
 - **Repeats**: repeat a group of steps a number of times. The exercises inside the same repeat are done in turns, as a superset.
 - **Notes** for the workout and per step, or [automatic notes](equipment.md#automatic-plate-notes) that tell what to load.
 - **Estimated time** and **estimated weight** for the whole workout.

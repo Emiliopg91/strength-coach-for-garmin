@@ -3,11 +3,12 @@
 use std::collections::BTreeMap;
 
 use rusqlite_orm::rusqlite::Connection;
+use rustyfit::profile::typedef::Intensity;
 
 use crate::{
     dao::{
         workout::Workout,
-        workout_step::{StepType, WorkoutStep},
+        workout_step::{PercentStep, StepType, WorkoutStep, percent_loads},
     },
     dto::{
         equipment::{LoadedExercise, LoadingIssue, LoadingIssueKind, WorkoutLoadingIssues},
@@ -20,7 +21,7 @@ use crate::{
             stack_weights,
         },
     },
-    utils::weight::to_kg,
+    utils::{strength::round_down, time::now, weight::to_kg},
 };
 
 /// What can't be loaded in a workout with those `steps`, in order, whether its exercises have
@@ -30,6 +31,51 @@ pub(in crate::logic) async fn loading_issues(
     steps: &[WorkoutStep],
 ) -> rusqlite_orm::errors::Result<Vec<LoadingIssue>> {
     Ok(Gym::load(conn).await?.issues(steps))
+}
+
+/// Like `loading_issues`, for steps not saved: their percentage loads are resolved first, as saving
+/// them would.
+pub(in crate::logic::workouts) async fn unsaved_loading_issues(
+    conn: &Connection,
+    mut steps: Vec<WorkoutStep>,
+) -> rusqlite_orm::errors::Result<Vec<LoadingIssue>> {
+    let gym = Gym::load(conn).await?;
+    let (mut resolved, percents): (Vec<&mut WorkoutStep>, Vec<PercentStep>) = steps
+        .iter_mut()
+        .filter(|step| step.kind != StepType::Rest)
+        .filter_map(|step| {
+            let percent = PercentStep {
+                exercise: step.ex_cat.zip(step.ex_id)?,
+                warmup: step.kind == StepType::Warmup,
+                pct: step.one_rm_pct?,
+            };
+            Some((step, percent))
+        })
+        .unzip();
+    let loads = gym.percent_loads(conn, &percents).await?;
+    for (step, load) in resolved.iter_mut().zip(loads) {
+        step.weight = load;
+    }
+    Ok(gym.issues(&steps))
+}
+
+/// Loads of the warm-ups of the exercise `category`/`id` at each of `pcts` percent of its 1RM, in
+/// tenths of a kg, `None` without a 1RM.
+pub(in crate::logic::workouts) async fn warmup_loads(
+    conn: &Connection,
+    category: u16,
+    id: u16,
+    pcts: &[u8],
+) -> rusqlite_orm::errors::Result<Vec<Option<u16>>> {
+    let steps: Vec<PercentStep> = pcts
+        .iter()
+        .map(|&pct| PercentStep {
+            exercise: (category, id),
+            warmup: true,
+            pct,
+        })
+        .collect();
+    Gym::load(conn).await?.percent_loads(conn, &steps).await
 }
 
 /// The enabled workouts with something that can't be loaded, by id.
@@ -118,6 +164,17 @@ fn apply_weight(
 }
 
 impl Gym {
+    async fn percent_loads(
+        &self,
+        conn: &Connection,
+        steps: &[PercentStep],
+    ) -> rusqlite_orm::errors::Result<Vec<Option<u16>>> {
+        percent_loads(conn, steps, now(), |step, one_rm, increment| {
+            self.warmup_load(step, one_rm, increment)
+        })
+        .await
+    }
+
     fn issues(&self, steps: &[WorkoutStep]) -> Vec<LoadingIssue> {
         let mut issues: Vec<LoadingIssue> = Vec::new();
         let found = self
@@ -213,19 +270,88 @@ impl Gym {
             .unwrap_or_else(|| Ok(Vec::new()))
     }
 
+    /// Load of the warm-up `step`, in tenths of a kg, given the 1RM (kg) and the weight increment
+    /// (tenths of a kg) of its exercise: the heaviest that can be loaded without going over its
+    /// percentage. Without equipment or any so light, it is just rounded down to the increment.
+    pub(super) fn warmup_load(&self, step: &PercentStep, one_rm: f32, increment: u16) -> u16 {
+        // one_rm * pct / 100 kg, times 10 for tenths
+        let most = (one_rm * f32::from(step.pct) / 10.0) as u16;
+        if most == 0 {
+            return 0;
+        }
+        self.heaviest_up_to(step.exercise, most)
+            .unwrap_or_else(|| round_down(most, increment))
+    }
+
+    /// Heaviest load of `exercise` on its own up to `most`, in tenths of a kg. `None` without
+    /// equipment or if all it can have is heavier.
+    fn heaviest_up_to(&self, exercise: (u16, u16), most: u16) -> Option<u16> {
+        let warmup = Intensity::WARMUP;
+        let step = WorkoutStep::active(0, 0, warmup, Some(exercise), most, None, None, None);
+        let (equipment, exercise) = self.equipment_of(&step)?;
+        if equipment.bands {
+            return self
+                .band_weights()
+                .into_iter()
+                .rfind(|&w| w > 0 && w <= most);
+        }
+        if let Some(loading) = self.loading(&step, equipment, exercise.unilateral) {
+            return if self.solve(vec![loading.clone()]).is_ok() {
+                Some(most)
+            } else {
+                self.weight_below(&loading)
+            };
+        }
+        let ballast = self.ballasts.get(&equipment.ballast?)?;
+        (1..=ballast.count)
+            .map(|ingots| ballast_weight(ballast, ingots))
+            .rfind(|&w| w <= most)
+    }
+
     /// Closest weights below and above the one of `loading` it could have on its own, in kg.
     fn nearest_weights(&self, loading: &Loading) -> Vec<f32> {
+        self.weight_below(loading)
+            .into_iter()
+            .chain(self.weight_above(loading))
+            .map(to_kg)
+            .collect()
+    }
+
+    /// Closest weight below the one of `loading` it could have on its own.
+    fn weight_below(&self, loading: &Loading) -> Option<u16> {
+        let bar = &self.inventory.bars[loading.bar];
+        if bar.kind == BarKind::AdjustableDumbbell {
+            let mut weights = selectable_weights(loading, &bar.weights).into_iter();
+            return weights.rfind(|&w| w < loading.weight);
+        }
+        let (heaviest, loadable) = self.loadable_weights(loading);
+        (1..loading.weight.min(heaviest.saturating_add(1)))
+            .rev()
+            .find(|&w| loadable(w))
+    }
+
+    /// Closest weight above the one of `loading` it could have on its own.
+    fn weight_above(&self, loading: &Loading) -> Option<u16> {
+        let bar = &self.inventory.bars[loading.bar];
+        if bar.kind == BarKind::AdjustableDumbbell {
+            let mut weights = selectable_weights(loading, &bar.weights).into_iter();
+            return weights.find(|&w| w > loading.weight);
+        }
+        let (heaviest, loadable) = self.loadable_weights(loading);
+        (loading.weight.saturating_add(1)..=heaviest).find(|&w| loadable(w))
+    }
+
+    /// The heaviest weight `loading` could have at most and whether it could have each one on its
+    /// own, without adjustable dumbbells.
+    fn loadable_weights(&self, loading: &Loading) -> (u16, impl Fn(u16) -> bool) {
         // Plates only add up to multiples of their common divisor, twice that on a barbell, which
         // takes the same on both sides. Ruling the rest out first spares solving most weights
         let bar = &self.inventory.bars[loading.bar];
-        if bar.kind == BarKind::AdjustableDumbbell {
-            return nearest_selectable(loading, &bar.weights);
-        }
         let unit = sorted_plates(&self.inventory.plates)
             .iter()
             .fold(0, |unit, p| gcd(unit, p.weight));
         let step = u32::from(unit) * if bar.kind == BarKind::Barbell { 2 } else { 1 };
-        let loadable = |&weight: &u16| {
+        let loadable = move |weight: u16| {
             let loading = Loading {
                 weight,
                 ..loading.clone()
@@ -246,12 +372,7 @@ impl Gym {
             .sum();
         let ballast = loading.ballast.as_ref().map_or(0, |b| u32::from(b.weight));
         let heaviest = u16::try_from((bars + plates + ballast) / 10).unwrap_or(u16::MAX);
-
-        let below = (1..loading.weight.min(heaviest.saturating_add(1)))
-            .rev()
-            .find(loadable);
-        let above = (loading.weight.saturating_add(1)..=heaviest).find(loadable);
-        below.into_iter().chain(above).map(to_kg).collect()
+        (heaviest, loadable)
     }
 
     /// The issue of a step loaded just with ballast, if its weight is out of reach.
@@ -289,12 +410,7 @@ impl Gym {
         }
         let weight = step.weight.filter(|&weight| weight > 0)?;
 
-        // Those an exercise can weigh, in tenths of a kg
-        let weights: Vec<u16> = stack_weights(&self.bands)
-            .into_iter()
-            .filter(|w| w.is_multiple_of(10))
-            .filter_map(|w| u16::try_from(w / 10).ok())
-            .collect();
+        let weights = self.band_weights();
         let below = weights.iter().rfind(|&&w| w < weight);
         let above = weights.iter().find(|&&w| w > weight);
         Some(LoadingIssue {
@@ -306,22 +422,28 @@ impl Gym {
             steps: vec![step.idx],
         })
     }
+
+    /// Weights an exercise can have with the bands, none included, in tenths of a kg, the lightest
+    /// first.
+    fn band_weights(&self) -> Vec<u16> {
+        stack_weights(&self.bands)
+            .into_iter()
+            .filter(|w| w.is_multiple_of(10))
+            .filter_map(|w| u16::try_from(w / 10).ok())
+            .collect()
+    }
 }
 
-/// Closest weights below and above the one of `loading` it could have by selecting one of `weights`,
-/// in hundredths of a kg, the lightest first, on its adjustable dumbbells. In kg.
-fn nearest_selectable(loading: &Loading, weights: &[u16]) -> Vec<f32> {
+/// Weights `loading` could have by selecting one of `weights`, in hundredths of a kg, the lightest
+/// first, on its adjustable dumbbells. Those an exercise can weigh, in tenths of a kg.
+fn selectable_weights(loading: &Loading, weights: &[u16]) -> Vec<u16> {
     let ballast = loading.ballast.as_ref().map_or(0, |b| u32::from(b.weight));
-    // Those an exercise can weigh, in tenths of a kg
-    let totals: Vec<u16> = weights
+    weights
         .iter()
         .map(|&weight| u32::from(weight) * u32::from(loading.bars) + ballast)
         .filter(|total| total.is_multiple_of(10))
         .filter_map(|total| u16::try_from(total / 10).ok())
-        .collect();
-    let below = totals.iter().rfind(|&&total| total < loading.weight);
-    let above = totals.iter().find(|&&total| total > loading.weight);
-    below.into_iter().chain(above).copied().map(to_kg).collect()
+        .collect()
 }
 
 fn loaded_exercise(step: &WorkoutStep) -> Option<LoadedExercise> {

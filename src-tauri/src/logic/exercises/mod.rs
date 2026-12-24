@@ -106,7 +106,7 @@ pub async fn set_exercise_unilateral(
         // Unilateral sets estimate the 1RM from half their reps, and use a single dumbbell
         let keys: HashSet<(u16, u16)> = [(category, id)].into();
         ActivityStep::update_percentages(tx, &keys).await?;
-        Ok(refresh_loads(tx, &keys).await?)
+        Ok(refresh_loads(tx, Some(&keys)).await?)
     })
     .await
     .map(|refreshed| spawn_workout_sync(pool, settings, connect, mtp, refreshed, true))
@@ -157,7 +157,7 @@ pub async fn set_exercise_progression_parameters(
         Exercise::set_progression_parameters(tx, category, id, reps, from_kg(weight)).await?;
         // Percentage loads are rounded to the weight increment
         let keys: HashSet<(u16, u16)> = [(category, id)].into();
-        Ok(refresh_loads(tx, &keys).await?)
+        Ok(refresh_loads(tx, Some(&keys)).await?)
     })
     .await
     .map(|refreshed| spawn_workout_sync(pool, settings, connect, mtp, refreshed, true))

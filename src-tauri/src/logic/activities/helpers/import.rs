@@ -464,7 +464,7 @@ pub(in crate::logic::activities) async fn refresh_stats(
 ) -> Result<RefreshedStats, DatabaseError> {
     let new_prs = ActivityStep::update_prs(tx, exercises, activities).await?;
     ActivityStep::update_percentages(tx, exercises).await?;
-    let refreshed_workouts = refresh_loads(tx, exercises).await?;
+    let refreshed_workouts = refresh_loads(tx, Some(exercises)).await?;
 
     // Evaluated once: tells both whether the exercises progress and whether any does
     let suggested = progression_suggestions(tx).await?;

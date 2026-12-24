@@ -15,7 +15,7 @@ use crate::{
     dto::equipment::{EquipmentItem, EquipmentUpdate, ExerciseLoading},
     logic::{
         report_error,
-        workouts::helpers::{plate_notes::refresh_plate_notes, sync::spawn_workout_sync},
+        workouts::helpers::{plate_notes::refresh_loads, sync::spawn_workout_sync},
     },
 };
 
@@ -100,7 +100,7 @@ pub(crate) fn validate(equipment: &EquipmentUpdate) -> Result<(), &'static str> 
     Ok(())
 }
 
-/// Returns the workouts whose plate notes have changed.
+/// Returns the workouts whose loads or plate notes have changed.
 async fn store_equipment(
     pool: &DatabasePool,
     equipment: EquipmentUpdate,
@@ -137,7 +137,7 @@ async fn store_equipment(
                 };
                 equipment.insert(tx).await?;
                 EquipmentWeight::replace(tx, equipment.id, &weights).await?;
-                return Ok(Some(refresh_plate_notes(tx, Vec::new()).await?));
+                return Ok(Some(refresh_loads(tx, None).await?));
             };
             // The exercises using it rely on its kind
             if Equipment::get(tx, id).await?.is_none_or(|e| e.kind != kind) {
@@ -145,7 +145,7 @@ async fn store_equipment(
             }
             Equipment::update(tx, id, name, weight, count).await?;
             EquipmentWeight::replace(tx, id, &weights).await?;
-            Ok(Some(refresh_plate_notes(tx, Vec::new()).await?))
+            Ok(Some(refresh_loads(tx, None).await?))
         })
         .await
         .map_err(|e| e.to_string())?;
@@ -162,7 +162,7 @@ pub async fn delete_equipment(
 ) -> Result<(), String> {
     pool.run_in_transaction(async move |tx| {
         Equipment::delete(tx, id).await?;
-        Ok(refresh_plate_notes(tx, Vec::new()).await?)
+        Ok(refresh_loads(tx, None).await?)
     })
     .await
     .map(|changed| spawn_workout_sync(pool, settings, connect, mtp, changed, true))
@@ -223,7 +223,7 @@ pub async fn set_exercise_loading(
         .run_in_transaction(async move |tx| {
             let Some(loading) = loading.clone() else {
                 ExerciseEquipment::delete(tx, category, id).await?;
-                return Ok(Some(refresh_plate_notes(tx, Vec::new()).await?));
+                return Ok(Some(refresh_loads(tx, None).await?));
             };
 
             let bar = match loading.bar {
@@ -248,7 +248,7 @@ pub async fn set_exercise_loading(
                 plates: loading.plates,
             };
             equipment.save(tx).await?;
-            Ok(Some(refresh_plate_notes(tx, Vec::new()).await?))
+            Ok(Some(refresh_loads(tx, None).await?))
         })
         .await
         .map_err(|e| e.to_string());

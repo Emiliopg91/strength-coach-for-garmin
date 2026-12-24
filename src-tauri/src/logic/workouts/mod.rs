@@ -46,7 +46,7 @@ use crate::{
         report_error, safe_file_name, settings_language,
         workouts::helpers::{
             import::{notify_workout_import, parse_workout_files, store_imported_workouts},
-            loading_issues::{loading_issues, unloadable_workouts},
+            loading_issues::{unloadable_workouts, unsaved_loading_issues, warmup_loads},
             plate_notes::{refresh_loads, refresh_plate_notes, refresh_workout_plate_notes},
             queries::{planned_workouts, workout_details, workout_list},
             sync::spawn_workout_sync,
@@ -433,7 +433,7 @@ pub async fn save_workout(
                 .filter(|s| s.one_rm_pct.is_some())
                 .filter_map(|s| s.ex_cat.zip(s.ex_id))
                 .collect();
-            let mut workouts = refresh_loads(tx, &exercises).await?;
+            let mut workouts = refresh_loads(tx, Some(&exercises)).await?;
             if !workouts.contains(&id) {
                 workouts.push(id);
             }
@@ -464,12 +464,13 @@ pub async fn save_workout(
     }
 }
 
-/// What can't be loaded with the gym equipment in a workout with those `steps`, stored or not.
+/// What can't be loaded with the gym equipment in a workout with those `steps`, stored or not, once
+/// their percentage loads are resolved.
 pub async fn get_loading_issues(
     pool: &DatabasePool,
     steps: Vec<WorkoutStep>,
 ) -> Result<Vec<LoadingIssue>, String> {
-    pool.run_in_connection(async move |conn| Ok(loading_issues(conn, &steps).await?))
+    pool.run_in_connection(async move |conn| Ok(unsaved_loading_issues(conn, steps.clone()).await?))
         .await
         .map_err(|e: DatabaseError| e.to_string())
 }
@@ -479,6 +480,21 @@ pub async fn get_unloadable_workouts(pool: &DatabasePool) -> Result<Vec<u16>, St
     pool.run_in_connection(async |conn| Ok(unloadable_workouts(conn).await?))
         .await
         .map_err(|e: DatabaseError| e.to_string())
+}
+
+/// Loads, in kg, of the warm-ups of the exercise at each of `pcts` percent of its 1RM.
+pub async fn get_warmup_loads(
+    pool: &DatabasePool,
+    category: u16,
+    id: u16,
+    pcts: Vec<u8>,
+) -> Result<Vec<Option<f32>>, String> {
+    pool.run_in_connection(async move |conn| {
+        let loads = warmup_loads(conn, category, id, &pcts).await?;
+        Ok(loads.into_iter().map(|load| load.map(to_kg)).collect())
+    })
+    .await
+    .map_err(|e: DatabaseError| e.to_string())
 }
 
 /// Current estimated 1RM and weight increment of every exercise with recent loaded sets.

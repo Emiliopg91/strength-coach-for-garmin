@@ -58,6 +58,10 @@ or remove those that stop being true. Nothing personal about the user goes here.
   with yellow. *Why*: the user wants the tone of the app, and red read as overloaded.
 - **Disabled workouts stay in the list**, in gray after the enabled ones. Rejected: folding them under a line.
 
+- **Ramp-up sets are plain warm-up steps**, folded in the editor by pattern as the rests are, with nothing stored to
+  mark them. *Why*: no migration, and the imported workouts and those of the coach show them too.
+- **Only warm-ups round their % of the 1RM down to what the equipment can load**; working sets keep rounding to the
+  increment. Typed weights are never adjusted, just reported as not loadable. *Why*: the user's choice.
 - **Past plans are kept**: a planned workout missed stays on its day as a record; rescheduling it plans it again
   on the new day instead of moving it.
 - **Screenshots on the demo database** (`resources/demo/`, restored with `demo-database.py`), never on a real

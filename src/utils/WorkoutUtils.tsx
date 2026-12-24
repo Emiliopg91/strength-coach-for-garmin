@@ -1,4 +1,4 @@
-import { PercentLoadBase, StepType, WorkoutStep } from "./backend/models";
+import { StepType, WorkoutStep } from "./backend/models";
 
 /// Rest after an active step in the editor: seconds, the lap button or none
 export type RestOption = number | "lap" | null;
@@ -6,7 +6,16 @@ export type RestOption = number | "lap" | null;
 /// `rest` only lives in the editor; it's stored as a separate rest step right after the leaf
 export type LeafStep = Omit<WorkoutStep, "beginIdx" | "idx"> & {
     rest?: RestOption;
+    /// Only in the editor, for a warm-up made of ramp-up sets: each is stored as a warm-up of its
+    /// own, with the exercise and rest of the leaf, whose own reps and load don't count
+    rampUp?: RampUpSet[];
 };
+
+/// Set of a ramp-up, with a weight or a percentage of the 1RM, the same for all its sets
+export type RampUpSet = Pick<
+    LeafStep,
+    "reps" | "weight" | "oneRmPct" | "notes"
+>;
 
 // Groups may wrap other groups (nested repeats)
 export interface StepGroup {
@@ -121,6 +130,13 @@ export class WorkoutUtils {
         leaf: LeafStep,
         repTimes: Map<string, number | null>,
     ): number {
+        if (leaf.rampUp) {
+            return WorkoutUtils.calculateTimeSteps(
+                WorkoutUtils.unfoldRampUp(leaf),
+                repTimes,
+            );
+        }
+
         let time = 0;
 
         if (leaf.time) {
@@ -161,6 +177,12 @@ export class WorkoutUtils {
     }
 
     private static calculateWeightLeaf(leaf: LeafStep): number {
+        if (leaf.rampUp) {
+            return WorkoutUtils.calculateWeight(
+                WorkoutUtils.unfoldRampUp(leaf),
+            );
+        }
+
         let weight = 0;
 
         if (leaf.reps && leaf.weight) {
@@ -178,10 +200,9 @@ export class WorkoutUtils {
         const size = (step: WorkoutStepData): number =>
             WorkoutUtils.isStepGroup(step)
                 ? step.wrapped.reduce((sum, s) => sum + size(s), 0) + 1
-                : // A folded rest becomes a step of its own
-                  step.rest != null && step.kind != StepType.Rest
-                  ? 2
-                  : 1;
+                : // Each ramp-up set becomes a step, and each folded rest another
+                  (step.rampUp?.length ?? 1) *
+                  (step.rest != null && step.kind != StepType.Rest ? 2 : 1);
         const offsets = [0];
         for (const step of steps) {
             offsets.push(offsets[offsets.length - 1] + size(step));
@@ -366,6 +387,21 @@ export class WorkoutUtils {
         };
     }
 
+    /** Fields of a ramp-up set that would block saving: unlike other steps, it needs a load. */
+    public static rampUpSetErrors(
+        set: RampUpSet,
+    ): Pick<LeafErrors, "reps" | "weight" | "oneRmPct"> {
+        const { reps, weight, oneRmPct } = WorkoutUtils.leafErrors({
+            ...WorkoutUtils.DEFAULT_WARMUP,
+            ...set,
+        });
+        return {
+            reps: reps || set.reps == null,
+            weight: weight || (set.oneRmPct == null && !set.weight),
+            oneRmPct,
+        };
+    }
+
     /**
      * Moves each rest step that directly follows an active step into that step's `rest`, so the
      * editor shows it as an option of the step. Rests that can't be attached (first in their
@@ -401,6 +437,115 @@ export class WorkoutUtils {
         return result;
     }
 
+    /** Steps as the editor shows them, with the rests and the ramp-ups folded. */
+    public static foldSteps(steps: WorkoutStepData[]): WorkoutStepData[] {
+        return WorkoutUtils.foldRampUps(WorkoutUtils.foldRests(steps));
+    }
+
+    /**
+     * Joins the consecutive warm-ups of an exercise by reps, with the same rest and all loaded
+     * either by weight or by a percentage, into a single one with ramp-up sets.
+     */
+    private static foldRampUps(steps: WorkoutStepData[]): WorkoutStepData[] {
+        const result: WorkoutStepData[] = [];
+        let run: LeafStep[] = [];
+        const flush = () => {
+            result.push(
+                ...(run.length > 1 ? [WorkoutUtils.toRampUp(run)] : run),
+            );
+            run = [];
+        };
+
+        for (const step of steps) {
+            if (WorkoutUtils.isStepGroup(step)) {
+                flush();
+                result.push({
+                    ...step,
+                    wrapped: WorkoutUtils.foldRampUps(step.wrapped),
+                });
+                continue;
+            }
+            const canRamp =
+                step.kind == StepType.Warmup &&
+                step.exCat != null &&
+                step.exId != null &&
+                step.reps != null &&
+                (step.oneRmPct != null || (step.weight ?? 0) > 0);
+            const first = run[0];
+            if (
+                !canRamp ||
+                (first !== undefined &&
+                    (first.exCat != step.exCat ||
+                        first.exId != step.exId ||
+                        (first.rest ?? null) !== (step.rest ?? null) ||
+                        (first.oneRmPct == null) != (step.oneRmPct == null)))
+            ) {
+                flush();
+            }
+            if (canRamp) {
+                run.push(step);
+            } else {
+                result.push(step);
+            }
+        }
+        flush();
+        return result;
+    }
+
+    private static toRampUp(sets: LeafStep[]): LeafStep {
+        return {
+            ...WorkoutUtils.DEFAULT_RAMP_UP,
+            exCat: sets[0].exCat,
+            exId: sets[0].exId,
+            rest: sets[0].rest ?? null,
+            rampUp: sets.map(({ reps, weight, oneRmPct, notes }) => ({
+                reps,
+                weight,
+                oneRmPct,
+                notes,
+            })),
+        };
+    }
+
+    /// Inverse of `foldRampUps` for a leaf: a warm-up for each of its sets, or itself without them.
+    private static unfoldRampUp(leaf: LeafStep): LeafStep[] {
+        const { rampUp, ...step } = leaf;
+        return rampUp?.map((set) => ({ ...step, ...set })) ?? [leaf];
+    }
+
+    /** Next set to add to a ramp-up: as the last one, 10 % heavier if by percentage. */
+    public static nextRampUpSet(sets: RampUpSet[]): RampUpSet {
+        const last = sets[sets.length - 1];
+        return {
+            reps: last.reps,
+            weight: null,
+            oneRmPct:
+                last.oneRmPct == null
+                    ? null
+                    : Math.min(last.oneRmPct + 10, 100),
+            notes: "",
+        };
+    }
+
+    /**
+     * The sets loaded by percentage, with the default ones as far as there are, or by weight, left
+     * to be typed. Their notes, that may tell the load, are dropped.
+     */
+    public static rampUpLoadedBy(
+        sets: RampUpSet[],
+        percentage: boolean,
+    ): RampUpSet[] {
+        const defaults = WorkoutUtils.DEFAULT_RAMP_UP.rampUp!;
+        return sets.map((set, idx) => ({
+            ...set,
+            weight: null,
+            oneRmPct: percentage
+                ? (defaults[idx] ?? defaults[defaults.length - 1]).oneRmPct
+                : null,
+            notes: "",
+        }));
+    }
+
     /// Inverse of `foldRests`: every `rest` becomes a rest step right after its leaf.
     public static unfoldRests(steps: WorkoutStepData[]): WorkoutStepData[] {
         return steps.flatMap((step): WorkoutStepData[] => {
@@ -411,6 +556,11 @@ export class WorkoutUtils {
                         wrapped: WorkoutUtils.unfoldRests(step.wrapped),
                     },
                 ];
+            }
+            if (step.rampUp) {
+                return WorkoutUtils.unfoldRests(
+                    WorkoutUtils.unfoldRampUp(step),
+                );
             }
             const { rest, ...leaf } = step;
             if (rest == null || leaf.kind == StepType.Rest) {
@@ -427,6 +577,20 @@ export class WorkoutUtils {
     }
 
     private static validateLeaf(leaf: LeafStep): boolean {
+        if (leaf.rampUp) {
+            return (
+                leaf.rampUp.length > 0 &&
+                leaf.exCat != null &&
+                leaf.exId != null &&
+                !WorkoutUtils.leafErrors(leaf).rest &&
+                leaf.rampUp.every(
+                    (set) =>
+                        !Object.values(WorkoutUtils.rampUpSetErrors(set)).some(
+                            Boolean,
+                        ),
+                )
+            );
+        }
         return !Object.values(WorkoutUtils.leafErrors(leaf)).some(Boolean);
     }
 
@@ -524,7 +688,8 @@ export class WorkoutUtils {
 
     /**
      * `pct` percent of `oneRm`, rounded to the nearest multiple of `increment` (0.5 without one).
-     * Mirrors `percent_load` in the backend, which resolves the load that is actually sent.
+     * Mirrors `percent_load` in the backend, which resolves the load that is actually sent. Not for
+     * warm-ups, whose load the backend tells (`getWarmupLoads`).
      */
     public static percentLoad(
         oneRm: number,
@@ -534,31 +699,6 @@ export class WorkoutUtils {
         const step = increment > 0 ? increment : 0.5;
         const load = (oneRm * pct) / 100;
         return Math.round(Math.round(load / step) * step * 10) / 10;
-    }
-
-    /** `steps` with the load their percentages resolve to, as the backend does when saving them. */
-    public static withPercentLoads(
-        steps: WorkoutStep[],
-        bases: PercentLoadBase[],
-    ): WorkoutStep[] {
-        return steps.map((step) => {
-            if (step.oneRmPct == null) {
-                return step;
-            }
-            const base = bases.find(
-                (b) => b.exCat == step.exCat && b.exId == step.exId,
-            );
-            return {
-                ...step,
-                weight: base
-                    ? WorkoutUtils.percentLoad(
-                          base.oneRm,
-                          step.oneRmPct,
-                          base.increment,
-                      )
-                    : null,
-            };
-        });
     }
 
     public static getDefaultLeaf(kind: StepType): LeafStep {
@@ -610,6 +750,18 @@ export class WorkoutUtils {
     public static DEFAULT_WARMUP: LeafStep = {
         ...this.DEFAULT_EXERCISE,
         kind: StepType.Warmup,
+    };
+
+    public static DEFAULT_RAMP_UP: LeafStep = {
+        ...this.DEFAULT_WARMUP,
+        reps: null,
+        weight: null,
+        rest: 60,
+        rampUp: [
+            { reps: 8, weight: null, oneRmPct: 40, notes: "" },
+            { reps: 5, weight: null, oneRmPct: 55, notes: "" },
+            { reps: 3, weight: null, oneRmPct: 70, notes: "" },
+        ],
     };
 
     public static DEFAULT_COOLDOWN: LeafStep = {
