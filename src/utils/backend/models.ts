@@ -479,6 +479,7 @@ export interface PromptRequest {
   detail: string | null;
   id: number;
   kind: PromptKind;
+  moreChanges: boolean;
   prefill: string | null;
 }
 

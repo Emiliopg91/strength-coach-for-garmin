@@ -20,6 +20,7 @@ use serde::Deserialize;
 
 use crate::{
     mcp::{
+        more_changes,
         output::parse_date,
         server::{CoachServer, invalid},
         status,
@@ -38,7 +39,8 @@ pub(super) struct RangeParams {
 }
 
 impl CoachServer {
-    /// The router of every tool, each taking the `status` of [`status`] too.
+    /// The router of every tool, each taking the `status` of [`status`] too, and those that change
+    /// something the `moreChanges` of [`more_changes`].
     pub(crate) fn tools() -> ToolRouter<Self> {
         let mut router = Self::activities_router()
             + Self::body_router()
@@ -52,6 +54,7 @@ impl CoachServer {
             + Self::web_router()
             + Self::workouts_router();
         status::add_status_argument(&mut router);
+        more_changes::add_more_changes_argument(&mut router);
         router
     }
 }

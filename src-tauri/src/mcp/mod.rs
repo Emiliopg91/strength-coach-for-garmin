@@ -8,6 +8,7 @@
 
 pub(crate) mod audit;
 pub(crate) mod confirm;
+pub(crate) mod more_changes;
 pub(crate) mod output;
 pub(crate) mod server;
 pub(crate) mod status;

@@ -43,4 +43,7 @@ pub struct PromptRequest {
     /// For `Confirm` and `ConfirmWeb`, the conversation of the assistant that asks, if known: what is
     /// answered for the rest of its changes doesn't reach other conversations.
     pub conversation: Option<u32>,
+    /// For `Confirm`, whether more changes follow this one while the assistant answers the same
+    /// question, so they can be answered together.
+    pub more_changes: bool,
 }

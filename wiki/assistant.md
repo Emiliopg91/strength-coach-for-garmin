@@ -56,8 +56,11 @@ It can also import from Garmin Connect and generate the progression report as a 
 The app shows every change to your data before making it, with the current and new values:
 
 - **Accept** or **Reject** answers just that change.
-- **Accept all** also accepts, without asking, the rest of the changes of the same question, except deletions, which are always asked.
-- **Cancel** declines it and the rest of the changes of the same question.
+
+When it is going to make several changes to answer the same question, there are two more options:
+
+- **Accept all** also accepts, without asking, the rest of them, except deletions, which are always asked.
+- **Cancel** declines it and the rest of them.
 
 The tools it used and the changes and internet accesses you accepted or declined are recorded in `mcp-audit.log`, in the [logs of the profile](profiles.md#where-the-data-lives).
 

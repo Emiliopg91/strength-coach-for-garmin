@@ -87,11 +87,23 @@ export function PromptDialog() {
             .forEach((r) => send(r.id, approve ? [] : null));
     };
 
+    // Those waiting count too, whatever the assistant said of this one
+    const several =
+        current.kind == PromptKind.Confirm &&
+        (current.moreChanges ||
+            queue.some(
+                (r) =>
+                    r.id !== current.id &&
+                    r.kind == PromptKind.Confirm &&
+                    r.conversation == current.conversation,
+            ));
+
     // Keyed so every request starts with its own fresh fields
     return (
         <PromptForm
             key={current.id}
             request={current}
+            several={several}
             onAnswer={answer}
             onAnswerAll={answerAll}
         />
@@ -100,17 +112,18 @@ export function PromptDialog() {
 
 type FormProps = {
     request: PromptRequest;
+    /** Whether it's one of several changes, which can be answered together. */
+    several: boolean;
     onAnswer: (values: string[] | null) => void;
     /** Approves, or declines, this confirmation and every other one of the same question. */
     onAnswerAll: (approve: boolean) => void;
 };
 
-function PromptForm({ request, onAnswer, onAnswerAll }: FormProps) {
+function PromptForm({ request, several, onAnswer, onAnswerAll }: FormProps) {
     const confirm = isApproval(request.kind);
     const web = request.kind == PromptKind.ConfirmWeb;
-    // Escape too: a change to confirm is declined with the rest of the question, and the web alone
-    const cancel = () =>
-        confirm && !web ? onAnswerAll(false) : onAnswer(null);
+    // Escape too: one of several changes is declined with the rest of them, anything else alone
+    const cancel = () => (several ? onAnswerAll(false) : onAnswer(null));
     const { translate } = useContext(I18nSettingsContext);
     const fields = FIELDS[request.kind];
 
@@ -212,12 +225,12 @@ function PromptForm({ request, onAnswer, onAnswerAll }: FormProps) {
                     </div>
                 </DialogContent>
                 <DialogActions>
-                    {/* A change can be declined alone; cancel stops all of the question */}
-                    {!web && (
+                    {/* A change can be declined alone; cancel declines them all */}
+                    {(!confirm || several) && (
                         <Button
                             onClick={cancel}
                             title={
-                                confirm
+                                several
                                     ? translate("cancel_all_hint")
                                     : undefined
                             }
@@ -235,7 +248,7 @@ function PromptForm({ request, onAnswer, onAnswerAll }: FormProps) {
                             {translate("reject")}
                         </Button>
                     )}
-                    {confirm && !web && (
+                    {several && (
                         <Button
                             onClick={() => onAnswerAll(true)}
                             title={translate("accept_all_hint")}

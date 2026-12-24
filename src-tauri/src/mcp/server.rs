@@ -36,6 +36,7 @@ use crate::{
     mcp::{
         CONVERSATION_HEADER,
         audit::{self, Approval},
+        more_changes::{more_changes, with_more_changes},
         output::Units,
         status,
         tools::web,
@@ -155,6 +156,7 @@ impl CoachServer {
             kind,
             self.conversation.get().copied().flatten(),
             detail.clone(),
+            more_changes(),
         )
         .await;
         let Some(answer) = answer else {
@@ -219,10 +221,13 @@ impl ServerHandler for CoachServer {
             status::Running::start(c.progress.clone())
         });
         let started = Instant::now();
-        let result = self
-            .tool_router
-            .call(ToolCallContext::new(self, request, context))
-            .await;
+        let arguments = request.arguments.clone();
+        let result = with_more_changes(
+            arguments.as_ref(),
+            self.tool_router
+                .call(ToolCallContext::new(self, request, context)),
+        )
+        .await;
         audit::tool_finished(call, &tool, &result, started.elapsed());
         // The model goes on with what the tools returned: once a while passes without anything
         // new, it is no longer doing what the last one said

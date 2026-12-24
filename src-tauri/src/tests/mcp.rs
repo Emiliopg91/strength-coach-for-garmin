@@ -22,6 +22,7 @@ use crate::{
     logic::assistant::helpers::state::WebAccess,
     mcp::{
         confirm::{Change, detail, escape, new_activity_sets, workout_sets},
+        more_changes::{MORE_CHANGES_ARG, more_changes, with_more_changes},
         output::{
             LoadingIssueOut, Units, date_time, heart_rate, parse_date_time, sets_heart_rate_of,
         },
@@ -142,6 +143,27 @@ async fn the_web_is_asked_once_per_question() {
 fn has_the_tool_that_approves_the_web() {
     // The name Claude Code is told
     assert!(CoachServer::tools().get(APPROVE_TOOL).is_some());
+}
+
+#[tokio::test]
+async fn the_changes_tell_if_more_follow() {
+    for tool in CoachServer::tools().list_all() {
+        let required = tool.input_schema["required"].as_array().unwrap();
+        assert_eq!(
+            required.contains(&json!(MORE_CHANGES_ARG)),
+            WRITE_TOOLS.contains(&tool.name.as_ref()),
+            "{}",
+            tool.name
+        );
+    }
+    for (arguments, more) in [
+        (json!({ "moreChanges": true }), true),
+        (json!({ "moreChanges": false }), false),
+        (json!({}), false),
+    ] {
+        let told = with_more_changes(arguments.as_object(), async { more_changes() }).await;
+        assert_eq!(told, more, "{arguments}");
+    }
 }
 
 #[test]
