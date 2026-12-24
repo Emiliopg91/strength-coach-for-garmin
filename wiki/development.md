@@ -38,6 +38,7 @@ On Windows, use `pnpm tauri dev` and `cargo test --lib` instead. The bindings an
 | `src/utils/backend/` | Generated client, listener and models: never edit by hand. |
 | `resources/ddl/` | Versioned schema migrations. |
 | `resources/translations/` | UI strings and catalogs, in English and Spanish. |
+| `resources/demo/` | Database of the demo profile, the one of the screenshots. |
 | `resources/packaging/` | Arch, deb, rpm, AppImage and NSIS packaging. |
 
 ## A feature end to end
@@ -69,6 +70,19 @@ On Windows, use `pnpm tauri dev` and `cargo test --lib` instead. The bindings an
 ## Debug tools
 
 The debug binary `src-tauri/target/debug/strength-coach-for-garmin` accepts `--decode <file.fit>…`, `--encode`, `--dump`, `--dump-delete <path>` and `--ls-mtp [path]`; `-v` enables debug logging.
+
+## Demo profile
+
+The screenshots are taken on a profile with made-up data, always the same so they stay consistent between versions. To restore it, with its dates moved to end today, and open it:
+
+```bash
+PROFILE=~/.local/share/strength-coach-for-garmin/profiles/Demo
+mkdir -p "$PROFILE"
+python resources/scripts/demo-database.py "$PROFILE/database.db"
+ST4G_PROFILE=Demo just run
+```
+
+The app applies the later migrations when it opens it. An existing database is never overwritten.
 
 ---
 
