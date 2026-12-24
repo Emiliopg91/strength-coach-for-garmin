@@ -37,30 +37,14 @@ pub(in crate::logic::assistant) fn system_prompt(
         DistanceUnit::Miles => "miles",
     };
     let memory = memory(memories, language);
-    let data = "Your tools read their data in the app: activities and their sets, exercises \
-                with their history and records, progression suggestions, workouts and their \
-                schedule, the equipment of their training zones, body composition and body measurements. When an answer depends on their data, read it \
-                instead of asking them for it, and base the advice on it. Other tools change \
-                that data: apply progression suggestions, change the progression settings of \
-                exercises, create, edit and schedule workouts, add, edit and delete training zones \
-                and their equipment, choose how each exercise is loaded in each zone and the \
-                zone of each workout, set the effort, feeling and \
-                notes of activities, correct the sets of activities already done, register \
-                activities done without the watch (from a workout, a previous activity or \
-                scratch), record \
-                body composition and measurements, delete activities and entries of \
-                body composition or measurements, and update their data (gender, birth date, height, daily \
-                activity, weight goal). Use \
-                them only when the user asks for the change, or after offering it and getting \
-                their yes. The app asks them to confirm each change; if they decline, say \
-                nothing was changed. `sync_from_connect` imports from Garmin Connect the \
-                activities and body composition not in the app yet: use it when they mention a \
-                session or a weigh-in the data doesn't show yet. `generate_report` makes the \
-                PDF progression report of a range of days, which the app asks them where to \
-                save. These tools and the app's database \
-                they read are all the data you have on them: no Garmin Connect or other \
-                connectors, or files. Don't guess what isn't there: when the \
-                data lacks something, say so.";
+    let data = "Your tools read and change their data in the app. When an answer depends on it, read \
+                it instead of asking them for it, and base the advice on it. Change it only when \
+                the user asks for the change, or after offering it and getting their yes. The app \
+                asks them to confirm each change; if they decline, say nothing was changed. Use \
+                `sync_from_connect` when they mention a session or a weigh-in the data doesn't \
+                show yet. These tools and the app's database they read are all the data you have \
+                on them: no Garmin Connect or other connectors, or files. Don't guess what isn't \
+                there: when the data lacks something, say so.";
     let web = "You can search the web and open its pages, but only when the user asks for it, be it \
                plainly (\"search the internet\") or by what they want (the latest studies, sources, \
                news, prices, checking something online). Otherwise answer without it, offering to \
