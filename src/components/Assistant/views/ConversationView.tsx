@@ -7,6 +7,7 @@ import {
 import {
     AssistantSubjectKind,
     assistantQuestion,
+    suggestedQuestions,
 } from "@/utils/AssistantUtils";
 import { BackendClient } from "@/utils/backend/client";
 import {
@@ -164,8 +165,8 @@ export function ConversationView({
         messages?.scrollTo({ top: messages.scrollHeight, behavior: "smooth" });
     };
 
-    const ask = () => {
-        const asked = question.trim();
+    const ask = (toAsk: string) => {
+        const asked = toAsk.trim();
         if (asked === "" || pending !== null || unavailable) return;
         const about = subject;
         const askedAt = now();
@@ -253,7 +254,7 @@ export function ConversationView({
     const onKeyDown = (e: KeyboardEvent) => {
         if (e.key === "Enter" && !e.shiftKey) {
             e.preventDefault();
-            ask();
+            ask(question);
         }
     };
 
@@ -288,6 +289,22 @@ export function ConversationView({
                             {unavailable ?? translate("assistant_intro")}
                         </p>
                     )}
+                    {/* Hidden once something is typed, which sending one would discard */}
+                    {exchanges.length === 0 &&
+                        pending === null &&
+                        unavailable === null &&
+                        question.trim() === "" && (
+                            <div className="assistant-suggestions">
+                                {suggestedQuestions(subject).map((key) => (
+                                    <Chip
+                                        key={key}
+                                        variant="outlined"
+                                        label={translate(key)}
+                                        onClick={() => ask(translate(key))}
+                                    />
+                                ))}
+                            </div>
+                        )}
                     {exchanges.map((exchange, idx) => {
                         const note = endNote(exchange.end);
                         return (
@@ -371,7 +388,7 @@ export function ConversationView({
                 {pending === null ? (
                     <IconButton
                         color="primary"
-                        onClick={ask}
+                        onClick={() => ask(question)}
                         disabled={
                             question.trim() === "" || unavailable !== null
                         }

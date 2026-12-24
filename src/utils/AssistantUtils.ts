@@ -17,6 +17,35 @@ const TOOLS: Record<AssistantSubjectKind, string> = {
     workout: "get_workout",
 };
 
+// Keys of the questions suggested about each kind, and of the general ones
+const SUGGESTIONS: Record<AssistantSubjectKind | "general", string[]> = {
+    general: [
+        "assistant_suggestion_week",
+        "assistant_suggestion_progress",
+        "assistant_suggestion_recovery",
+    ],
+    activity: [
+        "assistant_suggestion_activity_review",
+        "assistant_suggestion_activity_compare",
+        "assistant_suggestion_activity_next",
+    ],
+    exercise: [
+        "assistant_suggestion_exercise_progress",
+        "assistant_suggestion_exercise_next",
+        "assistant_suggestion_exercise_alternatives",
+    ],
+    workout: [
+        "assistant_suggestion_workout_review",
+        "assistant_suggestion_workout_balance",
+        "assistant_suggestion_workout_shorten",
+    ],
+};
+
+/** Translation keys of the questions suggested to start a conversation, about `subject` if any. */
+export function suggestedQuestions(subject: AssistantSubject | null): string[] {
+    return SUGGESTIONS[subject?.kind ?? "general"];
+}
+
 /** Id of an exercise for the assistant's tools. */
 export function exerciseSubjectId(category: number, id: number): string {
     return `${category}:${id}`;

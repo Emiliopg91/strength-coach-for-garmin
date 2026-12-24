@@ -3,6 +3,7 @@ import {
     assistantQuestion,
     exerciseSubjectId,
     subjectPrompt,
+    suggestedQuestions,
 } from "@/utils/AssistantUtils";
 
 describe("subjectPrompt", () => {
@@ -32,6 +33,16 @@ describe("subjectPrompt", () => {
         expect(
             subjectPrompt({ kind: "workout", id: "7", label: 'Día "A"' }),
         ).toContain('("Día \\"A\\"")');
+    });
+});
+
+describe("suggestedQuestions", () => {
+    it("depends on the kind of the subject", () => {
+        expect(suggestedQuestions(null)).toContain("assistant_suggestion_week");
+        const subject = { kind: "workout", id: "7", label: "Pierna" } as const;
+        expect(suggestedQuestions(subject)).toContain(
+            "assistant_suggestion_workout_review",
+        );
     });
 });
 

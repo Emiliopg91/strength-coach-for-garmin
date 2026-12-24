@@ -1519,6 +1519,42 @@ assistant_ask_about:
 assistant_intro:
   en: Your AI coach. Ask about training, progression, recovery or nutrition. Each conversation is forgotten when its tab or the app is closed.
   es: Tu coach con IA. Pregunta sobre entrenamiento, progresión, recuperación o nutrición. Cada conversación se olvida al cerrar su pestaña o la app.
+assistant_suggestion_week:
+  en: How has my training gone this week?
+  es: ¿Cómo ha ido mi entrenamiento esta semana?
+assistant_suggestion_progress:
+  en: Which exercises am I progressing in, and which are stalled?
+  es: ¿En qué ejercicios progreso y en cuáles me he estancado?
+assistant_suggestion_recovery:
+  en: Am I recovering well enough to train hard today?
+  es: ¿Me estoy recuperando lo suficiente para entrenar fuerte hoy?
+assistant_suggestion_activity_review:
+  en: How did this session go?
+  es: ¿Qué tal ha ido esta sesión?
+assistant_suggestion_activity_compare:
+  en: How does it compare with the previous similar ones?
+  es: ¿Cómo se compara con las anteriores parecidas?
+assistant_suggestion_activity_next:
+  en: What should I change next time?
+  es: ¿Qué debería cambiar la próxima vez?
+assistant_suggestion_exercise_progress:
+  en: How am I progressing in this exercise?
+  es: ¿Cómo progreso en este ejercicio?
+assistant_suggestion_exercise_next:
+  en: What weight and reps should I aim for next time?
+  es: ¿Qué peso y repeticiones debería buscar la próxima vez?
+assistant_suggestion_exercise_alternatives:
+  en: What alternatives could I do with my equipment?
+  es: ¿Qué alternativas podría hacer con mi equipamiento?
+assistant_suggestion_workout_review:
+  en: What would you improve in this workout?
+  es: ¿Qué mejorarías de este entreno?
+assistant_suggestion_workout_balance:
+  en: Is its volume well balanced across muscles?
+  es: ¿Está bien repartido su volumen entre los músculos?
+assistant_suggestion_workout_shorten:
+  en: How could I shorten it when I'm short of time?
+  es: ¿Cómo podría acortarlo cuando tenga poco tiempo?
 assistant_placeholder:
   en: Write your question
   es: Escribe tu pregunta
