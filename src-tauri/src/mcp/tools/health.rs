@@ -6,7 +6,7 @@ use rmcp::{
 };
 
 use crate::{
-    dao::daily_health::DailyHealth,
+    dao::body::daily_health::DailyHealth,
     mcp::{
         output::DailyHealthOut,
         server::{CoachServer, internal, json},

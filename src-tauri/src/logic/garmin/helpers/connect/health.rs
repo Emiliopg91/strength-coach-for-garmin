@@ -2,7 +2,7 @@ use chrono::{DateTime, Days, Local, NaiveDate};
 use rusqlite_orm::database::DatabasePool;
 use tauri_plugin_log::log::{error, info};
 
-use crate::{ConnectHandle, dao::daily_health::DailyHealth};
+use crate::{ConnectHandle, dao::body::daily_health::DailyHealth};
 
 /// Latest days downloaded on every sync, today included, even if stored already: some of their data
 /// may be completed later, as the food logged in Connect.

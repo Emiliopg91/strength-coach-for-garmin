@@ -4,8 +4,8 @@ use chrono::{Datelike, Days, Local, TimeZone};
 
 use crate::{
     dao::{
-        activity_step::{ActivityStep, RecordFlags},
-        workout_step::StepType,
+        activities::step::{ActivityStep, RecordFlags},
+        workouts::step::StepType,
     },
     dto::activities::{MuscleSets, MuscleWorkedBy},
     logic::activities::helpers::queries::{heatmap_data, muscle_sets},

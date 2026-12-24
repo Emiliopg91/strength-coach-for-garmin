@@ -1,3 +1,9 @@
+pub mod data;
+pub mod device;
+pub mod lap;
+pub mod pending;
+pub mod step;
+
 use std::collections::{BTreeSet, HashMap, HashSet};
 
 use rusqlite_orm::{
@@ -10,14 +16,19 @@ use serde::{Deserialize, Serialize};
 
 use crate::{
     dao::{
-        activity_data::{self, ActivityData, ActivityDataRepository},
-        activity_lap::{self, ActivityLap, ActivityLapRepository},
-        activity_step::{self, ActivityStep, ActivityStepRepository},
-        device::{self, Device},
-        sub_sport::{self, SubSport},
-        workout::{self, Workout, WorkoutRepository, entity::columns as workout_cols},
-        workout_planning::{WorkoutPlanningRepository, entity::columns as workout_planning_cols},
-        workout_step::{WorkoutStep, WorkoutStepRepository},
+        activities::{
+            data::{ActivityData, ActivityDataRepository},
+            lap::{ActivityLap, ActivityLapRepository},
+            step::{ActivityStep, ActivityStepRepository},
+        },
+        devices::{self, Device},
+        sports::sub_sport::{self, SubSport},
+        workouts::{
+            self, Workout, WorkoutRepository,
+            entity::columns as workout_cols,
+            planning::{WorkoutPlanningRepository, entity::columns as workout_planning_cols},
+            step::{WorkoutStep, WorkoutStepRepository},
+        },
     },
     dto::user::UserData,
     utils::time::local_midnight,
@@ -56,22 +67,22 @@ pub struct Activity {
     /// Kept and viewable, but left out of the progression report
     pub hide_report: bool,
 
-    #[relationship((date, activity_step::entity::columns::ACTIVITY))]
+    #[relationship((date, step::entity::columns::ACTIVITY))]
     pub steps: Vec<ActivityStep>,
 
-    #[relationship((date, activity_lap::entity::columns::ACTIVITY))]
+    #[relationship((date, lap::entity::columns::ACTIVITY))]
     pub laps: Vec<ActivityLap>,
 
-    #[relationship((device, device::entity::columns::SERIAL))]
+    #[relationship((device, devices::entity::columns::SERIAL))]
     pub device_obj: Option<Device>,
 
-    #[relationship((date, activity_data::entity::columns::ACTIVITY))]
+    #[relationship((date, data::entity::columns::ACTIVITY))]
     pub data: Option<ActivityData>,
 
     #[relationship((sport, sub_sport::entity::columns::SPORT),(sub_sport, sub_sport::entity::columns::ID))]
     pub sub_sport_obj: Option<SubSport>,
 
-    #[relationship((workout, workout::entity::columns::ID))]
+    #[relationship((workout, workouts::entity::columns::ID))]
     pub workout_obj: Option<Workout>,
 
     /// What its file tells of the user, to fill the profile with. Not stored

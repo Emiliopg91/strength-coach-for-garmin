@@ -5,13 +5,13 @@ use rustyfit::profile::typedef::Intensity;
 
 use crate::{
     dao::{
-        exercise::{self, Exercise, ExerciseRepository},
-        workout::{Workout, WorkoutRepository},
-        workout_device::{
-            DeviceStatus, WorkoutDevice, WorkoutDeviceRepository, entity::columns as wd_cols,
-        },
-        workout_step::{
-            StepType, WorkoutStep, WorkoutStepRepository, entity::columns as step_cols,
+        exercises::{self, Exercise, ExerciseRepository},
+        workouts::{
+            Workout, WorkoutRepository,
+            device::{
+                DeviceStatus, WorkoutDevice, WorkoutDeviceRepository, entity::columns as wd_cols,
+            },
+            step::{StepType, WorkoutStep, WorkoutStepRepository, entity::columns as step_cols},
         },
     },
     logic::{exercises::helpers::progressions::fetch_progression_suggestion, workouts},
@@ -56,10 +56,13 @@ fn percent_load_rounds_to_the_increment() {
 async fn set_increment(db: &DatabasePool, exercise: (u16, u16), increment: f32) {
     db.run_in_transaction(async move |tx| {
         ExerciseRepository::update()
-            .set(exercise::entity::columns::WEIGHT, from_kg(increment).into())
+            .set(
+                exercises::entity::columns::WEIGHT,
+                from_kg(increment).into(),
+            )
             .where_(Where::And(vec![
-                Where::Eq(exercise::entity::columns::CATEGORY, exercise.0.into()),
-                Where::Eq(exercise::entity::columns::ID, exercise.1.into()),
+                Where::Eq(exercises::entity::columns::CATEGORY, exercise.0.into()),
+                Where::Eq(exercises::entity::columns::ID, exercise.1.into()),
             ]))
             .execute_in(tx)
             .await?;

@@ -5,7 +5,7 @@ use tauri_plugin_log::log::info;
 
 use super::{ConnectClient, log_error, with_retry};
 use crate::{
-    dao::daily_health::DailyHealth,
+    dao::body::daily_health::DailyHealth,
     garmin::connect::{
         client::{
             BodyBatteryReport, DailySummaries, DailySummary, GarminClient, HrvSummaries,

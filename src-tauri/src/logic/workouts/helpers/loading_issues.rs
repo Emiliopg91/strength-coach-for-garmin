@@ -6,9 +6,9 @@ use rusqlite_orm::rusqlite::Connection;
 use rustyfit::profile::typedef::Intensity;
 
 use crate::{
-    dao::{
-        workout::Workout,
-        workout_step::{PercentStep, StepType, WorkoutStep, percent_loads},
+    dao::workouts::{
+        Workout,
+        step::{PercentStep, StepType, WorkoutStep, percent_loads},
     },
     dto::{
         equipment::{LoadedExercise, LoadingIssue, LoadingIssueKind, WorkoutLoadingIssues},

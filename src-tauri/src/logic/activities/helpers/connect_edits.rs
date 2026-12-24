@@ -8,7 +8,7 @@ use tauri_plugin_log::log::{error, warn};
 
 use crate::{
     ConnectHandle,
-    dao::{activity::Activity, exercise::Exercise},
+    dao::{activities::Activity, exercises::Exercise},
     garmin::connect::ConnectActivityEdits,
     logic::activities::helpers::import::ParsedFiles,
 };

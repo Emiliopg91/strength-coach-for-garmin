@@ -16,13 +16,17 @@ use rustyfit::{
 use crate::utils::weight::to_kg;
 use crate::{
     dao::{
-        activity::Activity,
-        activity_data::{ActivityData, HrZones},
-        activity_step::ActivityStep,
-        device::Device,
+        activities::{
+            Activity,
+            data::{ActivityData, HrZones},
+            step::ActivityStep,
+        },
+        devices::Device,
         user::WeightUnit,
-        workout::Workout,
-        workout_step::{StepType, WorkoutStep},
+        workouts::{
+            Workout,
+            step::{StepType, WorkoutStep},
+        },
     },
     fit::writer::{FitWriter, ToFitMessages, errors},
     utils::translations::{Languages, translate},

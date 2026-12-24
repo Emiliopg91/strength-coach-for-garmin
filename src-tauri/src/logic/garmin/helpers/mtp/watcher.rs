@@ -9,7 +9,7 @@ use tauri_plugin_log::log::{error, info, warn};
 
 use crate::{
     ConnectHandle, MtpLock, SettingsLock,
-    dao::device::Device,
+    dao::devices::Device,
     dto::{
         devices::DeviceListItem,
         notifications::{NotificationDefinition, NotificationKind},

@@ -1,6 +1,6 @@
 use std::collections::{HashMap, HashSet};
 
-use crate::{dao::activity::Activity, tests::common};
+use crate::{dao::activities::Activity, tests::common};
 
 #[tokio::test]
 async fn set_name_renames_only_the_given_activities() {

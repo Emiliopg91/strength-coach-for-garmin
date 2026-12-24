@@ -3,7 +3,10 @@ use tauri_plugin_log::log::{error, info};
 
 use crate::{
     MtpLock,
-    dao::{user::WeightUnit, workout::Workout, workout_device::WorkoutDevice},
+    dao::{
+        user::WeightUnit,
+        workouts::{Workout, device::WorkoutDevice},
+    },
     fit::writer::FitWriter,
     logic::garmin::helpers::connect::workouts::purge_deleted_workouts,
     utils::{constants, translations::Languages},

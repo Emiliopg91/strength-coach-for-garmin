@@ -65,9 +65,12 @@ Keep verification light: run the minimal relevant check, not the full lint+test+
   the logic, which takes plain state params (`&DatabasePool`, `&SettingsLock`, …) plus `&AppHandle<R>` only to
   emit events; the rest goes in `helpers/`, one file per topic. Cross-cutting work (DB + Connect/device) is
   orchestrated here, never in the DAO.
-- `dao/` — one file per table, rusqlite_orm entities and repository queries. **Query builder only, no raw SQL**;
-  if it can't express a query, extend the ORM (local copy at `rusqlite_orm/`, gitignored; the crate comes from
-  crates.io — the path dependency is commented out in `Cargo.toml`). Same for `tauri-rs-ts-ipc/`.
+- `dao/<domain>/` — rusqlite_orm entities and repository queries, one file per table: the main table of the domain
+  in `mod.rs` (`WORKOUT` in `workouts/mod.rs`), the rest named without its prefix (`WORKOUT_STEP` in
+  `workouts/step.rs`).
+  **Query builder only, no raw SQL**; if it can't express a query, extend the ORM (local copy at `rusqlite_orm/`,
+  gitignored; the crate comes from crates.io — the path dependency is commented out in `Cargo.toml`). Same for
+  `tauri-rs-ts-ipc/`.
 - `dto/` — types crossing the IPC, annotated `#[tauri_rs_ts_ipc::model]` with `#[serde(rename_all = "camelCase")]`.
 - `fit/` — FIT parser (activities in) and writer (workouts/schedules out).
 - `garmin/connect/` (own Garmin Connect client, HTTP via the shared reqwest client in `utils/http.rs`) and

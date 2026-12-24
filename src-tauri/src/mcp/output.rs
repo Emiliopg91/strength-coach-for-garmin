@@ -8,8 +8,10 @@ use serde::Serialize;
 
 use crate::{
     dao::{
-        activity_data::ActivityData, activity_step::ActivityStep, daily_health::DailyHealth,
-        user::WeightUnit, workout_step::StepType,
+        activities::{data::ActivityData, step::ActivityStep},
+        body::daily_health::DailyHealth,
+        user::WeightUnit,
+        workouts::step::StepType,
     },
     dto::{
         activities::{ActivityDetails, ActivityStepDto, NewActivitySet},

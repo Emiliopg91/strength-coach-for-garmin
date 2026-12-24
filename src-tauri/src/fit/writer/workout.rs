@@ -15,8 +15,10 @@ use crate::utils::weight::to_kg;
 use crate::{
     dao::{
         user::WeightUnit,
-        workout::Workout,
-        workout_step::{StepType, WorkoutStep},
+        workouts::{
+            Workout,
+            step::{StepType, WorkoutStep},
+        },
     },
     fit::writer::{ToFitMessages, errors, fnv1a},
     utils::translations::{Languages, translate},

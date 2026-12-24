@@ -27,7 +27,10 @@ use tauri::{
 
 use crate::{
     ConnectHandle, MtpLock, SettingsLock,
-    dao::{equipment::EquipmentKind, workout::Workout, workout_planning::WorkoutPlanning},
+    dao::{
+        equipment::EquipmentKind,
+        workouts::{Workout, planning::WorkoutPlanning},
+    },
     dto::{
         activities::{ActivityListItem, ActivityUpdate},
         app::Settings,

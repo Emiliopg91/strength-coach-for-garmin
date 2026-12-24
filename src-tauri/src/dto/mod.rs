@@ -14,7 +14,7 @@ pub mod workouts;
 
 use std::collections::HashSet;
 
-use crate::dao::exercise::Exercise;
+use crate::dao::exercises::Exercise;
 
 /// Muscles worked by `exercises`, as primary and secondary ones; a muscle primary for any of them
 /// is only listed as primary.

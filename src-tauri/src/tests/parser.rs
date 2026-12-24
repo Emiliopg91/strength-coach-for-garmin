@@ -2,10 +2,12 @@ use std::fs;
 
 use crate::{
     dao::{
-        activity::Activity,
-        activity_data::{ActivityData, HrZones},
-        activity_step::ActivityStep,
-        workout_step::StepType,
+        activities::{
+            Activity,
+            data::{ActivityData, HrZones},
+            step::ActivityStep,
+        },
+        workouts::step::StepType,
     },
     fit::parser::{FitParser, errors::ParseFitFileError},
     tests::common::{STRENGTH_SPORT, STRENGTH_SUB_SPORT},

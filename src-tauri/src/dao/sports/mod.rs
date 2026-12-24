@@ -1,3 +1,5 @@
+pub mod sub_sport;
+
 use rusqlite_orm::Entity;
 use serde::{Deserialize, Serialize};
 

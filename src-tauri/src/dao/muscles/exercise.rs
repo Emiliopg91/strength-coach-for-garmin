@@ -1,6 +1,6 @@
 use rusqlite_orm::Entity;
 
-use crate::dao::muscle::{self, Muscle};
+use crate::dao::muscles::{self, Muscle};
 
 #[tauri_rs_ts_ipc::model]
 #[derive(Entity, Clone)]
@@ -15,7 +15,7 @@ pub struct MuscleExercise {
     pub ex_id: u16,
     pub is_primary: bool,
 
-    #[relationship((muscle, muscle::entity::columns::NAME))]
+    #[relationship((muscle, muscles::entity::columns::NAME))]
     #[allow(dead_code)]
     pub muscle_obj: Option<Muscle>,
 }

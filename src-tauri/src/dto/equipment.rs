@@ -1,6 +1,6 @@
 use crate::dao::{
     equipment::{Equipment, EquipmentKind},
-    exercise_equipment::ExerciseEquipment,
+    exercises::equipment::ExerciseEquipment,
 };
 
 #[tauri_rs_ts_ipc::model(serialize)]

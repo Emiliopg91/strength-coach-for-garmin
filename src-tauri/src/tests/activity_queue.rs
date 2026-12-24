@@ -4,9 +4,8 @@ use rusqlite_orm::{dao::Repository, database::DatabasePool};
 use crate::{
     ConnectHandle,
     dao::{
-        activity::Activity,
-        activity_device::ActivityDevice,
-        device::{Device, DeviceRepository},
+        activities::{Activity, device::ActivityDevice},
+        devices::{Device, DeviceRepository},
     },
     garmin::connect::{ActivityEffort, ConnectClient},
     logic::{

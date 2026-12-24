@@ -12,9 +12,9 @@ use rusqlite_orm::{
 use serde::{Deserialize, Serialize};
 
 use crate::dao::{
-    activity::{ActivityRepository, entity::columns as activity_cols},
-    exercise::{self, Exercise},
-    workout_step::{ONE_RM_WINDOW_WEEKS, StepType},
+    activities::{ActivityRepository, entity::columns as activity_cols},
+    exercises::{self, Exercise},
+    workouts::step::{ONE_RM_WINDOW_WEEKS, StepType},
 };
 use crate::utils::{strength::estimate_1rm, weight::to_kg};
 
@@ -57,7 +57,7 @@ pub struct ActivityStep {
     pub start_offset: Option<u32>,
     pub kind: StepType,
 
-    #[relationship((ex_cat, exercise::entity::columns::CATEGORY),(ex_id, exercise::entity::columns::ID))]
+    #[relationship((ex_cat, exercises::entity::columns::CATEGORY),(ex_id, exercises::entity::columns::ID))]
     #[allow(dead_code)]
     pub exercise: Option<Exercise>,
 }

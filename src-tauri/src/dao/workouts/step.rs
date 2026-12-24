@@ -13,10 +13,13 @@ use rustyfit::profile::typedef::Intensity;
 
 use crate::{
     dao::{
-        activity_step::{ActivityStep, exercise_key_values},
-        exercise::{self, Exercise},
-        workout::{WorkoutRepository, entity::columns as workout_cols},
-        workout_device::{DeviceStatus, WorkoutDevice},
+        activities::step::{ActivityStep, exercise_key_values},
+        exercises::{self, Exercise},
+        workouts::{
+            WorkoutRepository,
+            device::{DeviceStatus, WorkoutDevice},
+            entity::columns as workout_cols,
+        },
     },
     utils::{
         strength::{estimate_1rm, percent_load},
@@ -55,7 +58,7 @@ pub struct WorkoutStep {
     pub begin_idx: Option<u16>,
     pub notes: Option<String>,
 
-    #[relationship((ex_cat, exercise::entity::columns::CATEGORY),(ex_id, exercise::entity::columns::ID))]
+    #[relationship((ex_cat, exercises::entity::columns::CATEGORY),(ex_id, exercises::entity::columns::ID))]
     pub exercise: Option<Exercise>,
 }
 

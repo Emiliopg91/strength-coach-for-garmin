@@ -20,13 +20,15 @@ use tauri::{AppHandle, test::MockRuntime};
 use crate::{
     ConnectHandle, MtpLock, SettingsLock,
     dao::{
-        activity_pending::ActivityPending,
-        device::{Device, DeviceRepository},
+        activities::pending::ActivityPending,
+        devices::{Device, DeviceRepository},
         user::WeightUnit,
-        workout::Workout,
-        workout_device::{DeviceStatus, WorkoutDeviceRepository},
-        workout_planning::WorkoutPlanning,
-        workout_step::WorkoutStep,
+        workouts::{
+            Workout,
+            device::{DeviceStatus, WorkoutDeviceRepository},
+            planning::WorkoutPlanning,
+            step::WorkoutStep,
+        },
     },
     dto::app::Settings,
     fit::{FitFile, parser::FitParser, writer::FitWriter},

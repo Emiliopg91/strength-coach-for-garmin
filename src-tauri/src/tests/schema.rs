@@ -2,13 +2,15 @@ use rusqlite_orm::{dao::Repository, ddls};
 
 use crate::{
     dao::{
-        activity::ActivityRepository,
-        activity_data::ActivityDataRepository,
-        activity_lap::ActivityLapRepository,
-        activity_step::{ActivityStep, ActivityStepRepository},
-        body_composition::BodyComposition,
+        activities::{
+            ActivityRepository,
+            data::ActivityDataRepository,
+            lap::ActivityLapRepository,
+            step::{ActivityStep, ActivityStepRepository},
+        },
+        body::composition::BodyComposition,
         user::{DistanceUnit, Gender, User, WeightGoal, WeightUnit},
-        workout::{Workout, WorkoutRepository},
+        workouts::{Workout, WorkoutRepository},
     },
     dto::{app::Settings, user::UserData},
     schema_ddls,

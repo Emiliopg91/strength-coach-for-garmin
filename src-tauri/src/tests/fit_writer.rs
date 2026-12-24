@@ -6,12 +6,14 @@ use rustyfit::profile::{
 
 use crate::{
     dao::{
-        activity::Activity,
-        exercise::GENERIC_EXERCISE_ID,
+        activities::Activity,
+        exercises::GENERIC_EXERCISE_ID,
         user::WeightUnit,
-        workout::Workout,
-        workout_planning::WorkoutPlanning,
-        workout_step::{StepType, WorkoutStep},
+        workouts::{
+            Workout,
+            planning::WorkoutPlanning,
+            step::{StepType, WorkoutStep},
+        },
     },
     fit::{
         parser::FitParser,

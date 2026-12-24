@@ -1,3 +1,5 @@
+pub mod memory;
+
 use rusqlite_orm::{
     Entity,
     dao::Repository,

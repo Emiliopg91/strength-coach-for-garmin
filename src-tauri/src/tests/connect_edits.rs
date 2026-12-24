@@ -5,10 +5,9 @@ use serde_json::json;
 
 use crate::{
     dao::{
-        activity::ActivityRepository,
-        activity_step::ActivityStepRepository,
-        exercise::{Exercise, GENERIC_EXERCISE_ID},
-        workout_step::StepType,
+        activities::{ActivityRepository, step::ActivityStepRepository},
+        exercises::{Exercise, GENERIC_EXERCISE_ID},
+        workouts::step::StepType,
     },
     dto::activities::ActivityStepDto,
     garmin::connect::{

@@ -5,8 +5,9 @@ use rusqlite_orm::{database::DatabasePool, rusqlite::Connection, types::value::V
 
 use crate::{
     dao::{
-        activity::Activity, activity_data::ActivityData, activity_lap::ActivityLap,
-        activity_step::ActivityStep, device::Device, exercise::Exercise,
+        activities::{Activity, data::ActivityData, lap::ActivityLap, step::ActivityStep},
+        devices::Device,
+        exercises::Exercise,
     },
     dto::activities::{ActivityDetails, ActivityListItem, HeatmapGrid, MuscleSets, MuscleWorkedBy},
 };

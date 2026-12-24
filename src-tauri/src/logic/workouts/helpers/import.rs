@@ -8,9 +8,11 @@ use tauri_plugin_log::log::{info, warn};
 
 use crate::{
     dao::{
-        exercise::Exercise,
-        workout::Workout,
-        workout_device::{DeviceStatus, WorkoutDevice},
+        exercises::Exercise,
+        workouts::{
+            Workout,
+            device::{DeviceStatus, WorkoutDevice},
+        },
     },
     dto::notifications::{NotificationDefinition, NotificationKind},
     fit::{FitFile, parser::FitParser},

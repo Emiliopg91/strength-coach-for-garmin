@@ -9,17 +9,20 @@ use rustyfit::{
 use crate::utils::weight::from_kg;
 use crate::{
     dao::{
-        activity::Activity,
-        activity_data::{ActivityData, HrZones},
-        activity_lap::ActivityLap,
-        activity_step::ActivityStep,
-        device::Device,
-        exercise::{Exercise, GENERIC_EXERCISE_ID},
-        sport::Sport,
-        sub_sport::SubSport,
+        activities::{
+            Activity,
+            data::{ActivityData, HrZones},
+            lap::ActivityLap,
+            step::ActivityStep,
+        },
+        devices::Device,
+        exercises::{Exercise, GENERIC_EXERCISE_ID},
+        sports::{Sport, sub_sport::SubSport},
         user::Gender,
-        workout::Workout,
-        workout_step::{StepType, WorkoutStep},
+        workouts::{
+            Workout,
+            step::{StepType, WorkoutStep},
+        },
     },
     dto::user::UserData,
     fit::parser::{

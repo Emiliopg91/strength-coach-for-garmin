@@ -4,7 +4,7 @@ use tokio::sync::Mutex;
 
 use crate::{
     ConnectHandle, SettingsLock,
-    dao::{workout::Workout, workout_planning::WorkoutPlanning},
+    dao::workouts::{Workout, planning::WorkoutPlanning},
     logic::{garmin::helpers::connect::workouts::send_workout_connect, report_error},
 };
 

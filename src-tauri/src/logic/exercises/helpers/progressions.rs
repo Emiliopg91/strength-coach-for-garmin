@@ -3,7 +3,7 @@ use std::collections::{HashMap, HashSet};
 use rusqlite_orm::rusqlite::Connection;
 
 use crate::{
-    dao::{activity_step::ActivityStep, exercise::Exercise, workout_step::WorkoutStep},
+    dao::{activities::step::ActivityStep, exercises::Exercise, workouts::step::WorkoutStep},
     dto::exercises::ProgressionSuggestion,
 };
 

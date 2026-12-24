@@ -6,10 +6,12 @@ use rustyfit::profile::typedef::Intensity;
 use crate::{
     MtpLock, SettingsLock,
     dao::{
-        activity::Activity,
-        workout::{Workout, WorkoutRepository},
-        workout_planning::{WorkoutPlanning, WorkoutPlanningRepository},
-        workout_step::{StepType, WorkoutStep},
+        activities::Activity,
+        workouts::{
+            Workout, WorkoutRepository,
+            planning::{WorkoutPlanning, WorkoutPlanningRepository},
+            step::{StepType, WorkoutStep},
+        },
     },
     dto::{
         activities::{NewActivity, NewActivitySet},

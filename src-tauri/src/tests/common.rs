@@ -12,12 +12,13 @@ use tauri::{AppHandle, test::MockRuntime};
 use crate::{
     ConnectHandle,
     dao::{
-        activity::{Activity, ActivityRepository},
-        activity_data::{ActivityData, ActivityDataRepository},
-        activity_lap::{ActivityLap, ActivityLapRepository},
-        activity_step::{ActivityStep, ActivityStepRepository},
-        workout::Workout,
-        workout_step::StepType,
+        activities::{
+            Activity, ActivityRepository,
+            data::{ActivityData, ActivityDataRepository},
+            lap::{ActivityLap, ActivityLapRepository},
+            step::{ActivityStep, ActivityStepRepository},
+        },
+        workouts::{Workout, step::StepType},
     },
     garmin::connect::ConnectClient,
     logic::prompts::helpers::requests::{AppPrompter, Prompts},

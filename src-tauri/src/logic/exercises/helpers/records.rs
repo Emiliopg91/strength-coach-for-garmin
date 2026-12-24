@@ -1,4 +1,4 @@
-use crate::dao::activity_step::ActivityStep;
+use crate::dao::activities::step::ActivityStep;
 
 /// Recomputes the personal records, current and past, and the intensity and performance of the sets
 /// of every exercise with some recorded set. Run by the migration that added `was_pr`, `intensity`

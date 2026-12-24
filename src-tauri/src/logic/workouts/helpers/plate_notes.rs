@@ -7,13 +7,13 @@ use rusqlite_orm::rusqlite::{Connection, Transaction};
 
 use crate::{
     dao::{
-        equipment::{Equipment, EquipmentKind},
-        equipment_weight::EquipmentWeight,
-        exercise::Exercise,
-        exercise_equipment::ExerciseEquipment,
-        workout::Workout,
-        workout_device::{DeviceStatus, WorkoutDevice},
-        workout_step::{StepType, WorkoutStep},
+        equipment::{Equipment, EquipmentKind, weight::EquipmentWeight},
+        exercises::{Exercise, equipment::ExerciseEquipment},
+        workouts::{
+            Workout,
+            device::{DeviceStatus, WorkoutDevice},
+            step::{StepType, WorkoutStep},
+        },
     },
     logic::workouts::helpers::{
         loading_issues::loading_issues,

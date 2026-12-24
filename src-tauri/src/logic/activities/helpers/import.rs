@@ -13,8 +13,9 @@ use tauri_plugin_log::log::{error, info, warn};
 use crate::{
     ConnectHandle, MtpLock, SettingsLock,
     dao::{
-        activity::Activity, activity_pending::ActivityPending, activity_step::ActivityStep,
-        device::Device, user::User,
+        activities::{Activity, pending::ActivityPending, step::ActivityStep},
+        devices::Device,
+        user::User,
     },
     dto::notifications::{NotificationDefinition, NotificationKind},
     dto::user::UserData,

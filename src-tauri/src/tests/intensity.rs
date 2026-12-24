@@ -4,10 +4,12 @@ use rusqlite_orm::{dao::Repository, database::DatabasePool};
 
 use crate::{
     dao::{
-        activity::Activity,
-        activity_step::{ActivityStep, ActivityStepRepository, PercentageTotals},
-        exercise::Exercise,
-        workout_step::{ONE_RM_WINDOW_WEEKS, StepType},
+        activities::{
+            Activity,
+            step::{ActivityStep, ActivityStepRepository, PercentageTotals},
+        },
+        exercises::Exercise,
+        workouts::step::{ONE_RM_WINDOW_WEEKS, StepType},
     },
     tests::common,
 };

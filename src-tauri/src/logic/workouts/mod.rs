@@ -16,12 +16,14 @@ use crate::utils::weight::to_kg;
 use crate::{
     ConnectHandle, MtpLock, SettingsLock,
     dao::{
-        exercise::Exercise,
+        exercises::Exercise,
         user::WeightUnit,
-        workout::Workout,
-        workout_device::{DeviceStatus, WorkoutDevice},
-        workout_planning::WorkoutPlanning,
-        workout_step::{WorkoutStep, current_one_rms},
+        workouts::{
+            Workout,
+            device::{DeviceStatus, WorkoutDevice},
+            planning::WorkoutPlanning,
+            step::{WorkoutStep, current_one_rms},
+        },
     },
     dto::{
         equipment::LoadingIssue,

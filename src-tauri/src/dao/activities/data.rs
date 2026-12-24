@@ -6,7 +6,7 @@ use rusqlite_orm::{
 };
 use serde::{Deserialize, Serialize};
 
-use crate::dao::activity::{ActivityRepository, entity::columns as activity_cols};
+use crate::dao::activities::{ActivityRepository, entity::columns as activity_cols};
 
 #[derive(Entity, Clone, Deserialize, Serialize)]
 #[entity("activity_data")]

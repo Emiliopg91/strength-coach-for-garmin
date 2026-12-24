@@ -4,7 +4,7 @@ use tauri_plugin_log::log::error;
 use tauri_rs_ts_ipc::TsEvent;
 
 use crate::{
-    ConnectHandle, dao::device::Device, dto::devices::DeviceListItem,
+    ConnectHandle, dao::devices::Device, dto::devices::DeviceListItem,
     utils::events::DeviceDiscovered,
 };
 

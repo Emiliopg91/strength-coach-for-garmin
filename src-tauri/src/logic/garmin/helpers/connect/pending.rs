@@ -3,9 +3,9 @@ use tauri_plugin_log::log::{error, info};
 
 use crate::{
     ConnectHandle, SettingsLock,
-    dao::{
-        workout_device::{DeviceStatus, WorkoutDevice},
-        workout_planning::WorkoutPlanning,
+    dao::workouts::{
+        device::{DeviceStatus, WorkoutDevice},
+        planning::WorkoutPlanning,
     },
     logic::garmin::helpers::connect::{
         activities::push_pending_activities_connect,

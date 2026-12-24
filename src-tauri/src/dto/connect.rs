@@ -4,8 +4,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::dao::{
     user,
-    workout::Workout,
-    workout_step::{self},
+    workouts::{Workout, step},
 };
 
 #[derive(Serialize, Deserialize)]
@@ -85,7 +84,7 @@ impl WorkoutStep {
     /// Connect steps for `steps`; those without notes of their own inherit the exercise notes if
     /// `inherit_notes`, as workouts with progression do.
     pub fn from_workout(
-        steps: &[workout_step::WorkoutStep],
+        steps: &[step::WorkoutStep],
         weight_unit: user::WeightUnit,
         inherit_notes: bool,
     ) -> Vec<Self> {
@@ -128,7 +127,7 @@ impl WorkoutStep {
     /// `range` and `begin_idx` are absolute indices into `steps`, so nested repeats slice correctly.
     /// `step_order` and `child_step_id` are left unset and filled afterwards by `assign_step_order`.
     fn from_range(
-        steps: &[workout_step::WorkoutStep],
+        steps: &[step::WorkoutStep],
         range: Range<usize>,
         weight_unit: user::WeightUnit,
         inherit_notes: bool,
@@ -140,7 +139,7 @@ impl WorkoutStep {
             let idx = end - 1;
             let step = &steps[idx];
             match step.kind {
-                workout_step::StepType::Repeat => {
+                step::StepType::Repeat => {
                     let begin = step.begin_idx.unwrap() as usize;
                     res.push(WorkoutStep::RepeatGroup(RepeatGroup {
                         step_order: 0,
@@ -160,7 +159,7 @@ impl WorkoutStep {
                     end = begin;
                     continue;
                 }
-                workout_step::StepType::Rest => res.push(WorkoutStep::Executable(ExecutableStep {
+                step::StepType::Rest => res.push(WorkoutStep::Executable(ExecutableStep {
                     step_order: 0,
                     child_step_id: None,
                     step_type: StepType::rest(),
@@ -176,11 +175,11 @@ impl WorkoutStep {
                     weight_unit: None,
                     weight_value: None,
                 })),
-                workout_step::StepType::Exercise
-                | workout_step::StepType::Cooldown
-                | workout_step::StepType::Recovery
-                | workout_step::StepType::Other
-                | workout_step::StepType::Warmup => {
+                step::StepType::Exercise
+                | step::StepType::Cooldown
+                | step::StepType::Recovery
+                | step::StepType::Other
+                | step::StepType::Warmup => {
                     // Weights are stored in tenths of a kg, while Connect reads `weightValue` in `weightUnit`
                     let unit = match weight_unit {
                         user::WeightUnit::Kilograms => WeightUnit::kilogram(),
@@ -197,10 +196,10 @@ impl WorkoutStep {
                         step_order: 0,
                         child_step_id: None,
                         step_type: match step.kind {
-                            workout_step::StepType::Warmup => StepType::warmup(),
-                            workout_step::StepType::Cooldown => StepType::cooldown(),
-                            workout_step::StepType::Recovery => StepType::recovery(),
-                            workout_step::StepType::Other => StepType::other(),
+                            step::StepType::Warmup => StepType::warmup(),
+                            step::StepType::Cooldown => StepType::cooldown(),
+                            step::StepType::Recovery => StepType::recovery(),
+                            step::StepType::Other => StepType::other(),
                             _ => StepType::interval(),
                         },
                         end_condition,

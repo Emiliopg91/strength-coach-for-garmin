@@ -2,7 +2,7 @@
 //! saying what is done, then a table with each value that changes, as it is and as it will be.
 
 use crate::{
-    dao::workout_step::{StepType, WorkoutStep},
+    dao::workouts::step::{StepType, WorkoutStep},
     dto::activities::{ActivityStepDto, NewActivitySet},
     mcp::output::{Units, step_kind},
     utils::{translations::translate, weight::to_kg},

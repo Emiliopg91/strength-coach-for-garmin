@@ -5,7 +5,7 @@ use chrono::{Local, TimeZone};
 
 use crate::{
     dao::{
-        assistant_memory::AssistantMemory,
+        assistant::memory::AssistantMemory,
         user::{DistanceUnit, WeightUnit},
     },
     dto::app::Settings,

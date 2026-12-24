@@ -5,9 +5,9 @@ use tauri_rs_ts_ipc::TsEvent;
 
 use crate::{
     MtpLock, SettingsLock,
-    dao::{
-        workout::Workout,
-        workout_device::{DeviceStatus, WorkoutDevice},
+    dao::workouts::{
+        Workout,
+        device::{DeviceStatus, WorkoutDevice},
     },
     dto::notifications::{NotificationDefinition, NotificationKind},
     fit::{FitFile, parser::FitParser},

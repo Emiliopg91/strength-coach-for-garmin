@@ -8,9 +8,8 @@ use tauri_plugin_log::log::info;
 use crate::{
     ConnectHandle, MtpLock, SettingsLock,
     dao::{
-        equipment::{Equipment, EquipmentKind},
-        equipment_weight::EquipmentWeight,
-        exercise_equipment::ExerciseEquipment,
+        equipment::{Equipment, EquipmentKind, weight::EquipmentWeight},
+        exercises::equipment::ExerciseEquipment,
     },
     dto::equipment::{EquipmentItem, EquipmentUpdate, ExerciseLoading},
     logic::{

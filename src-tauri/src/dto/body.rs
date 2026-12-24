@@ -1,7 +1,6 @@
 use crate::{
-    dao::{
-        body_composition::BodyComposition, body_measurement::BodyMeasurement,
-        daily_health::DailyHealth,
+    dao::body::{
+        composition::BodyComposition, daily_health::DailyHealth, measurement::BodyMeasurement,
     },
     utils::{
         time::local_midnight,

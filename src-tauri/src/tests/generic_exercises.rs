@@ -1,9 +1,8 @@
 use rusqlite_orm::dao::Repository;
 
 use crate::{
-    dao::{
-        exercise::{ExerciseRepository, GENERIC_EXERCISE_ID},
-        exercise_category::ExerciseCategoryRepository,
+    dao::exercises::{
+        ExerciseRepository, GENERIC_EXERCISE_ID, category::ExerciseCategoryRepository,
     },
     logic::exercises::helpers::queries::exercises_catalog,
     tests::common,

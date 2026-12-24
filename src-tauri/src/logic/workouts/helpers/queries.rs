@@ -5,8 +5,9 @@ use tauri_plugin_log::log::info;
 
 use crate::{
     dao::{
-        activity::Activity, activity_step::ActivityStep, exercise::Exercise, workout::Workout,
-        workout_planning::WorkoutPlanning, workout_step::WorkoutStep,
+        activities::{Activity, step::ActivityStep},
+        exercises::Exercise,
+        workouts::{Workout, planning::WorkoutPlanning, step::WorkoutStep},
     },
     dto::{
         split_muscles,

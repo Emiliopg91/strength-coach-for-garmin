@@ -1,4 +1,4 @@
-use crate::{dao::activity_data::ActivityData, tests::common};
+use crate::{dao::activities::data::ActivityData, tests::common};
 
 const QUARTER_TURN: i32 = 1 << 30;
 

@@ -10,11 +10,9 @@ use tauri_plugin_log::log::{error, info};
 use crate::{
     ConnectHandle,
     dao::{
-        activity::{Activity, StoredActivities},
-        activity_device::ActivityDevice,
-        activity_step::ActivityStep,
-        exercise::Exercise,
-        workout_step::StepType,
+        activities::{Activity, StoredActivities, device::ActivityDevice, step::ActivityStep},
+        exercises::Exercise,
+        workouts::step::StepType,
     },
     dto::activities::ActivityStepDto,
     fit::FitFile,

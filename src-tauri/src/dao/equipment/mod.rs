@@ -1,3 +1,5 @@
+pub mod weight;
+
 use rusqlite_orm::{
     Entity,
     dao::Repository,

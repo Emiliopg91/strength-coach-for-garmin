@@ -4,7 +4,7 @@ use tauri_plugin_log::log::{error, info};
 
 use crate::{
     MtpLock, SettingsLock,
-    dao::{activity::Activity, activity_device::ActivityDevice},
+    dao::activities::{Activity, device::ActivityDevice},
     fit::writer::FitWriter,
     logic::{fit_settings, garmin::helpers::deliveries::PUSH_LOCK},
     utils::constants,

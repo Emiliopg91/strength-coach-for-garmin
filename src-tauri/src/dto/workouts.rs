@@ -1,5 +1,8 @@
 use crate::{
-    dao::{activity::Activity, workout_planning::WorkoutPlanning, workout_step::WorkoutStep},
+    dao::{
+        activities::Activity,
+        workouts::{planning::WorkoutPlanning, step::WorkoutStep},
+    },
     dto::equipment::LoadingIssue,
 };
 

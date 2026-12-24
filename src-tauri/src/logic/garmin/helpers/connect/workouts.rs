@@ -4,10 +4,12 @@ use tauri_plugin_log::log::{error, info};
 use crate::{
     ConnectHandle, SettingsLock,
     dao::{
-        device::Device,
+        devices::Device,
         user::WeightUnit,
-        workout::Workout,
-        workout_device::{DeviceStatus, WorkoutDevice},
+        workouts::{
+            Workout,
+            device::{DeviceStatus, WorkoutDevice},
+        },
     },
     dto::connect::ConnectWorkout,
     logic::{

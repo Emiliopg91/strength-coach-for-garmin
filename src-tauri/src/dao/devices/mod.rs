@@ -13,7 +13,7 @@ use rusqlite_orm::{
 use serde::{Deserialize, Serialize};
 
 use crate::{
-    dao::activity::{Activity, StoredActivities},
+    dao::activities::{Activity, StoredActivities},
     garmin::connect::client::DeviceSummary,
     utils::constants,
 };

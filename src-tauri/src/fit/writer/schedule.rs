@@ -9,7 +9,7 @@ use rustyfit::{
 use tauri_plugin_log::log::warn;
 
 use crate::{
-    dao::{user::WeightUnit, workout_planning::WorkoutPlanning},
+    dao::{user::WeightUnit, workouts::planning::WorkoutPlanning},
     fit::writer::{FitWriter, ToFitMessages, errors, fnv1a},
     utils::translations::Languages,
 };

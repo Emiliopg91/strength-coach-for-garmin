@@ -3,11 +3,13 @@ use rustyfit::profile::typedef::Intensity;
 
 use crate::{
     dao::{
-        device::{Device, DeviceRepository},
-        exercise::{Exercise, ExerciseRepository},
-        workout::{Workout, WorkoutRepository},
-        workout_device::{DeviceStatus, WorkoutDevice, WorkoutDeviceRepository},
-        workout_step::{WorkoutStep, WorkoutStepRepository},
+        devices::{Device, DeviceRepository},
+        exercises::{Exercise, ExerciseRepository},
+        workouts::{
+            Workout, WorkoutRepository,
+            device::{DeviceStatus, WorkoutDevice, WorkoutDeviceRepository},
+            step::{WorkoutStep, WorkoutStepRepository},
+        },
     },
     tests::common,
 };

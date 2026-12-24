@@ -10,7 +10,10 @@ use tauri::Manager;
 
 use crate::{
     ConnectHandle, MtpLock,
-    dao::{equipment::EquipmentKind, exercise::Exercise, exercise_equipment::ExerciseEquipment},
+    dao::{
+        equipment::EquipmentKind,
+        exercises::{Exercise, equipment::ExerciseEquipment},
+    },
     dto::equipment::{EquipmentItem, EquipmentUpdate, ExerciseLoading},
     logic::equipment,
     mcp::{

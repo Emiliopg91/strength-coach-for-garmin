@@ -3,9 +3,9 @@ use tauri_plugin_log::log::{error, info};
 
 use crate::{
     MtpLock, SettingsLock,
-    dao::{
-        workout_device::{DeviceStatus, WorkoutDevice},
-        workout_planning::WorkoutPlanning,
+    dao::workouts::{
+        device::{DeviceStatus, WorkoutDevice},
+        planning::WorkoutPlanning,
     },
     fit::writer::{FitWriter, ToFitMessages},
     logic::{

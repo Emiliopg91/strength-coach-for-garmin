@@ -6,11 +6,12 @@ use rustyfit::profile::typedef::Intensity;
 use crate::{
     ConnectHandle, MtpLock, SettingsLock,
     dao::{
-        equipment::{Equipment, EquipmentKind},
-        equipment_weight::EquipmentWeight,
-        workout::Workout,
-        workout_device::{DeviceStatus, WorkoutDevice},
-        workout_step::{StepType, WorkoutStep},
+        equipment::{Equipment, EquipmentKind, weight::EquipmentWeight},
+        workouts::{
+            Workout,
+            device::{DeviceStatus, WorkoutDevice},
+            step::{StepType, WorkoutStep},
+        },
     },
     dto::{app::Settings, equipment::ExerciseLoading, exercises::ProgressionSuggestion},
     logic::{equipment, exercises, workouts},

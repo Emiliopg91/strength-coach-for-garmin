@@ -2,9 +2,9 @@ use rusqlite_orm::{database::DatabasePool, errors::DatabaseError};
 use tauri_plugin_log::log::{error, info};
 
 use crate::{
-    dao::{
-        workout::Workout,
-        workout_device::{DeviceStatus, WorkoutDevice},
+    dao::workouts::{
+        Workout,
+        device::{DeviceStatus, WorkoutDevice},
     },
     dto::notifications::{NotificationDefinition, NotificationKind},
     utils::notifications::show_notification,

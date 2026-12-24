@@ -5,7 +5,7 @@ use tauri_plugin_log::log::info;
 
 use crate::{
     ConnectHandle, SettingsLock,
-    dao::body_composition::BodyComposition,
+    dao::body::composition::BodyComposition,
     dto::notifications::{NotificationDefinition, NotificationKind},
     logic::{report_error, settings_language},
     utils::notifications::show_notification,

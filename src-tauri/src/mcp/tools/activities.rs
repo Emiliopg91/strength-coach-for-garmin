@@ -13,7 +13,7 @@ use tauri::Manager;
 
 use crate::{
     ConnectHandle, MtpLock,
-    dao::{activity::Activity, exercise::Exercise, workout_step::StepType},
+    dao::{activities::Activity, exercises::Exercise, workouts::step::StepType},
     dto::activities::{
         ActivityDraft, ActivityStepDto, ActivityUpdate, NewActivity, NewActivitySet,
     },

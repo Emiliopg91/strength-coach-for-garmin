@@ -8,7 +8,7 @@ use serde::Deserialize;
 use serde_json::json as value;
 
 use crate::{
-    dao::{body_composition::BodyComposition, body_measurement::BodyMeasurement},
+    dao::body::{composition::BodyComposition, measurement::BodyMeasurement},
     dto::body::{BodyCompositionItem, BodyMeasurementsItem},
     logic::body,
     mcp::{

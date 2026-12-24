@@ -6,12 +6,13 @@ use serde_json::{Value, json};
 use crate::utils::weight::from_kg;
 use crate::{
     dao::{
-        activity::{Activity, StoredActivities},
-        exercise::{Exercise, GENERIC_EXERCISE_ID},
-        exercise_category::ExerciseCategory,
+        activities::{Activity, StoredActivities},
+        exercises::{Exercise, GENERIC_EXERCISE_ID, category::ExerciseCategory},
         user::{Gender, WeightUnit},
-        workout::Workout,
-        workout_step::{StepType, WorkoutStep},
+        workouts::{
+            Workout,
+            step::{StepType, WorkoutStep},
+        },
     },
     dto::connect::{self, ConnectWorkout},
     dto::user::UserData,

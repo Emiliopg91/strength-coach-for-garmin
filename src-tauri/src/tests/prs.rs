@@ -4,9 +4,11 @@ use rusqlite_orm::{dao::Repository, database::DatabasePool, types::order_by::Ord
 
 use crate::{
     dao::{
-        activity::Activity,
-        activity_step::{self, ActivityStep, ActivityStepRepository},
-        workout_step::StepType,
+        activities::{
+            Activity,
+            step::{self, ActivityStep, ActivityStepRepository},
+        },
+        workouts::step::StepType,
     },
     tests::common,
 };
@@ -19,7 +21,7 @@ async fn pr_sets(db: &DatabasePool) -> Vec<(u32, u8, u16, u16)> {
         Ok(ActivityStepRepository::select_by_personal_records_in(
             conn,
             true,
-            Some(&[OrderBy::Asc(activity_step::entity::columns::EX_CAT)]),
+            Some(&[OrderBy::Asc(step::entity::columns::EX_CAT)]),
         )
         .await?
         .into_iter()

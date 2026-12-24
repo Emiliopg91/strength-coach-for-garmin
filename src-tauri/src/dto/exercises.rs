@@ -1,7 +1,7 @@
 use std::collections::HashMap;
 
 use crate::{
-    dao::exercise::Exercise,
+    dao::exercises::Exercise,
     dto::{activities::ActivityStepDto, equipment::ExerciseLoading},
     utils::weight::to_kg,
 };

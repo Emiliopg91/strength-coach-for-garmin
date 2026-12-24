@@ -10,11 +10,12 @@ use crate::utils::{translations::translate, weight::from_kg};
 use crate::{
     ConnectHandle, MtpLock, SettingsLock,
     dao::{
-        activity_step::ActivityStep,
-        exercise::Exercise,
-        exercise_equipment::ExerciseEquipment,
-        workout_device::{DeviceStatus, WorkoutDevice},
-        workout_step::WorkoutStep,
+        activities::step::ActivityStep,
+        exercises::{Exercise, equipment::ExerciseEquipment},
+        workouts::{
+            device::{DeviceStatus, WorkoutDevice},
+            step::WorkoutStep,
+        },
     },
     dto::{
         equipment::WorkoutLoadingIssues,

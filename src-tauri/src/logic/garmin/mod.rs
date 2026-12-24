@@ -9,7 +9,7 @@ use tauri_plugin_log::log::{error, info};
 
 use crate::{
     ConnectHandle, MtpLock, SettingsLock,
-    dao::{activity_pending::ActivityPending, device::Device, workout_device::DeviceStatus},
+    dao::{activities::pending::ActivityPending, devices::Device, workouts::device::DeviceStatus},
     dto::devices::DeviceListItem,
     garmin::DownloadedFiles,
     logic::{

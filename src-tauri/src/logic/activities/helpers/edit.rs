@@ -11,10 +11,8 @@ use crate::utils::weight::from_kg;
 use crate::{
     ConnectHandle,
     dao::{
-        activity::{Activity, ActivityRepository},
-        activity_device::ActivityDevice,
-        activity_step::ActivityStep,
-        device::Device,
+        activities::{Activity, ActivityRepository, device::ActivityDevice, step::ActivityStep},
+        devices::Device,
         user::WeightUnit,
     },
     dto::activities::ActivityUpdate,

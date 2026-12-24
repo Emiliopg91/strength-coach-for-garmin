@@ -4,10 +4,12 @@ use rustyfit::profile::typedef::Intensity;
 use crate::utils::weight::from_kg;
 use crate::{
     dao::{
-        activity_step::ActivityStepRepository,
-        exercise::{self, Exercise, ExerciseRepository},
-        workout::{self, Workout, WorkoutRepository},
-        workout_step::{StepType, WorkoutStep, WorkoutStepRepository},
+        activities::step::ActivityStepRepository,
+        exercises::{Exercise, ExerciseRepository, entity::columns as exercise_cols},
+        workouts::{
+            self, Workout, WorkoutRepository,
+            step::{StepType, WorkoutStep, WorkoutStepRepository},
+        },
     },
     dto::exercises::ProgressionSuggestion,
     logic::exercises::{
@@ -27,11 +29,11 @@ async fn configure(db: &DatabasePool, exercise: (u16, u16), unilateral: bool, ra
     let range = range.to_string();
     db.run_in_transaction(async move |tx| {
         ExerciseRepository::update()
-            .set(exercise::entity::columns::UNILATERAL, unilateral.into())
-            .set(exercise::entity::columns::REPS, range.into())
+            .set(exercise_cols::UNILATERAL, unilateral.into())
+            .set(exercise_cols::REPS, range.into())
             .where_(Where::And(vec![
-                Where::Eq(exercise::entity::columns::CATEGORY, exercise.0.into()),
-                Where::Eq(exercise::entity::columns::ID, exercise.1.into()),
+                Where::Eq(exercise_cols::CATEGORY, exercise.0.into()),
+                Where::Eq(exercise_cols::ID, exercise.1.into()),
             ]))
             .execute_in(tx)
             .await?;
@@ -44,10 +46,10 @@ async fn configure(db: &DatabasePool, exercise: (u16, u16), unilateral: bool, ra
 async fn disable_progression(db: &DatabasePool, exercise: (u16, u16)) {
     db.run_in_transaction(async move |tx| {
         ExerciseRepository::update()
-            .set(exercise::entity::columns::PROGRESSION, false.into())
+            .set(exercise_cols::PROGRESSION, false.into())
             .where_(Where::And(vec![
-                Where::Eq(exercise::entity::columns::CATEGORY, exercise.0.into()),
-                Where::Eq(exercise::entity::columns::ID, exercise.1.into()),
+                Where::Eq(exercise_cols::CATEGORY, exercise.0.into()),
+                Where::Eq(exercise_cols::ID, exercise.1.into()),
             ]))
             .execute_in(tx)
             .await?;
@@ -370,7 +372,7 @@ async fn steps_of_disabled_workouts_give_no_suggestion() {
     program(&db, BENCH, 100.0, 10).await;
     db.run_in_transaction(async move |tx| {
         WorkoutRepository::update()
-            .set(workout::entity::columns::ENABLED, false.into())
+            .set(workouts::entity::columns::ENABLED, false.into())
             .execute_in(tx)
             .await?;
         Ok(())
@@ -388,9 +390,9 @@ async fn status_ignores_disabled_workouts() {
     program(&db, BENCH, 110.0, 12).await;
     db.run_in_transaction(async move |tx| {
         WorkoutRepository::update()
-            .set(workout::entity::columns::ENABLED, false.into())
+            .set(workouts::entity::columns::ENABLED, false.into())
             // Names are unique, and `program` gives every workout of an exercise the same one
-            .set(workout::entity::columns::NAME, "Disabled".into())
+            .set(workouts::entity::columns::NAME, "Disabled".into())
             .execute_in(tx)
             .await?;
         Ok(())
@@ -417,7 +419,7 @@ async fn steps_of_workouts_without_progression_give_no_suggestion() {
     program(&db, BENCH, 100.0, 10).await;
     db.run_in_transaction(async move |tx| {
         WorkoutRepository::update()
-            .set(workout::entity::columns::PROGRESSION, false.into())
+            .set(workouts::entity::columns::PROGRESSION, false.into())
             .execute_in(tx)
             .await?;
         Ok(())

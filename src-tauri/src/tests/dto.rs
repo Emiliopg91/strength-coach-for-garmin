@@ -1,7 +1,8 @@
 use crate::{
     dao::{
-        activity_data::ActivityData, body_composition::BodyComposition,
-        body_measurement::BodyMeasurement, device::Device,
+        activities::data::ActivityData,
+        body::{composition::BodyComposition, measurement::BodyMeasurement},
+        devices::Device,
     },
     dto::{
         activities::{ActivityDetails, ActivityListItem, ActivityStepDto},

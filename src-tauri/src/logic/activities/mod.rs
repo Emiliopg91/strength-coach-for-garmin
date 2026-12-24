@@ -14,7 +14,7 @@ use tauri_plugin_log::log::info;
 
 use crate::{
     ConnectHandle, MtpLock, SettingsLock,
-    dao::activity::Activity,
+    dao::activities::Activity,
     dto::{
         activities::{
             ActivityDetails, ActivityDraft, ActivityListItem, ActivityUpdate, HeatmapGrid,

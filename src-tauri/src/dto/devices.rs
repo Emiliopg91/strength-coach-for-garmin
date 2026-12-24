@@ -1,4 +1,4 @@
-use crate::dao::device::Device;
+use crate::dao::devices::Device;
 
 #[tauri_rs_ts_ipc::model(serialize)]
 #[derive(Clone)]

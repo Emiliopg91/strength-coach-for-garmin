@@ -3,7 +3,7 @@
 
 use rusqlite_orm::database::DatabasePool;
 
-use crate::{dao::assistant_memory::AssistantMemory, utils::time::now};
+use crate::{dao::assistant::memory::AssistantMemory, utils::time::now};
 
 /// Memories the assistant can keep at most, so they stay a short summary.
 pub(crate) const MAX_MEMORIES: usize = 100;

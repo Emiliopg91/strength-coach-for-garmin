@@ -11,7 +11,7 @@ use tokio::sync::Mutex;
 
 use crate::{
     ConnectHandle,
-    dao::{activity::Activity, activity_data::ActivityData},
+    dao::activities::{Activity, data::ActivityData},
     dto::activities::ActivityLocation,
     utils::events::ActivityLocationUpdate,
     utils::http,

@@ -15,8 +15,8 @@ use tauri::Manager;
 use crate::{
     ConnectHandle, MtpLock,
     dao::{
-        activity_data::ActivityData, activity_step::ActivityStep, exercise::Exercise,
-        exercise_equipment::ExerciseEquipment,
+        activities::{data::ActivityData, step::ActivityStep},
+        exercises::{Exercise, equipment::ExerciseEquipment},
     },
     dto::exercises::ProgressionSuggestion,
     logic::exercises::{

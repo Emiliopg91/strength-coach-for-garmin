@@ -4,7 +4,7 @@ use tauri_plugin_log::log::info;
 
 use crate::{
     ConnectHandle, MtpLock, SettingsLock,
-    dao::{workout::Workout, workout_step::WorkoutStep},
+    dao::workouts::{Workout, step::WorkoutStep},
     dto::{
         equipment::LoadingIssue,
         workouts::{PercentLoadBase, WorkoutDetails, WorkoutListItem, WorkoutPlanListItem},

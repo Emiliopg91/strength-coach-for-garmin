@@ -26,7 +26,7 @@ On Windows, use `pnpm tauri dev` and `cargo test --lib` instead. The bindings an
 | Path | Contents |
 |---|---|
 | `src-tauri/src/logic/<domain>/` | Features: thin commands in `commands.rs`, logic in `mod.rs`, the rest in `helpers/`. |
-| `src-tauri/src/dao/` | One file per table, with rusqlite_orm. |
+| `src-tauri/src/dao/<domain>/` | One file per table, with rusqlite_orm. |
 | `src-tauri/src/dto/` | Types crossing the IPC boundary. |
 | `src-tauri/src/fit/` | FIT parser and writer. |
 | `src-tauri/src/garmin/mtp/`, `src-tauri/src/udev/` | USB access and udev rules. |

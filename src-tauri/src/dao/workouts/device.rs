@@ -12,8 +12,8 @@ use rusqlite_orm::{
 
 use crate::{
     dao::{
-        device::{DeviceRepository, entity::columns as device_cols},
-        workout::{WorkoutRepository, entity::columns as workout_cols},
+        devices::{DeviceRepository, entity::columns as device_cols},
+        workouts::{WorkoutRepository, entity::columns as workout_cols},
     },
     utils::constants,
 };

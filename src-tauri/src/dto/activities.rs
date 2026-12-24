@@ -3,8 +3,9 @@ use std::hash::Hash;
 use crate::utils::weight::to_kg;
 use crate::{
     dao::{
-        activity::Activity, activity_data::HrZones, activity_lap::ActivityLap,
-        activity_step::ActivityStep, exercise::Exercise, workout_step::StepType,
+        activities::{Activity, data::HrZones, lap::ActivityLap, step::ActivityStep},
+        exercises::Exercise,
+        workouts::step::StepType,
     },
     dto::split_muscles,
 };

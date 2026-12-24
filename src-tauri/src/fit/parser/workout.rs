@@ -8,7 +8,7 @@ use rustyfit::{
 
 use crate::utils::weight::from_kg;
 use crate::{
-    dao::{workout::Workout, workout_step::WorkoutStep},
+    dao::workouts::{Workout, step::WorkoutStep},
     fit::parser::{
         FitParser,
         errors::{self, ParseFitFileError},

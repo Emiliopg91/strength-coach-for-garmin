@@ -1,7 +1,7 @@
 use rusqlite_orm::Entity;
 use serde::{Deserialize, Serialize};
 
-use crate::dao::sport::{self, Sport};
+use crate::dao::sports::{self, Sport};
 
 /// Sport and sub-sport of the strength training activities.
 pub const STRENGTH_SPORT: u8 = 10;
@@ -14,6 +14,6 @@ pub struct SubSport {
     pub sport: u8,
     pub id: u8,
 
-    #[relationship((sport, sport::entity::columns::ID))]
+    #[relationship((sport, sports::entity::columns::ID))]
     pub sport_obj: Option<Sport>,
 }

@@ -1,3 +1,6 @@
+pub mod category;
+pub mod equipment;
+
 use std::collections::{BTreeSet, HashMap, HashSet};
 
 use rusqlite_orm::{
@@ -8,16 +11,19 @@ use rusqlite_orm::{
 };
 
 use crate::dao::{
-    activity_step::{
+    activities::step::{
         ActivityStepRepository, entity::columns as activity_step_cols, exercise_key_values,
     },
-    exercise_category::{self, ExerciseCategory},
-    muscle_exercise::{
+    exercises::category::ExerciseCategory,
+    muscles::exercise::{
         self, MuscleExercise, MuscleExerciseRepository, entity::columns as muscle_exercise_cols,
     },
-    workout::{WorkoutRepository, entity::columns as workout_cols},
-    workout_device::WorkoutDevice,
-    workout_step::{StepType, WorkoutStepRepository, entity::columns as workout_step_cols},
+    workouts::{
+        WorkoutRepository,
+        device::WorkoutDevice,
+        entity::columns as workout_cols,
+        step::{StepType, WorkoutStepRepository, entity::columns as workout_step_cols},
+    },
 };
 
 /// Id of the generic exercise of each category: what FIT files carry as an invalid exercise name.
@@ -42,10 +48,10 @@ pub struct Exercise {
     /// Latest activity of the exercise when its progression suggestion was dismissed
     pub dismissed_progression: Option<u32>,
 
-    #[relationship((category, exercise_category::entity::columns::ID))]
+    #[relationship((category, category::entity::columns::ID))]
     pub exercise_category: Option<ExerciseCategory>,
 
-    #[relationship((category, muscle_exercise::entity::columns::EX_CAT),(id, muscle_exercise::entity::columns::EX_ID))]
+    #[relationship((category, exercise::entity::columns::EX_CAT),(id, exercise::entity::columns::EX_ID))]
     pub muscles: Vec<MuscleExercise>,
 }
 

@@ -1,7 +1,7 @@
 use chrono::NaiveDate;
 
 use crate::{
-    dao::daily_health::DailyHealth,
+    dao::body::daily_health::DailyHealth,
     garmin::connect::{
         client::{BodyBatteryReport, DailySummaries, HrvSummaries, SleepSummary},
         health::merge_daily_health,

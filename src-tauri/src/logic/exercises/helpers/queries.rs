@@ -5,13 +5,12 @@ use rusqlite_orm::rusqlite::Connection;
 use crate::utils::weight::to_kg;
 use crate::{
     dao::{
-        activity::Activity,
-        activity_step::ActivityStep,
-        body_composition::BodyComposition,
-        exercise::{Exercise, GENERIC_EXERCISE_ID},
-        exercise_category::ExerciseCategory,
-        exercise_equipment::ExerciseEquipment,
-        workout_step::WorkoutStep,
+        activities::{Activity, step::ActivityStep},
+        body::composition::BodyComposition,
+        exercises::{
+            Exercise, GENERIC_EXERCISE_ID, category::ExerciseCategory, equipment::ExerciseEquipment,
+        },
+        workouts::step::WorkoutStep,
     },
     dto::{
         activities::ActivityStepDto,

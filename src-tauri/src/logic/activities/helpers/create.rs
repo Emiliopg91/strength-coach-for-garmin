@@ -4,11 +4,12 @@ use rusqlite_orm::rusqlite::{Connection, Transaction};
 
 use crate::{
     dao::{
-        activity::Activity,
-        activity_step::ActivityStep,
-        sub_sport::{STRENGTH_SPORT, STRENGTH_SUB_SPORT},
-        workout::Workout,
-        workout_step::{StepType, WorkoutStep},
+        activities::{Activity, step::ActivityStep},
+        sports::sub_sport::{STRENGTH_SPORT, STRENGTH_SUB_SPORT},
+        workouts::{
+            Workout,
+            step::{StepType, WorkoutStep},
+        },
     },
     dto::activities::{ActivityDraft, NewActivity, NewActivitySet},
     logic::activities::helpers::import::{RefreshedStats, refresh_stats},

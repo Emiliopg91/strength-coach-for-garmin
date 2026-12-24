@@ -2,10 +2,10 @@ use rusqlite_orm::{dao::Repository, database::DatabasePool, types::where_clause:
 
 use crate::{
     dao::{
-        activity::{Activity, ActivityRepository},
-        device::{Device, DeviceRepository},
+        activities::{Activity, ActivityRepository},
+        devices::{Device, DeviceRepository},
         user::{Gender, User, UserKey},
-        workout::{Workout, WorkoutRepository, entity},
+        workouts::{Workout, WorkoutRepository, entity},
     },
     dto::user::UserData,
     fit::{FitFile, parser::FitParser},

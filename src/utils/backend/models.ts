@@ -176,7 +176,7 @@ export interface CatalogExercise {
   secondaryMuscles: string[];
 }
 
-// From src-tauri/src/dao/user.rs
+// From src-tauri/src/dao/user/mod.rs
 export enum DailyActivity {
 	Sedentary = "Sedentary",
 	Light = "Light",
@@ -223,7 +223,7 @@ export interface DeviceListItem {
   usbRegistered: boolean;
 }
 
-// From src-tauri/src/dao/user.rs
+// From src-tauri/src/dao/user/mod.rs
 export enum DistanceUnit {
 	Kilometers = "Kilometers",
 	Miles = "Miles",
@@ -247,7 +247,7 @@ export interface EquipmentItem {
   weights: number[];
 }
 
-// From src-tauri/src/dao/equipment.rs
+// From src-tauri/src/dao/equipment/mod.rs
 export enum EquipmentKind {
 	Barbell = "Barbell",
 	Dumbbell = "Dumbbell",
@@ -267,7 +267,7 @@ export interface EquipmentUpdate {
   weights: number[];
 }
 
-// From src-tauri/src/dao/exercise.rs
+// From src-tauri/src/dao/exercises/mod.rs
 export interface Exercise {
   category: number;
   dismissedProgression: number | null;
@@ -288,7 +288,7 @@ export interface ExerciseActivity {
   weight: number | null;
 }
 
-// From src-tauri/src/dao/exercise_category.rs
+// From src-tauri/src/dao/exercises/category.rs
 export interface ExerciseCategory {
   id: number;
   name: string;
@@ -337,7 +337,7 @@ export interface ExerciseLoading {
   plates: boolean;
 }
 
-// From src-tauri/src/dao/user.rs
+// From src-tauri/src/dao/user/mod.rs
 export enum Gender {
 	Male = "Male",
 	Female = "Female",
@@ -354,7 +354,7 @@ export enum HelpPage {
 	Health = "Health",
 }
 
-// From src-tauri/src/dao/activity_data.rs
+// From src-tauri/src/dao/activities/data.rs
 export interface HrZones {
   boundaries: number[];
   times: number[];
@@ -389,12 +389,12 @@ export enum LoadingIssueKind {
 	Plates = "Plates",
 }
 
-// From src-tauri/src/dao/muscle.rs
+// From src-tauri/src/dao/muscles/mod.rs
 export interface Muscle {
   name: string;
 }
 
-// From src-tauri/src/dao/muscle_exercise.rs
+// From src-tauri/src/dao/muscles/exercise.rs
 export interface MuscleExercise {
   exCat: number;
   exId: number;
@@ -513,7 +513,7 @@ export interface Settings {
   weightUnit: WeightUnit;
 }
 
-// From src-tauri/src/dao/workout_step.rs
+// From src-tauri/src/dao/workouts/step.rs
 export enum StepType {
 	Exercise = "Exercise",
 	Warmup = "Warmup",
@@ -533,7 +533,7 @@ export interface UserData {
   weightGoal: WeightGoal;
 }
 
-// From src-tauri/src/dao/user.rs
+// From src-tauri/src/dao/user/mod.rs
 export enum UserKey {
 	BirthDate = "BirthDate",
 	DailyActivity = "DailyActivity",
@@ -546,7 +546,7 @@ export enum UserKey {
 	WeightUnit = "WeightUnit",
 }
 
-// From src-tauri/src/dao/user.rs
+// From src-tauri/src/dao/user/mod.rs
 export enum WeightGoal {
 	LoseHalf = "LoseHalf",
 	LoseQuarter = "LoseQuarter",
@@ -557,13 +557,13 @@ export enum WeightGoal {
 	GainHalf = "GainHalf",
 }
 
-// From src-tauri/src/dao/user.rs
+// From src-tauri/src/dao/user/mod.rs
 export enum WeightUnit {
 	Kilograms = "Kilograms",
 	Pounds = "Pounds",
 }
 
-// From src-tauri/src/dao/workout.rs
+// From src-tauri/src/dao/workouts/mod.rs
 export interface Workout {
   autoNotes: boolean;
   connectCreatedTime: number | null;
@@ -634,7 +634,7 @@ export interface WorkoutPlanListItem {
   workout: number;
 }
 
-// From src-tauri/src/dao/workout_step.rs
+// From src-tauri/src/dao/workouts/step.rs
 export interface WorkoutStep {
   beginIdx: number | null;
   exCat: number | null;

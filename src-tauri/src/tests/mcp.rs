@@ -8,9 +8,9 @@ use serde_json::json;
 
 use crate::{
     dao::{
-        activity_data::{ActivityData, HrZones},
+        activities::data::{ActivityData, HrZones},
         equipment::EquipmentKind,
-        workout_step::StepType,
+        workouts::step::StepType,
     },
     dto::{
         activities::{ActivityDetails, NewActivitySet},

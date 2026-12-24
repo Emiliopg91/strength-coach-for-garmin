@@ -2,11 +2,10 @@ use std::collections::{BTreeSet, HashMap};
 
 use crate::{
     dao::{
-        activity::Activity,
-        body_composition::BodyComposition,
-        body_measurement::BodyMeasurement,
-        exercise::Exercise,
-        sub_sport::{STRENGTH_SPORT, STRENGTH_SUB_SPORT},
+        activities::Activity,
+        body::{composition::BodyComposition, measurement::BodyMeasurement},
+        exercises::Exercise,
+        sports::sub_sport::{STRENGTH_SPORT, STRENGTH_SUB_SPORT},
     },
     dto::{
         activities::ActivityDetails,

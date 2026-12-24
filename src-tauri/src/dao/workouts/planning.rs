@@ -7,7 +7,7 @@ use rusqlite_orm::{
     types::{order_by::OrderBy, where_clause::Where},
 };
 
-use crate::dao::workout::{self, Workout, WorkoutRepository};
+use crate::dao::workouts::{self, Workout, WorkoutRepository};
 
 #[derive(Entity)]
 #[entity("workout_planning")]
@@ -24,7 +24,7 @@ pub struct WorkoutPlanning {
     pub deleted: bool,
 
     #[allow(dead_code)]
-    #[relationship((workout, workout::entity::columns::ID))]
+    #[relationship((workout, workouts::entity::columns::ID))]
     pub workout_obj: Option<Workout>,
 }
 
@@ -74,7 +74,7 @@ impl WorkoutPlanning {
         let ids: HashSet<u16> = plans.iter().map(|plan| plan.workout).collect();
         let workouts: HashMap<u16, Workout> = WorkoutRepository::select()
             .where_(Where::In(
-                workout::entity::columns::ID,
+                workouts::entity::columns::ID,
                 ids.into_iter().map(Into::into).collect(),
             ))
             .fetch_in(conn)

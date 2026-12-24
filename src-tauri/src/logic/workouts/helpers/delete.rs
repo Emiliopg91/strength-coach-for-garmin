@@ -1,7 +1,7 @@
 use rusqlite_orm::rusqlite::Transaction;
 
 use crate::{
-    dao::{workout::Workout, workout_planning::WorkoutPlanning},
+    dao::workouts::{Workout, planning::WorkoutPlanning},
     logic::exercises::helpers::progressions::progression_suggestions,
 };
 

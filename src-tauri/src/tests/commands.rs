@@ -11,13 +11,15 @@ use tauri_rs_ts_ipc::TsEvent;
 use crate::{
     ConnectHandle, MtpLock, SettingsLock,
     dao::{
-        activity::Activity,
-        device::{Device, DeviceRepository},
+        activities::Activity,
+        devices::{Device, DeviceRepository},
         user::{DistanceUnit, Gender, User, UserKey, WeightUnit},
-        workout::{Workout, WorkoutRepository},
-        workout_device::{DeviceStatus, WorkoutDevice, WorkoutDeviceRepository},
-        workout_planning::{WorkoutPlanning, WorkoutPlanningRepository},
-        workout_step::{StepType, WorkoutStep},
+        workouts::{
+            Workout, WorkoutRepository,
+            device::{DeviceStatus, WorkoutDevice, WorkoutDeviceRepository},
+            planning::{WorkoutPlanning, WorkoutPlanningRepository},
+            step::{StepType, WorkoutStep},
+        },
     },
     dto::prompts::PromptKind,
     dto::{

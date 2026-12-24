@@ -2,10 +2,12 @@ use rusqlite_orm::{dao::Repository, database::DatabasePool};
 
 use crate::{
     dao::{
-        device::{Device, DeviceRepository},
-        workout::{Workout, WorkoutRepository},
-        workout_device::{DeviceStatus, WorkoutDevice, WorkoutDeviceRepository},
-        workout_planning::{WorkoutPlanning, WorkoutPlanningRepository},
+        devices::{Device, DeviceRepository},
+        workouts::{
+            Workout, WorkoutRepository,
+            device::{DeviceStatus, WorkoutDevice, WorkoutDeviceRepository},
+            planning::{WorkoutPlanning, WorkoutPlanningRepository},
+        },
     },
     tests::common,
     utils::constants,

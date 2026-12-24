@@ -1,7 +1,7 @@
 use rusqlite_orm::{dao::Repository, database::DatabasePool};
 
 use crate::{
-    dao::device::{Device, DeviceRepository},
+    dao::devices::{Device, DeviceRepository},
     tests::common,
 };
 

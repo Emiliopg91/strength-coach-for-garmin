@@ -5,9 +5,8 @@ use tauri_plugin_log::log::info;
 
 use crate::{
     SettingsLock,
-    dao::{
-        body_composition::BodyComposition, body_measurement::BodyMeasurement,
-        daily_health::DailyHealth,
+    dao::body::{
+        composition::BodyComposition, daily_health::DailyHealth, measurement::BodyMeasurement,
     },
     dto::{
         body::{BodyCompositionItem, BodyMeasurementsItem, DailyHealthItem},

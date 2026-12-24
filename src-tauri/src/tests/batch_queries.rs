@@ -4,8 +4,8 @@ use std::collections::HashSet;
 
 use crate::{
     dao::{
-        activity_step::ActivityStep,
-        exercise::{self, Exercise, ExerciseRepository},
+        activities::step::ActivityStep,
+        exercises::{self, Exercise, ExerciseRepository},
     },
     dto::activities::ActivityDetails,
     logic::activities::helpers::queries::{fetch_activities_details, fetch_activity_details},
@@ -16,12 +16,12 @@ const BENCH: (u16, u16) = (0, 1);
 const CABLE_ROW: (u16, u16) = (23, 20);
 const PULL_UP: (u16, u16) = (21, 38);
 
-async fn exercises(db: &DatabasePool, keys: &[(u16, u16)]) -> Vec<exercise::Exercise> {
+async fn exercises(db: &DatabasePool, keys: &[(u16, u16)]) -> Vec<exercises::Exercise> {
     ExerciseRepository::select()
         .where_(Where::InMultiple(
             vec![
-                exercise::entity::columns::CATEGORY,
-                exercise::entity::columns::ID,
+                exercises::entity::columns::CATEGORY,
+                exercises::entity::columns::ID,
             ],
             keys.iter()
                 .map(|(cat, id)| vec![(*cat).into(), (*id).into()])
@@ -33,7 +33,7 @@ async fn exercises(db: &DatabasePool, keys: &[(u16, u16)]) -> Vec<exercise::Exer
 }
 
 /// Muscles of an exercise as sorted `(name, is_primary)` pairs, to compare regardless of order.
-fn muscles(exercise: &exercise::Exercise) -> Vec<(String, bool)> {
+fn muscles(exercise: &exercises::Exercise) -> Vec<(String, bool)> {
     let mut muscles: Vec<_> = exercise
         .muscles
         .iter()

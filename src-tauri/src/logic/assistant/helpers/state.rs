@@ -15,7 +15,7 @@ use crate::{
         LlmProvider, registry,
         types::{Message, ProviderId},
     },
-    dao::assistant_memory::AssistantMemory,
+    dao::assistant::memory::AssistantMemory,
     dto::assistant::{AssistantExchange, AssistantStreamEvent},
     mcp::status::Progress,
 };

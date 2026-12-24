@@ -1,3 +1,5 @@
+pub mod exercise;
+
 use rusqlite_orm::Entity;
 
 #[tauri_rs_ts_ipc::model]

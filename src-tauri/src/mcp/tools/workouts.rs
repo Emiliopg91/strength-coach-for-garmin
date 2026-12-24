@@ -13,10 +13,12 @@ use tauri::Manager;
 use crate::{
     ConnectHandle, MtpLock,
     dao::{
-        exercise::Exercise,
-        workout::Workout,
-        workout_planning::WorkoutPlanning,
-        workout_step::{StepType, WorkoutStep},
+        exercises::Exercise,
+        workouts::{
+            Workout,
+            planning::WorkoutPlanning,
+            step::{StepType, WorkoutStep},
+        },
     },
     logic::workouts::{
         self,

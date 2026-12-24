@@ -2,7 +2,7 @@ use tauri_plugin_log::log::info;
 
 use super::{ConnectClient, log_error, with_retry};
 use crate::{
-    dao::body_composition::BodyComposition,
+    dao::body::composition::BodyComposition,
     garmin::connect::{
         client::{GarminClient, WeightEntry, WeightRange},
         errors::{ConnectError, Result},

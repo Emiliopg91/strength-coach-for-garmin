@@ -1,3 +1,7 @@
+pub mod device;
+pub mod planning;
+pub mod step;
+
 use std::collections::{HashMap, HashSet};
 
 use rusqlite_orm::{
@@ -8,17 +12,17 @@ use rusqlite_orm::{
 };
 
 use crate::dao::{
-    activity::{ActivityRepository, entity::columns as activity_cols},
-    exercise::Exercise,
-    workout_device::{
-        DeviceStatus, WorkoutDevice, WorkoutDeviceRepository,
-        entity::columns as workout_device_cols,
-    },
-    workout_planning::{
-        WorkoutPlanning, WorkoutPlanningRepository, entity::columns as workout_planning_cols,
-    },
-    workout_step::{
-        self, WorkoutStep, WorkoutStepRepository, entity::columns as workout_step_cols,
+    activities::{ActivityRepository, entity::columns as activity_cols},
+    exercises::Exercise,
+    workouts::{
+        device::{
+            DeviceStatus, WorkoutDevice, WorkoutDeviceRepository,
+            entity::columns as workout_device_cols,
+        },
+        planning::{
+            WorkoutPlanning, WorkoutPlanningRepository, entity::columns as workout_planning_cols,
+        },
+        step::{WorkoutStep, WorkoutStepRepository, entity::columns as workout_step_cols},
     },
 };
 use crate::utils::constants;
@@ -44,7 +48,7 @@ pub struct Workout {
     #[serde(skip)]
     pub deleted: bool,
 
-    #[relationship((id, workout_step::entity::columns::WORKOUT))]
+    #[relationship((id, step::entity::columns::WORKOUT))]
     pub steps: Vec<WorkoutStep>,
 }
 

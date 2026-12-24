@@ -1,9 +1,9 @@
 use rusqlite_orm::database::DatabasePool;
 
 use crate::{
-    dao::{
-        activity::{Activity, ActivityRepository},
-        activity_data::{ActivityData, ActivityDataRepository},
+    dao::activities::{
+        Activity, ActivityRepository,
+        data::{ActivityData, ActivityDataRepository},
     },
     logic::activities::helpers::edit::update_activity_notes,
     tests::common,
