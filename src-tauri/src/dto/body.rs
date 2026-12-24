@@ -137,6 +137,8 @@ pub struct DailyHealthItem {
     pub body_battery_charged: Option<u8>,
     pub body_battery_drained: Option<u8>,
     pub body_battery_at_wake: Option<u8>,
+    /// The last level of the day, or up to the download while it is pending
+    pub body_battery_latest: Option<u8>,
     pub moderate_minutes: Option<u16>,
     pub vigorous_minutes: Option<u16>,
     /// Time in each stage of the sleep and awake during it, in seconds; the stages add up to the
@@ -173,6 +175,7 @@ impl From<&DailyHealth> for DailyHealthItem {
             body_battery_charged: d.body_battery_charged,
             body_battery_drained: d.body_battery_drained,
             body_battery_at_wake: d.body_battery_at_wake,
+            body_battery_latest: d.body_battery_latest,
             moderate_minutes: d.moderate_minutes,
             vigorous_minutes: d.vigorous_minutes,
             deep_sleep_seconds: d.deep_sleep_seconds,

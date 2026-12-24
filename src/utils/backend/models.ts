@@ -190,6 +190,7 @@ export interface DailyHealthItem {
   bodyBatteryAtWake: number | null;
   bodyBatteryCharged: number | null;
   bodyBatteryDrained: number | null;
+  bodyBatteryLatest: number | null;
   caloriesActive: number | null;
   caloriesConsumed: number | null;
   caloriesTotal: number | null;

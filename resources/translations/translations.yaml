@@ -1789,6 +1789,9 @@ health_stress_average:
 body_battery_at_wake:
   en: Body Battery at wake
   es: Body Battery al despertar
+body_battery_latest:
+  en: Latest Body Battery
+  es: Última Body Battery
 body_battery_charged:
   en: Body Battery charged
   es: Body Battery recargada

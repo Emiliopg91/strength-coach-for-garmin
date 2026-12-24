@@ -1,5 +1,7 @@
+use std::collections::HashMap;
+
 use chrono::{DateTime, Days, Local, NaiveDate};
-use rusqlite_orm::database::DatabasePool;
+use rusqlite_orm::{database::DatabasePool, rusqlite::Connection};
 use tauri_plugin_log::log::{error, info};
 
 use crate::{ConnectHandle, dao::body::daily_health::DailyHealth};
@@ -49,15 +51,19 @@ pub(in crate::logic::garmin) async fn fetch_health(
         .map_err(|e| e.to_string())
 }
 
-/// Stores the days of `fetched`, replacing those already stored, and returns how many were written.
+/// Stores the days of `fetched`, replacing those already stored but for the Body Battery levels Connect
+/// no longer has, and returns how many were written.
 /// Failures are only logged, not notified: the metrics are downloaded again on the next sync.
-pub(in crate::logic::garmin) async fn store_health(
+pub(crate) async fn store_health(
     pool: &DatabasePool,
     fetched: Result<Vec<DailyHealth>, String>,
 ) -> Result<usize, String> {
     let res = match fetched {
         Ok(mut days) => pool
-            .run_in_transaction(async move |tx| Ok(DailyHealth::upsert(tx, &mut days).await?))
+            .run_in_transaction(async move |tx| {
+                keep_battery_levels(tx, &mut days).await?;
+                Ok(DailyHealth::upsert(tx, &mut days).await?)
+            })
             .await
             .map_err(|e| e.to_string()),
         Err(e) => Err(e),
@@ -67,4 +73,28 @@ pub(in crate::logic::garmin) async fn store_health(
         Err(e) => error!("Error storing the daily health metrics: {e}"),
     }
     res
+}
+
+/// Fills the Body Battery levels `days` lack with those stored: Connect only tells the levels along
+/// the day for some months.
+async fn keep_battery_levels(
+    conn: &Connection,
+    days: &mut [DailyHealth],
+) -> rusqlite_orm::errors::Result<()> {
+    let dates = || days.iter().map(|day| day.date);
+    let Some(range) = dates().min().zip(dates().max()) else {
+        return Ok(());
+    };
+    let stored: HashMap<u32, DailyHealth> = DailyHealth::get_by_range(conn, Some(range))
+        .await?
+        .into_iter()
+        .map(|day| (day.date, day))
+        .collect();
+    for day in days {
+        if let Some(stored) = stored.get(&day.date) {
+            day.body_battery_at_wake = day.body_battery_at_wake.or(stored.body_battery_at_wake);
+            day.body_battery_latest = day.body_battery_latest.or(stored.body_battery_latest);
+        }
+    }
+    Ok(())
 }

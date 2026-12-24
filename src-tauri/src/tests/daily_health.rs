@@ -6,7 +6,7 @@ use crate::{
         client::{BodyBatteryReport, DailySummaries, HrvSummaries, SleepSummary},
         health::merge_daily_health,
     },
-    logic::garmin::helpers::connect::health::first_day_to_fetch,
+    logic::garmin::helpers::connect::health::{first_day_to_fetch, store_health},
     tests::common::test_db,
     utils::time::date_midnight,
 };
@@ -71,6 +71,7 @@ fn merges_the_health_endpoints_by_day() {
                 body_battery_drained: Some(53),
                 // Last level logged before the end of the sleep
                 body_battery_at_wake: Some(57),
+                body_battery_latest: Some(5),
                 moderate_minutes: Some(28),
                 vigorous_minutes: Some(30),
                 calories_consumed: Some(2522),
@@ -166,4 +167,43 @@ fn downloads_what_is_missing_and_at_least_the_last_week() {
     assert_eq!(first(None, Some("2026-12-10")), Some(date("2026-12-11")));
     // The whole history
     assert_eq!(first(None, None), None);
+}
+
+#[tokio::test]
+async fn keeps_the_battery_levels_connect_no_longer_has() {
+    let db = test_db().await;
+    let with_battery = |day: DailyHealth, at_wake, latest| DailyHealth {
+        body_battery_at_wake: at_wake,
+        body_battery_latest: latest,
+        ..day
+    };
+    let old = || day("2026-12-20", 100, false);
+    let recent = || day("2026-12-21", 200, false);
+    store_health(
+        &db,
+        Ok(vec![
+            with_battery(old(), Some(70), None),
+            with_battery(recent(), Some(60), Some(30)),
+        ]),
+    )
+    .await
+    .unwrap();
+    store_health(
+        &db,
+        Ok(vec![old(), with_battery(recent(), Some(61), Some(20))]),
+    )
+    .await
+    .unwrap();
+
+    let stored = db
+        .run_in_connection(async |conn| Ok(DailyHealth::get_by_range(conn, None).await?))
+        .await
+        .unwrap();
+    assert_eq!(
+        stored,
+        vec![
+            with_battery(recent(), Some(61), Some(20)),
+            with_battery(old(), Some(70), None),
+        ]
+    );
 }

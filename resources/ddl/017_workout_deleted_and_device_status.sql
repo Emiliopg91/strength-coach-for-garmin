@@ -1,4 +1,4 @@
--- Deleted workouts and plans are flagged until their copies are gone, each workout copy tells whether to upload or delete it, and the equipment belongs to training zones.
+-- Deleted workouts and plans are flagged until their copies are gone, each workout copy tells whether to upload or delete it, the equipment belongs to training zones, and the health of a day has its latest Body Battery.
 
 ALTER TABLE WORKOUT ADD COLUMN deleted BOOLEAN NOT NULL DEFAULT FALSE;
 
@@ -74,3 +74,9 @@ ALTER TABLE WORKOUT ADD COLUMN zone INTEGER REFERENCES EQUIPMENT_ZONE(id) ON DEL
 UPDATE WORKOUT SET zone = (SELECT id FROM EQUIPMENT_ZONE) WHERE auto_notes;
 ALTER TABLE WORKOUT DROP COLUMN auto_notes;
 CREATE INDEX WORKOUT_ZONE ON WORKOUT(zone);
+
+-- The latest Body Battery of each day. A pending day is downloaded again with all those after it, which
+-- fills it in the days already stored. Those without the one at wake are too old for Connect to tell
+ALTER TABLE DAILY_HEALTH ADD COLUMN body_battery_latest INTEGER;
+UPDATE DAILY_HEALTH SET pending = TRUE
+WHERE date = (SELECT MIN(date) FROM DAILY_HEALTH WHERE body_battery_at_wake IS NOT NULL);

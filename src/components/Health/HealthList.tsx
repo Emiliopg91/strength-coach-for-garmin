@@ -27,10 +27,6 @@ function HealthRow({
         useContext(I18nSettingsContext);
     const value = (v: number | null, unit = "") =>
         v == null ? NONE : `${formatNumber(v, 0)}${unit}`;
-    const pair = (a: number | null, b: number | null, sign = false) =>
-        a == null && b == null
-            ? NONE
-            : `${sign ? "+" : ""}${value(a)} / ${sign ? "−" : ""}${value(b)}`;
     const hrvStatus = HealthUtils.hrvStatus(day);
     const asleep = HealthUtils.sleepSeconds(day);
     const balance = HealthUtils.calorieBalance(day);
@@ -55,7 +51,10 @@ function HealthRow({
             </td>
             <td className="num">{value(day.stress)}</td>
             <td className="num">
-                {pair(day.bodyBatteryCharged, day.bodyBatteryDrained, true)}
+                {value(day.bodyBatteryLatest)}
+                {(day.bodyBatteryCharged != null ||
+                    day.bodyBatteryDrained != null) &&
+                    ` (+${value(day.bodyBatteryCharged)} / −${value(day.bodyBatteryDrained)})`}
             </td>
             <td className="num">{value(day.steps)}</td>
             <td className="num">

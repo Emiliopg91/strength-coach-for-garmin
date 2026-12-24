@@ -33,7 +33,7 @@ Weeks and months are counted back from today. All but the daily chart leave out 
 
 ![Every health metric of a day](../resources/screenshots/screenshot18.png)
 
-The list has a row per day, with the HRV colored by whether it is below, within or above your baseline. Click a day to see all its metrics, including the sleep stages, the Body Battery charged and drained, the intensity minutes and the calorie balance: the calories consumed minus all those burned, so a negative one is a deficit.
+The list has a row per day, with the HRV colored by whether it is below, within or above your baseline. The Body Battery is the level the day ended with, or the latest one downloaded for today, with the charged and the drained in parentheses. Click a day to see all its metrics, including the sleep stages, the Body Battery charged and drained, the intensity minutes and the calorie balance: the calories consumed minus all those burned, so a negative one is a deficit.
 
 ---
 

@@ -697,6 +697,9 @@ pub(super) struct DailyHealthOut {
     pub body_battery_drained: Option<u8>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub body_battery_at_wake: Option<u8>,
+    /// The last level of the day, or up to the download while it is pending
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub body_battery_latest: Option<u8>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub moderate_minutes: Option<u16>,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -747,6 +750,7 @@ impl From<&DailyHealth> for DailyHealthOut {
             body_battery_charged: d.body_battery_charged,
             body_battery_drained: d.body_battery_drained,
             body_battery_at_wake: d.body_battery_at_wake,
+            body_battery_latest: d.body_battery_latest,
             moderate_minutes: d.moderate_minutes,
             vigorous_minutes: d.vigorous_minutes,
             calories_consumed_kcal: d.calories_consumed,

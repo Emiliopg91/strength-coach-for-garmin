@@ -141,6 +141,7 @@ pub fn merge_daily_health(
             row.body_battery_at_wake = sleep_ends
                 .get(b.date.as_str())
                 .and_then(|end| level_at(&b.body_battery_values_array, *end));
+            row.body_battery_latest = level_at(&b.body_battery_values_array, i64::MAX);
         }
     }
 

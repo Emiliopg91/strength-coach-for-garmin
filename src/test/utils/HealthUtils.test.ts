@@ -15,6 +15,7 @@ const day = (overrides: Partial<DailyHealthItem>): DailyHealthItem => ({
     bodyBatteryCharged: null,
     bodyBatteryDrained: null,
     bodyBatteryAtWake: null,
+    bodyBatteryLatest: null,
     moderateMinutes: null,
     vigorousMinutes: null,
     deepSleepSeconds: null,
