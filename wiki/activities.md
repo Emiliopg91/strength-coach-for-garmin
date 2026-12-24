@@ -50,7 +50,7 @@ Heart rate zones, speed, laps and the GPS track on a map (street or satellite vi
 
 ## Compare and report
 
-| ![Comparison of two activities](../resources/screenshots/screenshot10.png) | ![Progression report: average intensity and performance, and the sets of each activity](../resources/screenshots/screenshot14.png) |
+| ![Comparison of two activities](../resources/screenshots/screenshot10.png) | ![Cover of the progression report](../resources/screenshots/screenshot14.png) |
 | :---: | :---: |
 
 - **Compare**: select two activities to see them side by side.
