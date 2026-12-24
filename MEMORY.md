@@ -1,0 +1,66 @@
+# MEMORY.md
+
+What was learned working on this project: corrections, decisions and their reasons. One entry per fact; update
+or remove those that stop being true. Nothing personal about the user goes here.
+
+## Way of working
+
+- **One change at a time**: with several changes to make, do one, let the user review it, commit it once
+  approved, then start the next without asking again. *Why*: five optimisations piled up in the working tree
+  couldn't be reviewed separately.
+- **Verify before suggesting**: grep the code to confirm a feature is missing before proposing it, not just the
+  README. *Why*: several proposed ideas already existed.
+- **Light verification**: the minimum that tells the change works (`cargo check` or the relevant tests, in
+  debug), not tests, build and clippy in every profile. *Why*: it's slow and excessive.
+- **Don't launch the app**: stop at checks and tests, and say it's ready to try. *Why*: the user tests it.
+- **Update the wiki and README**: any functionality added, changed or removed goes into `wiki/*.md` and
+  `README.md` in the same change; the README stays brief. *Why*: so the documentation never lags behind.
+- **Repository files in English**, whatever the language of the chat.
+
+## Commits
+
+- **On `main`**, with no feature branch unless asked.
+- **One terse line**, `[fix|feature|improve|chore] <summary>`: one idea in a handful of words, no body and no
+  `Co-Authored-By`. `chore` is only for internal work with no change the user sees.
+- **Always include `src-tauri/Cargo.lock`** when it is modified, even by something else; if it's the only
+  change, `[chore] Cargo.lock`.
+
+## Code
+
+- **ORM queries only**: no raw SQL in the DAOs, except in tests (`EXPLAIN QUERY PLAN`) and existing migration
+  hooks. What the builders can't express is added to the local `rusqlite_orm` copy, with tests and docs.
+  *Why*: the ORM is the user's own and the app stays on its typed API.
+- **Cross-cutting logic out of the DAO**: with the DB plus something else (Connect, watch, events), compare and
+  propagate in `logic/<domain>/` or its helpers. Don't change a DAO signature to serve a sync.
+- **Backend tests in `src-tauri/src/tests/`**, even small unit tests, never inline `#[cfg(test)]` modules.
+- **No React component tests**: only `src/utils/` and the backend client/listener.
+- **Migrations grouped until the release**: extend the first unreleased DDL file, even if already committed,
+  instead of adding another. *Why*: one migration per release; the versions between only existed on development
+  profiles, which need the change applied by hand.
+- **The Garmin Connect client is owned code**, not vendored: edit it when needed, and reuse
+  `utils::http::client()` instead of building new `reqwest::Client`s.
+
+## Decisions
+
+- **Dark theme only**: no light theme, toggle or `prefers-color-scheme`. *Why*: the look is meant to be dark.
+- **No nagging features**: no reminders about inactivity, missed goals or syncs; passive stats are fine. *Why*:
+  everyone is responsible for their own things.
+- **`notify-send` is intentional**: don't propose tauri-plugin-notification. *Why*: it lacks the control needed
+  over each notification (icon, expiry, app name).
+- **Multi-profile**: each profile has its own database, data and Connect credentials; never treat the app as
+  single-user.
+- **No database views**, materialized or not. *Why*: tried in December 2026 and reverted; on real data they
+  were no faster, several 2-7x slower.
+
+## Garmin
+
+- **Workout import on the watch** (seen on an EPIX, November 2026): a workout pushed to `GARMIN/NewFiles` is
+  silently discarded if `GARMIN/Workouts` has one with the same `file_id` serial and `time_created`, even if
+  manufacturer or product differ. Importing `Schedule.fit` drops each entry whose (manufacturer, product, serial,
+  time_created) matches no workout file. So, when workouts or schedules don't show up, compare those `file_id`s
+  with what the writer produces before suspecting the schedule writer; after changing how the `file_id` is
+  written, the old files must be deleted from the watch.
+- **Heart rate times**: watches record at an irregular pace, so never assume evenly spaced samples. Migration
+  013 stores the times of records, sets and laps, and the heart rate per set is matched by time in
+  `utils/heart_rate.rs`. Some stored times may be interpolated, and FIT files the app regenerated
+  (`file_id.product` 65534) have made-up ones: never backfill from them.
