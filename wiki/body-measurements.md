@@ -1,6 +1,6 @@
 # Body measurements
 
-The **Measurements** tab keeps the girths of your body, taken with a tape: chest, waist, hips, arm and thigh, in centimeters. They tell changes the scale doesn't, such as losing waist while the weight stays the same.
+The **Measurements** tab keeps the girths of your body, taken with a tape: neck, chest, waist, hips, arm and thigh, in centimeters. They tell changes the scale doesn't, such as losing waist while the weight stays the same.
 
 - **Add entry** records those of a day. Fill in only the ones you take: at least one. Each day has one entry, so choosing a day that already has one loads its values to change them.
 - Click an entry to see it, edit it or delete it.

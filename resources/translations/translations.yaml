@@ -169,6 +169,9 @@ body_measurements:
 body_measurements_report:
   en: Body measurements
   es: Medidas corporales
+measurement_neck:
+  en: Neck
+  es: Cuello
 measurement_chest:
   en: Chest
   es: Pecho

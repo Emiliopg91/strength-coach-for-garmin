@@ -634,6 +634,8 @@ pub(super) struct BodyCompositionOut {
 pub(super) struct BodyMeasurementsOut {
     pub date: String,
     #[serde(skip_serializing_if = "Option::is_none")]
+    pub neck_cm: Option<f32>,
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub chest_cm: Option<f32>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub waist_cm: Option<f32>,

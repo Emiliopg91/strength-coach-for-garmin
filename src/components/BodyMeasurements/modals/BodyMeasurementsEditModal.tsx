@@ -28,6 +28,7 @@ type Form = Record<MeasurementKey, string>;
 const formOf = (entry: BodyMeasurementsItem | undefined): Form => {
     const text = (key: MeasurementKey) => String(entry?.[key] ?? "");
     return {
+        neck: text("neck"),
         chest: text("chest"),
         waist: text("waist"),
         hips: text("hips"),
@@ -78,6 +79,7 @@ export function BodyMeasurementsEditModal({
         withLoading(
             BackendClient.saveBodyMeasurements({
                 date: Math.floor(date.getTime() / 1000),
+                neck: value("neck"),
                 chest: value("chest"),
                 waist: value("waist"),
                 hips: value("hips"),

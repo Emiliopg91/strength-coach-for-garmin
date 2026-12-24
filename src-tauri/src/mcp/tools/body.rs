@@ -44,6 +44,8 @@ pub(super) struct BodyCompositionParams {
 pub(super) struct BodyMeasurementsParams {
     /// The day, as YYYY-MM-DD. Defaults to today
     date: Option<String>,
+    /// Girth of the neck, in cm
+    neck: Option<f32>,
     /// Girth of the chest, in cm
     chest: Option<f32>,
     /// Girth of the waist, in cm
@@ -247,8 +249,8 @@ impl CoachServer {
 
     #[tool(
         annotations(read_only_hint = true),
-        description = "Body measurements (girths of the chest, waist, hips, arm and thigh) taken with a \
-                       tape in a range of days, in cm, oldest first. Those not measured on a day are \
+        description = "Body measurements (girths of the neck, chest, waist, hips, arm and thigh) taken \
+                       with a tape in a range of days, in cm, oldest first. Those not measured on a day are \
                        left out."
     )]
     async fn get_body_measurements(
@@ -270,6 +272,7 @@ impl CoachServer {
                 let m = BodyMeasurementsItem::from(m);
                 BodyMeasurementsOut {
                     date: date(m.date),
+                    neck_cm: m.neck,
                     chest_cm: m.chest,
                     waist_cm: m.waist,
                     hips_cm: m.hips,
@@ -282,8 +285,8 @@ impl CoachServer {
     }
 
     #[tool(
-        description = "Records body measurements (girths) taken on a day, in cm: chest, waist, hips, \
-                       arm or thigh. Those left out keep the value the day already had, if any. \
+        description = "Records body measurements (girths) taken on a day, in cm: neck, chest, waist, \
+                       hips, arm or thigh. Those left out keep the value the day already had, if any. \
                        The user confirms it in the app first."
     )]
     async fn save_body_measurements(
@@ -300,6 +303,7 @@ impl CoachServer {
         }
         let given = BodyMeasurementsItem {
             date: day,
+            neck: params.neck,
             chest: params.chest,
             waist: params.waist,
             hips: params.hips,
@@ -323,6 +327,7 @@ impl CoachServer {
         let units = self.units();
         let cm = |value: f32| format!("{value} cm");
         let changes: Vec<Change> = [
+            ("measurement_neck", before.neck, given.neck),
             ("measurement_chest", before.chest, given.chest),
             ("measurement_waist", before.waist, given.waist),
             ("measurement_hips", before.hips, given.hips),
@@ -359,6 +364,7 @@ impl CoachServer {
             &self.settings,
             BodyMeasurementsItem {
                 date: day,
+                neck: given.neck.or(before.neck),
                 chest: given.chest.or(before.chest),
                 waist: given.waist.or(before.waist),
                 hips: given.hips.or(before.hips),
@@ -395,6 +401,7 @@ impl CoachServer {
 
         let units = self.units();
         let values: Vec<Change> = [
+            ("measurement_neck", stored.neck),
             ("measurement_chest", stored.chest),
             ("measurement_waist", stored.waist),
             ("measurement_hips", stored.hips),

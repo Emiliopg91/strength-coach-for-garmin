@@ -14,6 +14,7 @@ use serde::{Deserialize, Serialize};
 pub struct BodyMeasurement {
     /// Local midnight of the day
     pub date: u32,
+    pub neck: Option<u16>,
     pub chest: Option<u16>,
     pub waist: Option<u16>,
     pub hips: Option<u16>,

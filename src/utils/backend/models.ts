@@ -162,6 +162,7 @@ export interface BodyMeasurementsItem {
   chest: number | null;
   date: number;
   hips: number | null;
+  neck: number | null;
   thigh: number | null;
   waist: number | null;
 }

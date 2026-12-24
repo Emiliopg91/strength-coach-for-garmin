@@ -6,6 +6,7 @@ ALTER TABLE DEVICE RENAME COLUMN last_body_metric_sync TO last_body_composition_
 CREATE TABLE BODY_MEASUREMENT (
     date  INTEGER NOT NULL PRIMARY KEY, -- Local midnight of the day, UTC timestamp in seconds
     -- In millimeters, NULL those not measured that day
+    neck  INTEGER,
     chest INTEGER,
     waist INTEGER,
     hips  INTEGER,

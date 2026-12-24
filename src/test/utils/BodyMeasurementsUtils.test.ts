@@ -6,6 +6,7 @@ const entry = (
     overrides: Partial<BodyMeasurementsItem>,
 ): BodyMeasurementsItem => ({
     date: 0,
+    neck: null,
     chest: null,
     waist: null,
     hips: null,

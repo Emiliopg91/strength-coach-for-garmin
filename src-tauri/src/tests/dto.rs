@@ -61,6 +61,7 @@ fn body_composition_roundtrip() {
 fn body_measurements_are_rounded_to_millimeters() {
     let item = BodyMeasurementsItem {
         date: 1_700_000_000,
+        neck: Some(39.5),
         chest: Some(104.0),
         arm: Some(38.26),
         ..Default::default()
@@ -69,8 +70,8 @@ fn body_measurements_are_rounded_to_millimeters() {
 
     assert_eq!(measurement.date, local_midnight(1_700_000_000).unwrap());
     assert_eq!(
-        (measurement.chest, measurement.arm),
-        (Some(1040), Some(383))
+        (measurement.neck, measurement.chest, measurement.arm),
+        (Some(395), Some(1040), Some(383))
     );
     assert_eq!(measurement.waist, None);
     assert_eq!(BodyMeasurementsItem::from(&measurement).arm, Some(38.3));

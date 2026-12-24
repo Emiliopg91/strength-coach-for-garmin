@@ -55,6 +55,7 @@ const MAX_MEASUREMENT: f32 = 300.0;
 pub struct BodyMeasurementsItem {
     /// Local midnight of the day, Unix seconds
     pub date: u32,
+    pub neck: Option<f32>,
     pub chest: Option<f32>,
     pub waist: Option<f32>,
     pub hips: Option<f32>,
@@ -67,6 +68,7 @@ impl From<&BodyMeasurement> for BodyMeasurementsItem {
         let cm = |mm: Option<u16>| mm.map(|mm| mm as f32 / 10.0);
         Self {
             date: m.date,
+            neck: cm(m.neck),
             chest: cm(m.chest),
             waist: cm(m.waist),
             hips: cm(m.hips),
@@ -90,6 +92,7 @@ impl TryFrom<&BodyMeasurementsItem> for BodyMeasurement {
         };
         let measurement = Self {
             date: local_midnight(item.date.into()).ok_or("Invalid date")?,
+            neck: mm(item.neck)?,
             chest: mm(item.chest)?,
             waist: mm(item.waist)?,
             hips: mm(item.hips)?,
@@ -97,6 +100,7 @@ impl TryFrom<&BodyMeasurementsItem> for BodyMeasurement {
             thigh: mm(item.thigh)?,
         };
         if [
+            measurement.neck,
             measurement.chest,
             measurement.waist,
             measurement.hips,

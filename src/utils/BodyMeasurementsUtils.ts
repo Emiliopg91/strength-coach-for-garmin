@@ -10,6 +10,11 @@ export const MEASUREMENTS: {
     color: string;
 }[] = [
     {
+        key: "neck",
+        label: "measurement_neck",
+        color: "--measurement-neck-color",
+    },
+    {
         key: "chest",
         label: "measurement_chest",
         color: "--measurement-chest-color",
