@@ -41,5 +41,14 @@
     flex-wrap: wrap;
     align-items: center;
     gap: 10px;
+
+    /* The metrics go on the right, next to the actions */
+    > .MuiToggleButtonGroup-root + .MuiToggleButtonGroup-root {
+      margin-left: auto;
+    }
+
+    > .list-actions {
+      margin-left: 0;
+    }
   }
 }
