@@ -408,6 +408,7 @@ impl Activity {
                     Where::Eq(workout_planning_cols::DATE, plan_date.into()),
                     Where::Eq(workout_planning_cols::WORKOUT, workout.into()),
                     Where::Null(workout_planning_cols::ACTIVITY),
+                    Where::Eq(workout_planning_cols::DELETED, false.into()),
                 ]))
                 .execute_in(tx)
                 .await?;

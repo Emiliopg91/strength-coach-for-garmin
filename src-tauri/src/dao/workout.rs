@@ -14,7 +14,9 @@ use crate::dao::{
         DeviceStatus, WorkoutDevice, WorkoutDeviceRepository,
         entity::columns as workout_device_cols,
     },
-    workout_planning::{WorkoutPlanningRepository, entity::columns as workout_planning_cols},
+    workout_planning::{
+        WorkoutPlanning, WorkoutPlanningRepository, entity::columns as workout_planning_cols,
+    },
     workout_step::{
         self, WorkoutStep, WorkoutStepRepository, entity::columns as workout_step_cols,
     },
@@ -272,10 +274,7 @@ impl Workout {
             .where_(Where::Eq(workout_step_cols::WORKOUT, id.into()))
             .execute_in(tx)
             .await?;
-        WorkoutPlanningRepository::delete()
-            .where_(Where::Eq(workout_planning_cols::WORKOUT, id.into()))
-            .execute_in(tx)
-            .await?;
+        WorkoutPlanning::remove_by_workout(tx, id).await?;
         // Disabled too, so nothing looking for enabled workouts finds it
         WorkoutRepository::update()
             .set(entity::columns::DELETED, true.into())
@@ -335,7 +334,8 @@ impl Workout {
             .map(|_| ())
     }
 
-    /// Deletes for good the deleted workouts without copies left in Connect nor on any device.
+    /// Deletes for good the deleted workouts without copies nor schedules left in Connect nor on any
+    /// device.
     pub async fn purge_deleted(conn: &Connection) -> rusqlite_orm::errors::Result<()> {
         WorkoutRepository::delete()
             .where_(Where::And(vec![
@@ -349,6 +349,13 @@ impl Workout {
                             workout_device_cols::DEVICE,
                             constants::CONNECT_DEVICE_SERIAL.into(),
                         ))
+                        .to_subquery(),
+                ),
+                // The schedules of its plans go with it
+                Where::NotInSub(
+                    entity::columns::ID,
+                    WorkoutPlanningRepository::select()
+                        .distinct(&[workout_planning_cols::WORKOUT])
                         .to_subquery(),
                 ),
             ]))

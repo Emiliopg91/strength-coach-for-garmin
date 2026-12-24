@@ -57,6 +57,7 @@ async fn setup(plans: &[(u32, &'static str)]) -> DatabasePool {
                     workout: id(workout),
                     activity: None,
                     connect_id: None,
+                    deleted: false,
                     workout_obj: None,
                 })
                 .execute_in(tx)

@@ -1,10 +1,7 @@
 use rusqlite_orm::rusqlite::Transaction;
 
 use crate::{
-    dao::{
-        workout::Workout, workout_planning::WorkoutPlanning,
-        workout_planning_deleted::WorkoutPlanningDeleted,
-    },
+    dao::{workout::Workout, workout_planning::WorkoutPlanning},
     logic::exercises::helpers::progressions::progression_suggestions,
 };
 
@@ -30,9 +27,6 @@ pub(in crate::logic::workouts) async fn apply_delete_workout(
     };
 
     let plans = WorkoutPlanning::get_by_workout(tx, id).await?;
-    for schedule in plans.iter().filter_map(|plan| plan.connect_id.as_deref()) {
-        WorkoutPlanningDeleted::add(tx, schedule).await?;
-    }
     Workout::mark_deleted(tx, id).await?;
 
     Ok(Some(DeletedWorkout {

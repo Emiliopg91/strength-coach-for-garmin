@@ -23,5 +23,4 @@ pub mod user;
 pub mod workout;
 pub mod workout_device;
 pub mod workout_planning;
-pub mod workout_planning_deleted;
 pub mod workout_step;

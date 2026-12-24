@@ -208,6 +208,7 @@ async fn created_activity_is_stored_with_its_records_and_fulfils_the_plan() {
                 workout,
                 activity: None,
                 connect_id: None,
+                deleted: false,
                 workout_obj: None,
             })
             .execute_in(conn)

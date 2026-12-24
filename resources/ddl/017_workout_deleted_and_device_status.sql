@@ -1,4 +1,4 @@
--- Deleted workouts are flagged until their copies are gone, and each copy tells whether to upload or delete it.
+-- Deleted workouts and plans are flagged until their copies are gone, and each workout copy tells whether to upload or delete it.
 
 ALTER TABLE WORKOUT ADD COLUMN deleted BOOLEAN NOT NULL DEFAULT FALSE;
 
@@ -15,3 +15,12 @@ UPDATE WORKOUT_DEVICE SET status = CASE
     ELSE 1
 END;
 ALTER TABLE WORKOUT_DEVICE DROP COLUMN pending;
+
+ALTER TABLE WORKOUT_PLANNING ADD COLUMN deleted BOOLEAN NOT NULL DEFAULT FALSE;
+-- Of the schedules still to be removed from Connect only their id was kept, all their removal needs: any
+-- workout and a day never planned do for the rest
+INSERT INTO WORKOUT_PLANNING (date, workout, connect_id, deleted)
+SELECT ROW_NUMBER() OVER (ORDER BY connect_id), (SELECT MIN(id) FROM WORKOUT), connect_id, TRUE
+FROM WORKOUT_PLANNING_DELETED
+WHERE EXISTS (SELECT 1 FROM WORKOUT);
+DROP TABLE WORKOUT_PLANNING_DELETED;

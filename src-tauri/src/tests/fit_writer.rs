@@ -462,6 +462,7 @@ fn plan(
         workout: 1,
         activity,
         connect_id: None,
+        deleted: false,
         workout_obj: Some(Workout {
             id: 1,
             name: "Progresion 2 - Torso".to_string(),

@@ -20,6 +20,8 @@ pub struct WorkoutPlanning {
     /// Activity that fulfilled this plan; set to NULL by the DB if that activity is deleted
     pub activity: Option<u32>,
     pub connect_id: Option<String>,
+    /// Deleted, but with its schedule still to be removed from Connect
+    pub deleted: bool,
 
     #[allow(dead_code)]
     #[relationship((workout, workout::entity::columns::ID))]
@@ -37,6 +39,7 @@ impl WorkoutPlanning {
                 Where::Gte(entity::columns::DATE, from.into()),
                 Where::Null(entity::columns::ACTIVITY),
                 Where::Null(entity::columns::CONNECT_ID),
+                Where::Eq(entity::columns::DELETED, false.into()),
             ]))
             .order_by(OrderBy::Asc(entity::columns::DATE))
             .order_by(OrderBy::Asc(entity::columns::WORKOUT))
@@ -57,6 +60,7 @@ impl WorkoutPlanning {
             .where_(Where::And(vec![
                 Where::Gte(entity::columns::DATE, from.into()),
                 Where::Lt(entity::columns::DATE, to.into()),
+                Where::Eq(entity::columns::DELETED, false.into()),
             ]))
             .order_by(OrderBy::Asc(entity::columns::DATE))
             .order_by(OrderBy::Asc(entity::columns::WORKOUT))
@@ -86,7 +90,10 @@ impl WorkoutPlanning {
 
     /// Every plan.
     pub async fn get_all(conn: &Connection) -> rusqlite_orm::errors::Result<Vec<WorkoutPlanning>> {
-        WorkoutPlanningRepository::select().fetch_in(conn).await
+        WorkoutPlanningRepository::select()
+            .where_(Where::Eq(entity::columns::DELETED, false.into()))
+            .fetch_in(conn)
+            .await
     }
 
     /// Every plan of `workout`, done or not.
@@ -95,7 +102,10 @@ impl WorkoutPlanning {
         workout: u16,
     ) -> rusqlite_orm::errors::Result<Vec<WorkoutPlanning>> {
         WorkoutPlanningRepository::select()
-            .where_(Where::Eq(entity::columns::WORKOUT, workout.into()))
+            .where_(Where::And(vec![
+                Where::Eq(entity::columns::WORKOUT, workout.into()),
+                Where::Eq(entity::columns::DELETED, false.into()),
+            ]))
             .fetch_in(conn)
             .await
     }
@@ -106,7 +116,11 @@ impl WorkoutPlanning {
         date: u32,
         workout: u16,
     ) -> rusqlite_orm::errors::Result<Option<WorkoutPlanning>> {
-        WorkoutPlanningRepository::select_by_id_in(conn, date, workout).await
+        Ok(
+            WorkoutPlanningRepository::select_by_id_in(conn, date, workout)
+                .await?
+                .filter(|plan| !plan.deleted),
+        )
     }
 
     /// The earliest plan not done yet from `from` on.
@@ -118,6 +132,7 @@ impl WorkoutPlanning {
             .where_(Where::And(vec![
                 Where::Gte(entity::columns::DATE, from.into()),
                 Where::Null(entity::columns::ACTIVITY),
+                Where::Eq(entity::columns::DELETED, false.into()),
             ]))
             .order_by(OrderBy::Asc(entity::columns::DATE))
             .fetch_one_in(conn)
@@ -125,18 +140,32 @@ impl WorkoutPlanning {
     }
 
     /// Plans `workout` on `date`, unless it is already planned that day. Returns whether it was
-    /// added.
+    /// added. One deleted with its schedule still in Connect is taken back with it.
     pub async fn insert_or_ignore(
         conn: &Connection,
         date: u32,
         workout: u16,
     ) -> rusqlite_orm::errors::Result<bool> {
+        let restored = WorkoutPlanningRepository::update()
+            .set(entity::columns::DELETED, false.into())
+            .where_(Where::And(vec![
+                Where::Eq(entity::columns::DATE, date.into()),
+                Where::Eq(entity::columns::WORKOUT, workout.into()),
+                Where::Eq(entity::columns::DELETED, true.into()),
+            ]))
+            .execute_in(conn)
+            .await?;
+        if restored > 0 {
+            return Ok(true);
+        }
+
         let mut item = WorkoutPlanning {
             date,
             workout,
             workout_obj: None,
             activity: None,
             connect_id: None,
+            deleted: false,
         };
 
         WorkoutPlanningRepository::insert()
@@ -145,6 +174,87 @@ impl WorkoutPlanning {
             .execute_in(conn)
             .await
             .map(|rows| rows > 0)
+    }
+
+    /// Deletes the plan. If it is scheduled in Connect it's just flagged, which leaves it out of the
+    /// other queries, until [`WorkoutPlanning::forget_schedule`].
+    pub async fn remove(&self, conn: &Connection) -> rusqlite_orm::errors::Result<()> {
+        Self::remove_where(
+            conn,
+            vec![
+                Where::Eq(entity::columns::DATE, self.date.into()),
+                Where::Eq(entity::columns::WORKOUT, self.workout.into()),
+            ],
+        )
+        .await
+    }
+
+    /// Deletes every plan of `workout`, as [`WorkoutPlanning::remove`] does.
+    pub async fn remove_by_workout(
+        conn: &Connection,
+        workout: u16,
+    ) -> rusqlite_orm::errors::Result<()> {
+        Self::remove_where(
+            conn,
+            vec![Where::Eq(entity::columns::WORKOUT, workout.into())],
+        )
+        .await
+    }
+
+    /// Deletes the plans matching `conditions` without a Connect schedule and flags the rest.
+    async fn remove_where(
+        conn: &Connection,
+        conditions: Vec<Where<WorkoutPlanning>>,
+    ) -> rusqlite_orm::errors::Result<()> {
+        WorkoutPlanningRepository::update()
+            .set(entity::columns::DELETED, true.into())
+            .where_(Where::And(conditions))
+            .execute_in(conn)
+            .await?;
+        WorkoutPlanningRepository::delete()
+            .where_(Where::And(vec![
+                Where::Eq(entity::columns::DELETED, true.into()),
+                Where::Null(entity::columns::CONNECT_ID),
+            ]))
+            .execute_in(conn)
+            .await
+            .map(|_| ())
+    }
+
+    /// Connect ids of the schedules of deleted plans, still to be removed from Connect.
+    pub async fn get_deleted_schedules(
+        conn: &Connection,
+    ) -> rusqlite_orm::errors::Result<Vec<String>> {
+        Ok(WorkoutPlanningRepository::select()
+            .where_(Where::Eq(entity::columns::DELETED, true.into()))
+            .order_by(OrderBy::Asc(entity::columns::DATE))
+            .order_by(OrderBy::Asc(entity::columns::WORKOUT))
+            .fetch_in(conn)
+            .await?
+            .into_iter()
+            .filter_map(|plan| plan.connect_id)
+            .collect())
+    }
+
+    /// Deletes for good the deleted plan with the Connect schedule `connect_id`, already removed. If
+    /// it was planned again meanwhile, it's left as not scheduled.
+    pub async fn forget_schedule(
+        conn: &Connection,
+        connect_id: &str,
+    ) -> rusqlite_orm::errors::Result<()> {
+        WorkoutPlanningRepository::update()
+            .set(entity::columns::CONNECT_ID, Option::<String>::None.into())
+            .where_(Where::Eq(entity::columns::CONNECT_ID, connect_id.into()))
+            .execute_in(conn)
+            .await?;
+        WorkoutPlanningRepository::delete()
+            .where_(Where::And(vec![
+                Where::Eq(entity::columns::DELETED, true.into()),
+                Where::Null(entity::columns::CONNECT_ID),
+            ]))
+            .execute_in(conn)
+            .await
+            .map(|_| ())
     }
 
     /// Stores the Connect schedule id of the plan of `workout` on `date`.

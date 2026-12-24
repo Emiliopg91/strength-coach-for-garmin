@@ -17,7 +17,6 @@ use crate::{
         workout::{Workout, WorkoutRepository},
         workout_device::{DeviceStatus, WorkoutDevice, WorkoutDeviceRepository},
         workout_planning::{WorkoutPlanning, WorkoutPlanningRepository},
-        workout_planning_deleted::WorkoutPlanningDeleted,
         workout_step::{StepType, WorkoutStep},
     },
     dto::prompts::PromptKind,
@@ -226,6 +225,7 @@ async fn only_plans_to_come_not_done_are_pending_for_connect() {
                         workout,
                         activity,
                         connect_id,
+                        deleted: false,
                         workout_obj: None,
                     })
                     .execute_in(tx)
@@ -664,6 +664,7 @@ async fn planning_export_holds_the_plans_from_today_on_not_done() {
                         workout,
                         activity,
                         connect_id: None,
+                        deleted: false,
                         workout_obj: None,
                     })
                     .execute_in(tx)
@@ -764,6 +765,7 @@ async fn plans_are_rescheduled_keeping_those_missed() {
                     workout: id,
                     activity: Some(today + 3600),
                     connect_id: None,
+                    deleted: false,
                     workout_obj: None,
                 })
                 .execute_in(tx)
@@ -802,7 +804,7 @@ async fn plans_are_rescheduled_keeping_those_missed() {
         .run_in_connection(async |conn| {
             let plans = WorkoutPlanning::get_all(conn).await?;
             let dates: Vec<_> = plans.iter().map(|p| p.date).collect();
-            Ok((dates, WorkoutPlanningDeleted::get_ids(conn).await?))
+            Ok((dates, WorkoutPlanning::get_deleted_schedules(conn).await?))
         })
         .await
         .unwrap();
@@ -818,6 +820,46 @@ async fn plans_are_rescheduled_keeping_those_missed() {
         ]
     );
     assert_eq!(queued, ["123"]);
+}
+
+#[tokio::test]
+async fn plan_deleted_and_added_again_keeps_its_schedule_unless_removed() {
+    let app = test_app().await;
+    save_workout(
+        &app,
+        false,
+        workout("Push", vec![step(0, Intensity::ACTIVE, 60.0, 10)]),
+    )
+    .await;
+    let id = workout_id(&app, "Push").await;
+    let today = today_local_midnight().unwrap();
+
+    app.pool
+        .run_in_transaction(async move |tx| {
+            WorkoutPlanning::insert_or_ignore(tx, today, id).await?;
+            WorkoutPlanning::set_schedule_id(tx, today, id, "123").await?;
+            let plan = WorkoutPlanning::get(tx, today, id).await?.unwrap();
+            plan.remove(tx).await?;
+            assert!(WorkoutPlanning::get(tx, today, id).await?.is_none());
+            assert!(WorkoutPlanning::get_all(tx).await?.is_empty());
+            assert!(WorkoutPlanning::get_next(tx, Some(today)).await?.is_none());
+
+            assert!(WorkoutPlanning::insert_or_ignore(tx, today, id).await?);
+            let plan = WorkoutPlanning::get(tx, today, id).await?.unwrap();
+            assert_eq!(plan.connect_id.as_deref(), Some("123"));
+            assert!(WorkoutPlanning::get_deleted_schedules(tx).await?.is_empty());
+            assert!(!WorkoutPlanning::insert_or_ignore(tx, today, id).await?);
+
+            // Added again while Connect was removing the schedule: it has to be sent again
+            WorkoutPlanning::forget_schedule(tx, "123").await?;
+            assert_eq!(
+                WorkoutPlanning::get_pending_connect(tx, today).await?,
+                [(today, id)]
+            );
+            Ok(())
+        })
+        .await
+        .unwrap();
 }
 
 #[tokio::test]
@@ -858,9 +900,9 @@ async fn deleted_plans_scheduled_on_connect_are_queued_until_removed() {
     let (queued, left) = app
         .pool
         .run_in_transaction(async |tx| {
-            let queued = WorkoutPlanningDeleted::get_ids(tx).await?;
-            WorkoutPlanningDeleted::remove(tx, "123").await?;
-            Ok((queued, WorkoutPlanningDeleted::get_ids(tx).await?))
+            let queued = WorkoutPlanning::get_deleted_schedules(tx).await?;
+            WorkoutPlanning::forget_schedule(tx, "123").await?;
+            Ok((queued, WorkoutPlanning::get_deleted_schedules(tx).await?))
         })
         .await
         .unwrap();
@@ -943,7 +985,7 @@ async fn deleting_a_workout_keeps_its_activities_and_queues_its_copies() {
             assert_eq!(activity.len(), 1);
             assert_eq!(activity[0].workout, None);
 
-            assert_eq!(WorkoutPlanningDeleted::get_ids(conn).await?, ["123"]);
+            assert_eq!(WorkoutPlanning::get_deleted_schedules(conn).await?, ["123"]);
             assert_eq!(Workout::get_deleted_connect_ids(conn).await?, ["77"]);
             assert_eq!(
                 WorkoutDevice::get_deleted(conn, "watch").await?,
@@ -970,7 +1012,7 @@ async fn deleting_a_workout_keeps_its_activities_and_queues_its_copies() {
     .await;
     assert_ne!(workout_id(&app, "Push").await, id);
 
-    // Kept until both copies are gone
+    // Kept until its copies and schedules are gone
     app.pool
         .run_in_connection(async move |conn| {
             Workout::clear_deleted_connect_id(conn, "77").await?;
@@ -981,6 +1023,13 @@ async fn deleting_a_workout_keeps_its_activities_and_queues_its_copies() {
                     .is_some()
             );
             WorkoutDevice::remove(conn, id, "watch").await?;
+            Workout::purge_deleted(conn).await?;
+            assert!(
+                WorkoutRepository::select_by_id_in(conn, id)
+                    .await?
+                    .is_some()
+            );
+            WorkoutPlanning::forget_schedule(conn, "123").await?;
             Workout::purge_deleted(conn).await?;
             assert!(
                 WorkoutRepository::select_by_id_in(conn, id)

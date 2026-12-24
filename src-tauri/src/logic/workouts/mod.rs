@@ -21,7 +21,6 @@ use crate::{
         workout::Workout,
         workout_device::{DeviceStatus, WorkoutDevice},
         workout_planning::WorkoutPlanning,
-        workout_planning_deleted::WorkoutPlanningDeleted,
         workout_step::{WorkoutStep, current_one_rms},
     },
     dto::{
@@ -628,11 +627,8 @@ pub async fn remove_planned_workout(
             {
                 return Err("Past or done planned workouts can't be deleted".into());
             }
-            entry.delete_by_id_in(tx).await?;
-            // Queued first, so it's retried later if Connect can't be reached now
-            if let Some(id) = &entry.connect_id {
-                WorkoutPlanningDeleted::add(tx, id).await?;
-            }
+            // Its schedule stays pending of removal, so it's retried later if Connect can't be reached now
+            entry.remove(tx).await?;
             Ok(Some(entry.connect_id))
         })
         .await
@@ -737,11 +733,8 @@ pub async fn reschedule_planned_workout(
             if entry.date < today {
                 return Ok(None);
             }
-            entry.delete_by_id_in(tx).await?;
-            // Queued first, so it's retried later if Connect can't be reached now
-            if let Some(id) = &entry.connect_id {
-                WorkoutPlanningDeleted::add(tx, id).await?;
-            }
+            // Its schedule stays pending of removal, so it's retried later if Connect can't be reached now
+            entry.remove(tx).await?;
             Ok(entry.connect_id)
         })
         .await

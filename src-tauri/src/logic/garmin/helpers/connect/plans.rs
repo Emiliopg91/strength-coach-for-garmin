@@ -4,15 +4,13 @@ use tokio::sync::Mutex;
 
 use crate::{
     ConnectHandle, SettingsLock,
-    dao::{
-        workout::Workout, workout_planning::WorkoutPlanning,
-        workout_planning_deleted::WorkoutPlanningDeleted,
-    },
+    dao::{workout::Workout, workout_planning::WorkoutPlanning},
     logic::{garmin::helpers::connect::workouts::send_workout_connect, report_error},
 };
 
-/// Held while scheduling a plan: Connect would schedule it twice if a new plan was sent at once by
-/// the command adding it and by the retry of the pending ones.
+/// Held while scheduling a plan or removing its schedule: Connect would schedule it twice if a new plan
+/// was sent at once by the command adding it and by the retry of the pending ones, and a plan deleted
+/// and added again could keep the id of a schedule already removed.
 static SCHEDULE_LOCK: Mutex<()> = Mutex::const_new(());
 
 /// Schedules in Connect the `workout` planned on `date` and stores the schedule id, uploading the
@@ -115,8 +113,8 @@ fn parse_connect_id(id: &str) -> Result<u64, String> {
         .map_err(|e| format!("Invalid Connect id '{id}': {e}"))
 }
 
-/// Removes the queued schedule `schedule_id` of a deleted plan from Connect, notifying a failure.
-/// It stays queued for the next retry if it fails or no user is logged in.
+/// Removes the schedule `schedule_id` of a deleted plan from Connect, notifying a failure. It stays
+/// pending for the next retry if it fails or no user is logged in.
 pub async fn delete_plan_from_connect(
     pool: &DatabasePool,
     settings: &SettingsLock,
@@ -136,14 +134,14 @@ pub async fn delete_plan_from_connect(
     }
 }
 
-/// Retries the removal from Connect of the schedules of deleted plans that are still queued.
+/// Retries the removal from Connect of the schedules of deleted plans still there.
 /// Failures are only logged.
 pub(crate) async fn delete_pending_plans_from_connect(
     pool: &DatabasePool,
     connect: &ConnectHandle,
 ) {
     let pending = match pool
-        .run_in_connection(async |conn| Ok(WorkoutPlanningDeleted::get_ids(conn).await?))
+        .run_in_connection(async |conn| Ok(WorkoutPlanning::get_deleted_schedules(conn).await?))
         .await
     {
         Ok(pending) => pending,
@@ -164,12 +162,22 @@ pub(crate) async fn delete_pending_plans_from_connect(
     }
 }
 
-/// Removes the schedule `schedule_id` from Connect and then from the queue.
+/// Removes the schedule `schedule_id` from Connect and then its deleted plan. Does nothing if the plan was
+/// added again meanwhile, as it keeps the schedule.
 async fn delete_schedule(
     pool: &DatabasePool,
     connect: &ConnectHandle,
     schedule_id: &str,
 ) -> Result<(), String> {
+    let _guard = SCHEDULE_LOCK.lock().await;
+    let deleted = pool
+        .run_in_connection(async |conn| Ok(WorkoutPlanning::get_deleted_schedules(conn).await?))
+        .await
+        .map_err(|e| e.to_string())?;
+    if !deleted.iter().any(|id| id == schedule_id) {
+        return Ok(());
+    }
+
     connect
         .delete_workout_schedule(parse_connect_id(schedule_id)?)
         .await
@@ -177,7 +185,7 @@ async fn delete_schedule(
 
     let schedule_id = schedule_id.to_string();
     pool.run_in_connection(async move |conn| {
-        Ok(WorkoutPlanningDeleted::remove(conn, &schedule_id).await?)
+        Ok(WorkoutPlanning::forget_schedule(conn, &schedule_id).await?)
     })
     .await
     .map_err(|e| e.to_string())
