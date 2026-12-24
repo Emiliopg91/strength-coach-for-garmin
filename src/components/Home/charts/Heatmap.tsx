@@ -38,11 +38,13 @@ interface HoverState {
 
 interface HeatmapProps {
     data: [number, number, number, number][][] | undefined;
+    /// Called with the formatted date of the day clicked, only for those with activities
+    onOpenDay: (date: string) => void;
 }
 
 /// Load of each day of the last year, in weeks from left to right, the days with records outlined (gold
 /// for a current one, white if all were beaten since), with its legend
-export function Heatmap({ data }: HeatmapProps) {
+export function Heatmap({ data, onOpenDay }: HeatmapProps) {
     const {
         translate,
         formatDate,
@@ -211,7 +213,22 @@ export function Heatmap({ data }: HeatmapProps) {
                                     <g
                                         key={`${w}-${d}`}
                                         transform={`translate(${cx(w)} ${cy(d)})`}
+                                        className={
+                                            day.activities > 0
+                                                ? "heat-day-link"
+                                                : undefined
+                                        }
                                         onMouseMove={(e) => onHover(day, e)}
+                                        onClick={
+                                            day.activities > 0
+                                                ? () =>
+                                                      onOpenDay(
+                                                          formatDate(
+                                                              seconds(day.date),
+                                                          ),
+                                                      )
+                                                : undefined
+                                        }
                                     >
                                         {/* Catches the pointer over the whole cell, however small its square */}
                                         <rect

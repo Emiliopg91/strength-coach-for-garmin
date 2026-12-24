@@ -18,7 +18,12 @@ import { useBatchedRows } from "@/hooks/useBatchedRows";
 import { ImportActivitiesMenu } from "./menus/ImportActivitiesMenu";
 import { ActivitiesWeeklyChart } from "./charts/ActivitiesWeeklyChart";
 
-export function ActivitiesList() {
+interface ActivitiesListProps {
+    /// Text the filter starts with
+    initialFilter?: string;
+}
+
+export function ActivitiesList({ initialFilter }: ActivitiesListProps) {
     const { activitiesVersion } = useContext(AppContext);
     const withLoading = useLoadingTask();
     const { translate, fromKg, formatTimeDate } =
@@ -91,7 +96,7 @@ export function ActivitiesList() {
         });
     };
 
-    const [filter, filteredActivities] = useFilterList(
+    const [filter, filteredActivities, filtering] = useFilterList(
         activities,
         (activity) => {
             return [
@@ -104,6 +109,7 @@ export function ActivitiesList() {
                     ),
             ];
         },
+        initialFilter,
     );
     const [visibleActivities, sentinel] = useBatchedRows(filteredActivities);
 
@@ -120,7 +126,7 @@ export function ActivitiesList() {
                     <ImportActivitiesMenu onImported={refreshList} />
                 </div>
             </div>
-            <ActivitiesWeeklyChart activities={filteredActivities} />
+            {!filtering && <ActivitiesWeeklyChart activities={activities} />}
             <div className="list-layer">
                 <table>
                     <thead>

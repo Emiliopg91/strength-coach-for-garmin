@@ -92,6 +92,8 @@ export function App(): JSX.Element {
     const [devicesOpened, setDevicesOpened] = useState(false);
     const [profilesOpened, setProfilesOpened] = useState(false);
     const [tab, setTabState] = useState(Tabs.HOME);
+    // Filter the activities open with: the day picked in the heatmap, none from the navigation bar
+    const [activitiesFilter, setActivitiesFilter] = useState("");
     const [assistantOpened, setAssistantOpened] = useState(false);
     const [aiProviders, setAiProviders] = useState<AiProviderInfo[]>([]);
     // Here so the screens can attach what the next question is about
@@ -115,7 +117,17 @@ export function App(): JSX.Element {
 
     // Transition keeps the current tab on screen while a lazy one resolves, instead of flashing the fallback
     const setTab = (newTab: Tabs) => {
-        startTransition(() => setTabState(newTab));
+        startTransition(() => {
+            setActivitiesFilter("");
+            setTabState(newTab);
+        });
+    };
+
+    const openActivitiesOf = (date: string) => {
+        startTransition(() => {
+            setActivitiesFilter(date);
+            setTabState(Tabs.ACTIVITIES);
+        });
     };
 
     // Even when preloaded, lazy suspends once on first render; a transition avoids hiding the tab and React's fallback throttle
@@ -321,8 +333,14 @@ export function App(): JSX.Element {
 
                         <div className="list-layer">
                             <Suspense fallback={null}>
-                                {tab == Tabs.HOME && <Home />}
-                                {tab == Tabs.ACTIVITIES && <ActivitiesList />}
+                                {tab == Tabs.HOME && (
+                                    <Home onOpenDay={openActivitiesOf} />
+                                )}
+                                {tab == Tabs.ACTIVITIES && (
+                                    <ActivitiesList
+                                        initialFilter={activitiesFilter}
+                                    />
+                                )}
                                 {tab == Tabs.EXERCISES && <ExercisesList />}
                                 {tab == Tabs.WORKOUTS && <WorkoutsList />}
                                 {tab == Tabs.BODY_COMPOSITION && (

@@ -503,6 +503,11 @@
   --heat-color: #5d9ac6;
 }
 
+/* Day with activities, which opens them */
+.heat-day-link {
+  cursor: pointer;
+}
+
 .heat-hit {
   fill: transparent;
 }

@@ -12,8 +12,9 @@ function normalize(s: string): string {
 export function useFilterList<T>(
     items: T[],
     getTexts: (item: T) => string[],
-): [JSX.Element, T[]] {
-    const [filter, setFilter] = useState("");
+    initialFilter = "",
+): [input: JSX.Element, filtered: T[], filtering: boolean] {
+    const [filter, setFilter] = useState(initialFilter);
     const { translate } = useContext(I18nSettingsContext);
 
     const terms = normalize(filter).split(/\s+/).filter(Boolean);
@@ -45,5 +46,5 @@ export function useFilterList<T>(
         </div>
     );
 
-    return [input, filtered];
+    return [input, filtered, terms.length > 0];
 }

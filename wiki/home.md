@@ -31,7 +31,7 @@ Next to them, the muscles are ranked by their sets. Hover one to see the exercis
 
 ## Last 12 months
 
-The heatmap shows the training load of each day. The days with personal records are outlined: in gold if one still stands, in white if all have been beaten since.
+The heatmap shows the training load of each day. The days with personal records are outlined: in gold if one still stands, in white if all have been beaten since. Click a day with activities to see them in the [list](activities.md#the-list), filtered by its date.
 
 ---
 

@@ -21,7 +21,12 @@ import { WorkloadChart } from "./charts/WorkloadChart";
 import { MuscleMap } from "./charts/MuscleMap";
 import { Heatmap } from "./charts/Heatmap";
 
-export function Home() {
+interface HomeProps {
+    /// Opens the list of activities filtered by a day, already formatted
+    onOpenDay: (date: string) => void;
+}
+
+export function Home({ onOpenDay }: HomeProps) {
     const withLoading = useLoadingTask();
     const { translate, fromKg } = useContext(I18nSettingsContext);
 
@@ -157,7 +162,7 @@ export function Home() {
                 </section>
             </div>
             <section className="home-year">
-                <Heatmap data={heatMapData} />
+                <Heatmap data={heatMapData} onOpenDay={onOpenDay} />
             </section>
 
             {activityDetails && (
