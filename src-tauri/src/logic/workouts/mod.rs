@@ -46,7 +46,7 @@ use crate::{
         report_error, safe_file_name, settings_language,
         workouts::helpers::{
             import::{notify_workout_import, parse_workout_files, store_imported_workouts},
-            loading_issues::loading_issues,
+            loading_issues::{loading_issues, unloadable_workouts},
             plate_notes::{refresh_loads, refresh_plate_notes, refresh_workout_plate_notes},
             queries::{planned_workouts, workout_details, workout_list},
             sync::spawn_workout_sync,
@@ -470,6 +470,13 @@ pub async fn get_loading_issues(
     steps: Vec<WorkoutStep>,
 ) -> Result<Vec<LoadingIssue>, String> {
     pool.run_in_connection(async move |conn| Ok(loading_issues(conn, &steps).await?))
+        .await
+        .map_err(|e: DatabaseError| e.to_string())
+}
+
+/// The enabled workouts with something that can't be loaded with the gym equipment, by id.
+pub async fn get_unloadable_workouts(pool: &DatabasePool) -> Result<Vec<u16>, String> {
+    pool.run_in_connection(async |conn| Ok(unloadable_workouts(conn).await?))
         .await
         .map_err(|e: DatabaseError| e.to_string())
 }

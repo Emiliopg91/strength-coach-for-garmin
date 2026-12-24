@@ -32,6 +32,30 @@ pub(in crate::logic) async fn loading_issues(
     Ok(Gym::load(conn).await?.issues(steps))
 }
 
+/// The enabled workouts with something that can't be loaded, by id.
+pub(in crate::logic::workouts) async fn unloadable_workouts(
+    conn: &Connection,
+) -> rusqlite_orm::errors::Result<Vec<u16>> {
+    let gym = Gym::load(conn).await?;
+    Ok(enabled_steps(conn)
+        .await?
+        .into_iter()
+        .filter(|(_, steps)| gym.has_issues(steps))
+        .map(|(workout, _)| workout)
+        .collect())
+}
+
+/// Steps of each enabled workout, in order.
+async fn enabled_steps(
+    conn: &Connection,
+) -> rusqlite_orm::errors::Result<BTreeMap<u16, Vec<WorkoutStep>>> {
+    let mut steps: BTreeMap<u16, Vec<WorkoutStep>> = BTreeMap::new();
+    for step in WorkoutStep::get_of_enabled_workouts(conn).await? {
+        steps.entry(step.workout).or_default().push(step);
+    }
+    Ok(steps)
+}
+
 /// What the exercise `category`/`id` couldn't load in each enabled workout, by name, with
 /// `suggestion` applied, on its own or along with its superset. Workouts without issues are left
 /// out.
@@ -42,10 +66,7 @@ pub(in crate::logic) async fn suggestion_loading_issues(
     suggestion: &ProgressionSuggestion,
 ) -> rusqlite_orm::errors::Result<Vec<WorkoutLoadingIssues>> {
     let gym = Gym::load(conn).await?;
-    let mut steps: BTreeMap<u16, Vec<WorkoutStep>> = BTreeMap::new();
-    for step in WorkoutStep::get_of_enabled_workouts(conn).await? {
-        steps.entry(step.workout).or_default().push(step);
-    }
+    let mut steps = enabled_steps(conn).await?;
 
     let exercise = LoadedExercise {
         ex_cat: category,
@@ -119,6 +140,16 @@ impl Gym {
             issue.steps.dedup();
         }
         issues
+    }
+
+    /// Whether `issues` would find any, without looking for the closest weights, the slowest part.
+    fn has_issues(&self, steps: &[WorkoutStep]) -> bool {
+        self.supersets(steps).into_iter().any(|superset| {
+            let loadings = superset.into_iter().map(|(_, loading)| loading).collect();
+            self.solve(loadings).is_err()
+        }) || steps
+            .iter()
+            .any(|step| self.ballast_issue(step).is_some() || self.band_issue(step).is_some())
     }
 
     /// The exercises that can't be loaded even on their own or, if all can, why they can't at once.

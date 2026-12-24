@@ -53,7 +53,8 @@ export function WorkoutModal({
         formatTimeDate,
         formatNumber,
     } = useContext(I18nSettingsContext);
-    const { exercisesCatalog } = useContext(AppContext);
+    const { exercisesCatalog, reloadUnloadableWorkouts } =
+        useContext(AppContext);
     const assistant = useContext(AssistantContext);
     const [workout, setWorkout] = useState(initialWorkout);
     const [enabled, setEnabled] = useState(initialWorkout.enabled);
@@ -88,6 +89,7 @@ export function WorkoutModal({
                 }
                 onSuggestChange!(!enabled);
                 setEnabled((prev) => !prev);
+                reloadUnloadableWorkouts();
             },
         );
     };

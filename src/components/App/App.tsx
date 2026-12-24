@@ -84,7 +84,7 @@ const HELP_PAGES: Record<Tabs, HelpPage> = {
 };
 
 export function App(): JSX.Element {
-    const { appReady, progressionsAvailable, connectUser } =
+    const { appReady, progressionsAvailable, unloadableWorkouts, connectUser } =
         useContext(AppContext);
     const { translate } = useContext(I18nSettingsContext);
 
@@ -194,7 +194,14 @@ export function App(): JSX.Element {
             selected: tab == Tabs.ACTIVITIES,
         },
         {
-            label: <span>{translate("workouts")}</span>,
+            label: (
+                <span>
+                    {unloadableWorkouts.size > 0 && (
+                        <PriorityHighIcon className="warn-icon" />
+                    )}
+                    {translate("workouts")}
+                </span>
+            ),
             onSelected: () => {
                 setTab(Tabs.WORKOUTS);
             },

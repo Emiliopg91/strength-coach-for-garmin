@@ -47,8 +47,11 @@ export function WorkoutStepsModal({ workout, isEdit, onClose }: Props) {
         formatNumber,
         getWeightUnit,
     } = useContext(I18nSettingsContext);
-    const { exercisesCatalog: fullCatalog, reloadCatalog } =
-        useContext(AppContext);
+    const {
+        exercisesCatalog: fullCatalog,
+        reloadCatalog,
+        reloadUnloadableWorkouts,
+    } = useContext(AppContext);
     // Null until loaded: steps loaded with a percentage show their last saved load meanwhile
     const [loadBases, setLoadBases] = useState<PercentLoadBase[] | null>(null);
     const [autoNotes, setAutoNotes] = useState(workout.autoNotes);
@@ -179,6 +182,7 @@ export function WorkoutStepsModal({ workout, isEdit, onClose }: Props) {
             };
             withLoading(BackendClient.saveWorkout(isEdit, newWorkout)).then(
                 () => {
+                    reloadUnloadableWorkouts();
                     onClose();
                 },
             );

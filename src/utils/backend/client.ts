@@ -344,6 +344,12 @@ export class BackendClient {
 	}
 	
 
+	// From src-tauri/src/logic/workouts/commands.rs
+	public static getUnloadableWorkouts(): Promise<number[]> {
+	  return BackendClient.inner_invoke("get_unloadable_workouts"); 
+	}
+	
+
 	// From src-tauri/src/logic/user/commands.rs
 	public static getUser(): Promise<UserData> {
 	  return BackendClient.inner_invoke("get_user"); 

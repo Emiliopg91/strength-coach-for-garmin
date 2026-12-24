@@ -1366,6 +1366,9 @@ recalculate_notes_unchanged:
 recalculate_notes_issues:
   en: Some exercises can't be loaded with your equipment. Open the workout to see which ones
   es: Hay ejercicios que no se pueden montar con tu equipamiento. Abre el entreno para ver cuáles
+workout_unloadable:
+  en: Some loads can't be set up with your equipment
+  es: Hay cargas que no se pueden montar con tu equipamiento
 loading_issue_weight:
   en: "{}: {} can't be loaded"
   es: "{}: no se pueden montar {}"

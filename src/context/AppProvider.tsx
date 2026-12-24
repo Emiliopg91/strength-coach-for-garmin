@@ -34,6 +34,9 @@ export function AppProvider({
     const [activitiesVersion, setActivitiesVersion] = useState(0);
     const [progressionsAvailable, setProgressionsAvailableVal] =
         useState(false);
+    const [unloadableWorkouts, setUnloadableWorkouts] = useState<
+        ReadonlySet<number>
+    >(() => new Set());
     const [rawCatalog, setRawCatalog] = useState<
         Record<number, CatalogExercise[]>
     >({});
@@ -83,10 +86,21 @@ export function AppProvider({
 
     const loadCatalog = useEffectEvent(reloadCatalog);
 
+    const reloadUnloadableWorkouts = () => {
+        BackendClient.getUnloadableWorkouts()
+            .then((ids) => setUnloadableWorkouts(new Set(ids)))
+            .catch(() =>
+                console.warn("Could not get the workouts that can't be loaded"),
+            );
+    };
+
+    const loadUnloadableWorkouts = useEffectEvent(reloadUnloadableWorkouts);
+
     const loadBackendData = useEffectEvent(() => {
         // Nothing here is needed to use the app; it fills in without the overlay
         loadCatalog();
         loadUser();
+        loadUnloadableWorkouts();
 
         BackendClient.getEnvironment().then((env) => {
             if (env != AppEnvironment.Debug) {
@@ -130,13 +144,19 @@ export function AppProvider({
         const unregisterProgressionAvailable =
             BackendListener.onProgressionsAvailable((val) => {
                 setProgressionsAvailableVal(val);
-                // Sent whenever the recorded sets change, and the time per rep with them
+                // Sent whenever the recorded sets change, and with them the time per rep and the
+                // loads set as a percentage of the 1RM
                 loadCatalog();
+                loadUnloadableWorkouts();
             });
         // The assistant or another MCP client changed the data
         const unregisterDataChanged = BackendListener.onDataChanged(() => {
             setActivitiesVersion((previous) => previous + 1);
+            loadUnloadableWorkouts();
         });
+        const unregisterWorkoutSteps = BackendListener.onAddedWorkoutSteps(
+            loadUnloadableWorkouts,
+        );
         // An import or Connect may fill what the user hadn't set
         const unregisterUserChanged = BackendListener.onUserChanged(loadUser);
         const unregisterConnectLogged =
@@ -147,6 +167,7 @@ export function AppProvider({
         return () => {
             unregisterActivitiesAdded();
             unregisterDataChanged();
+            unregisterWorkoutSteps();
             unregisterConnectLogged();
             unregisterUserChanged();
             unregisterProgressionAvailable();
@@ -211,6 +232,8 @@ export function AppProvider({
         progressionsAvailable,
         unsetProgressionsAvailable,
         setProgressionsAvailable,
+        unloadableWorkouts,
+        reloadUnloadableWorkouts,
     };
 
     // Children wait for the user, as the printable windows draw their body right away

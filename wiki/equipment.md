@@ -41,6 +41,8 @@ In the enabled workouts, notes are regenerated when the equipment, the loads or 
 
 When a weight can't be built with your equipment, the workout says so: the weight that can't be loaded and the closest ones that can, or that there aren't enough bars or plates to load a superset at once. Progression suggestions warn about it too.
 
+While an enabled workout has any of these issues, a **!** marks it in the list of workouts, and the **Workouts** tab as well.
+
 ---
 
 [Home](../README.md) · [← Workouts and planning](workouts.md) · [Body composition →](body-composition.md)

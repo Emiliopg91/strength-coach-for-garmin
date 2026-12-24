@@ -180,6 +180,12 @@ pub async fn get_loading_issues(
     workouts::get_loading_issues(&pool, steps).await
 }
 
+/// Ids of the enabled workouts with something that can't be loaded with the gym equipment.
+#[tauri_rs_ts_ipc::command]
+pub async fn get_unloadable_workouts(pool: State<'_, DatabasePool>) -> Result<Vec<u16>, String> {
+    workouts::get_unloadable_workouts(&pool).await
+}
+
 /// Current estimated 1RM (best of the last weeks) and weight increment of every exercise with
 /// recent loaded sets, to preview the steps loaded with a percentage of it. On failure, shows a
 /// persistent error notification and rejects with the message.

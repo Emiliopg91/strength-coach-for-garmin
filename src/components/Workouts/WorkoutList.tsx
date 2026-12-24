@@ -22,7 +22,8 @@ import { useCurrentDay } from "@/hooks/useCurrentDay";
 import { isSameDay, startOfDay } from "date-fns";
 
 export function WorkoutsList() {
-    const { activitiesVersion } = useContext(AppContext);
+    const { activitiesVersion, unloadableWorkouts, reloadUnloadableWorkouts } =
+        useContext(AppContext);
     const { translate, toKg, formatTimeDate } = useContext(I18nSettingsContext);
     const withLoading = useLoadingTask();
 
@@ -178,6 +179,7 @@ export function WorkoutsList() {
         withLoading(BackendClient.importWorkouts()).then((count) => {
             if (count > 0) {
                 refreshList();
+                reloadUnloadableWorkouts();
             }
         });
     };
@@ -277,6 +279,9 @@ export function WorkoutsList() {
                                     key={`${workout.id}-${currentDay}`}
                                     workout={workout}
                                     nextPlan={nextPlans.get(workout.id)}
+                                    unloadable={unloadableWorkouts.has(
+                                        workout.id,
+                                    )}
                                     onSelect={getWorkoutDetails}
                                     onOpenEdit={openEditById}
                                     onOpenDuplicate={openDuplicateById}

@@ -244,3 +244,25 @@ async fn adjustable_dumbbells_tell_the_closest_weights_that_can_be_selected() {
     assert_eq!(issues[2].nearest, [5.0, 10.0]);
     assert_eq!(issues.len(), 3);
 }
+
+#[tokio::test]
+async fn only_enabled_workouts_that_cannot_be_loaded_are_marked() {
+    let app = App::new().await;
+    let unloadable = async || workouts::get_unloadable_workouts(&app.pool).await.unwrap();
+    for exercise in [SQUAT, DEADLIFT] {
+        app.load(exercise, Some(app.bar), None, None).await;
+    }
+    app.load(AB_WHEEL, None, Some(app.vest), None).await;
+    app.program_as("Loadable", &[&[(DEADLIFT, 46.0)], &[(AB_WHEEL, 20.0)]])
+        .await;
+    let weight = app.program_as("Weight", &[&[(DEADLIFT, 47.0)]]).await;
+    // Each can be loaded on its own, but not both on the only bar
+    let superset = app
+        .program_as("Superset", &[&[(SQUAT, 46.0), (DEADLIFT, 48.0)]])
+        .await;
+    let ballast = app.program_as("Ballast", &[&[(AB_WHEEL, 25.0)]]).await;
+    assert_eq!(unloadable().await, [weight, superset, ballast]);
+
+    app.set_status(weight, false).await;
+    assert_eq!(unloadable().await, [superset, ballast]);
+}

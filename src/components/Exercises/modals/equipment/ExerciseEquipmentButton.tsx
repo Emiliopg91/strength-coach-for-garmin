@@ -1,3 +1,4 @@
+import { AppContext } from "@/context/AppContext";
 import { I18nSettingsContext } from "@/context/I18nSettingsContext";
 import { useBackendList } from "@/hooks/useBackendList";
 import { useLoadingTask } from "@/hooks/useLoadingTask";
@@ -31,6 +32,7 @@ export function ExerciseEquipmentButton({
     onChange,
 }: Props) {
     const { translate } = useContext(I18nSettingsContext);
+    const { reloadUnloadableWorkouts } = useContext(AppContext);
     const loadingTask = useLoadingTask();
     const [equipment] = useBackendList(BackendClient.getEquipment, []);
     const [loading, setLoading] = useState(exercise.loading ?? NO_EQUIPMENT);
@@ -51,6 +53,7 @@ export function ExerciseEquipmentButton({
         ).then(() => {
             setLoading(changed);
             onChange();
+            reloadUnloadableWorkouts();
         });
     };
 

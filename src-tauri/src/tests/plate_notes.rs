@@ -187,6 +187,11 @@ impl App {
 
     /// Saves a workout with each superset in its own loop, along with a rest. Returns its id.
     pub async fn program(&self, supersets: &[&[((u16, u16), f32)]]) -> u16 {
+        self.program_as("Workout", supersets).await
+    }
+
+    /// Like `program`, with that name, as they are unique.
+    pub async fn program_as(&self, name: &str, supersets: &[&[((u16, u16), f32)]]) -> u16 {
         let mut steps = Vec::new();
         for superset in supersets {
             let begin = steps.len() as u16;
@@ -205,7 +210,7 @@ impl App {
         }
         let workout = Workout {
             id: 0,
-            name: "Workout".to_string(),
+            name: name.to_string(),
             enabled: true,
             notes: None,
             connect_id: None,
@@ -224,7 +229,7 @@ impl App {
         )
         .await
         .unwrap();
-        common::workout_id_in(&self.pool, "Workout").await
+        common::workout_id_in(&self.pool, name).await
     }
 
     /// Notes of the exercise steps of the workout, in order.

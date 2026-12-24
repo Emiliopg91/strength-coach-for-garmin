@@ -1,3 +1,4 @@
+import { AppContext } from "@/context/AppContext";
 import { I18nSettingsContext } from "@/context/I18nSettingsContext";
 import { useLoadingTask } from "@/hooks/useLoadingTask";
 import { BackendClient } from "@/utils/backend/client";
@@ -16,6 +17,7 @@ export function useProgression(
     onProgressionApplied: () => void,
 ) {
     const { fromKg, toKg } = useContext(I18nSettingsContext);
+    const { reloadUnloadableWorkouts } = useContext(AppContext);
 
     const [progression, setProgression] = useState(exercise.progression);
     const [suggestion, setSuggestion] = useState<ProgressionSuggestion | null>(
@@ -108,6 +110,7 @@ export function useProgression(
             .then(() => {
                 setSuggestion(null);
                 onProgressionApplied();
+                reloadUnloadableWorkouts();
                 // Applying only raises lower steps, or lowers heavier ones on a deload, so the
                 // resulting status may differ from the suggestion
                 return loadingTask(
@@ -135,6 +138,7 @@ export function useProgression(
         )
             .then(() => {
                 onProgressionApplied();
+                reloadUnloadableWorkouts();
                 return loadingTask(
                     Promise.all([
                         BackendClient.getProgressionStatus(
@@ -204,6 +208,8 @@ export function useProgression(
         ).then(() => {
             setRange(normalized);
             setWeight(weightInput);
+            // Percentage loads are rounded to the increment
+            reloadUnloadableWorkouts();
         });
     };
 

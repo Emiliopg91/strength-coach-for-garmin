@@ -2,12 +2,16 @@ import { I18nSettingsContext } from "@/context/I18nSettingsContext";
 import { WorkoutListItem } from "@/utils/backend/models";
 import { openableRow } from "@/utils/RowUtils";
 import { useContext } from "react";
+import PriorityHighIcon from "@mui/icons-material/PriorityHigh";
+import { Tooltip } from "@mui/material";
 import { WorkoutActionsMenu } from "../menus/WorkoutActionsMenu";
 
 type Props = {
     workout: WorkoutListItem;
     /** Date of its earliest plan from today on not done yet. */
     nextPlan: number | undefined;
+    /** Whether something in it can't be loaded with the gym equipment. */
+    unloadable: boolean;
     onSelect: (id: number) => void;
     onOpenEdit: (id: number) => void;
     onOpenDuplicate: (id: number) => void;
@@ -16,6 +20,7 @@ type Props = {
 export function WorkoutRow({
     workout,
     nextPlan,
+    unloadable,
     onSelect,
     onOpenEdit,
     onOpenDuplicate,
@@ -36,6 +41,11 @@ export function WorkoutRow({
             {...openableRow(() => onSelect(workout.id))}
         >
             <td>
+                {unloadable && (
+                    <Tooltip title={translate("workout_unloadable")}>
+                        <PriorityHighIcon className="warn-icon" />
+                    </Tooltip>
+                )}
                 {workout.name.length > 0 && <span>{workout.name}</span>}
                 {workout.name.length == 0 && <span>{translate("other")}</span>}
             </td>

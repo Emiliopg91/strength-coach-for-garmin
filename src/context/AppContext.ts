@@ -37,6 +37,10 @@ interface AppContexType {
     progressionsAvailable: boolean;
     setProgressionsAvailable: () => void;
     unsetProgressionsAvailable: () => void;
+    /** Enabled workouts with something that can't be loaded with the gym equipment, by id. */
+    unloadableWorkouts: ReadonlySet<number>;
+    /** To call after changing the workouts, their loads or the equipment. */
+    reloadUnloadableWorkouts: () => void;
 }
 
 const defaultValue: AppContexType = {
@@ -68,6 +72,10 @@ const defaultValue: AppContexType = {
         /** */
     },
     unsetProgressionsAvailable: () => {
+        /** */
+    },
+    unloadableWorkouts: new Set(),
+    reloadUnloadableWorkouts: () => {
         /** */
     },
 };

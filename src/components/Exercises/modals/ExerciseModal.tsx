@@ -39,8 +39,12 @@ export function ExerciseModal({
 }: Props) {
     const { translate, fromKg, getWeightUnit, formatTimeDate, formatNumber } =
         useContext(I18nSettingsContext);
-    const { updateExerciseNotes, exerciseName, categoryName } =
-        useContext(AppContext);
+    const {
+        updateExerciseNotes,
+        exerciseName,
+        categoryName,
+        reloadUnloadableWorkouts,
+    } = useContext(AppContext);
     const assistant = useContext(AssistantContext);
 
     // The panel of the assistant opens under the dialogs, so this one closes
@@ -109,6 +113,7 @@ export function ExerciseModal({
             ),
         ).then(() => {
             setUnilateral((prev) => !prev);
+            reloadUnloadableWorkouts();
         });
     };
 

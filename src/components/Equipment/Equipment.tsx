@@ -60,21 +60,27 @@ export function Equipment({ onClose }: Props) {
     const { translate, getWeightUnit } = useContext(I18nSettingsContext);
     const withLoading = useLoadingTask();
     // Reloaded when the assistant changes the data too
-    const { activitiesVersion } = useContext(AppContext);
+    const { activitiesVersion, reloadUnloadableWorkouts } =
+        useContext(AppContext);
     const [equipment, , refresh] = useBackendList(BackendClient.getEquipment, [
         activitiesVersion,
     ]);
     const [tab, setTab] = useState(0);
     const [adding, setAdding] = useState(false);
 
+    const onChanged = () => {
+        refresh();
+        reloadUnloadableWorkouts();
+    };
+
     const save = (update: EquipmentUpdate) =>
-        withLoading(BackendClient.saveEquipment(update)).then(refresh);
+        withLoading(BackendClient.saveEquipment(update)).then(onChanged);
 
     const add = (update: EquipmentUpdate) =>
         save(update).then(() => setAdding(false));
 
     const remove = (id: number) => {
-        withLoading(BackendClient.deleteEquipment(id)).then(refresh);
+        withLoading(BackendClient.deleteEquipment(id)).then(onChanged);
     };
 
     const selectTab = (idx: number) => {
