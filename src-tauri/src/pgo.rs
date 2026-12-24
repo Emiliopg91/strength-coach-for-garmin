@@ -37,7 +37,7 @@ use crate::{
         body::BodyCompositionItem,
         equipment::{EquipmentUpdate, ExerciseLoading},
         exercises::ExerciseListItem,
-        workouts::WorkoutListItem,
+        workouts::{WorkoutDetails, WorkoutListItem},
     },
     fit::FitFile,
     garmin::{connect::ConnectClient, mtp::MtpClient},
@@ -206,7 +206,8 @@ pub(crate) async fn run(pool: &DatabasePool, fixtures: &Path) {
     let workout_list = browse_workouts(&app, latest).await;
     view_reports(&app, latest).await;
     // Before the edits, so they generate the plate notes again
-    equip_gym(&app, &exercises_list).await;
+    let zone = equip_gym(&app, &exercises_list).await;
+    assign_zone(&app, &workout_list, zone).await;
     recalculate_notes(&app, &workout_list).await;
 
     edit_activities(&app, &listed).await;
@@ -369,8 +370,12 @@ async fn view_reports(app: &App<'_>, latest: u32) {
     }
 }
 
-/// Adds the equipment of a home gym and loads every exercise with some of it, with automatic notes.
-async fn equip_gym(app: &App<'_>, exercises_list: &[ExerciseListItem]) {
+/// Adds a zone with the equipment of a home gym and loads every exercise with some of it. Returns the
+/// zone.
+async fn equip_gym(app: &App<'_>, exercises_list: &[ExerciseListItem]) -> u16 {
+    let zone = equipment::save_equipment_zone(app.pool, &app.settings, received(None), "Home")
+        .await
+        .unwrap();
     for (kind, name, weight, count) in [
         (EquipmentKind::Plate, "", 2000, 2),
         (EquipmentKind::Plate, "", 1000, 4),
@@ -388,6 +393,7 @@ async fn equip_gym(app: &App<'_>, exercises_list: &[ExerciseListItem]) {
             &app.mtp,
             received(EquipmentUpdate {
                 id: None,
+                zone,
                 kind,
                 name: name.to_string(),
                 weight,
@@ -416,8 +422,8 @@ async fn equip_gym(app: &App<'_>, exercises_list: &[ExerciseListItem]) {
             &app.settings,
             &app.connect,
             &app.mtp,
-            received(ex.category),
-            received(ex.id),
+            received((ex.category, ex.id)),
+            received(zone),
             received(Some(ExerciseLoading {
                 bar,
                 ballast,
@@ -428,6 +434,24 @@ async fn equip_gym(app: &App<'_>, exercises_list: &[ExerciseListItem]) {
         )
         .await
         .unwrap();
+    }
+    zone
+}
+
+/// Saves every workout with that zone, so their notes are generated.
+async fn assign_zone(app: &App<'_>, workout_list: &[WorkoutListItem], zone: u16) {
+    for workout in workout_list {
+        let details = workouts::get_workout_details(app.pool, &app.settings, workout.id)
+            .await
+            .unwrap();
+        save_details(
+            app,
+            WorkoutDetails {
+                zone: Some(zone),
+                ..details
+            },
+        )
+        .await;
     }
 }
 
@@ -444,16 +468,16 @@ async fn recalculate_notes(app: &App<'_>, workout_list: &[WorkoutListItem]) {
         )
         .await
         .unwrap();
-        let steps = workouts::get_workout_details(app.pool, &app.settings, workout.id)
+        let details = workouts::get_workout_details(app.pool, &app.settings, workout.id)
             .await
-            .unwrap()
-            .steps;
-        generated += steps
+            .unwrap();
+        generated += details
+            .steps
             .iter()
             .filter(|s| s.notes.as_deref().is_some_and(|n| n.contains(")---(")))
             .count();
         sent(
-            workouts::get_loading_issues(app.pool, received(steps))
+            workouts::get_loading_issues(app.pool, received(details.zone), received(details.steps))
                 .await
                 .unwrap(),
         );
@@ -504,6 +528,32 @@ async fn edit_activities(app: &App<'_>, listed: &[ActivityListItem]) {
     }
 }
 
+/// Saves a workout as the frontend sends it back, whole.
+async fn save_details(app: &App<'_>, details: WorkoutDetails) {
+    let edited = Workout {
+        id: details.id,
+        name: details.name,
+        enabled: details.enabled,
+        notes: details.notes,
+        connect_id: None,
+        connect_created_time: None,
+        steps: details.steps,
+        progression: details.progression,
+        zone: details.zone,
+        deleted: false,
+    };
+    workouts::save_workout(
+        app.pool,
+        &app.settings,
+        &app.connect,
+        &app.mtp,
+        received(true),
+        received(edited),
+    )
+    .await
+    .unwrap();
+}
+
 /// Saves every workout as the frontend sends it back, whole, and plans the first one for four more
 /// weeks after `latest`.
 async fn edit_workouts(app: &App<'_>, workout_list: &[WorkoutListItem], latest: u32) {
@@ -511,28 +561,7 @@ async fn edit_workouts(app: &App<'_>, workout_list: &[WorkoutListItem], latest: 
         let details = workouts::get_workout_details(app.pool, &app.settings, workout.id)
             .await
             .unwrap();
-        let edited = Workout {
-            id: details.id,
-            name: details.name,
-            enabled: details.enabled,
-            notes: details.notes,
-            connect_id: None,
-            connect_created_time: None,
-            steps: details.steps,
-            progression: details.progression,
-            auto_notes: details.auto_notes,
-            deleted: false,
-        };
-        workouts::save_workout(
-            app.pool,
-            &app.settings,
-            &app.connect,
-            &app.mtp,
-            received(true),
-            received(edited),
-        )
-        .await
-        .unwrap();
+        save_details(app, details).await;
     }
     workouts::add_planned_workout(
         app.pool,

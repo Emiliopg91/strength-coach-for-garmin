@@ -1,4 +1,5 @@
 pub mod weight;
+pub mod zone;
 
 use rusqlite_orm::{
     Entity,
@@ -18,6 +19,8 @@ pub struct Equipment {
     /// Assigned by the database on insert; 0 until then
     #[autoincrement]
     pub id: u16,
+    /// The one it is at
+    pub zone: u16,
     pub kind: EquipmentKind,
     /// Empty for plates and bands, told apart by their weight
     pub name: String,
@@ -29,7 +32,7 @@ pub struct Equipment {
 }
 
 impl Equipment {
-    /// The whole equipment, the heaviest first.
+    /// The equipment of every zone, the heaviest first.
     pub async fn get_all(conn: &Connection) -> rusqlite_orm::errors::Result<Vec<Equipment>> {
         EquipmentRepository::select()
             .order_by(OrderBy::Desc(entity::columns::WEIGHT))
@@ -53,8 +56,8 @@ impl Equipment {
         Ok(())
     }
 
-    /// Stores the name, weight and count of the equipment `id`, whose kind never changes. Returns
-    /// whether there is such equipment.
+    /// Stores the name, weight and count of the equipment `id`, whose zone and kind never
+    /// change. Returns whether there is such equipment.
     pub async fn update(
         conn: &Connection,
         id: u16,

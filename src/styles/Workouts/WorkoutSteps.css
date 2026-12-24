@@ -34,8 +34,8 @@
   min-width: 0;
 }
 
-.steps-auto-notes {
-  white-space: nowrap;
+.steps-zone {
+  width: 160px;
 }
 
 /* Frame of a step or a group */

@@ -267,7 +267,7 @@ impl TryFrom<FitParser> for Activity {
                 connect_created_time: None,
                 steps: Vec::new(),
                 progression: true,
-                auto_notes: true,
+                zone: None,
                 deleted: false,
             })
         });

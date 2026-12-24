@@ -1,5 +1,5 @@
-//! Generates the notes of the workout steps that tell how to load them, from the gym equipment and
-//! the one each exercise uses.
+//! Generates the notes of the workout steps that tell how to load them, from the equipment of the zone
+//! of the workout and the one each exercise uses there.
 
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 
@@ -7,7 +7,7 @@ use rusqlite_orm::rusqlite::{Connection, Transaction};
 
 use crate::{
     dao::{
-        equipment::{Equipment, EquipmentKind, weight::EquipmentWeight},
+        equipment::{Equipment, EquipmentKind, weight::EquipmentWeight, zone::EquipmentZone},
         exercises::{Exercise, equipment::ExerciseEquipment},
         workouts::{
             Workout,
@@ -35,17 +35,17 @@ pub(crate) async fn refresh_loads(
     tx: &Transaction<'_>,
     exercises: Option<&HashSet<(u16, u16)>>,
 ) -> rusqlite_orm::errors::Result<Vec<u16>> {
-    let gym = Gym::load(tx).await?;
+    let gyms = Gyms::load(tx).await?;
     let refreshed =
         WorkoutStep::refresh_percent_loads(tx, exercises, now(), |step, one_rm, increment| {
-            gym.warmup_load(step, one_rm, increment)
+            gyms.of(step.zone).warmup_load(step, one_rm, increment)
         })
         .await?;
     refresh_plate_notes(tx, refreshed).await
 }
 
-/// Generates the notes of the steps of the enabled workouts with automatic notes whose exercise has
-/// equipment, clearing them if it can't be loaded. Returns `workouts`, those the caller already
+/// Generates the notes of the steps of the enabled workouts with a zone whose exercise has
+/// equipment in it, clearing them if it can't be loaded. Returns `workouts`, those the caller already
 /// changed, along with the ones whose notes have changed, which are queued for their devices and for
 /// Connect.
 pub(crate) async fn refresh_plate_notes(
@@ -67,19 +67,19 @@ pub(in crate::logic::workouts) async fn refresh_workout_plate_notes(
     let Some(workout) = Workout::get_with_steps(tx, workout).await? else {
         return Ok((false, false));
     };
-    let issues = loading_issues(tx, &workout.steps).await?;
+    let issues = loading_issues(tx, workout.zone, &workout.steps).await?;
     let changed = write_plate_notes(tx, workout.steps).await?;
     Ok((!changed.is_empty(), !issues.is_empty()))
 }
 
 /// Generates and stores the notes of `steps`, with every step of their workouts in order, and of
 /// their workouts the summary of the equipment when some step has equipment, for the workouts with
-/// automatic notes. Returns the workouts whose notes have changed, once queued.
+/// a zone. Returns the workouts whose notes have changed, once queued.
 async fn write_plate_notes(
     tx: &Transaction<'_>,
     steps: Vec<WorkoutStep>,
 ) -> rusqlite_orm::errors::Result<Vec<u16>> {
-    let gym = Gym::load(tx).await?;
+    let gyms = Gyms::load(tx).await?;
     let mut by_workout: BTreeMap<u16, Vec<WorkoutStep>> = BTreeMap::new();
     for step in steps {
         by_workout.entry(step.workout).or_default().push(step);
@@ -87,7 +87,7 @@ async fn write_plate_notes(
     let workouts: HashMap<u16, Workout> = Workout::get_all(tx)
         .await?
         .into_iter()
-        .filter(|workout| workout.auto_notes)
+        .filter(|workout| workout.zone.is_some())
         .map(|workout| (workout.id, workout))
         .collect();
 
@@ -97,7 +97,7 @@ async fn write_plate_notes(
             continue;
         };
         let mut any = false;
-        let (step_notes, summary) = gym.notes(&steps);
+        let (step_notes, summary) = gyms.of(current.zone).notes(&steps);
         for (step, notes) in step_notes {
             if step.notes.as_deref().unwrap_or_default() != notes.as_deref().unwrap_or_default() {
                 WorkoutStep::set_notes(tx, workout, step.idx, notes).await?;
@@ -114,13 +114,114 @@ async fn write_plate_notes(
             changed.push(workout);
         }
     }
-    WorkoutDevice::requeue_on_devices(tx, &changed).await?;
-    // Also those never uploaded to Connect, which have no entry for it yet
-    WorkoutDevice::set_connect_status(tx, &changed, DeviceStatus::PendingUpload).await?;
+    queue_changed(tx, &changed).await?;
     Ok(changed)
 }
 
-/// Equipment of the gym and how the exercises use it.
+/// Removes the generated notes of the workouts at `zone`, enabled or not: those of the steps whose
+/// exercise has equipment in it and, if there is any, the summary. Returns the workouts whose notes
+/// have changed, once queued.
+pub(crate) async fn clear_zone_notes(
+    tx: &Transaction<'_>,
+    zone: u16,
+) -> rusqlite_orm::errors::Result<Vec<u16>> {
+    let gyms = Gyms::load(tx).await?;
+    let gym = gyms.of(Some(zone));
+    let mut changed = Vec::new();
+    for Workout { id, zone: at, .. } in Workout::get_all(tx).await? {
+        if at != Some(zone) {
+            continue;
+        }
+        let Some(workout) = Workout::get_with_steps(tx, id).await? else {
+            continue;
+        };
+        let generated: Vec<&WorkoutStep> = workout
+            .steps
+            .iter()
+            .filter(|step| gym.equipment_of(step).is_some())
+            .collect();
+        if generated.is_empty() {
+            continue;
+        }
+        let mut any = workout.notes.is_some();
+        if any {
+            Workout::set_notes(tx, id, None).await?;
+        }
+        for step in generated.into_iter().filter(|step| step.notes.is_some()) {
+            WorkoutStep::set_notes(tx, id, step.idx, None).await?;
+            any = true;
+        }
+        if any {
+            changed.push(id);
+        }
+    }
+    queue_changed(tx, &changed).await?;
+    Ok(changed)
+}
+
+/// Queues the workouts whose notes have changed for their devices and for Connect.
+async fn queue_changed(tx: &Transaction<'_>, changed: &[u16]) -> rusqlite_orm::errors::Result<()> {
+    WorkoutDevice::requeue_on_devices(tx, changed).await?;
+    // Also those never uploaded to Connect, which have no entry for it yet
+    WorkoutDevice::set_connect_status(tx, changed, DeviceStatus::PendingUpload).await
+}
+
+/// The equipment of every zone.
+pub(super) struct Gyms {
+    zones: HashMap<u16, Gym>,
+    /// Without any equipment, for the workouts without zone
+    none: Gym,
+}
+
+impl Gyms {
+    pub(super) async fn load(conn: &Connection) -> rusqlite_orm::errors::Result<Self> {
+        let mut equipment: HashMap<u16, Vec<Equipment>> = HashMap::new();
+        for item in Equipment::get_all(conn).await? {
+            equipment.entry(item.zone).or_default().push(item);
+        }
+        let weights = EquipmentWeight::get_all(conn).await?;
+        let mut loadings: HashMap<u16, HashMap<(u16, u16), ExerciseEquipment>> = HashMap::new();
+        for loading in ExerciseEquipment::get_all(conn).await? {
+            loadings
+                .entry(loading.zone)
+                .or_default()
+                .insert((loading.ex_cat, loading.ex_id), loading);
+        }
+        let keys: HashSet<(u16, u16)> =
+            loadings.values().flat_map(HashMap::keys).copied().collect();
+        let exercises: HashMap<(u16, u16), Exercise> = Exercise::get_by_keys(conn, &keys)
+            .await?
+            .into_iter()
+            .map(|e| ((e.category, e.id), e))
+            .collect();
+
+        let zones = EquipmentZone::get_all(conn)
+            .await?
+            .into_iter()
+            .map(|EquipmentZone { id, .. }| {
+                let gym = Gym::new(
+                    equipment.remove(&id).unwrap_or_default(),
+                    &weights,
+                    loadings.remove(&id).unwrap_or_default(),
+                    &exercises,
+                );
+                (id, gym)
+            })
+            .collect();
+        Ok(Self {
+            zones,
+            none: Gym::new(Vec::new(), &weights, HashMap::new(), &exercises),
+        })
+    }
+
+    /// The equipment of the zone, none without one.
+    pub(super) fn of(&self, zone: Option<u16>) -> &Gym {
+        zone.and_then(|zone| self.zones.get(&zone))
+            .unwrap_or(&self.none)
+    }
+}
+
+/// Equipment of a zone and how the exercises use it.
 pub(super) struct Gym {
     pub(super) inventory: Inventory,
     /// Name of each bar of the inventory, in its order
@@ -137,31 +238,16 @@ pub(super) struct Gym {
 }
 
 impl Gym {
-    pub(super) async fn load(conn: &Connection) -> rusqlite_orm::errors::Result<Self> {
-        let loadings: HashMap<(u16, u16), ExerciseEquipment> = ExerciseEquipment::get_all(conn)
-            .await?
-            .into_iter()
-            .map(|l| ((l.ex_cat, l.ex_id), l))
-            .collect();
-        let exercises = Exercise::get_by_keys(conn, loadings.keys())
-            .await?
-            .into_iter()
-            .map(|e| ((e.category, e.id), e))
-            .collect();
-        Ok(Self::new(
-            Equipment::get_all(conn).await?,
-            EquipmentWeight::get_all(conn).await?,
-            loadings,
-            exercises,
-        ))
-    }
-
     fn new(
         equipment: Vec<Equipment>,
-        mut weights: HashMap<u16, Vec<u16>>,
+        weights: &HashMap<u16, Vec<u16>>,
         loadings: HashMap<(u16, u16), ExerciseEquipment>,
-        exercises: HashMap<(u16, u16), Exercise>,
+        exercises: &HashMap<(u16, u16), Exercise>,
     ) -> Self {
+        let exercises = loadings
+            .keys()
+            .filter_map(|key| Some((*key, exercises.get(key)?.clone())))
+            .collect();
         let mut gym = Self {
             inventory: Inventory {
                 bars: Vec::new(),
@@ -209,7 +295,7 @@ impl Gym {
                 } else {
                     item.weight
                 },
-                weights: weights.remove(&item.id).unwrap_or_default(),
+                weights: weights.get(&item.id).cloned().unwrap_or_default(),
                 count: item.count,
             });
         }

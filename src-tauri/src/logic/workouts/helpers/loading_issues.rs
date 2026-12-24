@@ -1,4 +1,4 @@
-//! Tells what of a workout can't be loaded with the gym equipment, and why.
+//! Tells what of a workout can't be loaded with the equipment of its zone, and why.
 
 use std::collections::BTreeMap;
 
@@ -15,7 +15,7 @@ use crate::{
         exercises::ProgressionSuggestion,
     },
     logic::workouts::helpers::{
-        plate_notes::{Gym, ballast_weight},
+        plate_notes::{Gym, Gyms, ballast_weight},
         plates::{
             BarKind, Loading, PlateError, gcd, plate_notes, plates_per_bar, sorted_plates,
             stack_weights,
@@ -24,28 +24,32 @@ use crate::{
     utils::{strength::round_down, time::now, weight::to_kg},
 };
 
-/// What can't be loaded in a workout with those `steps`, in order, whether its exercises have
-/// automatic notes or not. Each issue comes once, with the steps of every superset that has it.
+/// What can't be loaded in a workout done at `zone` with those `steps`, in order, nothing without zone.
+/// Each issue comes once, with the steps of every superset that has it.
 pub(in crate::logic) async fn loading_issues(
     conn: &Connection,
+    zone: Option<u16>,
     steps: &[WorkoutStep],
 ) -> rusqlite_orm::errors::Result<Vec<LoadingIssue>> {
-    Ok(Gym::load(conn).await?.issues(steps))
+    Ok(Gyms::load(conn).await?.of(zone).issues(steps))
 }
 
 /// Like `loading_issues`, for steps not saved: their percentage loads are resolved first, as saving
 /// them would.
 pub(in crate::logic::workouts) async fn unsaved_loading_issues(
     conn: &Connection,
+    zone: Option<u16>,
     mut steps: Vec<WorkoutStep>,
 ) -> rusqlite_orm::errors::Result<Vec<LoadingIssue>> {
-    let gym = Gym::load(conn).await?;
+    let gyms = Gyms::load(conn).await?;
+    let gym = gyms.of(zone);
     let (mut resolved, percents): (Vec<&mut WorkoutStep>, Vec<PercentStep>) = steps
         .iter_mut()
         .filter(|step| step.kind != StepType::Rest)
         .filter_map(|step| {
             let percent = PercentStep {
                 exercise: step.ex_cat.zip(step.ex_id)?,
+                zone,
                 warmup: step.kind == StepType::Warmup,
                 pct: step.one_rm_pct?,
             };
@@ -59,36 +63,49 @@ pub(in crate::logic::workouts) async fn unsaved_loading_issues(
     Ok(gym.issues(&steps))
 }
 
-/// Loads of the warm-ups of the exercise `category`/`id` at each of `pcts` percent of its 1RM, in
-/// tenths of a kg, `None` without a 1RM.
+/// Loads of the warm-ups of the exercise `category`/`id` at `zone` at each of `pcts` percent of its
+/// 1RM, in tenths of a kg, `None` without a 1RM.
 pub(in crate::logic::workouts) async fn warmup_loads(
     conn: &Connection,
     category: u16,
     id: u16,
+    zone: Option<u16>,
     pcts: &[u8],
 ) -> rusqlite_orm::errors::Result<Vec<Option<u16>>> {
     let steps: Vec<PercentStep> = pcts
         .iter()
         .map(|&pct| PercentStep {
             exercise: (category, id),
+            zone,
             warmup: true,
             pct,
         })
         .collect();
-    Gym::load(conn).await?.percent_loads(conn, &steps).await
+    Gyms::load(conn)
+        .await?
+        .of(zone)
+        .percent_loads(conn, &steps)
+        .await
 }
 
 /// The enabled workouts with something that can't be loaded, by id.
 pub(in crate::logic::workouts) async fn unloadable_workouts(
     conn: &Connection,
 ) -> rusqlite_orm::errors::Result<Vec<u16>> {
-    let gym = Gym::load(conn).await?;
-    Ok(enabled_steps(conn)
+    let gyms = Gyms::load(conn).await?;
+    let mut steps = enabled_steps(conn).await?;
+    let mut unloadable: Vec<u16> = Workout::get_all(conn)
         .await?
         .into_iter()
-        .filter(|(_, steps)| gym.has_issues(steps))
-        .map(|(workout, _)| workout)
-        .collect())
+        .filter(|workout| {
+            steps
+                .remove(&workout.id)
+                .is_some_and(|steps| gyms.of(workout.zone).has_issues(&steps))
+        })
+        .map(|workout| workout.id)
+        .collect();
+    unloadable.sort_unstable();
+    Ok(unloadable)
 }
 
 /// Steps of each enabled workout, in order.
@@ -111,7 +128,7 @@ pub(in crate::logic) async fn suggestion_loading_issues(
     id: u16,
     suggestion: &ProgressionSuggestion,
 ) -> rusqlite_orm::errors::Result<Vec<WorkoutLoadingIssues>> {
-    let gym = Gym::load(conn).await?;
+    let gyms = Gyms::load(conn).await?;
     let mut steps = enabled_steps(conn).await?;
 
     let exercise = LoadedExercise {
@@ -128,7 +145,7 @@ pub(in crate::logic) async fn suggestion_loading_issues(
             for step in &mut steps {
                 apply_weight(step, &exercise, suggestion);
             }
-            let mut issues = gym.issues(&steps);
+            let mut issues = gyms.of(workout.zone).issues(&steps);
             issues.retain(|issue| issue.exercises.contains(&exercise));
             (!issues.is_empty()).then_some(WorkoutLoadingIssues {
                 workout: workout.name,

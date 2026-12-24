@@ -14,7 +14,7 @@ use crate::{
         equipment::EquipmentKind,
         exercises::{Exercise, equipment::ExerciseEquipment},
     },
-    dto::equipment::{EquipmentItem, EquipmentUpdate, ExerciseLoading},
+    dto::equipment::{EquipmentItem, EquipmentUpdate, EquipmentZoneItem, ExerciseLoading},
     logic::equipment,
     mcp::{
         confirm::{Change, NONE, bold, detail},
@@ -30,6 +30,9 @@ use crate::{
 pub(super) struct EquipmentParams {
     /// The `id` of the equipment to change, as `get_equipment` gives it; leave it out to add one
     id: Option<u16>,
+    /// The `id` of the training zone to add it to, as `get_equipment_zones` gives it. It can't change
+    /// on an edit, where it can be left out
+    zone_id: Option<u16>,
     /// Barbell, Dumbbell, AdjustableDumbbell, Plate, Ballast or Band. It can't change on an edit
     kind: String,
     /// Name of barbells, dumbbells and ballast, e.g. "Olympic bar"; plates and bands have none
@@ -52,10 +55,29 @@ pub(super) struct EquipmentIdParams {
 
 #[derive(Deserialize, schemars::JsonSchema)]
 #[serde(rename_all = "camelCase")]
+pub(super) struct EquipmentZoneParams {
+    /// The `id` of the zone to rename, as `get_equipment_zones` gives it; leave it out to add one
+    id: Option<u16>,
+    /// Its name, unique among the zones, e.g. "Home"
+    name: String,
+}
+
+#[derive(Deserialize, schemars::JsonSchema)]
+#[serde(rename_all = "camelCase")]
+pub(super) struct EquipmentZoneIdParams {
+    /// The `id` of the zone, as `get_equipment_zones` gives it
+    id: u16,
+}
+
+#[derive(Deserialize, schemars::JsonSchema)]
+#[serde(rename_all = "camelCase")]
 pub(super) struct ExerciseLoadingParams {
     /// The id of the exercise, as "category:id", e.g. "4:21"
     exercise_id: String,
-    /// True to leave it without equipment; the other fields are then ignored
+    /// The `id` of the training zone it is loaded so in, as `get_equipment_zones` gives it. The
+    /// equipment must be of that zone
+    zone_id: u16,
+    /// True to leave it without equipment there; the other fields are then ignored
     clear: Option<bool>,
     /// `id` of the barbell or dumbbell, as `get_equipment` gives it
     bar_id: Option<u16>,
@@ -71,13 +93,107 @@ pub(super) struct ExerciseLoadingParams {
     plates: Option<bool>,
 }
 
+impl CoachServer {
+    async fn zones(&self) -> Result<Vec<EquipmentZoneItem>, McpError> {
+        equipment::get_equipment_zones(&self.pool, &self.settings)
+            .await
+            .map_err(failed)
+    }
+
+    /// The name of the zone `id`, an error if there is none.
+    pub(super) async fn zone_name(&self, id: u16) -> Result<String, McpError> {
+        self.zones()
+            .await?
+            .into_iter()
+            .find(|zone| zone.id == id)
+            .map(|zone| zone.name)
+            .ok_or_else(|| invalid(format!("No training zone with id {id}")))
+    }
+}
+
 #[tool_router(router = equipment_router, vis = "pub(crate)")]
 impl CoachServer {
     #[tool(
         annotations(read_only_hint = true),
-        description = "The gym equipment of the user, heaviest first: bars, dumbbells, adjustable \
-                       dumbbells with their selectable weights, plates, ballast and bands, with \
-                       their ids and how many exercises use each. Loads must be possible with it."
+        description = "The training zones of the user, such as home or a gym, each with its own \
+                       equipment. A workout may be assigned to one, whose equipment its plate notes \
+                       are generated for."
+    )]
+    async fn get_equipment_zones(&self) -> Result<CallToolResult, McpError> {
+        let zones: Vec<_> = self
+            .zones()
+            .await?
+            .into_iter()
+            .map(|zone| value!({ "id": zone.id, "name": zone.name }))
+            .collect();
+        json(&zones)
+    }
+
+    #[tool(
+        description = "Adds a training zone, or renames one. The user confirms it in the app \
+                       first."
+    )]
+    async fn save_equipment_zone(
+        &self,
+        Parameters(params): Parameters<EquipmentZoneParams>,
+    ) -> Result<CallToolResult, McpError> {
+        let name = params.name.trim().to_string();
+        if name.is_empty() {
+            return Err(invalid("The zone needs a name".into()));
+        }
+        let units = self.units();
+        let detail = match params.id {
+            Some(id) => translate_and_replace(
+                "confirm_zone_rename",
+                &[&bold(&self.zone_name(id).await?), &bold(&name)],
+                units.lang,
+            ),
+            None => translate_and_replace("confirm_zone_add", &[&bold(&name)], units.lang),
+        };
+        let Some(app) = self.confirm(detail).await else {
+            return Ok(declined());
+        };
+        let id = equipment::save_equipment_zone(&self.pool, &self.settings, params.id, &name)
+            .await
+            .map_err(failed)?;
+        self.changed(&app).await;
+        json(&value!({ "saved": true, "id": id }))
+    }
+
+    #[tool(
+        description = "Deletes a training zone with all its equipment and how the exercises are \
+                       loaded in it. Its workouts are left without zone, and their automatic \
+                       notes are removed. The user confirms it in the app first."
+    )]
+    async fn delete_equipment_zone(
+        &self,
+        Parameters(params): Parameters<EquipmentZoneIdParams>,
+    ) -> Result<CallToolResult, McpError> {
+        let name = self.zone_name(params.id).await?;
+        let detail =
+            translate_and_replace("confirm_zone_delete", &[&bold(&name)], self.units().lang);
+        let Some(app) = self.confirm_deletion(detail).await else {
+            return Ok(declined());
+        };
+        equipment::delete_equipment_zone(
+            &self.pool,
+            &self.settings,
+            &app.state::<ConnectHandle>(),
+            &app.state::<MtpLock>(),
+            params.id,
+        )
+        .await
+        .map_err(failed)?;
+        self.changed(&app).await;
+        json(&value!({ "deleted": true }))
+    }
+
+    #[tool(
+        annotations(read_only_hint = true),
+        description = "The gym equipment of the user in every training zone, heaviest first: bars, \
+                       dumbbells, adjustable dumbbells with their selectable weights, plates, \
+                       ballast and bands, with their ids, zones and how many exercises use each. \
+                       Loads must be possible with that of the zone of the workout."
     )]
     async fn get_equipment(&self) -> Result<CallToolResult, McpError> {
         let equipment = equipment::get_equipment(&self.pool, &self.settings)
@@ -117,16 +233,6 @@ impl CoachServer {
             .into_iter()
             .map(hundredths)
             .collect::<Result<Vec<_>, _>>()?;
-        let update = EquipmentUpdate {
-            id: params.id,
-            kind,
-            name: params.name.clone().unwrap_or_default(),
-            weight: params.weight.map(hundredths).transpose()?.unwrap_or(0),
-            weights,
-            count: params.count,
-        };
-        equipment::validate(&update).map_err(|e| invalid(e.into()))?;
-
         let stored = match params.id {
             Some(id) => {
                 let stored = equipment::get_equipment(&self.pool, &self.settings)
@@ -141,10 +247,29 @@ impl CoachServer {
                         stored.kind.as_str()
                     )));
                 }
+                if params.zone_id.is_some_and(|zone| zone != stored.zone) {
+                    return Err(invalid("The zone of the equipment can't change".into()));
+                }
                 Some(stored)
             }
             None => None,
         };
+        let zone = stored
+            .as_ref()
+            .map(|e| e.zone)
+            .or(params.zone_id)
+            .ok_or_else(|| invalid("The training zone to add it to is missing".into()))?;
+        let zone_name = self.zone_name(zone).await?;
+        let update = EquipmentUpdate {
+            id: params.id,
+            zone,
+            kind,
+            name: params.name.clone().unwrap_or_default(),
+            weight: params.weight.map(hundredths).transpose()?.unwrap_or(0),
+            weights,
+            count: params.count,
+        };
+        equipment::validate(&update).map_err(|e| invalid(e.into()))?;
 
         let unit = units.weight_unit();
         let kg = |w: u16| format!("{} {unit}", units.weight(f32::from(w) / 100.0));
@@ -164,6 +289,9 @@ impl CoachServer {
             Some(before) => values.push(Change::new(units.text(label), before, after)),
             None => values.push(Change::added(units.text(label), after)),
         };
+        if stored.is_none() {
+            push("zone", None, zone_name);
+        }
         if kind.has_name() {
             push(
                 "name",
@@ -270,8 +398,8 @@ impl CoachServer {
     }
 
     #[tool(
-        description = "Sets how an exercise is loaded with the gym equipment (`get_equipment`): a \
-                       bar, ballast, plates without a bar or bands, or none. Its workouts get the \
+        description = "Sets how an exercise is loaded in a training zone with its equipment \
+                       (`get_equipment`): a bar, ballast, plates without a bar or bands, or none. Its workouts in that zone get the \
                        plate notes for it and are sent to the watch. The user confirms it in the \
                        app first."
     )]
@@ -280,6 +408,8 @@ impl CoachServer {
         Parameters(params): Parameters<ExerciseLoadingParams>,
     ) -> Result<CallToolResult, McpError> {
         let (category, id) = parse_exercise_id(&params.exercise_id)?;
+        let zone = params.zone_id;
+        let zone_name = self.zone_name(zone).await?;
         let loading = (!params.clear.unwrap_or(false)).then(|| ExerciseLoading {
             bar: params.bar_id,
             ballast: params.ballast_id,
@@ -292,7 +422,7 @@ impl CoachServer {
             .run_in_connection(async move |conn| {
                 Ok((
                     Exercise::get(conn, category, id).await?.is_some(),
-                    ExerciseEquipment::get(conn, category, id).await?,
+                    ExerciseEquipment::get(conn, category, id, zone).await?,
                 ))
             })
             .await
@@ -307,7 +437,7 @@ impl CoachServer {
             .await
             .map_err(failed)?;
         let kind = |id: Option<u16>| {
-            id.and_then(|id| items.iter().find(|e| e.id == id))
+            id.and_then(|id| items.iter().find(|e| e.id == id && e.zone == zone))
                 .map(|e| e.kind)
         };
         if let Some(loading) = &loading {
@@ -323,7 +453,7 @@ impl CoachServer {
         }
         let header = translate_and_replace(
             "confirm_exercise_loading",
-            &[&bold(&units.exercise(category, id))],
+            &[&bold(&units.exercise(category, id)), &bold(&zone_name)],
             units.lang,
         );
         let detail = detail(
@@ -340,8 +470,8 @@ impl CoachServer {
             &self.settings,
             &app.state::<ConnectHandle>(),
             &app.state::<MtpLock>(),
-            category,
-            id,
+            (category, id),
+            zone,
             loading,
         )
         .await

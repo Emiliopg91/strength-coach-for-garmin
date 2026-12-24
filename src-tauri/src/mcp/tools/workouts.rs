@@ -63,6 +63,10 @@ pub(super) struct SaveWorkoutParams {
     /// Whether the app suggests load progressions from its sessions. Defaults to true for a new
     /// workout; left out, an edited workout keeps its own
     progression: Option<bool>,
+    /// The `id` of the training zone it is done at, as `get_equipment_zones` gives it, or 0 for none.
+    /// The app writes the plate notes for its equipment, and none without a zone. Left out, an edited
+    /// workout keeps its own and a new one has none
+    zone_id: Option<u16>,
     /// Every step, in order: they replace those of an edited workout. Their indexes are their
     /// positions, from 0
     steps: Vec<StepParams>,
@@ -88,7 +92,7 @@ pub(crate) struct StepParams {
     /// before the repeat step
     repeat_from: Option<u16>,
     /// Notes shown on the watch. The app writes those of the exercises loaded with the gym
-    /// equipment itself (plates per side)
+    /// equipment itself (plates per side) if the workout has a zone
     notes: Option<String>,
 }
 
@@ -217,6 +221,7 @@ impl CoachServer {
             name: details.name,
             enabled: details.enabled,
             progression: details.progression,
+            zone_id: details.zone,
             notes: details.notes,
             primary_muscles: units.muscles(&details.primary_muscles),
             secondary_muscles: units.muscles(&details.secondary_muscles),
@@ -278,11 +283,11 @@ impl CoachServer {
     }
 
     #[tool(
-        description = "Creates a workout, or replaces the name, notes and steps of one, and sends \
+        description = "Creates a workout, or replaces the name, notes, zone and steps of one, and sends \
                        it to the watch. Read the workout with `get_workout` before editing it, and \
                        send all its steps, changed or not. Sets are usually an exercise step and a \
-                       rest step wrapped by a repeat step. Loads must be possible with the gym \
-                       equipment: the result tells what can't be loaded. The user confirms it in \
+                       rest step wrapped by a repeat step. Loads must be possible with the \
+                       equipment of its training zone: the result tells what can't be loaded. The user confirms it in \
                        the app first."
     )]
     async fn save_workout(
@@ -329,6 +334,14 @@ impl CoachServer {
                 missing.join(", ")
             )));
         }
+        let zone = match params.zone_id {
+            Some(0) => None,
+            Some(id) => {
+                self.zone_name(id).await?;
+                Some(id)
+            }
+            None => stored.as_ref().and_then(|workout| workout.zone),
+        };
         let before = stored.clone();
         let workout = match (edit_id, stored) {
             (Some(id), None) => return Err(invalid(format!("No workout with id {id}"))),
@@ -336,6 +349,7 @@ impl CoachServer {
                 name: name.clone(),
                 notes: params.notes.clone().or(stored.notes.clone()),
                 progression: params.progression.unwrap_or(stored.progression),
+                zone,
                 steps,
                 ..stored
             },
@@ -347,13 +361,20 @@ impl CoachServer {
                 connect_id: None,
                 connect_created_time: None,
                 progression: params.progression.unwrap_or(true),
-                auto_notes: true,
+                zone,
                 deleted: false,
                 steps,
             },
         };
 
-        let detail = workout_detail(&units, &workout, before.as_ref());
+        let mut zones = HashMap::new();
+        for id in [workout.zone, before.as_ref().and_then(|w| w.zone)]
+            .into_iter()
+            .flatten()
+        {
+            zones.insert(id, self.zone_name(id).await?);
+        }
+        let detail = workout_detail(&units, &workout, before.as_ref(), &zones);
         let Some(app) = self.confirm(detail).await else {
             return Ok(declined());
         };
@@ -735,7 +756,18 @@ pub(crate) fn build_steps(
 
 /// What saving `workout` changes: everything for a new one, else what differs from `before`, the
 /// workout as stored, the sets of each exercise among it.
-fn workout_detail(units: &Units, workout: &Workout, before: Option<&Workout>) -> String {
+fn workout_detail(
+    units: &Units,
+    workout: &Workout,
+    before: Option<&Workout>,
+    zones: &HashMap<u16, String>,
+) -> String {
+    let zone = |workout: &Workout| {
+        workout
+            .zone
+            .and_then(|id| zones.get(&id).cloned())
+            .unwrap_or(NONE.to_string())
+    };
     let exercise = |key: (u16, u16)| units.exercise(key.0, key.1);
     let notes = |notes: &Option<String>| {
         notes
@@ -764,6 +796,9 @@ fn workout_detail(units: &Units, workout: &Workout, before: Option<&Workout>) ->
             units.text("progression"),
             on_off(workout.progression),
         ));
+        if workout.zone.is_some() {
+            changes.push(Change::added(units.text("zone"), zone(workout)));
+        }
         return detail(units, header, &changes);
     };
 
@@ -789,6 +824,9 @@ fn workout_detail(units: &Units, workout: &Workout, before: Option<&Workout>) ->
             on_off(before.progression),
             on_off(workout.progression),
         ));
+    }
+    if workout.zone != before.zone {
+        changes.push(Change::new(units.text("zone"), zone(before), zone(workout)));
     }
     let old_sets = workout_sets(units, &before.steps);
     let find = |list: &[((u16, u16), String)], key| {

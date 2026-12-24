@@ -25,7 +25,7 @@ const NO_EQUIPMENT: ExerciseLoading = {
     plates: false,
 };
 
-/** Opens the equipment of the exercise. Not shown while the catalog is empty. */
+/** Opens the equipment of the exercise in each zone. Not shown while the catalog is empty. */
 export function ExerciseEquipmentButton({
     exercise,
     unilateral,
@@ -35,7 +35,14 @@ export function ExerciseEquipmentButton({
     const { reloadUnloadableWorkouts } = useContext(AppContext);
     const loadingTask = useLoadingTask();
     const [equipment] = useBackendList(BackendClient.getEquipment, []);
-    const [loading, setLoading] = useState(exercise.loading ?? NO_EQUIPMENT);
+    const [zones] = useBackendList(BackendClient.getEquipmentZones, []);
+    const [loadings, setLoadings] = useState(exercise.loadings);
+    const [selectedZone, setSelectedZone] = useState<number | null>(null);
+    // The first one it has equipment in, until another is chosen
+    const zone =
+        selectedZone ??
+        zones.find(({ id }) => loadings.some((l) => l.zone == id))?.id ??
+        zones[0]?.id;
     const [opened, setOpened] = useState(false);
 
     const changeLoading = (changed: ExerciseLoading) => {
@@ -43,6 +50,7 @@ export function ExerciseEquipmentButton({
             BackendClient.setExerciseLoading(
                 exercise.category,
                 exercise.id,
+                zone,
                 changed.bar == null &&
                     changed.ballast == null &&
                     !changed.bands &&
@@ -51,13 +59,18 @@ export function ExerciseEquipmentButton({
                     : changed,
             ),
         ).then(() => {
-            setLoading(changed);
+            // Kept even if emptied, so the zone shown doesn't change
+            setSelectedZone(zone);
+            setLoadings((prevs) => [
+                ...prevs.filter((l) => l.zone != zone),
+                { zone, loading: changed },
+            ]);
             onChange();
             reloadUnloadableWorkouts();
         });
     };
 
-    if (equipment.length == 0) {
+    if (equipment.length == 0 || zone == null) {
         return null;
     }
 
@@ -73,8 +86,14 @@ export function ExerciseEquipmentButton({
             </Tooltip>
             {opened && (
                 <ExerciseEquipmentModal
-                    equipment={equipment}
-                    loading={loading}
+                    zones={zones}
+                    zone={zone}
+                    onZoneChange={setSelectedZone}
+                    equipment={equipment.filter((e) => e.zone == zone)}
+                    loading={
+                        loadings.find((l) => l.zone == zone)?.loading ??
+                        NO_EQUIPMENT
+                    }
                     unilateral={unilateral}
                     onChange={changeLoading}
                     onClose={() => setOpened(false)}

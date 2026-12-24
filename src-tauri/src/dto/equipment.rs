@@ -1,13 +1,32 @@
 use crate::dao::{
-    equipment::{Equipment, EquipmentKind},
+    equipment::{Equipment, EquipmentKind, zone::EquipmentZone},
     exercises::equipment::ExerciseEquipment,
 };
+
+/// A place to train at, with its own equipment.
+#[tauri_rs_ts_ipc::model(serialize)]
+#[derive(Debug, Clone, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct EquipmentZoneItem {
+    pub id: u16,
+    pub name: String,
+}
+
+impl From<EquipmentZone> for EquipmentZoneItem {
+    fn from(value: EquipmentZone) -> Self {
+        Self {
+            id: value.id,
+            name: value.name,
+        }
+    }
+}
 
 #[tauri_rs_ts_ipc::model(serialize)]
 #[derive(Debug, Clone, PartialEq)]
 #[serde(rename_all = "camelCase")]
 pub struct EquipmentItem {
     pub id: u16,
+    pub zone: u16,
     pub kind: EquipmentKind,
     /// Empty for plates and bands
     pub name: String,
@@ -29,6 +48,7 @@ impl EquipmentItem {
     pub fn new(equipment: Equipment, weights: Vec<u16>, exercises: u16) -> Self {
         Self {
             id: equipment.id,
+            zone: equipment.zone,
             kind: equipment.kind,
             name: equipment.name,
             weight: equipment.weight,
@@ -46,6 +66,8 @@ impl EquipmentItem {
 pub struct EquipmentUpdate {
     /// `None` to add it
     pub id: Option<u16>,
+    /// The one it is added to. Must be the one it has when changing it
+    pub zone: u16,
     /// Must be the one it has when changing it
     pub kind: EquipmentKind,
     /// Ignored for plates and bands
@@ -79,6 +101,24 @@ pub struct ExerciseLoading {
     pub bands: bool,
     /// With the plates that add up to its weight, held without a bar. Ballast may go along
     pub plates: bool,
+}
+
+/// How an exercise is loaded in a zone.
+#[tauri_rs_ts_ipc::model(serialize)]
+#[derive(Debug, Clone, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct ZoneLoading {
+    pub zone: u16,
+    pub loading: ExerciseLoading,
+}
+
+impl From<ExerciseEquipment> for ZoneLoading {
+    fn from(value: ExerciseEquipment) -> Self {
+        Self {
+            zone: value.zone,
+            loading: value.into(),
+        }
+    }
 }
 
 impl From<ExerciseEquipment> for ExerciseLoading {

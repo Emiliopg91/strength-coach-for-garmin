@@ -71,9 +71,11 @@ pub async fn get_exercise_details(
     );
     pool.run_in_connection(async move |conn| {
         let mut details = fetch_exercise_details(conn, category, id, None).await?;
-        details.loading = ExerciseEquipment::get(conn, category, id)
+        details.loadings = ExerciseEquipment::get_by_exercise(conn, category, id)
             .await?
-            .map(Into::into);
+            .into_iter()
+            .map(Into::into)
+            .collect();
         Ok(details)
     })
     .await

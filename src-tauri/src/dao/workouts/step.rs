@@ -353,6 +353,11 @@ impl WorkoutStep {
             .where_(Where::And(conditions))
             .fetch_in(tx)
             .await?;
+        let zones: HashMap<u16, u16> = super::Workout::get_all(tx)
+            .await?
+            .into_iter()
+            .filter_map(|workout| Some((workout.id, workout.zone?)))
+            .collect();
         let steps: Vec<PercentStep> = rows
             .iter()
             .map(|row| PercentStep {
@@ -360,6 +365,9 @@ impl WorkoutStep {
                     row.get_u16(entity::columns::EX_CAT.as_ref()),
                     row.get_u16(entity::columns::EX_ID.as_ref()),
                 ),
+                zone: zones
+                    .get(&row.get_u16(entity::columns::WORKOUT.as_ref()))
+                    .copied(),
                 warmup: row.get_text(entity::columns::KIND.as_ref()) == StepType::Warmup.as_str(),
                 pct: row.get_u8(entity::columns::ONE_RM_PCT.as_ref()),
             })
@@ -398,6 +406,8 @@ impl WorkoutStep {
 /// A step loaded with a percentage of the 1RM of its exercise.
 pub struct PercentStep {
     pub exercise: (u16, u16),
+    /// Zone of its workout
+    pub zone: Option<u16>,
     /// Whether it is a warm-up, never loaded over its percentage
     pub warmup: bool,
     pub pct: u8,

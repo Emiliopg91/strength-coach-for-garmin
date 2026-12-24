@@ -169,11 +169,11 @@ export interface BodyMeasurementsItem {
 
 // From src-tauri/src/dto/exercises.rs
 export interface CatalogExercise {
-  equipped: boolean;
   id: number;
   primaryMuscles: string[];
   repTime: number | null;
   secondaryMuscles: string[];
+  zones: number[];
 }
 
 // From src-tauri/src/dao/user/mod.rs
@@ -245,6 +245,7 @@ export interface EquipmentItem {
   name: string;
   weight: number;
   weights: number[];
+  zone: number;
 }
 
 // From src-tauri/src/dao/equipment/mod.rs
@@ -265,6 +266,13 @@ export interface EquipmentUpdate {
   name: string;
   weight: number;
   weights: number[];
+  zone: number;
+}
+
+// From src-tauri/src/dto/equipment.rs
+export interface EquipmentZoneItem {
+  id: number;
+  name: string;
 }
 
 // From src-tauri/src/dao/exercises/mod.rs
@@ -299,7 +307,7 @@ export interface ExerciseDetails {
   activities: Record<string, ExerciseActivity>;
   category: number;
   id: number;
-  loading: ExerciseLoading | null;
+  loadings: ZoneLoading[];
   notes: string | null;
   prDate: number;
   primaryMuscles: string[];
@@ -565,7 +573,6 @@ export enum WeightUnit {
 
 // From src-tauri/src/dao/workouts/mod.rs
 export interface Workout {
-  autoNotes: boolean;
   connectCreatedTime: number | null;
   connectId: string | null;
   enabled: boolean;
@@ -574,6 +581,7 @@ export interface Workout {
   notes: string | null;
   progression: boolean;
   steps: WorkoutStep[];
+  zone: number | null;
 }
 
 // From src-tauri/src/dto/workouts.rs
@@ -592,7 +600,6 @@ export interface WorkoutActivity {
 export interface WorkoutDetails {
   activities: WorkoutActivity[];
   activityCount: number;
-  autoNotes: boolean;
   avgTime: number;
   avgVolume: number;
   enabled: boolean;
@@ -605,6 +612,7 @@ export interface WorkoutDetails {
   progression: boolean;
   secondaryMuscles: string[];
   steps: WorkoutStep[];
+  zone: number | null;
 }
 
 // From src-tauri/src/dto/workouts.rs
@@ -647,5 +655,11 @@ export interface WorkoutStep {
   reps: number | null;
   time: number | null;
   weight: number | null;
+}
+
+// From src-tauri/src/dto/equipment.rs
+export interface ZoneLoading {
+  loading: ExerciseLoading;
+  zone: number;
 }
 

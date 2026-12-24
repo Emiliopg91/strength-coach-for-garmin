@@ -128,7 +128,7 @@ pub(crate) async fn workout_details(
         activity_list.push(wk_sess);
     }
 
-    let loading_issues = loading_issues(conn, &workout.steps).await?;
+    let loading_issues = loading_issues(conn, workout.zone, &workout.steps).await?;
 
     let details = WorkoutDetails {
         id,
@@ -144,7 +144,7 @@ pub(crate) async fn workout_details(
         activities: activity_list,
         enabled: workout.enabled,
         progression: workout.progression,
-        auto_notes: workout.auto_notes,
+        zone: workout.zone,
         notes: workout.notes,
         steps: workout.steps,
         primary_muscles,

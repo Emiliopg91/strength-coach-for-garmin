@@ -46,7 +46,7 @@ async fn setup(plans: &[(u32, &'static str)]) -> DatabasePool {
                     connect_id: Some(id.to_string()),
                     connect_created_time: created,
                     progression: true,
-                    auto_notes: true,
+                    zone: None,
                     deleted: false,
                 })
                 .execute_in(tx)

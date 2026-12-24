@@ -93,7 +93,7 @@ fn build_exercise_details(
 }
 
 /// Exercises that can be picked, with the muscles they work, their average time per repetition and
-/// whether their notes are generated, by category. The generic exercise of a category is left out
+/// the zones they have equipment in, by category. The generic exercise of a category is left out
 /// when the category already has a real exercise with its same name (e.g. `SQUAT` within squats).
 pub(crate) async fn exercises_catalog(
     conn: &Connection,
@@ -106,11 +106,13 @@ pub(crate) async fn exercises_catalog(
     let mut exercises = Exercise::get_all(conn).await?;
     Exercise::fill_all_muscles(conn, &mut exercises).await?;
     let rep_times = ActivityStep::get_rep_times(conn, None).await?;
-    let equipped: HashSet<(u16, u16)> = ExerciseEquipment::get_all(conn)
-        .await?
-        .into_iter()
-        .map(|e| (e.ex_cat, e.ex_id))
-        .collect();
+    let mut zones: HashMap<(u16, u16), Vec<u16>> = HashMap::new();
+    for loading in ExerciseEquipment::get_all(conn).await? {
+        zones
+            .entry((loading.ex_cat, loading.ex_id))
+            .or_default()
+            .push(loading.zone);
+    }
     let named_as_category: HashSet<u16> = exercises
         .iter()
         .filter(|e| {
@@ -134,7 +136,7 @@ pub(crate) async fn exercises_catalog(
                     primary_muscles,
                     secondary_muscles,
                     rep_time: rep_times.average((e.category, e.id)),
-                    equipped: equipped.contains(&(e.category, e.id)),
+                    zones: zones.remove(&(e.category, e.id)).unwrap_or_default(),
                 });
         }
     }

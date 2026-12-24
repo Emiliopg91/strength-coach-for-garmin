@@ -42,8 +42,9 @@ pub struct Workout {
     /// Creation time of the workout in Connect, UTC timestamp in seconds
     pub connect_created_time: Option<u32>,
     pub progression: bool,
-    /// Whether the notes of the steps with equipment and the workout notes are generated
-    pub auto_notes: bool,
+    /// Zone it is done at, whose equipment the notes of its steps and its own are generated for. `None`
+    /// to have no generated notes
+    pub zone: Option<u16>,
     /// Deleted, but with copies still to be removed from Connect or the devices
     #[serde(skip)]
     pub deleted: bool,
@@ -405,7 +406,7 @@ impl Workout {
         }
     }
 
-    /// Inserts the workout, or replaces the name, notes, progression and automatic notes flags and steps of the existing
+    /// Inserts the workout, or replaces the name, notes, progression flag, zone and steps of the existing
     /// one with its id when editing, and queues it for the devices that already have it. Returns
     /// the id of the workout.
     pub async fn store(
@@ -438,7 +439,7 @@ impl Workout {
                     .into(),
                 )
                 .set(entity::columns::PROGRESSION, workout.progression.into())
-                .set(entity::columns::AUTO_NOTES, workout.auto_notes.into())
+                .set(entity::columns::ZONE, workout.zone.into())
                 .where_(Where::Eq(entity::columns::ID, id.into()))
                 .execute_in(tx)
                 .await?;

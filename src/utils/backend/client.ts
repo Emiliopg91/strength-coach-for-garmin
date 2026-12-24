@@ -2,7 +2,7 @@
 
 import { Channel, invoke, InvokeArgs } from "@tauri-apps/api/core";
 
-import { ActivityDetails, ActivityDraft, ActivityListItem, ActivityUpdate, AiProviderInfo, AppEnvironment, AssistantExchange, AssistantMemoryItem, AssistantReply, AssistantStreamEvent, BodyCompositionItem, BodyMeasurementsItem, CatalogExercise, DailyHealthItem, DeviceListItem, Effort, EquipmentItem, EquipmentUpdate, ExerciseDetails, ExerciseListItem, ExerciseLoading, HelpPage, LoadingIssue, MuscleSets, NewActivity, PercentLoadBase, ProgressionSuggestion, ProviderId, ReportData, Settings, UserData, UserKey, Workout, WorkoutDetails, WorkoutListItem, WorkoutLoadingIssues, WorkoutPlanListItem, WorkoutStep } from "./models";
+import { ActivityDetails, ActivityDraft, ActivityListItem, ActivityUpdate, AiProviderInfo, AppEnvironment, AssistantExchange, AssistantMemoryItem, AssistantReply, AssistantStreamEvent, BodyCompositionItem, BodyMeasurementsItem, CatalogExercise, DailyHealthItem, DeviceListItem, Effort, EquipmentItem, EquipmentUpdate, EquipmentZoneItem, ExerciseDetails, ExerciseListItem, ExerciseLoading, HelpPage, LoadingIssue, MuscleSets, NewActivity, PercentLoadBase, ProgressionSuggestion, ProviderId, ReportData, Settings, UserData, UserKey, Workout, WorkoutDetails, WorkoutListItem, WorkoutLoadingIssues, WorkoutPlanListItem, WorkoutStep } from "./models";
 
 export class BackendClient {
 
@@ -128,6 +128,12 @@ export class BackendClient {
 	}
 	
 
+	// From src-tauri/src/logic/equipment/commands.rs
+	public static deleteEquipmentZone(id: number): Promise<void> {
+	  return BackendClient.inner_invoke("delete_equipment_zone", { id }); 
+	}
+	
+
 	// From src-tauri/src/logic/workouts/commands.rs
 	public static deletePlannedWorkout(date: number, workout: number): Promise<void> {
 	  return BackendClient.inner_invoke("delete_planned_workout", { date, workout }); 
@@ -242,6 +248,12 @@ export class BackendClient {
 	}
 	
 
+	// From src-tauri/src/logic/equipment/commands.rs
+	public static getEquipmentZones(): Promise<EquipmentZoneItem[]> {
+	  return BackendClient.inner_invoke("get_equipment_zones"); 
+	}
+	
+
 	// From src-tauri/src/logic/exercises/commands.rs
 	public static getExerciseDetails(category: number, id: number): Promise<ExerciseDetails> {
 	  return BackendClient.inner_invoke("get_exercise_details", { category, id }); 
@@ -267,8 +279,8 @@ export class BackendClient {
 	
 
 	// From src-tauri/src/logic/workouts/commands.rs
-	public static getLoadingIssues(steps: WorkoutStep[]): Promise<LoadingIssue[]> {
-	  return BackendClient.inner_invoke("get_loading_issues", { steps }); 
+	public static getLoadingIssues(zone: number | null, steps: WorkoutStep[]): Promise<LoadingIssue[]> {
+	  return BackendClient.inner_invoke("get_loading_issues", { zone, steps }); 
 	}
 	
 
@@ -363,8 +375,8 @@ export class BackendClient {
 	
 
 	// From src-tauri/src/logic/workouts/commands.rs
-	public static getWarmupLoads(category: number, id: number, pcts: number[]): Promise<(number | null)[]> {
-	  return BackendClient.inner_invoke("get_warmup_loads", { category, id, pcts }); 
+	public static getWarmupLoads(category: number, id: number, zone: number | null, pcts: number[]): Promise<(number | null)[]> {
+	  return BackendClient.inner_invoke("get_warmup_loads", { category, id, zone, pcts }); 
 	}
 	
 
@@ -500,6 +512,12 @@ export class BackendClient {
 	}
 	
 
+	// From src-tauri/src/logic/equipment/commands.rs
+	public static saveEquipmentZone(id: number | null, name: string): Promise<number> {
+	  return BackendClient.inner_invoke("save_equipment_zone", { id, name }); 
+	}
+	
+
 	// From src-tauri/src/logic/exercises/commands.rs
 	public static saveExerciseNotes(category: number, id: number, notes: string): Promise<void> {
 	  return BackendClient.inner_invoke("save_exercise_notes", { category, id, notes }); 
@@ -561,8 +579,8 @@ export class BackendClient {
 	
 
 	// From src-tauri/src/logic/equipment/commands.rs
-	public static setExerciseLoading(category: number, id: number, loading: ExerciseLoading | null): Promise<void> {
-	  return BackendClient.inner_invoke("set_exercise_loading", { category, id, loading }); 
+	public static setExerciseLoading(category: number, id: number, zone: number, loading: ExerciseLoading | null): Promise<void> {
+	  return BackendClient.inner_invoke("set_exercise_loading", { category, id, zone, loading }); 
 	}
 	
 

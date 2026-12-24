@@ -2,7 +2,7 @@ use std::collections::HashMap;
 
 use crate::{
     dao::exercises::Exercise,
-    dto::{activities::ActivityStepDto, equipment::ExerciseLoading},
+    dto::{activities::ActivityStepDto, equipment::ZoneLoading},
     utils::weight::to_kg,
 };
 
@@ -15,8 +15,8 @@ pub struct CatalogExercise {
     pub secondary_muscles: Vec<String>,
     /// Average time per repetition in whole seconds, `None` if it was never performed
     pub rep_time: Option<u32>,
-    /// Whether it uses some equipment, so its steps get automatic notes in workouts with them on
-    pub equipped: bool,
+    /// Zones where it uses some equipment, so its steps get automatic notes in their workouts
+    pub zones: Vec<u16>,
 }
 
 #[tauri_rs_ts_ipc::model(serialize)]
@@ -82,8 +82,8 @@ pub struct ExerciseDetails {
     pub primary_muscles: Vec<String>,
     pub secondary_muscles: Vec<String>,
     pub notes: Option<String>,
-    /// `None` if it uses no equipment
-    pub loading: Option<ExerciseLoading>,
+    /// One for each zone where it uses equipment
+    pub loadings: Vec<ZoneLoading>,
 }
 
 impl From<&Exercise> for ExerciseDetails {
@@ -123,7 +123,7 @@ impl From<&Exercise> for ExerciseDetails {
                 })
                 .collect(),
             notes: value.notes.clone(),
-            loading: None,
+            loadings: Vec::new(),
         }
     }
 }

@@ -18,6 +18,7 @@ use crate::{
             lap::{ActivityLap, ActivityLapRepository},
             step::{ActivityStep, ActivityStepRepository},
         },
+        equipment::zone::EquipmentZone,
         workouts::{Workout, step::StepType},
     },
     garmin::connect::ConnectClient,
@@ -199,4 +200,19 @@ pub async fn workout_id_in(db: &DatabasePool, name: &str) -> u16 {
     db.run_in_connection(async move |conn| Ok(workout_id(conn, &name).await))
         .await
         .unwrap()
+}
+
+/// Adds a training zone and returns its id.
+pub async fn add_zone(pool: &DatabasePool, name: &str) -> u16 {
+    let name = name.to_string();
+    pool.run_in_transaction(async move |tx| {
+        let mut zone = EquipmentZone {
+            id: 0,
+            name: name.clone(),
+        };
+        zone.insert(tx).await?;
+        Ok(zone.id)
+    })
+    .await
+    .unwrap()
 }

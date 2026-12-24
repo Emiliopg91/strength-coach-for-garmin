@@ -533,33 +533,37 @@ pub async fn delete_workout<R: Runtime>(
     Ok(())
 }
 
-/// What can't be loaded with the gym equipment in a workout with those `steps`, stored or not, once
-/// their percentage loads are resolved.
+/// What can't be loaded with the equipment of `zone` in a workout with those `steps`, stored or not,
+/// once their percentage loads are resolved.
 pub async fn get_loading_issues(
     pool: &DatabasePool,
+    zone: Option<u16>,
     steps: Vec<WorkoutStep>,
 ) -> Result<Vec<LoadingIssue>, String> {
-    pool.run_in_connection(async move |conn| Ok(unsaved_loading_issues(conn, steps.clone()).await?))
-        .await
-        .map_err(|e: DatabaseError| e.to_string())
+    pool.run_in_connection(async move |conn| {
+        Ok(unsaved_loading_issues(conn, zone, steps.clone()).await?)
+    })
+    .await
+    .map_err(|e: DatabaseError| e.to_string())
 }
 
-/// The enabled workouts with something that can't be loaded with the gym equipment, by id.
+/// The enabled workouts with something that can't be loaded with the equipment of their zone, by id.
 pub async fn get_unloadable_workouts(pool: &DatabasePool) -> Result<Vec<u16>, String> {
     pool.run_in_connection(async |conn| Ok(unloadable_workouts(conn).await?))
         .await
         .map_err(|e: DatabaseError| e.to_string())
 }
 
-/// Loads, in kg, of the warm-ups of the exercise at each of `pcts` percent of its 1RM.
+/// Loads, in kg, of the warm-ups of the exercise at `zone` at each of `pcts` percent of its 1RM.
 pub async fn get_warmup_loads(
     pool: &DatabasePool,
     category: u16,
     id: u16,
+    zone: Option<u16>,
     pcts: Vec<u8>,
 ) -> Result<Vec<Option<f32>>, String> {
     pool.run_in_connection(async move |conn| {
-        let loads = warmup_loads(conn, category, id, &pcts).await?;
+        let loads = warmup_loads(conn, category, id, zone, &pcts).await?;
         Ok(loads.into_iter().map(|load| load.map(to_kg)).collect())
     })
     .await

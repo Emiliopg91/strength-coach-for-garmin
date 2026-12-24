@@ -14,6 +14,8 @@ import { IconButton, TextField } from "@mui/material";
 import { KeyboardEvent, useContext, useState } from "react";
 
 type Props = {
+    /** Zone it is at, or added to. */
+    zone: number;
     kind: EquipmentKind;
     /** Equipment to edit; without it the row adds a new one. */
     item?: EquipmentItem;
@@ -33,6 +35,7 @@ export const hasName = (kind: EquipmentKind) =>
  * of weights that can be selected on them.
  */
 export function EquipmentRow({
+    zone,
     kind,
     item,
     onSave,
@@ -80,6 +83,7 @@ export function EquipmentRow({
         }
         onSave({
             id: item?.id ?? null,
+            zone,
             kind,
             name,
             // Untouched, it goes back as it was instead of rounded in the display unit

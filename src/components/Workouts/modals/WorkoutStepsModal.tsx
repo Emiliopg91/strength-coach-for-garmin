@@ -5,13 +5,7 @@ import {
     Workout,
     WorkoutDetails,
 } from "@/utils/backend/models";
-import {
-    Button,
-    FormControlLabel,
-    Switch,
-    TextField,
-    Tooltip,
-} from "@mui/material";
+import { Button, MenuItem, TextField, Tooltip } from "@mui/material";
 import { useContext, useEffect, useEffectEvent, useState } from "react";
 import { WorkoutUtils } from "@/utils/WorkoutUtils";
 import { WorkoutSetGroup } from "../steps/WorkoutSetGroup";
@@ -21,6 +15,7 @@ import { LoadingIssues } from "../views/LoadingIssues";
 import { StepTypeMenu } from "../menus/StepTypeMenu";
 import { I18nSettingsContext } from "@/context/I18nSettingsContext";
 import { BackendClient } from "@/utils/backend/client";
+import { useBackendList } from "@/hooks/useBackendList";
 import { useLoadingTask } from "@/hooks/useLoadingTask";
 import { AppContext } from "@/context/AppContext";
 import { Modal } from "@/components/Dialogs/Modal";
@@ -54,10 +49,11 @@ export function WorkoutStepsModal({ workout, isEdit, onClose }: Props) {
     } = useContext(AppContext);
     // Null until loaded: steps loaded with a percentage show their last saved load meanwhile
     const [loadBases, setLoadBases] = useState<PercentLoadBase[] | null>(null);
-    const [autoNotes, setAutoNotes] = useState(workout.autoNotes);
+    const [zones] = useBackendList(BackendClient.getEquipmentZones, []);
+    const [zone, setZone] = useState(workout.zone);
     // Exercise notes only reach the steps of workouts with progression, so they aren't offered as
     // the placeholder of the step notes otherwise. The 1RM lets percentage loads be previewed, and
-    // the steps of exercises with equipment get their notes generated if the workout has them on
+    // the steps of exercises with equipment in the zone of the workout get their notes generated
     const exercisesCatalog = fullCatalog.map((e) => {
         const base = loadBases?.find(
             (b) => b.exCat == e.exCat && b.exId == e.exId,
@@ -67,7 +63,8 @@ export function WorkoutStepsModal({ workout, isEdit, onClose }: Props) {
             notes: workout.progression ? e.notes : null,
             oneRm: loadBases ? (base?.oneRm ?? null) : undefined,
             increment: base?.increment,
-            autoNotes: autoNotes && e.equipped,
+            zone,
+            autoNotes: zone != null && e.zones.includes(zone),
         };
     });
 
@@ -98,7 +95,7 @@ export function WorkoutStepsModal({ workout, isEdit, onClose }: Props) {
         ),
     );
     const [loadingIssues, setLoadingIssues] = useState(workout.loadingIssues);
-    // With automatic notes and some exercise with equipment, the backend writes the summary of it
+    // With a zone and some exercise with equipment in it, the backend writes the summary of it
     const generatedNotes = WorkoutUtils.stepExercises(steps).some(
         ({ exCat, exId }) =>
             exercisesCatalog.find((e) => e.exCat == exCat && e.exId == exId)
@@ -116,7 +113,7 @@ export function WorkoutStepsModal({ workout, isEdit, onClose }: Props) {
     useEffect(() => {
         let current = true;
         const timer = setTimeout(() => {
-            BackendClient.getLoadingIssues(JSON.parse(loadedSteps))
+            BackendClient.getLoadingIssues(zone, JSON.parse(loadedSteps))
                 .then((issues: LoadingIssue[]) => {
                     if (current) {
                         setLoadingIssues(issues);
@@ -128,7 +125,7 @@ export function WorkoutStepsModal({ workout, isEdit, onClose }: Props) {
             current = false;
             clearTimeout(timer);
         };
-    }, [loadedSteps]);
+    }, [zone, loadedSteps]);
 
     // What can't be loaded, at the start of the step it is in. Only those with some, so the rest keep
     // their props and don't re-render
@@ -149,7 +146,7 @@ export function WorkoutStepsModal({ workout, isEdit, onClose }: Props) {
     const changed =
         name.trim() != workout.name ||
         (notes ?? "") != (originalNotes ?? "") ||
-        autoNotes != workout.autoNotes ||
+        zone != workout.zone ||
         JSON.stringify(steps) != originalSteps;
     const canSave = valid && (!isEdit || changed);
 
@@ -173,7 +170,7 @@ export function WorkoutStepsModal({ workout, isEdit, onClose }: Props) {
                 id: isEdit ? workout.id : 0,
                 enabled: workout.enabled,
                 progression: workout.progression,
-                autoNotes,
+                zone,
                 name: name.trim(),
                 steps: WorkoutUtils.toWorkoutSteps(steps, toKg),
                 notes,
@@ -278,27 +275,43 @@ export function WorkoutStepsModal({ workout, isEdit, onClose }: Props) {
                                                 " " +
                                                 getWeightUnit()}
                                         </div>
-                                        <Tooltip
-                                            title={translate(
-                                                "auto_notes_switch_hint",
-                                            )}
-                                        >
-                                            <FormControlLabel
-                                                label={translate("auto_notes")}
-                                                className="steps-auto-notes"
-                                                control={
-                                                    <Switch
-                                                        checked={autoNotes}
-                                                        onChange={(e) =>
-                                                            setAutoNotes(
-                                                                e.target
-                                                                    .checked,
-                                                            )
-                                                        }
-                                                    />
-                                                }
-                                            />
-                                        </Tooltip>
+                                        {zones.length > 0 && (
+                                            <Tooltip
+                                                title={translate(
+                                                    "workout_zone_hint",
+                                                )}
+                                            >
+                                                <TextField
+                                                    select
+                                                    size="small"
+                                                    label={translate("zone")}
+                                                    className="steps-zone"
+                                                    // Ids start at 1
+                                                    value={zone ?? 0}
+                                                    onChange={(e) =>
+                                                        setZone(
+                                                            Number(
+                                                                e.target.value,
+                                                            ) || null,
+                                                        )
+                                                    }
+                                                >
+                                                    <MenuItem value={0}>
+                                                        {translate("no_zone")}
+                                                    </MenuItem>
+                                                    {zones.map(
+                                                        ({ id, name }) => (
+                                                            <MenuItem
+                                                                key={id}
+                                                                value={id}
+                                                            >
+                                                                {name}
+                                                            </MenuItem>
+                                                        ),
+                                                    )}
+                                                </TextField>
+                                            </Tooltip>
+                                        )}
                                         <Button
                                             variant="contained"
                                             onClick={(e) =>

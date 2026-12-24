@@ -16,6 +16,12 @@ error_equipment_list:
 error_equipment_save:
   en: Error saving the equipment
   es: Error guardando el equipamiento
+error_zone_save:
+  en: Error saving the training zone
+  es: Error guardando la zona de entrenamiento
+error_zone_delete:
+  en: Error deleting the training zone
+  es: Error eliminando la zona de entrenamiento
 error_equipment_delete:
   en: Error deleting the equipment
   es: Error eliminando el equipamiento
@@ -1061,8 +1067,17 @@ confirm_equipment_delete:
   en: "Delete {} from your equipment. Exercises using it: {}. They will be left without equipment."
   es: "Eliminar {} de tu equipamiento. Ejercicios que lo usan: {}. Se quedarán sin equipamiento."
 confirm_exercise_loading:
-  en: "Change the equipment {} is loaded with:"
-  es: "Cambiar el equipamiento con el que se carga {}:"
+  en: "Change the equipment {} is loaded with in the zone {}:"
+  es: "Cambiar el equipamiento con el que se carga {} en la zona {}:"
+confirm_zone_add:
+  en: "Add the training zone {}."
+  es: "Añadir la zona de entrenamiento {}."
+confirm_zone_rename:
+  en: "Rename the training zone {} to {}."
+  es: "Renombrar la zona de entrenamiento {} a {}."
+confirm_zone_delete:
+  en: "Delete the training zone {} with all its equipment. Its workouts will be left without zone and without their automatic notes."
+  es: "Eliminar la zona de entrenamiento {} con todo su equipamiento. Sus entrenos se quedarán sin zona y sin sus notas automáticas."
 confirm_field:
   en: Field
   es: Dato
@@ -1294,6 +1309,27 @@ create:
 equipment:
   en: Equipment
   es: Equipamiento
+zone:
+  en: Zone
+  es: Zona
+no_zone:
+  en: No zone
+  es: Sin zona
+add_zone:
+  en: Add zone
+  es: Añadir zona
+rename_zone:
+  en: Rename zone
+  es: Renombrar zona
+delete_zone:
+  en: Delete zone
+  es: Eliminar zona
+confirm_delete_zone:
+  en: "{} will be deleted with all its equipment, and its workouts will be left without zone and without their automatic notes. This can't be undone."
+  es: "Se eliminará {} con todo su equipamiento, y sus entrenos se quedarán sin zona y sin sus notas automáticas. No se puede deshacer."
+zones_empty:
+  en: Add a zone, such as home or the gym, to enter the equipment it has.
+  es: Añade una zona, como casa o el gimnasio, para indicar el equipamiento que tiene.
 equipment_barbells:
   en: Barbells
   es: Barras
@@ -1384,9 +1420,9 @@ auto_notes_hint:
 auto_notes_workout_hint:
   en: Summary of the equipment the exercises need, generated when the workout is saved
   es: Resumen del material que necesitan los ejercicios, se genera al guardar el entreno
-auto_notes_switch_hint:
-  en: Generates the notes of the exercises with equipment and, as the notes of the workout, a summary of the equipment to use
-  es: Genera las notas de los ejercicios con equipamiento y, como notas del entreno, un resumen del material a usar
+workout_zone_hint:
+  en: The notes are generated for the equipment of the zone. Without a zone, there are no automatic notes
+  es: Las notas se generan para el equipamiento de la zona. Sin zona, no hay notas automáticas
 recalculate_notes:
   en: Recalculate notes
   es: Recalcular notas

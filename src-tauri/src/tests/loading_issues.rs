@@ -133,7 +133,7 @@ async fn steps_being_edited_are_checked_without_storing_them() {
         .steps;
     steps[0].weight = Some(470);
     assert_eq!(
-        workouts::get_loading_issues(&app.pool, steps)
+        workouts::get_loading_issues(&app.pool, Some(app.zone), steps)
             .await
             .unwrap(),
         [weight_issue(DEADLIFT, 47.0, None, &[46.0, 48.0], &[0])]

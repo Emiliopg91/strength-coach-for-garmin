@@ -106,7 +106,7 @@ async fn store_workout(db: &DatabasePool, steps: Vec<WorkoutStep>) -> u16 {
             connect_created_time: None,
             steps: Vec::new(),
             progression: true,
-            auto_notes: false,
+            zone: None,
             deleted: false,
         };
         WorkoutRepository::insert()

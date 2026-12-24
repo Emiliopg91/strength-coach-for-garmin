@@ -1,4 +1,4 @@
--- Deleted workouts and plans are flagged until their copies are gone, and each workout copy tells whether to upload or delete it.
+-- Deleted workouts and plans are flagged until their copies are gone, each workout copy tells whether to upload or delete it, and the equipment belongs to training zones.
 
 ALTER TABLE WORKOUT ADD COLUMN deleted BOOLEAN NOT NULL DEFAULT FALSE;
 
@@ -24,3 +24,53 @@ SELECT ROW_NUMBER() OVER (ORDER BY connect_id), (SELECT MIN(id) FROM WORKOUT), c
 FROM WORKOUT_PLANNING_DELETED
 WHERE EXISTS (SELECT 1 FROM WORKOUT);
 DROP TABLE WORKOUT_PLANNING_DELETED;
+
+-- Places to train at, such as home or the gym, each with its own equipment
+CREATE TABLE EQUIPMENT_ZONE (
+    id   INTEGER PRIMARY KEY AUTOINCREMENT,
+    name TEXT NOT NULL UNIQUE,
+
+    -- Mapped to a u16
+    CHECK (id <= 65535)
+);
+-- What there was goes to a single zone
+INSERT INTO EQUIPMENT_ZONE (name) SELECT 'Home' WHERE EXISTS (SELECT 1 FROM EQUIPMENT);
+
+-- Never NULL, which can't be told when adding a column that references another table
+ALTER TABLE EQUIPMENT ADD COLUMN zone INTEGER REFERENCES EQUIPMENT_ZONE(id) ON DELETE CASCADE;
+UPDATE EQUIPMENT SET zone = (SELECT id FROM EQUIPMENT_ZONE);
+CREATE INDEX EQUIPMENT_BY_ZONE ON EQUIPMENT(zone);
+
+-- An exercise is loaded in its own way in each zone
+CREATE TABLE EXERCISE_EQUIPMENT_OLD AS SELECT * FROM EXERCISE_EQUIPMENT;
+DROP TABLE EXERCISE_EQUIPMENT;
+CREATE TABLE EXERCISE_EQUIPMENT (
+    exercise_category INTEGER NOT NULL,
+    exercise_id       INTEGER NOT NULL,
+    zone              INTEGER NOT NULL,
+    bar               INTEGER, -- A dumbbell is held in pairs unless the exercise is unilateral
+    ballast           INTEGER, -- Worn, and counted in the exercise weight
+    dumbbells         INTEGER CHECK (dumbbells IN (1, 2)), -- NULL to follow the rule above
+    bands             BOOLEAN NOT NULL DEFAULT FALSE, -- Loaded with the bands alone, no bar nor ballast
+    -- Loaded with plates held as they are, without a bar: no bar nor bands along with them
+    plates            BOOLEAN NOT NULL DEFAULT FALSE,
+
+    PRIMARY KEY (exercise_category, exercise_id, zone),
+    FOREIGN KEY (exercise_category, exercise_id) REFERENCES EXERCISE(category, id) ON DELETE CASCADE,
+    FOREIGN KEY (zone) REFERENCES EQUIPMENT_ZONE(id) ON DELETE CASCADE,
+    FOREIGN KEY (bar) REFERENCES EQUIPMENT(id) ON DELETE CASCADE,
+    FOREIGN KEY (ballast) REFERENCES EQUIPMENT(id) ON DELETE CASCADE
+);
+CREATE INDEX EXERCISE_EQUIPMENT_ZONE ON EXERCISE_EQUIPMENT(zone);
+CREATE INDEX EXERCISE_EQUIPMENT_BAR ON EXERCISE_EQUIPMENT(bar);
+CREATE INDEX EXERCISE_EQUIPMENT_BALLAST ON EXERCISE_EQUIPMENT(ballast);
+INSERT INTO EXERCISE_EQUIPMENT (exercise_category, exercise_id, zone, bar, ballast, dumbbells, bands, plates)
+SELECT o.exercise_category, o.exercise_id, z.id, o.bar, o.ballast, o.dumbbells, o.bands, o.plates
+FROM EXERCISE_EQUIPMENT_OLD o, EQUIPMENT_ZONE z;
+DROP TABLE EXERCISE_EQUIPMENT_OLD;
+
+-- The notes are generated for the zone of the workout, and aren't without one
+ALTER TABLE WORKOUT ADD COLUMN zone INTEGER REFERENCES EQUIPMENT_ZONE(id) ON DELETE SET NULL;
+UPDATE WORKOUT SET zone = (SELECT id FROM EQUIPMENT_ZONE) WHERE auto_notes;
+ALTER TABLE WORKOUT DROP COLUMN auto_notes;
+CREATE INDEX WORKOUT_ZONE ON WORKOUT(zone);

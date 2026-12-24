@@ -164,7 +164,7 @@ impl CoachServer {
                         name,
                         primary_muscles: units.muscles(&e.primary_muscles),
                         secondary_muscles: units.muscles(&e.secondary_muscles),
-                        equipped: e.equipped,
+                        zone_ids: e.zones.clone(),
                     })
             })
             .collect();
@@ -185,7 +185,7 @@ impl CoachServer {
                        times of the samples were recorded, its \
                        personal record, its progression settings (reps range and load increment) \
                        and where it stands (`progressionCurrent`, the highest load and reps \
-                       programmed in the workouts with progression), muscles, notes and how it is loaded (ids of the equipment of `get_equipment`)."
+                       programmed in the workouts with progression), muscles, notes and how it is loaded in each training zone (ids of the equipment of `get_equipment`)."
     )]
     async fn get_exercise_history(
         &self,
@@ -201,7 +201,7 @@ impl CoachServer {
                 }
                 Ok(Some((
                     fetch_exercise_details(conn, category, id, None).await?,
-                    ExerciseEquipment::get(conn, category, id).await?,
+                    ExerciseEquipment::get_by_exercise(conn, category, id).await?,
                 )))
             })
             .await
@@ -209,7 +209,7 @@ impl CoachServer {
             .ok_or_else(|| {
                 McpError::invalid_params(format!("No exercise with id {}", params.id), None)
             })?;
-        let (details, loading) = details;
+        let (details, loadings) = details;
         let current = exercises::get_progression_status(&self.pool, category, id)
             .await
             .map_err(internal)?;
@@ -273,7 +273,10 @@ impl CoachServer {
             primary_muscles: units.muscles(&details.primary_muscles),
             secondary_muscles: units.muscles(&details.secondary_muscles),
             notes: details.notes,
-            loading: loading.map(|l| units.loading(&l.into())),
+            loadings: loadings
+                .into_iter()
+                .map(|l| units.loading(&l.into()))
+                .collect(),
             sessions,
         })
     }

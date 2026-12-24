@@ -61,6 +61,9 @@ or remove those that stop being true. Nothing personal about the user goes here.
   with yellow. *Why*: the user wants the tone of the app, and red read as overloaded.
 - **Disabled workouts stay in the list**, in gray after the enabled ones. Rejected: folding them under a line.
 
+- **The training zone is of the workout**, optional, and without it there are no automatic notes. Rejected: choosing
+  it when planning or for the PDF, and a default zone. *Why*: the plans of a workout share its file on the watch; for
+  two zones, the workout is duplicated.
 - **Ramp-up sets are plain warm-up steps**, folded in the editor by pattern as the rests are, with nothing stored to
   mark them. *Why*: no migration, and the imported workouts and those of the coach show them too.
 - **Only warm-ups round their % of the 1RM down to what the equipment can load**; working sets keep rounding to the

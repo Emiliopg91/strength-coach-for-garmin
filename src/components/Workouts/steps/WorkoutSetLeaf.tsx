@@ -77,6 +77,7 @@ function SetLeaf({
     const warmupLoads = useWarmupLoads(
         leaf.exCat,
         leaf.exId,
+        selected?.zone ?? null,
         leaf.kind == StepType.Warmup ? sets.map((s) => s.oneRmPct ?? 0) : [],
     );
     // Live preview of the load a percentage resolves to; until it is known (the 1RMs still loading,

@@ -167,7 +167,7 @@ export function WorkoutsList() {
                     avgVolume: 0,
                     enabled: true,
                     progression: true,
-                    autoNotes: true,
+                    zone: null,
                     latestActivity: 0,
                     activityCount: 0,
                     activities: [],

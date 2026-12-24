@@ -36,6 +36,7 @@ pub struct App {
     pub bar: u16,
     pub dumbbell: u16,
     pub vest: u16,
+    pub zone: u16,
 }
 
 impl App {
@@ -43,15 +44,16 @@ impl App {
     pub async fn new() -> Self {
         let pool = common::test_db().await;
         let settings = SettingsLock::new(RwLock::new(Settings::load(&pool).await));
+        let zone = common::add_zone(&pool, "Home").await;
         let [bar, dumbbell, vest] = pool
-            .run_in_transaction(async |tx| {
+            .run_in_transaction(async move |tx| {
                 for (weight, count) in [(2000, 2), (1000, 4), (500, 4), (200, 8), (100, 10)] {
-                    add(tx, EquipmentKind::Plate, "", weight, count).await?;
+                    add(tx, zone, EquipmentKind::Plate, "", weight, count).await?;
                 }
                 Ok([
-                    add(tx, EquipmentKind::Barbell, "Bar", 600, 1).await?,
-                    add(tx, EquipmentKind::Dumbbell, "Dumbbell", 200, 3).await?,
-                    add(tx, EquipmentKind::Ballast, "Vest", 125, 16).await?,
+                    add(tx, zone, EquipmentKind::Barbell, "Bar", 600, 1).await?,
+                    add(tx, zone, EquipmentKind::Dumbbell, "Dumbbell", 200, 3).await?,
+                    add(tx, zone, EquipmentKind::Ballast, "Vest", 125, 16).await?,
                 ])
             })
             .await
@@ -64,6 +66,7 @@ impl App {
             bar,
             dumbbell,
             vest,
+            zone,
         }
     }
 
@@ -87,8 +90,8 @@ impl App {
             &self.settings,
             &self.connect,
             &self.mtp,
-            exercise.0,
-            exercise.1,
+            exercise,
+            self.zone,
             Some(loading),
         )
         .await
@@ -102,8 +105,8 @@ impl App {
             &self.settings,
             &self.connect,
             &self.mtp,
-            exercise.0,
-            exercise.1,
+            exercise,
+            self.zone,
             Some(ExerciseLoading {
                 bar: None,
                 ballast,
@@ -119,12 +122,12 @@ impl App {
     /// Adds a pair of adjustable dumbbells with those `weights`, in hundredths of a kg, and returns
     /// its id.
     pub async fn add_adjustable(&self, weights: &[u16]) -> u16 {
-        let weights = weights.to_vec();
+        let (weights, zone) = (weights.to_vec(), self.zone);
         self.pool
             .run_in_transaction(async move |tx| {
                 let heaviest = weights.iter().copied().max().unwrap_or_default();
                 let kind = EquipmentKind::AdjustableDumbbell;
-                let id = add(tx, kind, "Adjustable", heaviest, 2).await?;
+                let id = add(tx, zone, kind, "Adjustable", heaviest, 2).await?;
                 EquipmentWeight::replace(tx, id, &weights).await?;
                 Ok(id)
             })
@@ -134,6 +137,7 @@ impl App {
 
     /// Adds bands of each resistance, in kg, and loads the exercise with them.
     pub async fn load_bands(&self, exercise: (u16, u16), bands: &[(f32, u8)]) {
+        let zone = self.zone;
         let bands: Vec<(u16, u8)> = bands
             .iter()
             .map(|&(kg, count)| (from_kg(kg) * 10, count))
@@ -141,7 +145,7 @@ impl App {
         self.pool
             .run_in_transaction(async move |tx| {
                 for &(weight, count) in &bands {
-                    add(tx, EquipmentKind::Band, "", weight, count).await?;
+                    add(tx, zone, EquipmentKind::Band, "", weight, count).await?;
                 }
                 Ok(())
             })
@@ -152,8 +156,8 @@ impl App {
             &self.settings,
             &self.connect,
             &self.mtp,
-            exercise.0,
-            exercise.1,
+            exercise,
+            self.zone,
             Some(ExerciseLoading {
                 bar: None,
                 ballast: None,
@@ -173,7 +177,7 @@ impl App {
             .await
             .unwrap()
             .unwrap();
-        workout.auto_notes = value;
+        workout.zone = value.then_some(self.zone);
         workouts::save_workout(
             &self.pool,
             &self.settings,
@@ -218,7 +222,7 @@ impl App {
             connect_created_time: None,
             steps,
             progression: true,
-            auto_notes: true,
+            zone: Some(self.zone),
             deleted: false,
         };
         workouts::save_workout(
@@ -284,6 +288,7 @@ impl App {
 
 async fn add(
     conn: &rusqlite_orm::rusqlite::Connection,
+    zone: u16,
     kind: EquipmentKind,
     name: &str,
     weight: u16,
@@ -291,6 +296,7 @@ async fn add(
 ) -> rusqlite_orm::errors::Result<u16> {
     let mut equipment = Equipment {
         id: 0,
+        zone,
         kind,
         name: name.to_string(),
         weight,
@@ -533,13 +539,14 @@ async fn the_catalog_tells_the_exercises_with_equipment() {
     app.load(SQUAT, Some(app.bar), None, None).await;
     app.load(AB_WHEEL, None, Some(app.vest), None).await;
 
+    let zone = app.zone;
     let catalog = exercises::get_exercises_catalog(&app.pool).await.unwrap();
     let mut equipped: Vec<(u16, u16)> = catalog
         .iter()
         .flat_map(|(&category, exercises)| {
             exercises
                 .iter()
-                .filter(|e| e.equipped)
+                .filter(|e| e.zones == [zone])
                 .map(move |e| (category, e.id))
         })
         .collect();
@@ -586,4 +593,54 @@ async fn plates_without_a_bar_take_the_fewest_left_free_by_the_superset() {
         app.notes(workout).await,
         texts(&["20+5", "(20)---(20)", "10+10", "Vest + 10"])
     );
+}
+
+#[tokio::test]
+async fn notes_are_those_of_the_zone_of_the_workout() {
+    let app = App::new().await;
+    app.load(DEADLIFT, Some(app.bar), None, None).await;
+    let workout = app.program(&[&[(DEADLIFT, 46.0)]]).await;
+    assert_eq!(app.notes(workout).await, texts(&["(20)---(20)"]));
+
+    let gym = common::add_zone(&app.pool, "Gym").await;
+    let olympic = app
+        .pool
+        .run_in_transaction(async move |tx| {
+            add(tx, gym, EquipmentKind::Plate, "", 1300, 2).await?;
+            Ok(add(tx, gym, EquipmentKind::Barbell, "Olympic", 2000, 1).await?)
+        })
+        .await
+        .unwrap();
+    let app_zone = app.zone;
+    let there = App { zone: gym, ..app };
+    there.load(DEADLIFT, Some(olympic), None, None).await;
+    // Nothing changes for the workouts at another zone
+    assert_eq!(there.notes(workout).await, texts(&["(20)---(20)"]));
+    there.auto(workout, true).await;
+    assert_eq!(there.notes(workout).await, texts(&["(13)---(13)"]));
+
+    // The generated notes go with the zone, also from the disabled workouts, but not the user's
+    let squat = there
+        .program_as("Squat", &[&[(DEADLIFT, 46.0), (SQUAT, 60.0)]])
+        .await;
+    there.set_note(squat, 1, "mine").await;
+    there.set_status(squat, false).await;
+    let home = App {
+        zone: app_zone,
+        ..there
+    };
+    let at_home = home.program_as("Home", &[&[(DEADLIFT, 46.0)]]).await;
+    equipment::delete_equipment_zone(&home.pool, &home.settings, &home.connect, &home.mtp, gym)
+        .await
+        .unwrap();
+    assert_eq!(home.notes(workout).await, texts(&[""]));
+    assert_eq!(home.workout_notes(workout).await, None);
+    assert_eq!(home.notes(squat).await, texts(&["", "mine"]));
+    assert_eq!(home.workout_notes(squat).await, None);
+    assert_eq!(home.notes(at_home).await, texts(&["(20)---(20)"]));
+    let zone = workouts::get_workout_details(&home.pool, &home.settings, workout)
+        .await
+        .unwrap()
+        .zone;
+    assert_eq!(zone, None);
 }

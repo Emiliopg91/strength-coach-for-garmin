@@ -16,7 +16,7 @@ use crate::{
     dto::{
         activities::{ActivityDetails, ActivityStepDto, NewActivitySet},
         app::Settings,
-        equipment::{EquipmentItem, ExerciseLoading, LoadingIssue, LoadingIssueKind},
+        equipment::{EquipmentItem, LoadingIssue, LoadingIssueKind, ZoneLoading},
     },
     utils::{
         heart_rate::{SetHeartRate, sets_heart_rate},
@@ -141,6 +141,7 @@ impl Units {
         let weight = |w: u16| self.weight(f32::from(w) / 100.0);
         EquipmentOut {
             id: item.id,
+            zone_id: item.zone,
             kind: item.kind.as_str().to_string(),
             name: item.name.clone(),
             weight: weight(item.weight),
@@ -150,9 +151,10 @@ impl Units {
         }
     }
 
-    /// How an exercise is loaded, with the ids of the equipment `get_equipment` gives.
-    pub fn loading(&self, loading: &ExerciseLoading) -> LoadingOut {
+    /// How an exercise is loaded in a zone, with the ids of the equipment `get_equipment` gives.
+    pub fn loading(&self, ZoneLoading { zone, loading }: &ZoneLoading) -> LoadingOut {
         LoadingOut {
+            zone_id: *zone,
             bar_id: loading.bar,
             ballast_id: loading.ballast,
             dumbbells: loading.dumbbells,
@@ -422,6 +424,8 @@ pub(super) struct ProfileOut {
 pub(crate) struct EquipmentOut {
     /// What the loading of the exercises refers to
     pub id: u16,
+    /// Training zone it is at
+    pub zone_id: u16,
     pub kind: String,
     #[serde(skip_serializing_if = "String::is_empty")]
     pub name: String,
@@ -437,10 +441,11 @@ pub(crate) struct EquipmentOut {
     pub exercises: u16,
 }
 
-/// How an exercise is loaded with the gym equipment.
+/// How an exercise is loaded with the equipment of a training zone.
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
 pub(crate) struct LoadingOut {
+    pub zone_id: u16,
     /// The barbell or dumbbell
     #[serde(skip_serializing_if = "Option::is_none")]
     pub bar_id: Option<u16>,
@@ -588,9 +593,9 @@ pub(super) struct ExerciseHistoryOut {
     pub secondary_muscles: Vec<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub notes: Option<String>,
-    /// How it is loaded with the gym equipment, if it uses some
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub loading: Option<LoadingOut>,
+    /// How it is loaded in each training zone where it uses equipment
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub loadings: Vec<LoadingOut>,
     /// Newest first
     pub sessions: Vec<ExerciseSessionOut>,
 }
@@ -791,7 +796,10 @@ pub(super) struct WorkoutOut {
     pub primary_muscles: Vec<String>,
     pub secondary_muscles: Vec<String>,
     pub steps: Vec<WorkoutStepOut>,
-    /// What can't be loaded with the gym equipment
+    /// Training zone whose equipment its plate notes are generated for; none are without it
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub zone_id: Option<u16>,
+    /// What can't be loaded with the equipment of its zone
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub loading_issues: Vec<LoadingIssueOut>,
     /// The latest ones, newest first
@@ -830,8 +838,9 @@ pub(super) struct CatalogExerciseOut {
     pub name: String,
     pub primary_muscles: Vec<String>,
     pub secondary_muscles: Vec<String>,
-    /// Whether it is loaded with the gym equipment (bars, plates…), which gets plate notes
-    pub equipped: bool,
+    /// Training zones where it is loaded with equipment (bars, plates…), which gets plate notes
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub zone_ids: Vec<u16>,
 }
 
 #[derive(Serialize)]

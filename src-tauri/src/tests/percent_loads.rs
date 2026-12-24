@@ -101,7 +101,7 @@ async fn program(db: &DatabasePool, pct: u8, fixed: f32) -> u16 {
             connect_id: None,
             connect_created_time: None,
             progression: true,
-            auto_notes: true,
+            zone: None,
             deleted: false,
         };
         WorkoutRepository::insert()
@@ -301,9 +301,15 @@ async fn lift_100_kg(app: &App, exercises: &[(u16, u16)]) {
 }
 
 async fn warmup_loads(app: &App, exercise: (u16, u16), pcts: &[u8]) -> Vec<Option<f32>> {
-    workouts::get_warmup_loads(&app.pool, exercise.0, exercise.1, pcts.to_vec())
-        .await
-        .unwrap()
+    workouts::get_warmup_loads(
+        &app.pool,
+        exercise.0,
+        exercise.1,
+        Some(app.zone),
+        pcts.to_vec(),
+    )
+    .await
+    .unwrap()
 }
 
 #[tokio::test]
@@ -374,7 +380,7 @@ async fn warmups_follow_the_equipment_and_working_sets_do_not() {
     assert_eq!(step_weight(&app.pool, workout, 1).await, Some(47.0));
 
     // Resolved too for the steps being edited: just the working set can't be loaded
-    let issues = workouts::get_loading_issues(&app.pool, steps)
+    let issues = workouts::get_loading_issues(&app.pool, Some(app.zone), steps)
         .await
         .unwrap();
     assert_eq!(issues.len(), 1);

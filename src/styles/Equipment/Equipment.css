@@ -1,3 +1,14 @@
+.equipment-zone {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 8px 0 12px;
+
+  .MuiTextField-root {
+    width: 240px;
+  }
+}
+
 /* Same height whichever tab is open, so the dialog doesn't jump when switching */
 .equipment-panel {
   min-height: 420px;

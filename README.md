@@ -25,7 +25,7 @@ All the data in the screenshots, including locations, routes and maps, is fictit
 
 - **[Progression](wiki/exercises.md)**: Double progression per exercise, with suggested raises and deloads after a stall, loads as a percentage of your 1RM and personal records.
 - **[Workouts](wiki/workouts.md)**: An editor with estimated duration, supersets and notes, a planning calendar and delivery to the watch over USB or Garmin Connect.
-- **[Equipment](wiki/equipment.md)**: Your bars, dumbbells, plates, bands and ballast, turned into notes that tell what to load for every set.
+- **[Equipment](wiki/equipment.md)**: Your bars, dumbbells, plates, bands and ballast in each place you train at, turned into notes that tell what to load for every set.
 - **[Analysis](wiki/home.md)**: Training load as Garmin computes it, intensity and performance of every set, muscle body maps, heatmaps, activity comparison and a printable progression report.
 - **[Body and health](wiki/health.md)**: Weight, body composition, [body measurements](wiki/body-measurements.md) and calorie targets, and your sleep, HRV, stress, steps and calories from Garmin Connect.
 - **[Coach](wiki/assistant.md)**: An optional AI chat, through Claude Code, that reads your training data and, only after you confirm, changes it: it edits your workouts, applies progressions or registers a session you did without the watch. It can also search the internet when you ask for it, after you allow it.

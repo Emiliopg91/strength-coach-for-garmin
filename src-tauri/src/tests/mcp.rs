@@ -41,7 +41,7 @@ use crate::{
 };
 
 /// The tools that change something, the memories of the assistant included.
-const WRITE_TOOLS: [&str; 23] = [
+const WRITE_TOOLS: [&str; 25] = [
     "add_body_composition",
     "apply_progression_suggestion",
     "create_activity",
@@ -49,11 +49,13 @@ const WRITE_TOOLS: [&str; 23] = [
     "delete_body_composition",
     "delete_body_measurements",
     "delete_equipment",
+    "delete_equipment_zone",
     "forget",
     "remember",
     "reschedule_workout",
     "save_body_measurements",
     "save_equipment",
+    "save_equipment_zone",
     "save_workout",
     "schedule_workout",
     "set_exercise_loading",
@@ -383,6 +385,7 @@ async fn describes_how_an_exercise_is_loaded() {
     let units = units().await;
     let item = |id, kind, name: &str| EquipmentItem {
         id,
+        zone: 1,
         kind,
         name: name.to_string(),
         weight: 2000,

@@ -69,7 +69,8 @@ use crate::{
             get_body_composition, get_body_measurements, get_daily_health, save_body_measurements,
         },
         equipment::commands::{
-            delete_equipment, get_equipment, save_equipment, set_exercise_loading,
+            delete_equipment, delete_equipment_zone, get_equipment, get_equipment_zones,
+            save_equipment, save_equipment_zone, set_exercise_loading,
         },
         exercises::{
             commands::{
@@ -313,6 +314,9 @@ tauri_rs_ts_ipc::ipc! {
         get_equipment,
         save_equipment,
         delete_equipment,
+        get_equipment_zones,
+        save_equipment_zone,
+        delete_equipment_zone,
         set_exercise_loading,
         //Workouts
         get_workout_list,

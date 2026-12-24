@@ -202,7 +202,7 @@ export function AppProvider({
             primaryMuscles,
             secondaryMuscles,
             repTime,
-            equipped,
+            zones,
         } of exercises) {
             exercisesCatalog.push({
                 exCat,
@@ -212,7 +212,7 @@ export function AppProvider({
                 primaryMuscles,
                 secondaryMuscles,
                 repTime,
-                equipped,
+                zones,
             });
         }
     }

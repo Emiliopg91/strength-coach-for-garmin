@@ -3,12 +3,17 @@ import { I18nSettingsContext } from "@/context/I18nSettingsContext";
 import {
     EquipmentItem,
     EquipmentKind,
+    EquipmentZoneItem,
     ExerciseLoading,
 } from "@/utils/backend/models";
 import { MenuItem, Select, Switch } from "@mui/material";
 import { useContext } from "react";
 
 type Props = {
+    zones: EquipmentZoneItem[];
+    zone: number;
+    onZoneChange: (zone: number) => void;
+    /** That of the zone. */
     equipment: EquipmentItem[];
     loading: ExerciseLoading;
     unilateral: boolean;
@@ -18,9 +23,12 @@ type Props = {
 
 /**
  * Chooses the bar, or plates without one, and the ballast of an exercise, or loads it with bands
- * alone. Each selector is only shown if the catalog has something to choose.
+ * alone, in a zone. Each selector is only shown if the catalog has something to choose.
  */
 export function ExerciseEquipmentModal({
+    zones,
+    zone,
+    onZoneChange,
     equipment,
     loading,
     unilateral,
@@ -92,6 +100,30 @@ export function ExerciseEquipmentModal({
                         <col className="col-250" />
                     </colgroup>
                     <tbody>
+                        {zones.length > 1 && (
+                            <tr>
+                                <td>{translate("zone")}:</td>
+                                <td>
+                                    <Select
+                                        size="small"
+                                        fullWidth
+                                        value={zone}
+                                        onChange={(e) =>
+                                            onZoneChange(e.target.value)
+                                        }
+                                        inputProps={{
+                                            "aria-label": translate("zone"),
+                                        }}
+                                    >
+                                        {zones.map(({ id, name }) => (
+                                            <MenuItem key={id} value={id}>
+                                                {name}
+                                            </MenuItem>
+                                        ))}
+                                    </Select>
+                                </td>
+                            </tr>
+                        )}
                         {(hasBands || loading.bands) && (
                             <tr>
                                 <td>{translate("exercise_bands")}:</td>
