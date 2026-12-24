@@ -242,8 +242,21 @@ export function WorkoutsList() {
 
     return (
         <>
-            {filter}
-            <div className="list-layer">
+            <div className="list-header">
+                {filter}
+                <div className="list-actions">
+                    <Button onClick={importFromFit} variant="outlined">
+                        {translate("import_from_disk")}
+                    </Button>
+                    <Button
+                        onClick={() => openEdit(undefined, false)}
+                        variant="contained"
+                    >
+                        {translate("create_workout")}
+                    </Button>
+                </div>
+            </div>
+            <div className="list-layer workouts-list">
                 <table>
                     <thead>
                         <tr>
@@ -318,23 +331,6 @@ export function WorkoutsList() {
                     onClose={() => setRescheduling(undefined)}
                 />
             )}
-
-            <div className="list-action-bar equal-width-children">
-                <Button
-                    className="full-width-button"
-                    onClick={() => openEdit(undefined, false)}
-                    variant="contained"
-                >
-                    {translate("create_workout")}
-                </Button>
-                <Button
-                    className="full-width-button"
-                    onClick={importFromFit}
-                    variant="contained"
-                >
-                    {translate("import_from_disk")}
-                </Button>
-            </div>
 
             <PlanningPanel
                 plans={plans}

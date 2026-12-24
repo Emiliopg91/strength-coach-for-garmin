@@ -1,7 +1,8 @@
-/* With the colors of the muscles an exercise works */
+/* Muscles an exercise works. A hue of its own, as the map of the home goes from blue to red by the load
+   of each muscle, which these colors say nothing about */
 :root {
-  --primary-muscle-color: red;
-  --secondary-muscle-color: yellow;
+  --primary-muscle-color: #c096e4;
+  --secondary-muscle-color: #75589a;
 }
 
 .muscle-model {

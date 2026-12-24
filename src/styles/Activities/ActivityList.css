@@ -1,13 +1,13 @@
 /* Sports of the weekly chart, the biggest total first */
 :root {
-  --sport-color-1: #5c99c5;
-  --sport-color-2: #5cc58a;
-  --sport-color-3: #e8a24d;
-  --sport-color-4: #b07cd8;
-  --sport-color-5: #ef6c57;
-  --sport-color-6: #4dc9c9;
-  --sport-color-7: #d8c84d;
-  --sport-color-8: #8c8c8c;
+  --sport-color-1: var(--data-blue);
+  --sport-color-2: var(--data-green);
+  --sport-color-3: var(--data-orange);
+  --sport-color-4: var(--data-purple);
+  --sport-color-5: var(--data-red);
+  --sport-color-6: var(--data-teal);
+  --sport-color-7: var(--data-yellow);
+  --sport-color-8: var(--data-gray);
 }
 
 .compare-checkbox {
@@ -38,7 +38,7 @@
     display: flex;
     flex-wrap: wrap;
     gap: 6px 16px;
-    font-size: 0.8rem;
+    font-size: var(--font-xs);
     color: #ffffffb0;
 
     > span {

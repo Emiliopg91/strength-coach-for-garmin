@@ -10,7 +10,7 @@ import { NewActivityModal } from "../modals/create/NewActivityModal";
 
 type Props = {
     onImported: () => void;
-    /** Button with an icon and its own width, instead of one that fills its place. */
+    /** Button with an icon. */
     inline?: boolean;
     size?: "small" | "medium";
 };
@@ -37,7 +37,6 @@ export function ImportActivitiesMenu({
         ? { variant: "contained" as const, startIcon: <InputIcon />, size }
         : {
               variant: "contained" as const,
-              className: "full-width-button",
               size,
           };
 
@@ -87,7 +86,7 @@ export function ImportActivitiesMenu({
                 onClose={() => setImportMenuAnchor(null)}
                 anchorOrigin={{ vertical: "top", horizontal: "left" }}
                 transformOrigin={{
-                    vertical: "bottom",
+                    vertical: "top",
                     horizontal: "left",
                 }}
             >

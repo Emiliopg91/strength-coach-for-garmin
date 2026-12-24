@@ -241,7 +241,7 @@ export function WorkoutModal({
                                                     WorkoutUtils.calculateWeight(
                                                         steps,
                                                     ),
-                                                    1,
+                                                    0,
                                                 ) +
                                                     " " +
                                                     getWeightUnit()}
@@ -261,7 +261,7 @@ export function WorkoutModal({
                                                                 fromKg(
                                                                     workout.avgVolume,
                                                                 ),
-                                                                1,
+                                                                0,
                                                             )}{" "}
                                                             {getWeightUnit()}
                                                         </td>
@@ -435,14 +435,14 @@ export function WorkoutModal({
                                                             fromKg(
                                                                 activity.volume,
                                                             ),
-                                                            1,
+                                                            0,
                                                         )}
                                                         {" / "}
                                                         {formatNumber(
                                                             fromKg(
                                                                 activity.volumeRef,
                                                             ),
-                                                            1,
+                                                            0,
                                                         )}{" "}
                                                         {getWeightUnit()}
                                                     </td>

@@ -88,18 +88,18 @@ export function I18nSettingsProvider({
     const getDistanceUnit = () => {
         switch (settings.distanceUnit) {
             case DistanceUnit.Kilometers:
-                return "Km";
+                return "km";
             case DistanceUnit.Miles:
-                return "Mi";
+                return "mi";
         }
     };
 
     const getWeightUnit = () => {
         switch (settings.weightUnit) {
             case WeightUnit.Kilograms:
-                return "Kg";
+                return "kg";
             case WeightUnit.Pounds:
-                return "Lb";
+                return "lb";
         }
     };
 
@@ -118,9 +118,13 @@ export function I18nSettingsProvider({
         return formatter;
     };
 
-    const formatNumber = (value: number, decimals: number) =>
+    const formatNumber = (
+        value: number,
+        decimals: number,
+        minDecimals = decimals,
+    ) =>
         getNumberFormatter({
-            minimumFractionDigits: decimals,
+            minimumFractionDigits: minDecimals,
             maximumFractionDigits: decimals,
         }).format(value);
 

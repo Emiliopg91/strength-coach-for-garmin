@@ -201,6 +201,7 @@ export function ExerciseModal({
                                                                 exercise.weight,
                                                             ),
                                                             1,
+                                                            0,
                                                         ) +
                                                         " " +
                                                         getWeightUnit()}
@@ -437,6 +438,7 @@ export function ExerciseModal({
                                                                 0,
                                                         ),
                                                         1,
+                                                        0,
                                                     ) +
                                                         " " +
                                                         getWeightUnit()}

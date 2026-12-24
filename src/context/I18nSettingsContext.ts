@@ -48,7 +48,12 @@ interface I18nSettingsContextType {
     /** Short month of `date` (seconds), e.g. "Dec". */
     formatShortMonth: (date: number) => string;
     parseLocalDateTime: (dateStr: string) => Date;
-    formatNumber: (value: number, decimals: number) => string;
+    /** With `decimals` decimals, or from `minDecimals` on leaving out the zeros at the end. */
+    formatNumber: (
+        value: number,
+        decimals: number,
+        minDecimals?: number,
+    ) => string;
     formatPercent: (
         ratio: number,
         decimals: number,

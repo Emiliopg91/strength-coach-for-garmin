@@ -16,7 +16,7 @@ type Props = {
     scale?: number;
 };
 
-/// Front and back body models of the muscles `exercises` work, red the primary ones and yellow the
+/// Front and back body models of the muscles `exercises` work, the primary ones brighter than the
 /// secondary ones. Hovering a muscle shows the exercises that work it, by whether they do as primary
 /// or secondary, like the muscle map of the home.
 export function ExercisesMuscleModel({ exercises, scale }: Props) {

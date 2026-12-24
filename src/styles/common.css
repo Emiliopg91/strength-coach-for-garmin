@@ -43,8 +43,7 @@
   }
 
   .MuiFormHelperText-root {
-    font-size: 0.85rem;
-    margin: auto;
+    font-size: var(--font-sm);
   }
 }
 
@@ -53,12 +52,17 @@
   border: 1px solid rgba(255, 255, 255, 0.14);
   border-radius: 6px;
   padding: 4px 8px;
-  font-size: 0.8rem;
+  font-size: var(--font-sm);
   color: white;
 }
 
 .clickable-row {
   cursor: pointer;
+
+  &:focus-visible {
+    outline: 2px solid var(--primary-text-color);
+    outline-offset: -2px;
+  }
 }
 
 .row-compare-selected {
@@ -107,23 +111,33 @@
 /* Above the size MUI gives every icon, which loads after this file */
 svg.warn-icon {
   margin-right: 5px;
-  font-size: smaller;
+  font-size: var(--font-sm);
 }
 
-.list-action-bar {
-  padding: 5px;
-  width: 100%;
-  margin-top: auto;
-}
-
-.equal-width-children {
+/* Above a list: what filters or sums it up on the left, its actions on the right */
+.list-header {
   display: flex;
-  gap: 5px;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 8px 14px 4px;
+
+  > .list-filter {
+    flex: 1;
+    align-self: flex-start;
+
+    .MuiTextField-root {
+      margin: 0;
+    }
+  }
 }
 
-.equal-width-children > * {
-  flex: 1 1 0;
-  min-width: 0;
+.list-actions {
+  display: flex;
+  flex-shrink: 0;
+  gap: 8px;
+  margin-left: auto;
 }
 
 .list-action-bar-row {

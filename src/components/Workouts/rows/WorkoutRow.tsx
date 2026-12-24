@@ -1,5 +1,6 @@
 import { I18nSettingsContext } from "@/context/I18nSettingsContext";
 import { WorkoutListItem } from "@/utils/backend/models";
+import { openableRow } from "@/utils/RowUtils";
 import { useContext } from "react";
 import { WorkoutActionsMenu } from "../menus/WorkoutActionsMenu";
 
@@ -32,7 +33,7 @@ export function WorkoutRow({
             className={
                 "clickable-row" + (workout.enabled ? "" : " workout-disabled")
             }
-            onClick={() => onSelect(workout.id)}
+            {...openableRow(() => onSelect(workout.id))}
         >
             <td>
                 {workout.name.length > 0 && <span>{workout.name}</span>}

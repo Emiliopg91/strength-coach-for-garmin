@@ -1,6 +1,8 @@
+@import "./typography.css";
+
 body {
   font-family: Inter, Avenir, Helvetica, Arial, sans-serif;
-  font-size: 16px;
+  font-size: var(--font-md);
   line-height: 24px;
   font-weight: 400;
 
@@ -31,6 +33,9 @@ body {
 
 :root {
   --primary-color: #1779bd;
+  /* The primary color where it is text, as its own shade is too dark to read. Same as in theme.ts */
+  --primary-text-color: #7db8e0;
+  --muted-text-color: #ffffffb0;
   --background-color: #303030;
   /* Same as in the MUI theme (theme.ts) */
   --paper-color: #101010;

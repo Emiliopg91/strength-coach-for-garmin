@@ -1,11 +1,13 @@
 import { AppContext } from "@/context/AppContext";
+import { AXIS } from "@/components/Charts/axis";
+import { Trend, TrendLegend } from "@/components/Charts/TrendLegend";
 import { I18nSettingsContext } from "@/context/I18nSettingsContext";
+import { ChartUtils } from "@/utils/ChartUtils";
 import { BodyCompositionItem } from "@/utils/backend/models";
 import { BodyCompositionUtils } from "@/utils/BodyCompositionUtils";
 import { useContext } from "react";
 import {
     CartesianGrid,
-    Legend,
     Line,
     LineChart,
     ResponsiveContainer,
@@ -76,12 +78,8 @@ type ChartModel = {
     chartData: ChartDataType;
     minDate: number;
     maxDate: number;
-    minWeight: number;
-    maxWeight: number;
     minMuscle: number;
     maxMuscle: number;
-    minFat: number;
-    maxFat: number;
     minFfmi: number;
     maxFfmi: number;
 };
@@ -90,12 +88,8 @@ const EMPTY_CHART: ChartModel = {
     chartData: [],
     minDate: 99999,
     maxDate: 0,
-    minWeight: 0,
-    maxWeight: 99999,
     minMuscle: 0,
     maxMuscle: 99999,
-    minFat: 0,
-    maxFat: 100,
     minFfmi: 0,
     maxFfmi: 100,
 };
@@ -111,10 +105,6 @@ function buildChartModel(
         return EMPTY_CHART;
     }
 
-    let lMinKg = 99999;
-    let lMaxKg = 0;
-    let lMinFat = 99999;
-    let lMaxFat = 0;
     let lMinMuscle = 99999;
     let lMaxMuscle = 0;
 
@@ -126,12 +116,8 @@ function buildChartModel(
     };
     const dailyValues = new Map<number, DailyValue>();
     data_c.forEach((data) => {
-        lMinKg = Math.min(lMinKg, data.weight);
-        lMaxKg = Math.max(lMaxKg, data.weight);
         lMinMuscle = Math.min(lMinMuscle, data.muscleMass);
         lMaxMuscle = Math.max(lMaxMuscle, data.muscleMass);
-        lMinFat = Math.min(lMinFat, data.fatRatio);
-        lMaxFat = Math.max(lMaxFat, data.fatRatio);
 
         const day = toDayStart(data.date * 1000);
         const entry = dailyValues.get(day) ?? {
@@ -225,12 +211,8 @@ function buildChartModel(
         chartData: newChartData,
         minDate: Math.min(...dates),
         maxDate: Math.max(...dates),
-        minWeight: lMinKg,
-        maxWeight: lMaxKg,
         minMuscle: lMinMuscle,
         maxMuscle: lMaxMuscle,
-        minFat: lMinFat,
-        maxFat: lMaxFat,
         minFfmi: ffmis.length > 0 ? Math.min(...ffmis) : 0,
         maxFfmi: ffmis.length > 0 ? Math.max(...ffmis) : 100,
     };
@@ -241,55 +223,112 @@ type Props = {
 };
 
 export function BodyCompositionChart({ metrics }: Props) {
-    const { translate } = useContext(I18nSettingsContext);
+    const { translate, fromKg, getWeightUnit, formatNumber, formatShortMonth } =
+        useContext(I18nSettingsContext);
     const { user } = useContext(AppContext);
 
     const {
         chartData,
         minDate,
         maxDate,
-        minWeight,
-        maxWeight,
         minMuscle,
         maxMuscle,
-        minFat,
-        maxFat,
         minFfmi,
         maxFfmi,
     } = buildChartModel(metrics, user.height);
     // Only with the height of the user
     const showFfmi = chartData.some((d) => d.ffmiAvg7 != undefined);
 
+    const first = chartData[0];
+    const last = chartData[chartData.length - 1];
+    const trend = (
+        key: string,
+        color: string,
+        unit: string,
+        valueOf: (point: ChartDataType[number]) => number | undefined,
+    ): Trend[] => {
+        const value = valueOf(last);
+        const start = valueOf(first);
+        return value == undefined
+            ? []
+            : [
+                  {
+                      key,
+                      label: translate(key),
+                      color,
+                      unit,
+                      value,
+                      change: start == undefined ? undefined : value - start,
+                  },
+              ];
+    };
+    const trends = [
+        ...trend("weight", "--body-weight-color", getWeightUnit(), (p) =>
+            fromKg(p.weightAvg7),
+        ),
+        ...trend("fat_ratio", "--body-fat-color", "", (p) => p.fatAvg7),
+        ...trend("muscle_mass", "--body-muscle-color", getWeightUnit(), (p) =>
+            fromKg(p.muscleAvg7),
+        ),
+        ...trend("ffmi", "--body-ffmi-color", "", (p) => p.ffmiAvg7),
+    ];
+
     return (
         <>
+            <TrendLegend trends={trends} since={first.date / 1000} />
             <div className="chart-container">
                 <ResponsiveContainer width="100%" height="100%">
                     <LineChart
                         data={chartData}
-                        margin={{ top: 5, right: 15, left: 5, bottom: 5 }}
+                        margin={{ top: 10, right: 0, left: 5, bottom: 0 }}
                     >
-                        <CartesianGrid stroke="transparent" />
+                        <CartesianGrid
+                            vertical={false}
+                            stroke="var(--chart-grid-color)"
+                            yAxisId="weight"
+                        />
                         <XAxis
                             dataKey="date"
                             type="number"
                             domain={[minDate, maxDate]}
-                            stroke="var(--chart-axis-color)"
-                            tick={false}
-                            height={0}
+                            ticks={ChartUtils.monthTicks(
+                                minDate / 1000,
+                                maxDate / 1000,
+                            ).map((date) => date * 1000)}
+                            tickFormatter={(ms: number) =>
+                                formatShortMonth(ms / 1000)
+                            }
+                            height={22}
+                            {...AXIS}
+                        />
+                        {/* In the color of their lines, the only ones with a scale; the legend gives the
+                            values of the others */}
+                        <YAxis
+                            yAxisId="weight"
+                            width={52}
+                            domain={["auto", "auto"]}
+                            tickFormatter={(weight: number) =>
+                                `${formatNumber(weight, 1, 0)} ${getWeightUnit()}`
+                            }
+                            {...AXIS}
+                            tick={{
+                                ...AXIS.tick,
+                                fill: "var(--body-weight-color)",
+                            }}
                         />
                         <YAxis
                             yAxisId="fat"
-                            stroke="var(--chart-axis-color)"
-                            width={0}
-                            domain={[minFat, maxFat]}
-                            tick={false}
-                        />
-                        <YAxis
-                            yAxisId="weight"
-                            stroke="var(--chart-axis-color)"
-                            width={0}
-                            domain={[minWeight, maxWeight]}
-                            tick={false}
+                            orientation="right"
+                            width={44}
+                            domain={["auto", "auto"]}
+                            tickFormatter={(fat: number) =>
+                                `${formatNumber(fat, 1, 0)} %`
+                            }
+                            {...AXIS}
+                            tick={{
+                                ...AXIS.tick,
+                                fill: "var(--body-fat-color)",
+                            }}
                         />
                         <YAxis
                             yAxisId="muscle"
@@ -311,8 +350,11 @@ export function BodyCompositionChart({ metrics }: Props) {
                             yAxisId="weight"
                             name={translate("weight")}
                             type="monotone"
-                            dataKey="weightAvg7"
+                            dataKey={(d: ChartDataType[number]) =>
+                                fromKg(d.weightAvg7)
+                            }
                             stroke="var(--body-weight-color)"
+                            strokeWidth={2}
                             dot={false}
                             activeDot={false}
                             isAnimationActive={false}
@@ -323,6 +365,7 @@ export function BodyCompositionChart({ metrics }: Props) {
                             type="monotone"
                             dataKey="muscleAvg7"
                             stroke="var(--body-muscle-color)"
+                            strokeWidth={2}
                             dot={false}
                             activeDot={false}
                             isAnimationActive={false}
@@ -333,6 +376,7 @@ export function BodyCompositionChart({ metrics }: Props) {
                             type="monotone"
                             dataKey="fatAvg7"
                             stroke="var(--body-fat-color)"
+                            strokeWidth={2}
                             dot={false}
                             activeDot={false}
                             isAnimationActive={false}
@@ -344,6 +388,7 @@ export function BodyCompositionChart({ metrics }: Props) {
                                 type="monotone"
                                 dataKey="ffmiAvg7"
                                 stroke="var(--body-ffmi-color)"
+                                strokeWidth={2}
                                 dot={false}
                                 activeDot={false}
                                 isAnimationActive={false}
@@ -353,7 +398,6 @@ export function BodyCompositionChart({ metrics }: Props) {
                             isAnimationActive={false}
                             content={(props) => <ChartTooltip {...props} />}
                         />
-                        <Legend />
                     </LineChart>
                 </ResponsiveContainer>
             </div>

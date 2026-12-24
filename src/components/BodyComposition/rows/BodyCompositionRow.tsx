@@ -2,6 +2,7 @@ import { AppContext } from "@/context/AppContext";
 import { I18nSettingsContext } from "@/context/I18nSettingsContext";
 import { BodyCompositionItem } from "@/utils/backend/models";
 import { BodyCompositionUtils } from "@/utils/BodyCompositionUtils";
+import { openableRow } from "@/utils/RowUtils";
 import { useContext } from "react";
 
 type Props = {
@@ -30,7 +31,7 @@ export function BodyCompositionRow({
 
     return (
         <tr
-            onClick={() => onSelect(entry)}
+            {...openableRow(() => onSelect(entry))}
             onContextMenu={(e) => {
                 e.preventDefault();
                 onToggleCompare(entry);

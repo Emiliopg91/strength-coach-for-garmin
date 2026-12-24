@@ -269,7 +269,7 @@ export function WorkoutStepsModal({ workout, isEdit, onClose }: Props) {
                                                     WorkoutUtils.calculateWeight(
                                                         steps,
                                                     ),
-                                                    1,
+                                                    0,
                                                 ) +
                                                 " " +
                                                 getWeightUnit()}

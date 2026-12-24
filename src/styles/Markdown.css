@@ -1,3 +1,5 @@
+@import "./typography.css";
+
 /* Text written in Markdown: the replies of the assistant, the changes it asks to confirm */
 
 .markdown > :first-child {
@@ -31,13 +33,13 @@
 .markdown h3,
 .markdown h4 {
   margin: 12px 0 6px;
-  font-size: 1rem;
+  font-size: var(--font-md);
   font-weight: 600;
 }
 
 .markdown h1,
 .markdown h2 {
-  font-size: 1.1rem;
+  font-size: var(--font-lg);
 }
 
 .markdown code {
@@ -71,7 +73,7 @@
   max-width: 100%;
   overflow-x: auto;
   border-collapse: collapse;
-  font-size: 0.9rem;
+  font-size: var(--font-sm);
 }
 
 .markdown th,

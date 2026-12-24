@@ -4,7 +4,7 @@ import { Gender } from "@/utils/backend/models";
 import Body, { ExtendedBodyPart, Slug } from "@mjcdev/react-body-highlighter";
 import "@/styles/Exercises/MuscleModel.css";
 
-/// Muscles are named after the regions of the model. Painted red the primary muscles and yellow the secondary ones, or the muscles of each of
+/// Muscles are named after the regions of the model. The primary muscles painted brighter than the secondary ones, or the muscles of each of
 /// `levels` with the color of the same index of `colors`
 type Muscles =
     | { primary: string[]; secondary: string[]; levels?: never; colors?: never }

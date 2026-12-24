@@ -4,8 +4,13 @@ import { useBackendList } from "@/hooks/useBackendList";
 import { BackendClient } from "@/utils/backend/client";
 import { BackendListener } from "@/utils/backend/listener";
 import { BodyMeasurementsItem } from "@/utils/backend/models";
-import { MEASUREMENTS } from "@/utils/BodyMeasurementsUtils";
+import { TrendLegend, Trend } from "@/components/Charts/TrendLegend";
+import {
+    BodyMeasurementsUtils,
+    MEASUREMENTS,
+} from "@/utils/BodyMeasurementsUtils";
 import { Button } from "@mui/material";
+import { openableRow } from "@/utils/RowUtils";
 import { useContext, useState } from "react";
 import { BodyMeasurementsChart } from "./charts/BodyMeasurementsChart";
 import { BodyMeasurementsCompareModal } from "./modals/BodyMeasurementsCompareModal";
@@ -46,6 +51,23 @@ export function BodyMeasurementsList() {
         }
     };
 
+    const oldestFirst = entries.toReversed();
+    const trends = MEASUREMENTS.flatMap(({ key, label, color }): Trend[] => {
+        const value = entries.find((entry) => entry[key] != null)?.[key];
+        return value == null
+            ? []
+            : [
+                  {
+                      key,
+                      label: translate(label),
+                      color,
+                      value,
+                      change: BodyMeasurementsUtils.change(oldestFirst, key),
+                      unit: "cm",
+                  },
+              ];
+    });
+
     // Nothing until the entries arrive, so it doesn't say there are none meanwhile
     if (!loaded) {
         return null;
@@ -53,6 +75,30 @@ export function BodyMeasurementsList() {
 
     return (
         <>
+            <div className="list-header">
+                {trends.length > 0 && (
+                    <TrendLegend
+                        trends={trends}
+                        since={entries[entries.length - 1].date}
+                    />
+                )}
+                <div className="list-actions">
+                    {toCompare.length >= 2 && (
+                        <Button
+                            variant="outlined"
+                            onClick={() => setComparing(true)}
+                        >
+                            {translate("compare")}
+                        </Button>
+                    )}
+                    <Button
+                        variant="contained"
+                        onClick={() => setEditing("new")}
+                    >
+                        {translate("add_entry")}
+                    </Button>
+                </div>
+            </div>
             {entries.length == 0 ? (
                 <div className="list-layer body-measurement-empty">
                     <h3>{translate("no_body_measurements")}</h3>
@@ -79,7 +125,7 @@ export function BodyMeasurementsList() {
                             {entries.map((entry) => (
                                 <tr
                                     key={entry.date}
-                                    onClick={() => setDetails(entry)}
+                                    {...openableRow(() => setDetails(entry))}
                                     onContextMenu={(e) => {
                                         e.preventDefault();
                                         toggleSelect(entry.date);
@@ -126,25 +172,6 @@ export function BodyMeasurementsList() {
                     onClose={() => setComparing(false)}
                 />
             )}
-
-            <div className="list-action-bar list-action-bar-row">
-                {toCompare.length >= 2 && (
-                    <Button
-                        variant="contained"
-                        className="full-width-button mr-5"
-                        onClick={() => setComparing(true)}
-                    >
-                        {translate("compare")}
-                    </Button>
-                )}
-                <Button
-                    variant="contained"
-                    className="full-width-button"
-                    onClick={() => setEditing("new")}
-                >
-                    {translate("add_entry")}
-                </Button>
-            </div>
         </>
     );
 }

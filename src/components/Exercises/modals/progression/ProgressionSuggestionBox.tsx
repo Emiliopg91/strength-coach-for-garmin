@@ -63,23 +63,19 @@ export function ProgressionSuggestionBox({
                                         formatNumber(
                                             fromKg(suggestion.weight),
                                             1,
+                                            0,
                                         ),
                                         getWeightUnit(),
                                     ],
                                 )}
                             </>
                         </td>
-                        <td>
+                        <td className="list-actions">
+                            <Button onClick={onDismiss}>
+                                {translate("dismiss_suggestion")}
+                            </Button>
                             <Button variant="contained" onClick={onApply}>
                                 {translate("apply_suggestion")}
-                            </Button>
-                            <Button
-                                variant="contained"
-                                color="error"
-                                onClick={onDismiss}
-                                className="dismiss-suggestion"
-                            >
-                                {translate("dismiss_suggestion")}
                             </Button>
                         </td>
                     </tr>

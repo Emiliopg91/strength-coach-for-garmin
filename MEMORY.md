@@ -51,6 +51,10 @@ or remove those that stop being true. Nothing personal about the user goes here.
   single-user.
 - **No database views**, materialized or not. *Why*: tried in December 2026 and reverted; on real data they
   were no faster, several 2-7x slower.
+- **One palette and five text sizes**: charts take the `--data-*` colors of `styles/charts.css` and text the
+  `--font-*` sizes of `styles/typography.css`. *Why*: pure colors and some 20 sizes had piled up. The primary blue is
+  too dark as text: use `--primary-text-color`.
+- **Muscles worked are purple**, not red or yellow: the map of the home already uses blue to red for the load.
 
 - **Past plans are kept**: a planned workout missed stays on its day as a record; rescheduling it plans it again
   on the new day instead of moving it.

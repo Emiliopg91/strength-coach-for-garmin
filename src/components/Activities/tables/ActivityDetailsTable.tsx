@@ -78,7 +78,7 @@ export function ActivityDetailsTable({ activity, onStatsChange }: Props) {
                     <td>
                         {ActivityUtils.measured(
                             activity.activeCalories,
-                            (v) => `${formatWhole(v)} Kcal`,
+                            (v) => `${formatWhole(v)} kcal`,
                         )}
                     </td>
                 </tr>
@@ -116,7 +116,7 @@ export function ActivityDetailsTable({ activity, onStatsChange }: Props) {
                     <tr>
                         <td>{translate("volume")}:</td>
                         <td>
-                            {formatNumber(fromKg(activity.volume), 1) +
+                            {formatNumber(fromKg(activity.volume), 0) +
                                 " " +
                                 getWeightUnit()}
                         </td>

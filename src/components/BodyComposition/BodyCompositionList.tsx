@@ -118,9 +118,9 @@ export function BodyCompositionList() {
 
     return (
         <>
-            <div className="list-layer">
+            <div className="list-header">
                 {calories && (
-                    <p className="text-center daily-calories">
+                    <p className="daily-calories">
                         {calories.map(([key, kcal], idx) => (
                             <Fragment key={key}>
                                 {idx > 0 && " · "}
@@ -130,7 +130,21 @@ export function BodyCompositionList() {
                         ))}
                     </p>
                 )}
-
+                <div className="list-actions">
+                    {toCompare.length >= 2 && (
+                        <Button variant="outlined" onClick={goToCompare}>
+                            {translate("compare")}
+                        </Button>
+                    )}
+                    <AddBodyCompositionMenu
+                        onAddManually={() => {
+                            setAddingNew(true);
+                        }}
+                        onImported={refreshList}
+                    />
+                </div>
+            </div>
+            <div className="list-layer">
                 {bodyComposition.length > 1 && (
                     <BodyCompositionChart metrics={bodyComposition} />
                 )}
@@ -196,23 +210,6 @@ export function BodyCompositionList() {
                         onClose={() => setComparingActivities([])}
                     />
                 )}
-            </div>
-            <div className="list-action-bar list-action-bar-row">
-                {toCompare.length >= 2 && (
-                    <Button
-                        variant="contained"
-                        className="full-width-button mr-5"
-                        onClick={goToCompare}
-                    >
-                        {translate("compare")}
-                    </Button>
-                )}
-                <AddBodyCompositionMenu
-                    onAddManually={() => {
-                        setAddingNew(true);
-                    }}
-                    onImported={refreshList}
-                />
             </div>
         </>
     );

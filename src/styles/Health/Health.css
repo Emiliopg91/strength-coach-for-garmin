@@ -5,11 +5,11 @@
 
 /* HRV of the night against the balanced baseline of the user */
 .hrv-low {
-  color: #f80;
+  color: var(--data-orange);
 }
 
 .hrv-high {
-  color: #0ff;
+  color: var(--data-blue);
 }
 
 .health-empty {
@@ -38,7 +38,8 @@
 
   .health-chart-header {
     display: flex;
-    justify-content: space-between;
+    flex-wrap: wrap;
+    align-items: center;
     gap: 10px;
   }
 }

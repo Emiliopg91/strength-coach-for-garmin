@@ -32,7 +32,6 @@ export function AddBodyCompositionMenu({ onAddManually, onImported }: Props) {
             <Button
                 id="add-composition-button"
                 variant="contained"
-                className="full-width-button"
                 onClick={(e) =>
                     connectUser
                         ? setMenuAnchor({
@@ -52,7 +51,7 @@ export function AddBodyCompositionMenu({ onAddManually, onImported }: Props) {
                 onClose={() => setMenuAnchor(null)}
                 anchorOrigin={{ vertical: "top", horizontal: "left" }}
                 transformOrigin={{
-                    vertical: "bottom",
+                    vertical: "top",
                     horizontal: "left",
                 }}
             >

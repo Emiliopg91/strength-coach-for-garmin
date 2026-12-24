@@ -7,52 +7,63 @@
   --chart-muted-color: #808080;
   --chart-cursor-color: #ffffff10;
 
+  /* Colors of the data, soft enough to share a chart and readable as text on every background. Red and
+     orange aren't kept for bad values: what a color means is up to each chart */
+  --data-blue: #6fb1e0;
+  --data-green: #5cc58a;
+  --data-orange: #e8a24d;
+  --data-purple: #c096e4;
+  --data-red: #f58b79;
+  --data-teal: #4dc9c9;
+  --data-yellow: #d8c84d;
+  --data-gray: #a8a8a8;
+
   /* Progress of an exercise */
-  --exercise-weight-color: #0f0;
-  --exercise-reps-color: #0ff;
-  --exercise-e1rm-color: #f0f;
-  --exercise-relative-weight-color: #f80;
+  --exercise-weight-color: var(--data-green);
+  --exercise-reps-color: var(--data-blue);
+  --exercise-e1rm-color: var(--data-purple);
+  --exercise-relative-weight-color: var(--data-orange);
   --exercise-relative-weight-dash: 10 10;
 
   /* Weight by repetitions of an exercise */
-  --reps-estimate-color: #f0f;
-  --reps-recent-color: #0f0;
-  --reps-previous-color: #808080;
+  --reps-estimate-color: var(--data-purple);
+  --reps-recent-color: var(--data-green);
+  --reps-previous-color: var(--chart-muted-color);
 
   /* Volume of a workout */
-  --workout-volume-color: #0f0;
-  --workout-volume-mean-color: #808080;
+  --workout-volume-color: var(--data-green);
+  --workout-volume-mean-color: var(--data-gray);
   --workout-volume-mean-dash: 10 5;
 
   /* Body composition */
-  --body-weight-color: cyan;
-  --body-muscle-color: green;
-  --body-fat-color: #f00;
-  --body-ffmi-color: orange;
+  --body-weight-color: var(--data-blue);
+  --body-muscle-color: var(--data-green);
+  --body-fat-color: var(--data-red);
+  --body-ffmi-color: var(--data-orange);
 
   /* Body measurements */
-  --measurement-neck-color: #fe4;
-  --measurement-chest-color: #0ff;
-  --measurement-waist-color: #f44;
-  --measurement-hips-color: #fa0;
-  --measurement-arm-color: #0f8;
-  --measurement-thigh-color: #a6f;
+  --measurement-neck-color: var(--data-yellow);
+  --measurement-chest-color: var(--data-blue);
+  --measurement-waist-color: var(--data-red);
+  --measurement-hips-color: var(--data-orange);
+  --measurement-arm-color: var(--data-green);
+  --measurement-thigh-color: var(--data-purple);
 
   /* Daily health */
-  --health-hrv-color: #0ff;
-  --health-hrv-average-color: #fe4;
-  --health-baseline-color: #00ffff26;
-  --health-resting-hr-color: #f44;
-  --health-sleep-color: #a6f;
-  --health-sleep-duration-color: #48f;
-  --health-sleep-stress-color: #f80;
-  --health-stress-color: #f80;
-  --health-body-battery-color: #0f8;
-  --health-steps-color: #0cf;
-  --health-calories-active-color: #f80;
-  --health-calories-consumed-color: #0f8;
-  --health-calories-resting-color: #f44;
-  --health-calories-average-color: #fe4;
+  --health-hrv-color: var(--data-blue);
+  --health-hrv-average-color: var(--data-yellow);
+  --health-baseline-color: rgba(92, 153, 197, 0.16);
+  --health-resting-hr-color: var(--data-red);
+  --health-sleep-color: var(--data-purple);
+  --health-sleep-duration-color: var(--data-blue);
+  --health-sleep-stress-color: var(--data-orange);
+  --health-stress-color: var(--data-orange);
+  --health-body-battery-color: var(--data-green);
+  --health-steps-color: var(--data-blue);
+  --health-calories-active-color: var(--data-orange);
+  --health-calories-consumed-color: var(--data-green);
+  --health-calories-resting-color: var(--data-red);
+  --health-calories-average-color: var(--data-yellow);
 }
 
 .reps-chart-dot {
@@ -67,4 +78,33 @@
 /* The entries of the legend show and hide their line */
 .chart-container.toggle-legend .recharts-legend-wrapper {
   cursor: pointer;
+}
+
+/* Series of a chart with the latest value of each one and how much it changed */
+.trend-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 20px;
+  font-size: var(--font-sm);
+  font-variant-numeric: tabular-nums;
+
+  .list-layer > & {
+    padding: 4px 9px 0;
+  }
+
+  > span {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+  }
+}
+
+.trend-legend-dot {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+}
+
+.trend-legend-muted {
+  color: var(--muted-text-color);
 }

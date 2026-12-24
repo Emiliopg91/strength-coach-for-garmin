@@ -1,10 +1,10 @@
 /* Heart rate curve in each zone, and the lines of its range */
 :root {
-  --hr-zone-1: gray;
-  --hr-zone-2: turquoise;
-  --hr-zone-3: green;
-  --hr-zone-4: orange;
-  --hr-zone-5: red;
+  --hr-zone-1: var(--data-gray);
+  --hr-zone-2: var(--data-blue);
+  --hr-zone-3: var(--data-green);
+  --hr-zone-4: var(--data-orange);
+  --hr-zone-5: var(--data-red);
   --hr-range-dash: 3 3;
 }
 
@@ -96,7 +96,7 @@
 }
 
 .activity-hr-zone-2 {
-  color: cyan;
+  color: var(--hr-zone-2);
 }
 
 .activity-hr-zone-3 {
@@ -162,14 +162,14 @@
   height: 40px;
   margin-top: 5px;
   vertical-align: top;
-  font-size: 11px;
+  font-size: var(--font-xs);
   line-height: 12px;
   font-variant-numeric: tabular-nums;
 
   /* As tall as what the two percentages leave free */
   .trophy-icon {
     top: 0 !important;
-    font-size: 16px;
+    font-size: var(--font-md);
   }
 
   .activity-sets-performance {

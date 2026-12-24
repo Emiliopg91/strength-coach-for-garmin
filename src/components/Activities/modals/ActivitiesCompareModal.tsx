@@ -65,7 +65,7 @@ export function ActivitiesCompareModal({ activities, onClose }: Props) {
             onClose={onClose}
             header={
                 <span>
-                    {translate("activities_comparaison") +
+                    {translate("activities_comparison") +
                         ": " +
                         activities[0].name}
                 </span>
@@ -108,24 +108,24 @@ export function ActivitiesCompareModal({ activities, onClose }: Props) {
                             <td>
                                 {ActivityUtils.measured(
                                     activities[0].activeCalories,
-                                    (v) => `${formatWhole(v)} Kcal`,
+                                    (v) => `${formatWhole(v)} kcal`,
                                 )}
                             </td>
                             <td>
                                 {ActivityUtils.measured(
                                     activities[1].activeCalories,
-                                    (v) => `${formatWhole(v)} Kcal`,
+                                    (v) => `${formatWhole(v)} kcal`,
                                 )}
                             </td>
                         </tr>
                         <tr>
                             <td>{translate("volume")}</td>
                             <td>
-                                {formatNumber(fromKg(activities[0].volume), 1)}{" "}
+                                {formatNumber(fromKg(activities[0].volume), 0)}{" "}
                                 {getWeightUnit()}
                             </td>
                             <td>
-                                {formatNumber(fromKg(activities[1].volume), 1)}{" "}
+                                {formatNumber(fromKg(activities[1].volume), 0)}{" "}
                                 {getWeightUnit()}
                             </td>
                         </tr>
@@ -192,6 +192,7 @@ export function ActivitiesCompareModal({ activities, onClose }: Props) {
                                                     formatNumber(
                                                         set.weight ?? 0,
                                                         1,
+                                                        0,
                                                     ) +
                                                     " " +
                                                     getWeightUnit()}

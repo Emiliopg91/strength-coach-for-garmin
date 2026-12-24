@@ -1,6 +1,7 @@
 import { I18nSettingsContext } from "@/context/I18nSettingsContext";
 import { ActivityListItem } from "@/utils/backend/models";
 import { ActivityUtils } from "@/utils/ActivityUtils";
+import { openableRow } from "@/utils/RowUtils";
 import { useContext } from "react";
 import { RecordTrophy } from "@/components/Activities/RecordTrophy";
 
@@ -23,7 +24,7 @@ export function ActivityRow({
 
     return (
         <tr
-            onClick={() => onSelect(activity.timestamp)}
+            {...openableRow(() => onSelect(activity.timestamp))}
             onContextMenu={(e) => {
                 e.preventDefault();
                 onToggleCompare(activity);

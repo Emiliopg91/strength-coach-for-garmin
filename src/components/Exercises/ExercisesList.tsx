@@ -120,14 +120,14 @@ export function ExercisesList() {
 
     return (
         <>
-            {filter}
+            <div className="list-header">{filter}</div>
             <div className="list-layer">
                 <table>
                     <colgroup>
-                        <col className="col-500" />
-                        <col className="col-100" />
-                        <col className="col-100" />
-                        <col className="col-100" />
+                        <col />
+                        <col className="col-140" />
+                        <col className="col-120" />
+                        <col className="col-120" />
                         <col className="col-100" />
                     </colgroup>
                     <thead>

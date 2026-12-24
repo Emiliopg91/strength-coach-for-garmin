@@ -1,0 +1,12 @@
+/* The five sizes of the text. The print views have their own, relative to the paper */
+:root {
+  /* Captions, legends and axes */
+  --font-xs: 0.75rem;
+  /* Secondary text */
+  --font-sm: 0.85rem;
+  --font-md: 1rem;
+  /* Titles of blocks and highlighted figures */
+  --font-lg: 1.15rem;
+  /* Titles of pages */
+  --font-xl: 1.5rem;
+}

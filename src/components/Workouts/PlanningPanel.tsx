@@ -293,12 +293,21 @@ export function PlanningPanel({
             </div>
 
             <div className="planning-day">
-                <div className="planning-day-title">
-                    {multiple
-                        ? translate("n_days_selected", [
-                              String(selectedDays.length),
-                          ])
-                        : `${formatWeekday(selectedDay.getTime() / 1000)}, ${formatDate(selectedDay.getTime() / 1000)}`}
+                <div className="planning-day-header">
+                    <div className="planning-day-title">
+                        {multiple
+                            ? translate("n_days_selected", [
+                                  String(selectedDays.length),
+                              ])
+                            : `${formatWeekday(selectedDay.getTime() / 1000)}, ${formatDate(selectedDay.getTime() / 1000)}`}
+                    </div>
+                    <Button
+                        variant="contained"
+                        disabled={!canPlan}
+                        onClick={onPlan}
+                    >
+                        {translate("plan_workout")}
+                    </Button>
                 </div>
                 {multiple ? (
                     <ul className="planning-list">
@@ -364,14 +373,6 @@ export function PlanningPanel({
                         ))}
                     </ul>
                 )}
-                <Button
-                    variant="contained"
-                    className="full-width-button planning-day-action"
-                    disabled={!canPlan}
-                    onClick={onPlan}
-                >
-                    {translate("plan_workout")}
-                </Button>
             </div>
         </div>
     );

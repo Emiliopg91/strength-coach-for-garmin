@@ -1,6 +1,7 @@
 import { AppContext } from "@/context/AppContext";
 import { I18nSettingsContext } from "@/context/I18nSettingsContext";
 import { ActivityUtils } from "@/utils/ActivityUtils";
+import { openableRow } from "@/utils/RowUtils";
 import { useContext } from "react";
 import PriorityHighIcon from "@mui/icons-material/PriorityHigh";
 import TrendingDownIcon from "@mui/icons-material/TrendingDown";
@@ -26,7 +27,7 @@ export function ExerciseRow({ exercise, onSelect }: Props) {
     return (
         <tr
             className={`clickable-row ${exercise.active ? "" : "unused-exercise"}`}
-            onClick={() => onSelect(exercise.category, exercise.id)}
+            {...openableRow(() => onSelect(exercise.category, exercise.id))}
         >
             <td>
                 {exercise.progression && !exercise.stall && (
@@ -45,7 +46,7 @@ export function ExerciseRow({ exercise, onSelect }: Props) {
                 {exercise.used &&
                     exercise.reps +
                         "x" +
-                        formatNumber(fromKg(exercise.weight), 1) +
+                        formatNumber(fromKg(exercise.weight), 1, 0) +
                         " " +
                         getWeightUnit()}
             </td>

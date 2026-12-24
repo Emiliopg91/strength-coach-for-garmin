@@ -1,4 +1,5 @@
 import { BackendClient } from "@/utils/backend/client";
+import { openableRow } from "@/utils/RowUtils";
 import { useContext, useState } from "react";
 import { useBackendEvent } from "@/hooks/useBackendEvent";
 import { useBackendList } from "@/hooks/useBackendList";
@@ -36,7 +37,7 @@ function HealthRow({
 
     return (
         <tr
-            onClick={() => onSelect(day)}
+            {...openableRow(() => onSelect(day))}
             className={`clickable-row ${day.pending ? "health-pending" : ""}`}
             title={day.pending ? translate("health_day_pending") : undefined}
         >
@@ -93,8 +94,17 @@ export function HealthList() {
         return null;
     }
 
+    const actions = (
+        <div className="list-actions">
+            <Button variant="contained" onClick={sync}>
+                {translate("sync_health")}
+            </Button>
+        </div>
+    );
+
     return (
         <>
+            {days.length < 2 && <div className="list-header">{actions}</div>}
             {days.length == 0 ? (
                 <div className="list-layer health-empty">
                     <h3>{translate("no_health_data")}</h3>
@@ -102,7 +112,9 @@ export function HealthList() {
                 </div>
             ) : (
                 <div className="list-layer">
-                    {days.length > 1 && <HealthChart days={days} />}
+                    {days.length > 1 && (
+                        <HealthChart days={days} actions={actions} />
+                    )}
 
                     <table>
                         <thead>
@@ -146,15 +158,6 @@ export function HealthList() {
                     onClose={() => setDetails(undefined)}
                 />
             )}
-            <div className="list-action-bar list-action-bar-row">
-                <Button
-                    variant="contained"
-                    className="full-width-button"
-                    onClick={sync}
-                >
-                    {translate("sync_health")}
-                </Button>
-            </div>
         </>
     );
 }

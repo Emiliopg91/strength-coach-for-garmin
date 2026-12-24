@@ -122,7 +122,7 @@
   align-items: center;
   gap: 8px;
   padding: 8px 16px 2px;
-  font-size: 0.85rem;
+  font-size: var(--font-sm);
   font-weight: 500;
 
   > span:first-child {
@@ -142,16 +142,16 @@
   gap: 12px;
 }
 
-/* Pinned to the bottom of the day box */
-.planning-day-action {
-  margin-top: auto !important;
+.planning-day-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
 }
 
 .planning-day-title {
-  font-size: 1.1rem;
+  font-size: var(--font-lg);
   font-weight: 500;
-  padding-bottom: 8px;
-  margin-bottom: 8px;
   text-transform: capitalize;
 }
 
@@ -218,14 +218,20 @@
 
 .plan-modal-hint {
   margin: 12px 0 0;
-  font-size: 0.85rem;
+  font-size: var(--font-sm);
   opacity: 0.7;
 }
 
-/* Fixed at the bottom of the workouts page, below its action bar */
+/* Right below the workouts, taking the room they leave up to a comfortable height for the calendar */
 .planning-panel {
-  flex-shrink: 0;
+  flex: 1 0 auto;
+  max-height: 400px;
   margin: 10px 5px;
+}
+
+/* As tall as its workouts, scrolling when they don't fit over the planning */
+#viewport .workouts-list {
+  flex: 0 1 auto;
 }
 
 .planning-card {
@@ -247,7 +253,7 @@
   display: flex;
   flex-wrap: wrap;
   column-gap: 16px;
-  font-size: 0.85rem;
+  font-size: var(--font-sm);
   opacity: 0.7;
 }
 

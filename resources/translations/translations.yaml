@@ -637,8 +637,8 @@ select_file_save_fit:
 select_file_save_pdf:
   en: Save as PDF
   es: Guardar como PDF
-activities_comparaison:
-  en: Activities comparaison
+activities_comparison:
+  en: Activities comparison
   es: Comparación de actividades
 send_to:
   en: Send to...
@@ -1630,6 +1630,9 @@ assistant_memory_empty:
 assistant_memory_forget:
   en: Forget
   es: Olvidar
+change_since:
+  en: Change since {}
+  es: Cambio desde el {}
 health:
   en: Health
   es: Salud

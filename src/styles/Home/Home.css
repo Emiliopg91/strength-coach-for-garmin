@@ -22,6 +22,12 @@
    minimum width (830px) up to the full design at about 1700px; at the default size (1100x1000) it
    all fits without scrolling */
 .home {
+  --font-xs: clamp(0.75rem, 0.75vw, 0.8rem);
+  --font-sm: clamp(0.85rem, 0.85vw, 0.92rem);
+  --font-md: clamp(1rem, 1vw, 1.15rem);
+  --font-lg: clamp(1.15rem, 1.3vw, 1.4rem);
+  --font-xl: clamp(1.3rem, 1.8vw, 2rem);
+
   display: flex;
   flex-direction: column;
   gap: clamp(10px, 0.8vw, 24px);
@@ -31,7 +37,7 @@
 
   h2 {
     margin: 0;
-    font-size: clamp(1rem, 1vw, 1.15rem);
+    font-size: var(--font-md);
     font-weight: 600;
   }
 }
@@ -44,7 +50,7 @@
 
   h1 {
     margin: 0;
-    font-size: clamp(1.3rem, 1.8vw, 2rem);
+    font-size: var(--font-xl);
     font-weight: 700;
     letter-spacing: -0.02em;
   }
@@ -95,7 +101,7 @@
   display: flex;
   flex-wrap: wrap;
   gap: 6px clamp(12px, 1.2vw, 20px);
-  font-size: clamp(0.75rem, 0.75vw, 0.8rem);
+  font-size: var(--font-xs);
   color: #ffffffb0;
 
   > span {
@@ -107,11 +113,11 @@
 
 /* Zone of the load: the color of its line, its dots and its legend */
 .load-zone-above {
-  --zone-color: #ef6c57;
+  --zone-color: var(--data-red);
 }
 
 .load-zone-optimal {
-  --zone-color: #5cc58a;
+  --zone-color: var(--data-green);
 }
 
 .load-zone-below {
@@ -155,12 +161,12 @@
 }
 
 .home-label {
-  font-size: 0.85rem;
+  font-size: var(--font-sm);
   color: #ffffffa0;
 }
 
 .home-muted {
-  font-size: 0.85rem;
+  font-size: var(--font-sm);
   color: #ffffffa0;
 }
 
@@ -174,11 +180,11 @@
   text-decoration-thickness: 2px;
 
   &:hover {
-    color: var(--primary-color);
+    color: var(--primary-text-color);
   }
 
   &:focus-visible {
-    outline: 2px solid var(--primary-color);
+    outline: 2px solid var(--primary-text-color);
   }
 }
 
@@ -214,12 +220,12 @@
 }
 
 .home-card-title {
-  font-size: clamp(1.2rem, 1.4vw, 1.5rem);
+  font-size: var(--font-lg);
   line-height: 1.2;
 }
 
 .home-card-line {
-  font-size: 0.95rem;
+  font-size: var(--font-sm);
 }
 
 .home-card-stats {
@@ -236,13 +242,13 @@
 }
 
 .home-stat {
-  font-size: clamp(1.1rem, 1.2vw, 1.3rem);
+  font-size: var(--font-lg);
   font-weight: 700;
   font-variant-numeric: tabular-nums;
 }
 
 .home-block-title {
-  font-size: clamp(1.05rem, 1.1vw, 1.15rem);
+  font-size: var(--font-md);
 }
 
 /* The load chart takes the whole height of its row, which the cards on its right set */
@@ -260,7 +266,7 @@
 /* Inside the band, under its upper edge at the start */
 .load-range-label {
   fill: #ffffffb0;
-  font-size: 13px;
+  font-size: var(--font-xs);
   transform: translate(12px, 22px);
 }
 
@@ -294,7 +300,7 @@
   border-collapse: collapse;
   font-variant-numeric: tabular-nums;
 
-  font-size: clamp(0.85rem, 0.85vw, 0.92rem);
+  font-size: var(--font-sm);
   /* Tight rows, so the table isn't taller than the muscle load by it and Home fits the window */
   line-height: 20px;
 
@@ -312,7 +318,7 @@
 
   th {
     font-weight: 400;
-    font-size: 0.85em;
+    font-size: var(--font-xs);
     color: #ffffffa0;
     border-bottom-color: rgba(255, 255, 255, 0.4);
   }
@@ -325,7 +331,7 @@
   border: 1px solid rgba(255, 255, 255, 0.14);
   border-radius: 6px;
   padding: 4px 8px;
-  font-size: 0.8rem;
+  font-size: var(--font-sm);
   color: white;
 }
 
@@ -358,7 +364,7 @@
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   gap: 6px 30px;
-  font-size: clamp(0.85rem, 0.85vw, 0.92rem);
+  font-size: var(--font-sm);
 
   > div {
     display: flex;
@@ -430,7 +436,7 @@
 
   .muscle-map-role {
     margin-top: 4px;
-    font-size: 0.75rem;
+    font-size: var(--font-xs);
   }
 
   ul {
@@ -461,7 +467,7 @@
 
 .heatmap-label {
   fill: #ffffffb0;
-  font-size: 12px;
+  font-size: var(--font-xs);
 }
 
 .heatmap-month-line {

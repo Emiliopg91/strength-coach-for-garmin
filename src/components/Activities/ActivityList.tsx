@@ -109,7 +109,17 @@ export function ActivitiesList() {
 
     return (
         <>
-            {filter}
+            <div className="list-header">
+                {filter}
+                <div className="list-actions">
+                    {toCompare.length == 2 && (
+                        <Button variant="outlined" onClick={goToCompare}>
+                            {translate("compare")}
+                        </Button>
+                    )}
+                    <ImportActivitiesMenu onImported={refreshList} />
+                </div>
+            </div>
             <ActivitiesWeeklyChart activities={filteredActivities} />
             <div className="list-layer">
                 <table>
@@ -160,19 +170,6 @@ export function ActivitiesList() {
                     onClose={() => setComparingActivities(undefined)}
                 />
             )}
-
-            <div className="list-action-bar equal-width-children">
-                {toCompare.length == 2 && (
-                    <Button
-                        variant="contained"
-                        className="full-width-button"
-                        onClick={goToCompare}
-                    >
-                        {translate("compare")}
-                    </Button>
-                )}
-                <ImportActivitiesMenu onImported={refreshList} />
-            </div>
         </>
     );
 }

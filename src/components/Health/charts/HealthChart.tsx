@@ -8,7 +8,7 @@ import {
 } from "@/utils/HealthUtils";
 import { ToggleButton, ToggleButtonGroup } from "@mui/material";
 import { usePickerAdapter } from "@mui/x-date-pickers/hooks";
-import { useContext, useState } from "react";
+import { ReactNode, useContext, useState } from "react";
 import {
     Area,
     AxisDomain,
@@ -242,10 +242,12 @@ function ChartTooltip({ active, payload, view, period }: TooltipProps) {
 
 type Props = {
     days: DailyHealthItem[];
+    /** Buttons at the end of its header. */
+    actions: ReactNode;
 };
 
 /** Health metrics by days, weeks, months or days of the week, one view of them at a time. */
-export function HealthChart({ days }: Props) {
+export function HealthChart({ days, actions }: Props) {
     const { translate, formatShortWeekday } = useContext(I18nSettingsContext);
     const adapter = usePickerAdapter();
     const [view, setView] = useState<HealthChartView>("hrv");
@@ -291,6 +293,7 @@ export function HealthChart({ days }: Props) {
                         ),
                     )}
                 </ToggleButtonGroup>
+                {actions}
             </div>
             <div className="chart-container">
                 <ResponsiveContainer width="100%" height="100%">

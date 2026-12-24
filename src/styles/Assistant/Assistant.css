@@ -96,7 +96,7 @@
   background: none;
   color: inherit;
   font: inherit;
-  font-size: 0.9rem;
+  font-size: var(--font-sm);
   text-align: left;
   cursor: pointer;
 }
@@ -212,7 +212,7 @@
 /* When a bubble was written, left out of the text copied */
 .assistant-time {
   margin-top: 2px;
-  font-size: 0.7rem;
+  font-size: var(--font-xs);
   text-align: right;
   opacity: 0.6;
   -webkit-user-select: none;
@@ -222,7 +222,7 @@
 .assistant-note {
   margin-top: 4px;
   color: var(--warning-color);
-  font-size: 0.85rem;
+  font-size: var(--font-sm);
 }
 
 .assistant-input {
