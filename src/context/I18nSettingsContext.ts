@@ -41,6 +41,8 @@ interface I18nSettingsContextType {
      * week, else its day and month. Capitalized unless `midSentence`.
      */
     formatRelativeDay: (date: number, midSentence?: boolean) => string;
+    /** As `formatRelativeDay`, capitalized, but with the short date from a week on. */
+    formatRelativeDate: (date: number) => string;
     /** Weekday, day and month of `date` (seconds), as the locale writes them, e.g. "Wednesday, December 16". */
     formatLongDate: (date: number) => string;
     /** Short weekday of `date` (seconds), e.g. "Mon". */
@@ -110,6 +112,9 @@ const defaultValue: I18nSettingsContextType = {
         return "";
     },
     formatRelativeDay: () => {
+        return "";
+    },
+    formatRelativeDate: () => {
         return "";
     },
     formatLongDate: () => {

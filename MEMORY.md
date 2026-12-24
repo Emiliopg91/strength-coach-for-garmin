@@ -56,6 +56,7 @@ or remove those that stop being true. Nothing personal about the user goes here.
   too dark as text: use `--primary-text-color`.
 - **Muscles worked take the primary color of the app**, dimmed for the secondary ones. Rejected: purple, and red
   with yellow. *Why*: the user wants the tone of the app, and red read as overloaded.
+- **Disabled workouts stay in the list**, in gray after the enabled ones. Rejected: folding them under a line.
 
 - **Past plans are kept**: a planned workout missed stays on its day as a record; rescheduling it plans it again
   on the new day instead of moving it.

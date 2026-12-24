@@ -216,6 +216,11 @@ export function I18nSettingsProvider({
         return midSentence ? text : capitalize(text);
     };
 
+    const formatRelativeDate = (date: number) =>
+        Math.abs(differenceInCalendarDays(date * 1000, new Date())) < 7
+            ? formatRelativeDay(date)
+            : formatDate(date);
+
     // Standalone month name
     const formatMonth = (date: number) =>
         capitalize(format(date * 1000, "LLLL yyyy", { locale }));
@@ -291,6 +296,7 @@ export function I18nSettingsProvider({
         formatMonth,
         formatTime,
         formatRelativeDay,
+        formatRelativeDate,
         formatLongDate,
         formatShortWeekday,
         formatShortMonth,

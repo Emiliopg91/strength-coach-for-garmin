@@ -241,7 +241,7 @@ export function PlanningPanel({
     };
 
     return (
-        <div className="planning-layout planning-panel">
+        <div className="planning-panel">
             <div
                 className="planning-calendar"
                 onWheel={onWheel}
@@ -293,21 +293,12 @@ export function PlanningPanel({
             </div>
 
             <div className="planning-day">
-                <div className="planning-day-header">
-                    <div className="planning-day-title">
-                        {multiple
-                            ? translate("n_days_selected", [
-                                  String(selectedDays.length),
-                              ])
-                            : `${formatWeekday(selectedDay.getTime() / 1000)}, ${formatDate(selectedDay.getTime() / 1000)}`}
-                    </div>
-                    <Button
-                        variant="contained"
-                        disabled={!canPlan}
-                        onClick={onPlan}
-                    >
-                        {translate("plan_workout")}
-                    </Button>
+                <div className="planning-day-title">
+                    {multiple
+                        ? translate("n_days_selected", [
+                              String(selectedDays.length),
+                          ])
+                        : `${formatWeekday(selectedDay.getTime() / 1000)}, ${formatDate(selectedDay.getTime() / 1000)}`}
                 </div>
                 {multiple ? (
                     <ul className="planning-list">
@@ -373,6 +364,13 @@ export function PlanningPanel({
                         ))}
                     </ul>
                 )}
+                <Button
+                    variant="contained"
+                    disabled={!canPlan}
+                    onClick={onPlan}
+                >
+                    {translate("plan_workout")}
+                </Button>
             </div>
         </div>
     );

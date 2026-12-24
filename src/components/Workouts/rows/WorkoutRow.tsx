@@ -22,9 +22,9 @@ export function WorkoutRow({
 }: Props) {
     const {
         translate,
-        formatDuration,
         formatTimeDate,
         formatDate,
+        formatRelativeDate,
         formatNumber,
     } = useContext(I18nSettingsContext);
 
@@ -39,13 +39,22 @@ export function WorkoutRow({
                 {workout.name.length > 0 && <span>{workout.name}</span>}
                 {workout.name.length == 0 && <span>{translate("other")}</span>}
             </td>
-            <td>
+            <td
+                title={
+                    workout.latestActivity
+                        ? formatTimeDate(workout.latestActivity)
+                        : undefined
+                }
+            >
                 {workout.latestActivity &&
-                    formatTimeDate(workout.latestActivity)}
+                    formatRelativeDate(workout.latestActivity)}
             </td>
-            <td>{nextPlan !== undefined && formatDate(nextPlan)}</td>
-            <td className="num">
-                {workout.avgTime > 0 && formatDuration(workout.avgTime)}
+            <td
+                title={
+                    nextPlan !== undefined ? formatDate(nextPlan) : undefined
+                }
+            >
+                {nextPlan !== undefined && formatRelativeDate(nextPlan)}
             </td>
             <td className="num">
                 {workout.avgLoad > 0 && formatNumber(workout.avgLoad, 0)}

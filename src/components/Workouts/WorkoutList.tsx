@@ -256,33 +256,46 @@ export function WorkoutsList() {
                     </Button>
                 </div>
             </div>
-            <div className="list-layer workouts-list">
-                <table>
-                    <thead>
-                        <tr>
-                            <th>{translate("workout")}</th>
-                            <th>{translate("latest_activity")}</th>
-                            <th>{translate("next_plan")}</th>
-                            <th className="num">
-                                {translate("average_duration")}
-                            </th>
-                            <th className="num">{translate("avg_workload")}</th>
-                            <th></th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        {filteredWorkouts.map((workout) => (
-                            <WorkoutRow
-                                key={workout.id}
-                                workout={workout}
-                                nextPlan={nextPlans.get(workout.id)}
-                                onSelect={getWorkoutDetails}
-                                onOpenEdit={openEditById}
-                                onOpenDuplicate={openDuplicateById}
-                            />
-                        ))}
-                    </tbody>
-                </table>
+            <div className="workouts-layout">
+                <div className="list-layer">
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>{translate("workout")}</th>
+                                <th>{translate("latest_activity")}</th>
+                                <th>{translate("next_plan")}</th>
+                                <th className="num">
+                                    {translate("avg_workload")}
+                                </th>
+                                <th></th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {filteredWorkouts.map((workout) => (
+                                <WorkoutRow
+                                    // Again at midnight, as its dates are relative to today
+                                    key={`${workout.id}-${currentDay}`}
+                                    workout={workout}
+                                    nextPlan={nextPlans.get(workout.id)}
+                                    onSelect={getWorkoutDetails}
+                                    onOpenEdit={openEditById}
+                                    onOpenDuplicate={openDuplicateById}
+                                />
+                            ))}
+                        </tbody>
+                    </table>
+                </div>
+                <PlanningPanel
+                    plans={plans}
+                    workouts={workoutsById}
+                    selectedDays={selectedDays}
+                    onSelectDays={setSelectedDays}
+                    onRemove={removePlan}
+                    onReschedule={setRescheduling}
+                    onPlan={() => setPlanning(true)}
+                    onExport={() => withLoading(BackendClient.exportPlanning())}
+                    canPlan={!hasPastDay && availableWorkouts.length > 0}
+                />
             </div>
 
             <div>
@@ -331,18 +344,6 @@ export function WorkoutsList() {
                     onClose={() => setRescheduling(undefined)}
                 />
             )}
-
-            <PlanningPanel
-                plans={plans}
-                workouts={workoutsById}
-                selectedDays={selectedDays}
-                onSelectDays={setSelectedDays}
-                onRemove={removePlan}
-                onReschedule={setRescheduling}
-                onPlan={() => setPlanning(true)}
-                onExport={() => withLoading(BackendClient.exportPlanning())}
-                canPlan={!hasPastDay && availableWorkouts.length > 0}
-            />
         </>
     );
 }
