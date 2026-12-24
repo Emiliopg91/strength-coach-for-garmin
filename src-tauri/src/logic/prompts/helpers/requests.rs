@@ -39,23 +39,16 @@ pub(crate) async fn request_prompt<R: Runtime>(
     request(prompts, app, kind, prefill, detail, None).await
 }
 
-/// Asks the user to approve the change `detail` describes, asked for by `conversation` of the
-/// assistant, as [`request_prompt`] does.
+/// Asks the user to approve what `detail` describes, a change or going out to the web as `kind` says,
+/// asked for by `conversation` of the assistant, as [`request_prompt`] does.
 pub(crate) async fn request_confirmation<R: Runtime>(
     prompts: &Prompts,
     app: &AppHandle<R>,
+    kind: PromptKind,
     conversation: Option<u32>,
     detail: String,
 ) -> Answer {
-    request(
-        prompts,
-        app,
-        PromptKind::Confirm,
-        None,
-        Some(detail),
-        conversation,
-    )
-    .await
+    request(prompts, app, kind, None, Some(detail), conversation).await
 }
 
 async fn request<R: Runtime>(

@@ -470,6 +470,7 @@ export enum PromptKind {
 	ConnectMfa = "ConnectMfa",
 	SudoPassword = "SudoPassword",
 	Confirm = "Confirm",
+	ConfirmWeb = "ConfirmWeb",
 }
 
 // From src-tauri/src/dto/prompts.rs

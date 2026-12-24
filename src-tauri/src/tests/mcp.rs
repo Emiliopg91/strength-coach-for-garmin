@@ -1,4 +1,7 @@
-use std::net::{Ipv4Addr, TcpListener as StdTcpListener};
+use std::{
+    net::{Ipv4Addr, TcpListener as StdTcpListener},
+    sync::atomic::{AtomicU32, Ordering},
+};
 
 use rmcp::ServerHandler;
 use serde_json::json;
@@ -16,6 +19,7 @@ use crate::{
             EquipmentItem, ExerciseLoading, LoadedExercise, LoadingIssue, LoadingIssueKind,
         },
     },
+    logic::assistant::helpers::state::WebAccess,
     mcp::{
         confirm::{Change, detail, escape, new_activity_sets, workout_sets},
         output::{
@@ -28,6 +32,7 @@ use crate::{
             activities::{NewSetParams, build_new_sets},
             equipment::{equipment_label, loading_text, parse_equipment_kind},
             exercises::parse_reps_range,
+            web::APPROVE_TOOL,
             workouts::{StepParams, build_steps},
         },
     },
@@ -106,13 +111,37 @@ async fn http_server_requires_the_token() {
 }
 
 #[test]
-fn deletions_are_asked_even_after_accepting_all() {
+fn deletions_and_web_are_asked_even_after_accepting_all() {
     assert_eq!(unasked_answer(Some(true), false), Some(true));
     assert_eq!(unasked_answer(Some(true), true), None);
     for deletion in [false, true] {
         assert_eq!(unasked_answer(Some(false), deletion), Some(false));
         assert_eq!(unasked_answer(None, deletion), None);
     }
+}
+
+#[tokio::test]
+async fn the_web_is_asked_once_per_question() {
+    for approved in [true, false] {
+        let access = WebAccess::default();
+        let asked = AtomicU32::new(0);
+        let ask = || async {
+            asked.fetch_add(1, Ordering::Relaxed);
+            // Lets the other access ask meanwhile
+            tokio::task::yield_now().await;
+            approved
+        };
+        let answers = tokio::join!(access.get_or_ask(ask()), access.get_or_ask(ask()));
+        assert_eq!(answers, (approved, approved));
+        assert_eq!(access.get_or_ask(ask()).await, approved);
+        assert_eq!(asked.load(Ordering::Relaxed), 1);
+    }
+}
+
+#[test]
+fn has_the_tool_that_approves_the_web() {
+    // The name Claude Code is told
+    assert!(CoachServer::tools().get(APPROVE_TOOL).is_some());
 }
 
 #[test]

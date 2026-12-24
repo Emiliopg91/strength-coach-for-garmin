@@ -1,6 +1,7 @@
 //! Claude through Claude Code, the `claude` command installed on the computer: it answers with the
 //! sign-in of that command (such as a Claude subscription), and reads the data of the profile
-//! through the MCP server the app serves ([`crate::mcp`]).
+//! through the MCP server the app serves ([`crate::mcp`]). It can go out to the web with the tools
+//! of Claude Code, which asks that server for the permission of the user each time.
 //!
 //! A conversation is one `claude -p` process, kept open between questions and fed in stream-json,
 //! so it holds the conversation in memory, tool results included, and nothing is saved to disk.
@@ -26,7 +27,10 @@ use crate::{
             AiError, ChatRequest, Effort, Part, ProviderId, Role, StopReason, StreamEvent, Turn,
         },
     },
-    mcp,
+    mcp::{
+        self,
+        tools::web::{APPROVE_TOOL, WEB_TOOLS},
+    },
     utils::constants,
 };
 
@@ -57,8 +61,8 @@ impl ClaudeCodeProvider {
     }
 
     /// The `claude` command with what every use of it shares: isolated from the user's setup, and
-    /// with no tools but those of the MCP config added to it, if any.
-    fn command(&self, model: &str, effort: Effort, system: &str) -> Command {
+    /// only the `tools` of Claude Code given, besides those of the MCP config added to it, if any.
+    fn command(&self, model: &str, effort: Effort, system: &str, tools: &[&str]) -> Command {
         let effort = match effort {
             Effort::Low => "low",
             Effort::Medium => "medium",
@@ -69,8 +73,8 @@ impl ClaudeCodeProvider {
             .args(["-p", "--no-session-persistence"])
             .args(["--model", model, "--effort", effort])
             .args(["--system-prompt", system])
-            // No shell, files or web
-            .args(["--tools", ""])
+            // Never the shell or files
+            .args(["--tools", &tools.join(",")])
             .arg("--strict-mcp-config")
             // Neither the user's settings (hooks, plugins…) nor commands apply here
             .args(["--setting-sources", ""])
@@ -99,7 +103,7 @@ impl ClaudeCodeProvider {
             request.model
         );
         let mut child = self
-            .command(&request.model, request.effort, &system)
+            .command(&request.model, request.effort, &system, &WEB_TOOLS)
             .arg("--verbose")
             .args([
                 "--input-format",
@@ -111,7 +115,15 @@ impl ClaudeCodeProvider {
             .arg("--mcp-config")
             .arg(mcp)
             .args(["--allowedTools", &format!("mcp__{}", mcp::SERVER_NAME)])
-            .args(["--permission-mode", "dontAsk"])
+            // The rest, the web, is asked to the user through the MCP server
+            .args(["--permission-mode", "default"])
+            .args([
+                "--permission-prompt-tool",
+                &format!("mcp__{}__{APPROVE_TOOL}", mcp::SERVER_NAME),
+            ])
+            // Without this rule Claude Code opens the pages of some sites without asking
+            .arg("--settings")
+            .arg(json!({"permissions": {"ask": WEB_TOOLS}}).to_string())
             // Tells the MCP server which conversation its calls come from
             .env(mcp::CONVERSATION_ENV, request.conversation.to_string())
             .spawn()
@@ -178,7 +190,7 @@ impl LlmProvider for ClaudeCodeProvider {
     fn answer_once<'a>(&'a self, model: &'a str, system: &'a str, text: &'a str) -> TextFuture<'a> {
         Box::pin(async move {
             let mut child = self
-                .command(model, Effort::Low, system)
+                .command(model, Effort::Low, system, &[])
                 .args(["--output-format", "json"])
                 .spawn()
                 .map_err(|e| AiError::Connection(format!("Can't run Claude Code: {e}")))?;

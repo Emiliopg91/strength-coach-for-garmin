@@ -28,6 +28,7 @@ const FIELDS: Record<PromptKind, Field[]> = {
     [PromptKind.ConnectMfa]: [{ key: "prompt_connect_mfa", type: "text" }],
     [PromptKind.SudoPassword]: [{ key: "password", type: "password" }],
     [PromptKind.Confirm]: [],
+    [PromptKind.ConfirmWeb]: [],
 };
 
 const TITLES: Record<PromptKind, string> = {
@@ -35,7 +36,12 @@ const TITLES: Record<PromptKind, string> = {
     [PromptKind.ConnectMfa]: "prompt_connect_mfa",
     [PromptKind.SudoPassword]: "prompt_sudo_password",
     [PromptKind.Confirm]: "prompt_confirm",
+    [PromptKind.ConfirmWeb]: "prompt_confirm_web",
 };
+
+/** Whether a prompt asks to approve something of the assistant: a change or going out to the web. */
+const isApproval = (kind: PromptKind) =>
+    kind == PromptKind.Confirm || kind == PromptKind.ConfirmWeb;
 
 /** Answer of a confirmation that approves every change of the assistant's current question. */
 const CONFIRM_ALL = "all";
@@ -66,14 +72,15 @@ export function PromptDialog() {
         send(current.id, values);
     };
 
-    const sameConversation = (r: PromptRequest) =>
-        r.kind == PromptKind.Confirm && r.conversation == current.conversation;
-
     // The backend approves, or declines, the changes still to come; those already waiting are
-    // answered the same here, but for those of other conversations
+    // answered the same here, but for those of other conversations. Going out to the web is
+    // declined with them, but not approved
     const answerAll = (approve: boolean) => {
-        const waiting = queue.filter(sameConversation);
-        setQueue((previous) => previous.filter((r) => !sameConversation(r)));
+        const reached = (r: PromptRequest) =>
+            r.conversation == current.conversation &&
+            (approve ? r.kind == PromptKind.Confirm : isApproval(r.kind));
+        const waiting = queue.filter(reached);
+        setQueue((previous) => previous.filter((r) => !reached(r)));
         send(current.id, [approve ? CONFIRM_ALL : DECLINE_ALL]);
         waiting
             .filter((r) => r.id !== current.id)
@@ -99,9 +106,11 @@ type FormProps = {
 };
 
 function PromptForm({ request, onAnswer, onAnswerAll }: FormProps) {
-    const confirm = request.kind == PromptKind.Confirm;
-    // Escape too: a change to confirm is declined with the rest of the question
-    const cancel = () => (confirm ? onAnswerAll(false) : onAnswer(null));
+    const confirm = isApproval(request.kind);
+    const web = request.kind == PromptKind.ConfirmWeb;
+    // Escape too: a change to confirm is declined with the rest of the question, and the web alone
+    const cancel = () =>
+        confirm && !web ? onAnswerAll(false) : onAnswer(null);
     const { translate } = useContext(I18nSettingsContext);
     const fields = FIELDS[request.kind];
 
@@ -161,26 +170,25 @@ function PromptForm({ request, onAnswer, onAnswerAll }: FormProps) {
             onClose={closeUnlessBackdrop(cancel)}
             // The changes to confirm, with their table of values, size it to fit them
             className={
-                request.kind == PromptKind.Confirm
+                confirm && !web
                     ? "prompt-dialog prompt-dialog-fit"
                     : "prompt-dialog"
             }
-            fullWidth={request.kind != PromptKind.Confirm}
-            maxWidth={request.kind == PromptKind.Confirm ? false : "xs"}
+            fullWidth={!confirm || web}
+            maxWidth={confirm && !web ? false : "xs"}
         >
             <form onSubmit={submit}>
                 <DialogTitle>{translate(TITLES[request.kind])}</DialogTitle>
                 <DialogContent dividers>
                     <div className="dialog-fields">
                         {message && <Typography>{message}</Typography>}
-                        {/* The change, in Markdown: what is done and a table of the values */}
-                        {request.kind == PromptKind.Confirm &&
-                            request.detail && (
-                                <MarkdownText
-                                    className="prompt-confirm-detail"
-                                    text={request.detail}
-                                />
-                            )}
+                        {/* What to approve, in Markdown: for a change, a table of the values too */}
+                        {confirm && request.detail && (
+                            <MarkdownText
+                                className="prompt-confirm-detail"
+                                text={request.detail}
+                            />
+                        )}
                         {error && <Alert severity="error">{error}</Alert>}
                         {fields.map((field, i) => (
                             <TextField
@@ -205,23 +213,29 @@ function PromptForm({ request, onAnswer, onAnswerAll }: FormProps) {
                 </DialogContent>
                 <DialogActions>
                     {/* A change can be declined alone; cancel stops all of the question */}
-                    <Button
-                        onClick={cancel}
-                        title={
-                            confirm ? translate("cancel_all_hint") : undefined
-                        }
-                    >
-                        {translate("cancel")}
-                    </Button>
+                    {!web && (
+                        <Button
+                            onClick={cancel}
+                            title={
+                                confirm
+                                    ? translate("cancel_all_hint")
+                                    : undefined
+                            }
+                        >
+                            {translate("cancel")}
+                        </Button>
+                    )}
                     {confirm && (
                         <Button
                             onClick={() => onAnswer(null)}
-                            title={translate("reject_hint")}
+                            title={translate(
+                                web ? "reject_web_hint" : "reject_hint",
+                            )}
                         >
                             {translate("reject")}
                         </Button>
                     )}
-                    {confirm && (
+                    {confirm && !web && (
                         <Button
                             onClick={() => onAnswerAll(true)}
                             title={translate("accept_all_hint")}

@@ -26,7 +26,7 @@ use crate::{
     SettingsLock,
     dto::{
         assistant::AssistantStreamEvent,
-        prompts::{CONFIRM_ALL, DECLINE_ALL},
+        prompts::{CONFIRM_ALL, DECLINE_ALL, PromptKind},
     },
     logic::{
         assistant::helpers::state::{Assistant, Conversation},
@@ -38,6 +38,7 @@ use crate::{
         audit::{self, Approval},
         output::Units,
         status,
+        tools::web,
     },
     utils::{
         constants,
@@ -93,19 +94,51 @@ impl CoachServer {
     /// they do.
     /// Approved without asking if the user accepted every change of the question.
     pub(super) async fn confirm(&self, detail: String) -> Option<AppHandle> {
-        self.request(detail, false).await
+        self.request(PromptKind::Confirm, detail, false).await
     }
 
     /// As [`Self::confirm`], for a deletion: always asked, even if the user accepted every change of
     /// the question. Declining them all does decline it.
     pub(super) async fn confirm_deletion(&self, detail: String) -> Option<AppHandle> {
-        self.request(detail, true).await
+        self.request(PromptKind::Confirm, detail, true).await
     }
 
-    async fn request(&self, detail: String, deletion: bool) -> Option<AppHandle> {
+    /// Whether the user lets the assistant go out to the web to answer the question: asked the first
+    /// time, and the answer covers the rest of the question. Neither accepting every change covers
+    /// the web, nor the other way around.
+    pub(super) async fn confirm_web(&self) -> bool {
+        let lang = self.units().lang;
+        let ask = async {
+            let detail = translate("confirm_web_access", lang);
+            self.request(PromptKind::ConfirmWeb, detail, true)
+                .await
+                .is_some()
+        };
+        let Some(conversation) = self.conversation() else {
+            return ask.await;
+        };
+        let approved = conversation.web_access().get_or_ask(ask).await;
+        if approved {
+            let searching = translate("assistant_searching_web", lang);
+            conversation.send(AssistantStreamEvent::Activity(searching));
+        }
+        approved
+    }
+
+    /// Asks for `detail` with a prompt of `kind`, unless the user answered every change of the
+    /// question already; `always_ask` if having approved them all doesn't reach this one.
+    async fn request(
+        &self,
+        kind: PromptKind,
+        detail: String,
+        always_ask: bool,
+    ) -> Option<AppHandle> {
         let app = self.app.clone();
         let conversation = self.conversation();
-        match unasked_answer(conversation.as_ref().and_then(|c| c.answer_all()), deletion) {
+        match unasked_answer(
+            conversation.as_ref().and_then(|c| c.answer_all()),
+            always_ask,
+        ) {
             Some(true) => {
                 audit::confirmation(Approval::ApprovedWithAll, &detail);
                 return Some(app);
@@ -119,6 +152,7 @@ impl CoachServer {
         let answer = request_confirmation(
             &app.state::<Prompts>(),
             &app,
+            kind,
             self.conversation.get().copied().flatten(),
             detail.clone(),
         )
@@ -136,6 +170,7 @@ impl CoachServer {
         }
         audit::confirmation(Approval::Approved, &detail);
         if let Some(conversation) = &conversation
+            && kind == PromptKind::Confirm
             && answer.iter().any(|a| a == CONFIRM_ALL)
         {
             conversation.set_answer_all(true);
@@ -152,9 +187,10 @@ impl CoachServer {
 }
 
 /// The answer to a change without asking the user, given what they answered to all the changes of the
-/// question, if anything. A deletion is never approved so.
-pub(crate) fn unasked_answer(answer_all: Option<bool>, deletion: bool) -> Option<bool> {
-    answer_all.filter(|approved| !(deletion && *approved))
+/// question, if anything. What must `always_ask`, a deletion or going out to the web, is never
+/// approved so.
+pub(crate) fn unasked_answer(answer_all: Option<bool>, always_ask: bool) -> Option<bool> {
+    answer_all.filter(|approved| !(always_ask && *approved))
 }
 
 #[tool_handler(router = self.tool_router)]
@@ -190,7 +226,8 @@ impl ServerHandler for CoachServer {
         audit::tool_finished(call, &tool, &result, started.elapsed());
         // The model goes on with what the tools returned: once a while passes without anything
         // new, it is no longer doing what the last one said
-        let was_last = running.is_some_and(|r| r.finish());
+        // After the permission to go out to the web comes the use of it, not thinking
+        let was_last = running.is_some_and(|r| r.finish()) && tool != web::APPROVE_TOOL;
         if let Some(conversation) = conversation
             && was_last
         {

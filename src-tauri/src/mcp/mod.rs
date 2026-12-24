@@ -1,5 +1,6 @@
 //! MCP server of the running app, through which the assistant (Claude Code) reads the training data
-//! of the profile and, after the user confirms each change in the app, changes it ([`tools`]).
+//! of the profile and, after the user confirms each change in the app, changes it ([`tools`]). It
+//! asks for their permission to go out to the web through it too ([`tools::web`]).
 //!
 //! It is served over HTTP on the loopback interface, on a port picked at start, and every request
 //! must carry the token made at start. Both only reach Claude Code through the config file of

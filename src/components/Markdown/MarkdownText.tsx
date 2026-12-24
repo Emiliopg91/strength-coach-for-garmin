@@ -9,6 +9,8 @@ const components: Components = {
             {children}
         </span>
     ),
+    // An image would be downloaded without the user approving the access to the web
+    img: ({ alt }) => <span>{alt}</span>,
 };
 
 type Props = {

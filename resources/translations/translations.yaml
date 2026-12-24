@@ -949,6 +949,15 @@ prompt_confirm:
 prompt_confirm_msg:
   en: "The coach, or another program connected to the app, asks to:"
   es: "El coach, u otro programa conectado a la app, pide:"
+prompt_confirm_web:
+  en: Allow access to the internet
+  es: Permite el acceso a internet
+confirm_web_access:
+  en: The coach requests access to the internet to answer your question. If you accept, it can make every search and open every page it needs until it replies.
+  es: El coach solicita acceso a internet para responder a tu consulta. Si aceptas, podrá hacer todas las búsquedas y abrir todas las páginas que necesite hasta responderte.
+reject_web_hint:
+  en: The coach answers this question without the internet
+  es: El coach responde a esta consulta sin internet
 confirm_progression_increase:
   en: "Apply the progression of {} in its workouts, which will be sent to the watch:"
   es: "Aplicar la progresión de {} en sus entrenamientos, que se enviarán al reloj:"
@@ -1606,6 +1615,9 @@ assistant_export:
 assistant_conversation:
   en: Conversation with the coach
   es: Conversación con el coach
+assistant_searching_web:
+  en: Searching the internet
+  es: Buscando en internet
 assistant_thinking:
   en: Thinking
   es: Pensando

@@ -15,6 +15,9 @@ pub enum PromptKind {
     /// as well the rest of the changes the assistant asks for while answering the same question,
     /// or `[DECLINE_ALL]` to decline it and the rest of them.
     Confirm,
+    /// Permission for the assistant to go out to the web, as much as it needs to answer the
+    /// current question, as `detail` tells. Answered with `[]`.
+    ConfirmWeb,
 }
 
 /// Answer of a [`PromptKind::Confirm`] that approves every change until the question ends.
@@ -34,9 +37,10 @@ pub struct PromptRequest {
     /// Value to prefill the first field with (e.g. the last used email).
     pub prefill: Option<String>,
     /// Kind-specific detail: the error of the previous attempt for `ConnectCredentials` and
-    /// `SudoPassword`, the MFA method for `ConnectMfa`, the change to approve for `Confirm`.
+    /// `SudoPassword`, the MFA method for `ConnectMfa`, what to approve for
+    /// `Confirm` and `ConfirmWeb`.
     pub detail: Option<String>,
-    /// For `Confirm`, the conversation of the assistant that asks for the change, if known: what
-    /// is answered for the rest of its changes doesn't reach other conversations.
+    /// For `Confirm` and `ConfirmWeb`, the conversation of the assistant that asks, if known: what is
+    /// answered for the rest of its changes doesn't reach other conversations.
     pub conversation: Option<u32>,
 }

@@ -73,8 +73,26 @@ pub(crate) struct Conversation {
     /// Whether the user approved or declined every change of the question being answered, so
     /// they aren't asked to confirm each one: one of the `ANSWER_*` values
     answer_all: AtomicU8,
+    /// Whether it can go out to the web to answer the current question
+    web_access: Mutex<Arc<WebAccess>>,
     /// What the panel shows the assistant does in it
     pub(crate) progress: Arc<Progress>,
+}
+
+/// Permission of the user to go out to the web while a question is answered, asked once.
+#[derive(Default)]
+pub(crate) struct WebAccess(tokio::sync::Mutex<Option<bool>>);
+
+impl WebAccess {
+    /// What the user answered, given by `ask` the first time. Accesses requested meanwhile wait for
+    /// that answer.
+    pub(crate) async fn get_or_ask(&self, ask: impl Future<Output = bool>) -> bool {
+        let mut answer = self.0.lock().await;
+        match *answer {
+            Some(approved) => approved,
+            None => *answer.insert(ask.await),
+        }
+    }
 }
 
 const ANSWER_EACH: u8 = 0;
@@ -108,6 +126,8 @@ impl Conversation {
         *self.channel.lock().unwrap() = Some(channel);
         // Each question asks again
         self.answer_all.store(ANSWER_EACH, Ordering::Relaxed);
+        // A new one: a prompt left open by the previous question must not answer for this one
+        *self.web_access.lock().unwrap() = Arc::default();
         rx
     }
 
@@ -126,6 +146,11 @@ impl Conversation {
         {
             warn!("Error sending to the assistant panel: {e}");
         }
+    }
+
+    /// The permission to go out to the web for the question being answered.
+    pub(crate) fn web_access(&self) -> Arc<WebAccess> {
+        self.web_access.lock().unwrap().clone()
     }
 
     /// How the user answered every change of the question being answered: `Some(true)` if they

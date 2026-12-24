@@ -36,6 +36,10 @@
 }
 
 /* Long values, such as notes, wrap instead of widening the table of changes */
+.prompt-confirm-detail p {
+  overflow-wrap: anywhere;
+}
+
 .prompt-confirm-detail td {
   white-space: normal;
   overflow-wrap: anywhere;
