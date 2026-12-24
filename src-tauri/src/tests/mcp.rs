@@ -33,7 +33,7 @@ use crate::{
             activities::{NewSetParams, build_new_sets},
             equipment::{equipment_label, loading_text, parse_equipment_kind},
             exercises::parse_reps_range,
-            web::APPROVE_TOOL,
+            web::{APPROVE_TOOL, searching},
             workouts::{StepParams, build_steps},
         },
     },
@@ -139,6 +139,27 @@ async fn the_web_is_asked_once_per_question() {
         assert_eq!(access.get_or_ask(ask()).await, approved);
         assert_eq!(asked.load(Ordering::Relaxed), 1);
     }
+}
+
+#[test]
+fn tells_what_is_searched_on_the_web() {
+    let told = |input: serde_json::Value| {
+        searching(
+            input.as_object().unwrap(),
+            crate::utils::translations::Languages::Spanish,
+        )
+    };
+    assert_eq!(
+        told(json!({ "query": " creatina y fuerza " })),
+        "Buscando en internet \"creatina y fuerza\""
+    );
+    let long = told(json!({ "query": "a".repeat(200) }));
+    assert!(long.ends_with("a…\""), "{long}");
+    // Opening a page
+    assert_eq!(
+        told(json!({ "url": "https://example.com" })),
+        "Buscando en internet"
+    );
 }
 
 #[test]

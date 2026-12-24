@@ -106,8 +106,8 @@ impl CoachServer {
 
     /// Whether the user lets the assistant go out to the web to answer the question: asked the first
     /// time, and the answer covers the rest of the question. Neither accepting every change covers
-    /// the web, nor the other way around.
-    pub(super) async fn confirm_web(&self) -> bool {
+    /// the web, nor the other way around. Once allowed, the panel shows `doing`.
+    pub(super) async fn confirm_web(&self, doing: String) -> bool {
         let lang = self.units().lang;
         let ask = async {
             let detail = translate("confirm_web_access", lang);
@@ -120,8 +120,7 @@ impl CoachServer {
         };
         let approved = conversation.web_access().get_or_ask(ask).await;
         if approved {
-            let searching = translate("assistant_searching_web", lang);
-            conversation.send(AssistantStreamEvent::Activity(searching));
+            conversation.send(AssistantStreamEvent::Activity(doing));
         }
         approved
     }

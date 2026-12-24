@@ -9,7 +9,13 @@ use rmcp::{
 use serde::Deserialize;
 use serde_json::{Value, json as value};
 
-use crate::mcp::server::{CoachServer, json};
+use crate::{
+    mcp::{
+        server::{CoachServer, json},
+        status::shorten,
+    },
+    utils::translations::{Languages, translate, translate_and_replace},
+};
 
 /// The tool Claude Code asks for permission, which it doesn't offer to the model.
 pub(crate) const APPROVE_TOOL: &str = "approve_web_access";
@@ -39,13 +45,27 @@ impl CoachServer {
         if !WEB_TOOLS.contains(&params.tool_name.as_str()) {
             return json(&deny("This tool can't be used here."));
         }
-        if !self.confirm_web().await {
+        if !self
+            .confirm_web(searching(&params.input, self.units().lang))
+            .await
+        {
             return json(&deny(
                 "The user declined the access to the web in the app. Don't try it again for this \
                  question: answer with what you have, saying it wasn't checked on the web.",
             ));
         }
         json(&value!({ "behavior": "allow", "updatedInput": params.input }))
+    }
+}
+
+/// What the panel shows while a web tool runs with `input`: what it searches for, which only searches
+/// have.
+pub(crate) fn searching(input: &serde_json::Map<String, Value>, lang: Languages) -> String {
+    match input.get("query").and_then(Value::as_str).map(str::trim) {
+        Some(query) if !query.is_empty() => {
+            translate_and_replace("assistant_searching_web_for", &[&shorten(query)], lang)
+        }
+        _ => translate("assistant_searching_web", lang),
     }
 }
 

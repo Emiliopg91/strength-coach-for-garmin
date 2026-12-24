@@ -32,7 +32,7 @@ It has no access to your files or the connectors of your Claude account.
 
 ## Searching the internet
 
-Ask the coach to look something up, plainly (*"search the internet for…"*) or by what you want (*"what do the latest studies say about creatine?"*), and it can search the internet and open web pages to answer. It doesn't do it on its own.
+Ask the coach to look something up, plainly (*"search the internet for…"*) or by what you want (*"what do the latest studies say about creatine?"*), and it can search the internet and open web pages to answer. It doesn't do it on its own. While it searches, the panel shows what for.
 
 The app asks you once per question:
 

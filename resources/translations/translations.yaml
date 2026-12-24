@@ -1690,6 +1690,9 @@ assistant_conversation:
 assistant_searching_web:
   en: Searching the internet
   es: Buscando en internet
+assistant_searching_web_for:
+  en: 'Searching the internet for "{}"'
+  es: 'Buscando en internet "{}"'
 assistant_thinking:
   en: Thinking
   es: Pensando

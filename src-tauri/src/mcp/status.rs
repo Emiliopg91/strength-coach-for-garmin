@@ -110,12 +110,14 @@ pub(crate) fn add_status_argument<S>(router: &mut ToolRouter<S>) {
 /// The status of a call with `arguments`, `None` without one.
 pub(crate) fn status(arguments: Option<&JsonObject>) -> Option<String> {
     let text = arguments?.get(STATUS_ARG).and_then(Value::as_str)?.trim();
-    if text.is_empty() {
-        return None;
-    }
-    let mut status: String = text.chars().take(MAX_CHARS).collect();
+    (!text.is_empty()).then(|| shorten(text))
+}
+
+/// `text` up to the longest status shown.
+pub(crate) fn shorten(text: &str) -> String {
+    let mut short: String = text.chars().take(MAX_CHARS).collect();
     if text.chars().count() > MAX_CHARS {
-        status.push('…');
+        short.push('…');
     }
-    Some(status)
+    short
 }
