@@ -1538,8 +1538,8 @@ recent_activity:
   en: Recent activity
   es: Actividad reciente
 vs_average:
-  en: "{} vs. average"
-  es: "{} respecto a la media"
+  en: "{} vs. avg."
+  es: "{} vs. media"
 assistant:
   en: Coach
   es: Coach
