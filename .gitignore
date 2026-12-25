@@ -30,6 +30,3 @@ rusqlite_orm
 tauri-rs-ts-ipc
 resources/scripts/__pycache__
 dump
-
-# Code graph (graphify)
-graphify-out

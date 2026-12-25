@@ -31,20 +31,6 @@ Use these when they are installed; without them, go on as usual:
 - **`frontend-design`**: when creating a view or component or reshaping an existing one, within the look of the
   app (MUI, dark theme only).
 
-## Code graph
-
-`graphify-out/graph.json`, when it exists, is a graph of the code made with
-[graphify](https://github.com/Graphify-Labs/graphify). It is optional: without it, go on as usual.
-
-- For the impact of a change or how the code connects, start with `graphify affected "<symbol>"`,
-  `graphify explain "<path>::<symbol>"` or `graphify path "<A>" "<B>"`. For a known text, symbol or file, search as
-  usual.
-- `graphify query "<words>"` matches the names in the code, not the meaning: give it words of the identifiers
-  (`upload queue workout schedule`), not a sentence, and check its answer against the code.
-- The hooks in `.githooks/` update it after each commit and merge. With uncommitted changes, run
-  `graphify update .` before asking it.
-- To build it the first time: `uv tool install "graphifyy[sql]"` and `graphify extract . --code-only`.
-
 ## Commands
 
 All recipes are in the `justfile` (they use `mold` and `sccache`).
