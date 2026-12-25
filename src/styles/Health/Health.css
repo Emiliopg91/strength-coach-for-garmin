@@ -5,7 +5,11 @@
 
 /* HRV of the night against the balanced baseline of the user */
 .hrv-low {
-  color: var(--data-orange);
+  color: var(--data-yellow);
+}
+
+.hrv-balanced {
+  color: var(--data-green);
 }
 
 .hrv-high {
