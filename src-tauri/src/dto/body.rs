@@ -131,6 +131,8 @@ pub struct DailyHealthItem {
     /// Average stress level during the sleep, 0-100
     pub sleep_stress: Option<u8>,
     pub steps: Option<u32>,
+    /// Steps to reach that day
+    pub steps_goal: Option<u32>,
     /// Average stress level of the day, 0-100
     pub stress: Option<u8>,
     pub resting_hr: Option<u8>,
@@ -170,6 +172,7 @@ impl From<&DailyHealth> for DailyHealthItem {
             sleep_score: d.sleep_score,
             sleep_stress: d.sleep_stress,
             steps: d.steps,
+            steps_goal: d.steps_goal,
             stress: d.stress,
             resting_hr: d.resting_hr,
             body_battery_charged: d.body_battery_charged,

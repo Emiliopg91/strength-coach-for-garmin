@@ -427,7 +427,15 @@ pub struct SummaryCalories {
 #[serde(rename_all = "camelCase", default)]
 pub struct SummaryMovement {
     #[serde(deserialize_with = "null_default")]
-    pub steps: SummaryValue,
+    pub steps: SummarySteps,
+}
+
+#[derive(Debug, Clone, Default, Deserialize)]
+#[serde(rename_all = "camelCase", default)]
+pub struct SummarySteps {
+    pub value: Option<f64>,
+    /// The one of that day: it may be adjusted daily
+    pub goal: Option<f64>,
 }
 
 #[derive(Debug, Clone, Default, Deserialize)]

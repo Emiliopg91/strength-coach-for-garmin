@@ -209,6 +209,7 @@ export interface DailyHealthItem {
   sleepStart: number | null;
   sleepStress: number | null;
   steps: number | null;
+  stepsGoal: number | null;
   stress: number | null;
   vigorousMinutes: number | null;
 }

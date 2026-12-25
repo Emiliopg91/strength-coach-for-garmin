@@ -60,6 +60,7 @@
   --health-stress-color: var(--data-orange);
   --health-body-battery-color: var(--data-green);
   --health-steps-color: var(--data-blue);
+  --health-steps-goal-color: var(--data-yellow);
   --health-calories-active-color: var(--data-orange);
   --health-calories-consumed-color: var(--data-green);
   --health-calories-resting-color: var(--data-red);

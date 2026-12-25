@@ -70,6 +70,7 @@ export function HealthDetailsModal({ day, onClose }: Props) {
             "health_activity",
             [
                 ["daily_steps", value(day.steps)],
+                ["steps_goal", value(day.stepsGoal)],
                 ["moderate_minutes", value(day.moderateMinutes, " min")],
                 ["vigorous_minutes", value(day.vigorousMinutes, " min")],
             ],

@@ -56,7 +56,10 @@ function HealthRow({
                     day.bodyBatteryDrained != null) &&
                     ` (+${value(day.bodyBatteryCharged)} / −${value(day.bodyBatteryDrained)})`}
             </td>
-            <td className="num">{value(day.steps)}</td>
+            <td className="num">
+                {value(day.steps)}
+                {day.stepsGoal != null && ` / ${value(day.stepsGoal)}`}
+            </td>
             <td className="num">
                 {value(day.caloriesTotal)}
                 {day.caloriesTotal != null &&

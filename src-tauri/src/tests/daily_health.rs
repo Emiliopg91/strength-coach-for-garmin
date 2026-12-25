@@ -65,6 +65,7 @@ fn merges_the_health_endpoints_by_day() {
                 sleep_start: Some(1797813859),
                 sleep_end: Some(1797836479),
                 steps: Some(8256),
+                steps_goal: Some(11100),
                 stress: Some(42),
                 resting_hr: Some(57),
                 body_battery_charged: Some(53),

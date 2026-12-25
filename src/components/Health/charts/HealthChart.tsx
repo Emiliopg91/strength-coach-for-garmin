@@ -113,7 +113,14 @@ const SERIES: Record<HealthChartView, Series[]> = {
             key: "steps",
             label: "daily_steps",
             color: "--health-steps-color",
+            axis: "steps",
             bars: true,
+        },
+        {
+            key: "stepsGoal",
+            label: "steps_goal",
+            color: "--health-steps-goal-color",
+            axis: "steps",
         },
     ],
     calories: [

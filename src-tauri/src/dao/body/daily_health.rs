@@ -32,6 +32,8 @@ pub struct DailyHealth {
     pub sleep_start: Option<u32>,
     pub sleep_end: Option<u32>,
     pub steps: Option<u32>,
+    /// Steps to reach that day, which Connect may adjust daily
+    pub steps_goal: Option<u32>,
     /// Average stress level of the day, 0-100
     pub stress: Option<u8>,
     pub resting_hr: Option<u8>,

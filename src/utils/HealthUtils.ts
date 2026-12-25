@@ -21,6 +21,7 @@ export type HealthChartPoint = {
     stress?: number;
     bodyBatteryAtWake?: number;
     steps?: number;
+    stepsGoal?: number;
     caloriesConsumed?: number;
     /** Mean of the calorie balance of the days of the average up to this one; daily points only */
     calorieBalanceAverage?: number;
@@ -66,6 +67,7 @@ const METRICS = [
     "stress",
     "bodyBatteryAtWake",
     "steps",
+    "stepsGoal",
     "caloriesConsumed",
     "caloriesActive",
     "caloriesResting",
@@ -307,6 +309,7 @@ export class HealthUtils {
             stress: day.stress ?? undefined,
             bodyBatteryAtWake: day.bodyBatteryAtWake ?? undefined,
             steps: day.steps ?? undefined,
+            stepsGoal: day.stepsGoal ?? undefined,
             caloriesConsumed: day.caloriesConsumed ?? undefined,
             caloriesActive: day.caloriesActive ?? undefined,
             caloriesResting:

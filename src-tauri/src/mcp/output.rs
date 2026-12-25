@@ -687,6 +687,9 @@ pub(super) struct DailyHealthOut {
     pub sleep_end: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub steps: Option<u32>,
+    /// Steps to reach that day
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub steps_goal: Option<u32>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub stress: Option<u8>,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -745,6 +748,7 @@ impl From<&DailyHealth> for DailyHealthOut {
             sleep_start: d.sleep_start.map(date_time),
             sleep_end: d.sleep_end.map(date_time),
             steps: d.steps,
+            steps_goal: d.steps_goal,
             stress: d.stress,
             resting_hr: d.resting_hr,
             body_battery_charged: d.body_battery_charged,

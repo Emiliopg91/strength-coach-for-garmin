@@ -96,6 +96,7 @@ pub fn merge_daily_health(
     for s in summaries {
         if let Some(row) = day_row(&mut days, &s.calendar_date) {
             row.steps = to_int(s.movement.steps.value);
+            row.steps_goal = to_int(s.movement.steps.goal);
             row.resting_hr = to_int(s.heart_rate.resting_value);
             row.stress = to_int(s.stress.avg_level);
             row.moderate_minutes = to_int(s.intensity_minutes.moderate);
