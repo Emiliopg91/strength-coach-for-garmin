@@ -70,6 +70,8 @@ or remove those that stop being true. Nothing personal about the user goes here.
   increment. Typed weights are never adjusted, just reported as not loadable. *Why*: the user's choice.
 - **Past plans are kept**: a planned workout missed stays on its day as a record; rescheduling it plans it again
   on the new day instead of moving it.
+- **No code graph (graphify)**. *Why*: tried in December 2026 and reverted; Claude ignored it unless told to use it, the
+  answers were no better than with `grep`, and it missed many calls to Rust methods and all those through the IPC.
 - **Screenshots on the demo database** (`resources/demo/`, restored with `demo-database.py`), never on a real
   profile nor on newly made-up data. *Why*: they must be consistent between versions. Only the database is kept in
   the repository, not scripts that take the screenshots: rejected.
