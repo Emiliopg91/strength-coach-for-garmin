@@ -126,8 +126,10 @@ export function ActivitiesList({ initialFilter }: ActivitiesListProps) {
                     <ImportActivitiesMenu onImported={refreshList} />
                 </div>
             </div>
-            {!filtering && <ActivitiesWeeklyChart activities={activities} />}
             <div className="list-layer">
+                {!filtering && (
+                    <ActivitiesWeeklyChart activities={activities} />
+                )}
                 <table>
                     <thead>
                         <tr>

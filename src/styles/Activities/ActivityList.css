@@ -21,10 +21,10 @@
   top: 3px !important;
 }
 
-/* Weekly chart between the filter and the list, at a fixed height so the list keeps the rest */
+/* Weekly chart above the table, scrolling with it; the list adds its own padding */
 .activities-weekly {
   flex-shrink: 0;
-  padding: 5px 10px;
+  padding: 0 5px 5px;
 
   .activities-weekly-header {
     display: flex;
