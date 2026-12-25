@@ -70,6 +70,9 @@ or remove those that stop being true. Nothing personal about the user goes here.
   increment. Typed weights are never adjusted, just reported as not loadable. *Why*: the user's choice.
 - **Past plans are kept**: a planned workout missed stays on its day as a record; rescheduling it plans it again
   on the new day instead of moving it.
+- **Own git hooks for the graphify graph**, not `graphify hook install` nor `graphify claude install`. *Why*: the first
+  fills the versioned `.githooks/` with generated hooks that add the docs to the graph, which is of code only; the
+  second writes absolute paths in `.claude/settings.json`.
 - **Screenshots on the demo database** (`resources/demo/`, restored with `demo-database.py`), never on a real
   profile nor on newly made-up data. *Why*: they must be consistent between versions. Only the database is kept in
   the repository, not scripts that take the screenshots: rejected.
