@@ -34,6 +34,10 @@ pub struct ActivityListItem {
     pub has_sets: bool,
     /// Left out of the stats: its sets don't count for the exercises nor the muscles
     pub hide_stats: bool,
+    /// Body Battery as it started and as it ended, if known. Only for the assistant: the lists of the
+    /// app don't show it
+    #[serde(skip)]
+    pub body_battery: Option<(u8, u8)>,
 }
 
 impl From<&Activity> for ActivityListItem {
@@ -54,6 +58,7 @@ impl From<&Activity> for ActivityListItem {
             timer_time: value.timer_time,
             has_sets: false,
             hide_stats: value.hide_stats,
+            body_battery: value.body_battery_start.zip(value.body_battery_end),
         }
     }
 }

@@ -24,7 +24,8 @@ use crate::{
         confirm::{Change, detail, escape, new_activity_sets, workout_sets},
         more_changes::{MORE_CHANGES_ARG, more_changes, with_more_changes},
         output::{
-            LoadingIssueOut, Units, date_time, heart_rate, parse_date_time, sets_heart_rate_of,
+            BodyBatteryOut, LoadingIssueOut, Units, date_time, heart_rate, parse_date_time,
+            sets_heart_rate_of,
         },
         serve,
         server::{CoachServer, unasked_answer},
@@ -487,6 +488,14 @@ async fn gives_the_heart_rate_of_each_set() {
         json!({"avg": 100, "max": 110, "min": 90, "start": 110, "end": 90})
     );
     assert!(json[2].get("heartRate").is_none());
+}
+
+#[test]
+fn tells_what_an_activity_took_of_the_body_battery() {
+    assert_eq!(
+        serde_json::to_value(BodyBatteryOut::from((69, 55))).unwrap(),
+        json!({ "start": 69, "end": 55, "change": -14 })
+    );
 }
 
 #[test]

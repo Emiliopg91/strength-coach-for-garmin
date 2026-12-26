@@ -215,7 +215,10 @@ impl CoachServer {
     #[tool(
         annotations(read_only_hint = true),
         description = "Activities in a range of days, newest first: date, name, sport, duration, \
-                       calories, training load and whether they have strength sets and records."
+                       calories, training load, Body Battery at the start and end with its change, \
+                       and whether they have strength sets and records. Without `bodyBattery`, what \
+                       it took is unknown, not zero: the watch didn't record it, or it was at its \
+                       minimum of 5 all along."
     )]
     async fn list_activities(
         &self,
@@ -241,6 +244,7 @@ impl CoachServer {
                     minutes: minutes(a.timer_time),
                     calories: Some(a.active_calories).filter(|kcal| *kcal > 0),
                     training_load: Some(a.training_load).filter(|load| *load > 0.0),
+                    body_battery: a.body_battery.map(Into::into),
                     has_sets: a.has_sets,
                     has_record: a.has_record,
                     avg_intensity_pct: (a.intensity_sets > 0)
@@ -254,8 +258,9 @@ impl CoachServer {
         annotations(read_only_hint = true),
         description = "One activity with every set and step in order (exercise, reps, load, what \
                        the workout planned, rest seconds, intensity, records), its perceived \
-                       effort, feeling, notes, muscles worked, and its heart rate with the time \
-                       in each zone. Each set and rest has its heart rate (average, max, min, at \
+                       effort, feeling, notes, muscles worked, Body Battery at the start and end \
+                       with its change (missing if unknown, not zero), and its heart rate with the \
+                       time in each zone. Each set and rest has its heart rate (average, max, min, at \
                        its start and at its end) when the times of the samples were recorded."
     )]
     async fn get_activity(
@@ -285,6 +290,10 @@ impl CoachServer {
             training_load: Some(details.training_load).filter(|load| *load > 0.0),
             aerobic_effect: details.aerobic_effect,
             anaerobic_effect: details.anaerobic_effect,
+            body_battery: details
+                .body_battery_start
+                .zip(details.body_battery_end)
+                .map(Into::into),
             rpe: details.rpe,
             feeling: details.feeling.map(|f| units.text(&format!("feeling_{f}"))),
             notes: details.notes,

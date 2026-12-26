@@ -23,6 +23,24 @@ fn activity_list_item_active_calories() {
 }
 
 #[test]
+fn activity_list_item_body_battery() {
+    let mut activity = common::activity(1_700_000_000);
+    assert_eq!(ActivityListItem::from(&activity).body_battery, None);
+
+    activity.body_battery_start = Some(69);
+    activity.body_battery_end = Some(55);
+    let item = ActivityListItem::from(&activity);
+    assert_eq!(item.body_battery, Some((69, 55)));
+    // The views don't get it
+    assert!(
+        serde_json::to_value(&item)
+            .unwrap()
+            .get("bodyBattery")
+            .is_none()
+    );
+}
+
+#[test]
 fn activity_set_from_set() {
     let mut set = common::set(1, 3, (5, 7), 8, 62.5);
     set.pr = true;

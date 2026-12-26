@@ -483,6 +483,26 @@ pub(crate) struct LoadingIssueOut {
     pub steps: Vec<u16>,
 }
 
+/// Body Battery (5-100) along an activity
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub(crate) struct BodyBatteryOut {
+    pub start: u8,
+    pub end: u8,
+    /// Negative when the activity drained it
+    pub change: i16,
+}
+
+impl From<(u8, u8)> for BodyBatteryOut {
+    fn from((start, end): (u8, u8)) -> Self {
+        Self {
+            start,
+            end,
+            change: i16::from(end) - i16::from(start),
+        }
+    }
+}
+
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
 pub(super) struct ActivitySummaryOut {
@@ -498,6 +518,9 @@ pub(super) struct ActivitySummaryOut {
     /// Missing when not measured, as in the activities registered by hand
     #[serde(skip_serializing_if = "Option::is_none")]
     pub training_load: Option<f32>,
+    /// Missing when the watch didn't record it, or it was at its minimum all along
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub body_battery: Option<BodyBatteryOut>,
     pub has_sets: bool,
     /// Whether any set is a current personal record
     pub has_record: bool,
@@ -525,6 +548,9 @@ pub(super) struct ActivityOut {
     pub aerobic_effect: Option<f32>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub anaerobic_effect: Option<f32>,
+    /// Missing when the watch didn't record it, or it was at its minimum all along
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub body_battery: Option<BodyBatteryOut>,
     /// Perceived effort, 1-10
     #[serde(skip_serializing_if = "Option::is_none")]
     pub rpe: Option<u8>,
