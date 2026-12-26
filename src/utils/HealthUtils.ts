@@ -127,6 +127,43 @@ export class HealthUtils {
             : day.caloriesConsumed - day.caloriesTotal;
     }
 
+    /** Calories burned at rest, the total but the active ones; undefined without either. */
+    private static restingCalories(day: DailyHealthItem): number | undefined {
+        return day.caloriesTotal == null || day.caloriesActive == null
+            ? undefined
+            : day.caloriesTotal - day.caloriesActive;
+    }
+
+    /** Calories burned at rest in the last whole day of `days` (newest first), if any. */
+    public static dailyRestingCalories(
+        days: DailyHealthItem[],
+    ): number | undefined {
+        const last = days.find(
+            (day) =>
+                !day.pending && HealthUtils.restingCalories(day) !== undefined,
+        );
+        return last && HealthUtils.restingCalories(last);
+    }
+
+    /**
+     * Total calories `day` would end with by only resting until midnight: its active ones and
+     * those at rest of a whole day, `dailyResting`. Undefined for a day over or without the data.
+     */
+    public static projectedCalories(
+        day: DailyHealthItem,
+        dailyResting: number | undefined,
+    ): number | undefined {
+        if (
+            !day.pending ||
+            dailyResting === undefined ||
+            day.caloriesTotal == null ||
+            day.caloriesActive == null
+        ) {
+            return undefined;
+        }
+        return Math.max(day.caloriesTotal, day.caloriesActive + dailyResting);
+    }
+
     private static hours(seconds: number | undefined): number | undefined {
         return seconds === undefined ? undefined : seconds / 3600;
     }
@@ -312,10 +349,7 @@ export class HealthUtils {
             stepsGoal: day.stepsGoal ?? undefined,
             caloriesConsumed: day.caloriesConsumed ?? undefined,
             caloriesActive: day.caloriesActive ?? undefined,
-            caloriesResting:
-                day.caloriesTotal != null && day.caloriesActive != null
-                    ? day.caloriesTotal - day.caloriesActive
-                    : undefined,
+            caloriesResting: HealthUtils.restingCalories(day),
             caloriesTotal: day.caloriesTotal ?? undefined,
         }));
     }

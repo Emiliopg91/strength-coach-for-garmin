@@ -18,9 +18,12 @@ const NONE = "-";
 
 function HealthRow({
     day,
+    dailyResting,
     onSelect,
 }: {
     day: DailyHealthItem;
+    /** Calories burned at rest in a whole day, if known */
+    dailyResting: number | undefined;
     onSelect: (day: DailyHealthItem) => void;
 }) {
     const { translate, formatDate, formatNumber } =
@@ -29,7 +32,12 @@ function HealthRow({
         v == null ? NONE : `${formatNumber(v, 0)}${unit}`;
     const hrvStatus = HealthUtils.hrvStatus(day);
     const asleep = HealthUtils.sleepSeconds(day);
-    const balance = HealthUtils.calorieBalance(day);
+    const projected = HealthUtils.projectedCalories(day, dailyResting);
+    // Of a day not over yet, the balance it is heading to
+    const balance = HealthUtils.calorieBalance({
+        caloriesConsumed: day.caloriesConsumed,
+        caloriesTotal: projected ?? day.caloriesTotal,
+    });
 
     return (
         <tr
@@ -65,6 +73,7 @@ function HealthRow({
                 {day.caloriesTotal != null &&
                     day.caloriesActive != null &&
                     ` (${value(day.caloriesActive)})`}
+                {projected !== undefined && ` / ${value(projected)}`}
             </td>
             <td className="num">
                 {value(day.caloriesConsumed)}
@@ -86,6 +95,7 @@ export function HealthList() {
     const [visibleDays, sentinel] = useBatchedRows(days);
     const [details, setDetails] = useState<DailyHealthItem>();
     const withLoading = useLoadingTask();
+    const dailyResting = HealthUtils.dailyRestingCalories(days);
 
     const sync = () => {
         withLoading(BackendClient.importHealthFromConnect()).then(refreshList);
@@ -146,6 +156,7 @@ export function HealthList() {
                                 <HealthRow
                                     key={day.date}
                                     day={day}
+                                    dailyResting={dailyResting}
                                     onSelect={setDetails}
                                 />
                             ))}

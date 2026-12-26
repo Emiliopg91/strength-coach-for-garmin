@@ -57,6 +57,32 @@ describe("HealthUtils", () => {
         expect(HealthUtils.sleepSeconds(day({}))).toBeUndefined();
     });
 
+    it("projects the total calories of a day not over yet", () => {
+        const today = day({
+            pending: true,
+            caloriesTotal: 1860,
+            caloriesActive: 284,
+        });
+        const days = [
+            today,
+            day({}),
+            day({ caloriesTotal: 2406, caloriesActive: 314 }),
+            day({ caloriesTotal: 2699, caloriesActive: 600 }),
+        ];
+        const resting = HealthUtils.dailyRestingCalories(days);
+        expect(resting).toBe(2092);
+        expect(HealthUtils.projectedCalories(today, resting)).toBe(2376);
+        // Never below those already burned
+        expect(HealthUtils.projectedCalories(today, 1500)).toBe(1860);
+        // Over, or without the data
+        expect(HealthUtils.projectedCalories(days[2], resting)).toBeUndefined();
+        expect(HealthUtils.projectedCalories(today, undefined)).toBeUndefined();
+        expect(
+            HealthUtils.projectedCalories(day({ pending: true }), resting),
+        ).toBeUndefined();
+        expect(HealthUtils.dailyRestingCalories([today])).toBeUndefined();
+    });
+
     it("works out the calorie balance from the burned and consumed ones", () => {
         expect(
             HealthUtils.calorieBalance(
