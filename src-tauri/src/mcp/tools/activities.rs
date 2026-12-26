@@ -223,7 +223,9 @@ impl CoachServer {
                        weeks up to the activity, itself included. 100 is matching that best, so \
                        a value low for the user tells a bad day. Without `bodyBattery`, what \
                        it took is unknown, not zero: the watch didn't record it, or it was at its \
-                       minimum of 5 all along."
+                       minimum of 5 all along. The user left those with `hiddenFromStats` out of \
+                       their stats (a test, a mistaken import…): don't judge their progression or \
+                       strength volume by them."
     )]
     async fn list_activities(
         &self,
@@ -250,6 +252,7 @@ impl CoachServer {
                     calories: Some(a.active_calories).filter(|kcal| *kcal > 0),
                     training_load: Some(a.training_load).filter(|load| *load > 0.0),
                     body_battery: a.body_battery.map(Into::into),
+                    hidden_from_stats: a.hide_stats,
                     has_sets: a.has_sets,
                     has_record: a.has_record,
                     avg_intensity_pct: average(a.intensity_sum, a.intensity_sets),
@@ -265,7 +268,8 @@ impl CoachServer {
                        the workout planned, rest seconds, intensity, \
                        performance, records), its average intensity and performance as in \
                        `list_activities`, its perceived \
-                       effort, feeling, notes, muscles worked, Body Battery at the start and end \
+                       effort, feeling, notes, whether the user hid it from the stats or from the \
+                       report, muscles worked, Body Battery at the start and end \
                        with its change (missing if unknown, not zero), and its heart rate with the \
                        time in each zone. Each set and rest has its heart rate (average, max, min, at \
                        its start and at its end) when the times of the samples were recorded."
@@ -304,6 +308,8 @@ impl CoachServer {
                 .body_battery_start
                 .zip(details.body_battery_end)
                 .map(Into::into),
+            hidden_from_stats: details.hide_stats,
+            hidden_from_report: details.hide_report,
             rpe: details.rpe,
             feeling: details.feeling.map(|f| units.text(&format!("feeling_{f}"))),
             notes: details.notes,

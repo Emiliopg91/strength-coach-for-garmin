@@ -554,6 +554,9 @@ pub(super) struct ActivitySummaryOut {
     /// Missing when the watch didn't record it, or it was at its minimum all along
     #[serde(skip_serializing_if = "Option::is_none")]
     pub body_battery: Option<BodyBatteryOut>,
+    /// Left out by the user of the records, 1RM, history, muscle sets and progressions
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub hidden_from_stats: bool,
     pub has_sets: bool,
     /// Whether any set is a current personal record
     pub has_record: bool,
@@ -598,6 +601,12 @@ pub(super) struct ActivityOut {
     pub rpe: Option<u8>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub feeling: Option<String>,
+    /// Left out by the user of the records, 1RM, history, muscle sets and progressions
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub hidden_from_stats: bool,
+    /// Left out by the user of the progression report
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub hidden_from_report: bool,
     #[serde(skip_serializing_if = "String::is_empty")]
     pub notes: String,
     pub primary_muscles: Vec<String>,
