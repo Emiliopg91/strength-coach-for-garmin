@@ -50,6 +50,10 @@ pub struct DailyHealth {
     pub calories_active: Option<u16>,
     /// Calories burned in all, resting and active ones, in kcal
     pub calories_total: Option<u16>,
+    /// Macronutrients eaten, in grams, which the user enters: Connect doesn't have them
+    pub protein: Option<u16>,
+    pub carbs: Option<u16>,
+    pub fat: Option<u16>,
     /// The day wasn't over when downloaded: its totals are partial and it's downloaded again
     pub pending: bool,
 }
@@ -94,6 +98,24 @@ impl DailyHealth {
             .await?
             .first()
             .map(|row| row.get_u32(entity::columns::DATE.as_ref())))
+    }
+
+    /// Sets the macronutrients eaten on `date`, in grams; returns whether the day is stored.
+    pub async fn set_macros(
+        conn: &Connection,
+        date: u32,
+        protein: Option<u16>,
+        carbs: Option<u16>,
+        fat: Option<u16>,
+    ) -> rusqlite_orm::errors::Result<bool> {
+        let updated = DailyHealthRepository::update()
+            .set(entity::columns::PROTEIN, protein.into())
+            .set(entity::columns::CARBS, carbs.into())
+            .set(entity::columns::FAT, fat.into())
+            .where_(Where::Eq(entity::columns::DATE, date.into()))
+            .execute_in(conn)
+            .await?;
+        Ok(updated > 0)
     }
 
     /// Stores the `days`, replacing those already stored. Returns how many were written.

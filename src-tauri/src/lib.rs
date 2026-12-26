@@ -67,6 +67,7 @@ use crate::{
         body::commands::{
             add_body_composition, delete_body_composition, delete_body_measurements,
             get_body_composition, get_body_measurements, get_daily_health, save_body_measurements,
+            save_macros,
         },
         equipment::commands::{
             delete_equipment, delete_equipment_zone, get_equipment, get_equipment_zones,
@@ -365,6 +366,7 @@ tauri_rs_ts_ipc::ipc! {
         //Body composition
         get_body_composition,
         get_daily_health,
+        save_macros,
         add_body_composition,
         delete_body_composition,
         get_body_measurements,

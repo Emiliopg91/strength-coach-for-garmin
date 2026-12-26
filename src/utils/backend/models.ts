@@ -197,14 +197,17 @@ export interface DailyHealthItem {
   caloriesActive: number | null;
   caloriesConsumed: number | null;
   caloriesTotal: number | null;
+  carbs: number | null;
   date: number;
   deepSleepSeconds: number | null;
+  fat: number | null;
   hrv: number | null;
   hrvBaselineHigh: number | null;
   hrvBaselineLow: number | null;
   lightSleepSeconds: number | null;
   moderateMinutes: number | null;
   pending: boolean;
+  protein: number | null;
   remSleepSeconds: number | null;
   restingHr: number | null;
   sleepEnd: number | null;

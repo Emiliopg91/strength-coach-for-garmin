@@ -42,6 +42,19 @@ export type HealthChartView = "hrv" | "sleep" | "stress" | "steps" | "calories";
  */
 export type HealthChartPeriod = "daily" | "weekly" | "monthly" | "weekday";
 
+/** Macronutrients of a day, in grams; null those not entered. */
+export type Macros = Pick<DailyHealthItem, "protein" | "carbs" | "fat">;
+
+/** Energy of a gram of each macronutrient, in kcal. */
+const KCAL_PER_GRAM = { protein: 4, carbs: 4, fat: 9 };
+/**
+ * Most the macronutrients may differ from the calories consumed to match them, in kcal: what
+ * rounding each to whole grams may take.
+ */
+const MACROS_MARGIN = 8;
+/** Most grams of a macronutrient that can be entered. */
+export const MAX_MACRO = 2000;
+
 /** Days the daily chart shows. */
 const DAILY_DAYS = 28;
 /** Days of the moving averages of the HRV and the calorie balance, the day itself included. */
@@ -162,6 +175,39 @@ export class HealthUtils {
             return undefined;
         }
         return Math.max(day.caloriesTotal, day.caloriesActive + dailyResting);
+    }
+
+    /** Calories the macronutrients add up to; undefined unless all are entered. */
+    public static macrosCalories(macros: Macros): number | undefined {
+        const { protein, carbs, fat } = macros;
+        return protein == null || carbs == null || fat == null
+            ? undefined
+            : protein * KCAL_PER_GRAM.protein +
+                  carbs * KCAL_PER_GRAM.carbs +
+                  fat * KCAL_PER_GRAM.fat;
+    }
+
+    /**
+     * Whether the macronutrients of `day` don't match the calories consumed. Never with one of
+     * them not entered, without calories consumed or while the day is pending, as they may change.
+     */
+    public static macrosMismatch(day: DailyHealthItem): boolean {
+        const calories = HealthUtils.macrosCalories(day);
+        return (
+            !day.pending &&
+            calories !== undefined &&
+            day.caloriesConsumed != null &&
+            Math.abs(calories - day.caloriesConsumed) > MACROS_MARGIN
+        );
+    }
+
+    /** Grams as typed: null when empty, undefined when not valid. */
+    public static parseMacro(text: string): number | null | undefined {
+        if (text === "") return null;
+        const grams = Number(text);
+        return Number.isInteger(grams) && grams >= 0 && grams <= MAX_MACRO
+            ? grams
+            : undefined;
     }
 
     private static hours(seconds: number | undefined): number | undefined {

@@ -52,7 +52,7 @@ pub(in crate::logic::garmin) async fn fetch_health(
 }
 
 /// Stores the days of `fetched`, replacing those already stored but for the Body Battery levels Connect
-/// no longer has, and returns how many were written.
+/// no longer has and the macronutrients the user entered, and returns how many were written.
 /// Failures are only logged, not notified: the metrics are downloaded again on the next sync.
 pub(crate) async fn store_health(
     pool: &DatabasePool,
@@ -61,7 +61,7 @@ pub(crate) async fn store_health(
     let res = match fetched {
         Ok(mut days) => pool
             .run_in_transaction(async move |tx| {
-                keep_battery_levels(tx, &mut days).await?;
+                keep_stored(tx, &mut days).await?;
                 Ok(DailyHealth::upsert(tx, &mut days).await?)
             })
             .await
@@ -75,9 +75,9 @@ pub(crate) async fn store_health(
     res
 }
 
-/// Fills the Body Battery levels `days` lack with those stored: Connect only tells the levels along
-/// the day for some months.
-async fn keep_battery_levels(
+/// Fills in `days` what is stored and Connect doesn't tell: the macronutrients, and the Body Battery
+/// levels along the day after some months.
+async fn keep_stored(
     conn: &Connection,
     days: &mut [DailyHealth],
 ) -> rusqlite_orm::errors::Result<()> {
@@ -94,6 +94,9 @@ async fn keep_battery_levels(
         if let Some(stored) = stored.get(&day.date) {
             day.body_battery_at_wake = day.body_battery_at_wake.or(stored.body_battery_at_wake);
             day.body_battery_latest = day.body_battery_latest.or(stored.body_battery_latest);
+            day.protein = stored.protein;
+            day.carbs = stored.carbs;
+            day.fat = stored.fat;
         }
     }
     Ok(())

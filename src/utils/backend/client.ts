@@ -524,6 +524,12 @@ export class BackendClient {
 	}
 	
 
+	// From src-tauri/src/logic/body/commands.rs
+	public static saveMacros(date: number, protein: number | null, carbs: number | null, fat: number | null): Promise<void> {
+	  return BackendClient.inner_invoke("save_macros", { date, protein, carbs, fat }); 
+	}
+	
+
 	// From src-tauri/src/logic/workouts/commands.rs
 	public static saveWorkout(edit: boolean, workout: Workout): Promise<void> {
 	  return BackendClient.inner_invoke("save_workout", { edit, workout }); 

@@ -78,6 +78,9 @@ fn merges_the_health_endpoints_by_day() {
                 calories_consumed: Some(2522),
                 calories_active: Some(615),
                 calories_total: Some(2714),
+                protein: None,
+                carbs: None,
+                fat: None,
                 pending: false,
             },
             // Today, still without data, with a negative stress meaning not enough of it
@@ -206,5 +209,37 @@ async fn keeps_the_battery_levels_connect_no_longer_has() {
             with_battery(recent(), Some(61), Some(20)),
             with_battery(old(), Some(70), None),
         ]
+    );
+}
+
+#[tokio::test]
+async fn a_download_keeps_the_macros_entered() {
+    let db = test_db().await;
+    let set = async |date: u32| {
+        db.run_in_connection(async move |conn| {
+            Ok(DailyHealth::set_macros(conn, date, Some(160), None, Some(0)).await?)
+        })
+        .await
+        .unwrap()
+    };
+    upsert(&db, vec![day("2026-12-20", 100, true)]).await;
+    assert!(set(midnight("2026-12-20")).await);
+    // A day not stored
+    assert!(!set(midnight("2026-12-21")).await);
+
+    store_health(&db, Ok(vec![day("2026-12-20", 8256, false)]))
+        .await
+        .unwrap();
+    let stored = db
+        .run_in_connection(async |conn| Ok(DailyHealth::get_by_range(conn, None).await?))
+        .await
+        .unwrap();
+    assert_eq!(
+        stored,
+        vec![DailyHealth {
+            protein: Some(160),
+            fat: Some(0),
+            ..day("2026-12-20", 8256, false)
+        }]
     );
 }

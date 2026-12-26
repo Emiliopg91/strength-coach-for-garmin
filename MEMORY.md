@@ -75,6 +75,10 @@ or remove those that stop being true. Nothing personal about the user goes here.
 - **Screenshots on the demo database** (`resources/demo/`, restored with `demo-database.py`), never on a real
   profile nor on newly made-up data. *Why*: they must be consistent between versions. Only the database is kept in
   the repository, not scripts that take the screenshots: rejected.
+- **Macros are entered by hand and must match the calories consumed**, within 8 kcal
+  (`MACROS_MARGIN`). *Why*: those calories reach Connect from MyFitnessPal, which has no API to use, and Connect doesn't
+  tell the macros. Rounding to whole grams alone can take them some 8 kcal apart; a margin of 5% was
+  rejected.
 
 ## Coach
 

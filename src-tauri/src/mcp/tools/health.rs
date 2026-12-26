@@ -1,18 +1,35 @@
 //! The tools on the daily health metrics from Garmin Connect.
 
 use rmcp::{
-    ErrorData as McpError, handler::server::wrapper::Parameters, model::CallToolResult, tool,
-    tool_router,
+    ErrorData as McpError, handler::server::wrapper::Parameters, model::CallToolResult, schemars,
+    tool, tool_router,
 };
+use serde::Deserialize;
+use serde_json::json as value;
 
 use crate::{
     dao::body::daily_health::DailyHealth,
+    logic::body,
     mcp::{
-        output::DailyHealthOut,
-        server::{CoachServer, internal, json},
+        confirm::{Change, NONE, bold, detail},
+        output::{DailyHealthOut, date, parse_date},
+        server::{CoachServer, declined, failed, internal, invalid, json},
         tools::{RangeParams, range},
     },
+    utils::{time::today_local_midnight, translations::translate_and_replace},
 };
+
+#[derive(Deserialize, schemars::JsonSchema)]
+pub(super) struct MacrosParams {
+    /// The day, as YYYY-MM-DD. Defaults to today
+    date: Option<String>,
+    /// Protein eaten, in grams
+    protein: Option<u16>,
+    /// Carbohydrates eaten, in grams
+    carbs: Option<u16>,
+    /// Fat eaten, in grams
+    fat: Option<u16>,
+}
 
 #[tool_router(router = health_router, vis = "pub(crate)")]
 impl CoachServer {
@@ -29,7 +46,8 @@ impl CoachServer {
                        intensity minutes, calories) are partial. stepsGoal is the goal of steps of \
                        that day. caloriesConsumedKcal is what the \
                        user logged eating in Connect, caloriesTotalKcal all burned that day, \
-                       caloriesActiveKcal included: don't add them up. Values Connect lacks are left out. Defaults \
+                       caloriesActiveKcal included: don't add them up. proteinG, carbsG and fatG are the \
+                       macronutrients the user entered in the app, at 4, 4 and 9 kcal per gram. Values Connect lacks are left out. Defaults \
                        to the last 30 days."
     )]
     async fn get_daily_health(
@@ -46,5 +64,77 @@ impl CoachServer {
             .map_err(internal)?;
         days.reverse();
         json(&days.iter().map(DailyHealthOut::from).collect::<Vec<_>>())
+    }
+
+    #[tool(
+        description = "Records the macronutrients eaten on a day, in grams, as the user tells them: \
+                       never estimate them. Those left out keep the value the day already had, if \
+                       any. At 4, 4 and 9 kcal per gram they should add up to the \
+                       caloriesConsumedKcal of the day, within 8 kcal: the app shows a warning otherwise. The user \
+                       confirms it in the app first."
+    )]
+    async fn save_macros(
+        &self,
+        Parameters(params): Parameters<MacrosParams>,
+    ) -> Result<CallToolResult, McpError> {
+        let day = match &params.date {
+            Some(day) => parse_date(day).map_err(invalid)?,
+            None => today_local_midnight().unwrap_or_default(),
+        };
+        let stored = self
+            .pool
+            .run_in_connection(async move |conn| {
+                Ok(DailyHealth::get_by_range(conn, Some((day, day))).await?)
+            })
+            .await
+            .map_err(internal)?
+            .pop()
+            .ok_or_else(|| {
+                invalid(format!(
+                    "No health metrics on {}: they may need a sync from Connect",
+                    date(day)
+                ))
+            })?;
+
+        let units = self.units();
+        let grams = |value: u16| format!("{value} g");
+        let changes: Vec<Change> = [
+            ("protein", stored.protein, params.protein),
+            ("carbs", stored.carbs, params.carbs),
+            ("fat", stored.fat, params.fat),
+        ]
+        .into_iter()
+        .filter(|(_, before, after)| after.is_some() && before != after)
+        .filter_map(|(key, before, after)| {
+            Some(Change::new(
+                units.text(key),
+                before.map_or(NONE.to_string(), grams),
+                grams(after?),
+            ))
+        })
+        .collect();
+        if changes.is_empty() {
+            return Err(invalid(format!(
+                "Those macronutrients are recorded on {} already",
+                date(day)
+            )));
+        }
+        let header = translate_and_replace("confirm_macros", &[&bold(&date(day))], units.lang);
+        let Some(app) = self.confirm(detail(&units, header, &changes)).await else {
+            return Ok(declined());
+        };
+
+        body::save_macros(
+            &self.pool,
+            &self.settings,
+            day,
+            params.protein.or(stored.protein),
+            params.carbs.or(stored.carbs),
+            params.fat.or(stored.fat),
+        )
+        .await
+        .map_err(failed)?;
+        self.changed(&app).await;
+        json(&value!({ "saved": true, "date": date(day) }))
     }
 }

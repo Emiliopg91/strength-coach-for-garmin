@@ -3,6 +3,7 @@ import { DailyHealthItem } from "@/utils/backend/models";
 import { HealthUtils } from "@/utils/HealthUtils";
 import { Modal } from "@/components/Dialogs/Modal";
 import { ReactNode, useContext } from "react";
+import { MacrosForm } from "./MacrosForm";
 
 const NONE = "-";
 
@@ -12,10 +13,12 @@ type Metric = [label: string, value: ReactNode];
 type Props = {
     day: DailyHealthItem;
     onClose: () => void;
+    /** The macros of the day were saved */
+    onSaved: () => void;
 };
 
 /** Every health metric of a day, grouped by what it is about. */
-export function HealthDetailsModal({ day, onClose }: Props) {
+export function HealthDetailsModal({ day, onClose, onSaved }: Props) {
     const { translate, formatDate, formatNumber, formatTime, formatPercent } =
         useContext(I18nSettingsContext);
     const value = (v: number | null, unit = "") =>
@@ -151,6 +154,15 @@ export function HealthDetailsModal({ day, onClose }: Props) {
                                     ))}
                                 </tbody>
                             </table>
+                            {title === "calories" && (
+                                <MacrosForm
+                                    day={day}
+                                    onSaved={() => {
+                                        onSaved();
+                                        onClose();
+                                    }}
+                                />
+                            )}
                         </fieldset>
                     ))}
                 </>

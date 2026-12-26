@@ -27,6 +27,21 @@ pub async fn get_daily_health(
     body::get_daily_health(&pool, &settings).await
 }
 
+/// Stores the macronutrients eaten on `date` (Unix seconds), in grams, replacing those it had; null
+/// clears one. On failure, as on a day without health metrics, shows a persistent error notification
+/// and rejects with the message.
+#[tauri_rs_ts_ipc::command]
+pub async fn save_macros(
+    pool: State<'_, DatabasePool>,
+    settings: State<'_, SettingsLock>,
+    date: u32,
+    protein: Option<u16>,
+    carbs: Option<u16>,
+    fat: Option<u16>,
+) -> Result<(), String> {
+    body::save_macros(&pool, &settings, date, protein, carbs, fat).await
+}
+
 /// Stores a new body composition entry. On failure, shows a persistent error notification and
 /// rejects with the message.
 #[tauri_rs_ts_ipc::command]

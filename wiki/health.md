@@ -35,6 +35,12 @@ Weeks and months are counted back from today. All but the daily chart leave out 
 
 The list has a row per day, with the HRV colored by whether it is below, within or above your baseline. The Body Battery is the level the day ended with, or the latest one downloaded for today, with the charged and the drained in parentheses. The steps are followed by the goal of that day. The total calories are followed by the active ones in parentheses and, today, by those the day would end with by only resting until midnight, from the calories burned at rest in the last whole day. The calories consumed are followed by the balance in parentheses, today against that projection. Click a day to see all its metrics, including the sleep stages, the Body Battery charged and drained, the intensity minutes and the calorie balance: the calories consumed minus all those burned, so a negative one is a deficit.
 
+## Macros
+
+Connect tells the calories consumed, but not the macronutrients. Enter the grams of protein, carbohydrates and fat of a day in its details, among the calories, or tell them to the [coach](assistant.md). Syncing with Connect keeps them.
+
+They have to add up to the calories consumed that day, at 4 kcal per gram of protein and carbohydrates and 9 per gram of fat, give or take 8 kcal for the rounding of the grams. Otherwise an exclamation mark shows in the **Health** tab. A day isn't checked until it is over, nor with one of the three empty; a 0 counts as a value.
+
 ---
 
 [Home](../README.md) · [← Body measurements](body-measurements.md) · [Coach →](assistant.md)

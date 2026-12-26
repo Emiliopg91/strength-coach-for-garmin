@@ -84,8 +84,13 @@ const HELP_PAGES: Record<Tabs, HelpPage> = {
 };
 
 export function App(): JSX.Element {
-    const { appReady, progressionsAvailable, unloadableWorkouts, connectUser } =
-        useContext(AppContext);
+    const {
+        appReady,
+        progressionsAvailable,
+        unloadableWorkouts,
+        macrosMismatch,
+        connectUser,
+    } = useContext(AppContext);
     const { translate } = useContext(I18nSettingsContext);
 
     const [equipmentOpened, setEquipmentOpened] = useState(false);
@@ -238,7 +243,14 @@ export function App(): JSX.Element {
         ...(healthAvailable
             ? [
                   {
-                      label: <span>{translate("health")}</span>,
+                      label: (
+                          <span>
+                              {macrosMismatch && (
+                                  <PriorityHighIcon className="warn-icon" />
+                              )}
+                              {translate("health")}
+                          </span>
+                      ),
                       onSelected: () => {
                           setTab(Tabs.HEALTH);
                       },

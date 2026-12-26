@@ -352,6 +352,21 @@ total_calories:
 consumed_calories:
   en: Consumed calories
   es: Calorías consumidas
+protein:
+  en: Protein
+  es: Proteína
+carbs:
+  en: Carbohydrates
+  es: Carbohidratos
+fat:
+  en: Fat
+  es: Grasa
+save_macros:
+  en: Save macros
+  es: Guardar macros
+error_saving_macros:
+  en: Error saving the macros
+  es: Error guardando los macros
 resting_calories:
   en: Resting calories
   es: Calorías en reposo
@@ -1054,6 +1069,9 @@ confirm_body_composition:
 confirm_body_measurements:
   en: "Record the body measurements of {}:"
   es: "Registrar las medidas corporales del {}:"
+confirm_macros:
+  en: "Record the macros of {}:"
+  es: "Registrar los macros del {}:"
 confirm_user:
   en: "Change your data:"
   es: "Cambiar tus datos:"

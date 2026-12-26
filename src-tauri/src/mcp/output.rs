@@ -792,6 +792,13 @@ pub(super) struct DailyHealthOut {
     /// Burned in all, resting and active ones
     #[serde(skip_serializing_if = "Option::is_none")]
     pub calories_total_kcal: Option<u16>,
+    /// Macronutrients eaten, as the user entered them
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub protein_g: Option<u16>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub carbs_g: Option<u16>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub fat_g: Option<u16>,
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     pub pending: bool,
 }
@@ -837,6 +844,9 @@ impl From<&DailyHealth> for DailyHealthOut {
             calories_consumed_kcal: d.calories_consumed,
             calories_active_kcal: d.calories_active,
             calories_total_kcal: d.calories_total,
+            protein_g: d.protein,
+            carbs_g: d.carbs,
+            fat_g: d.fat,
             pending: d.pending,
         }
     }

@@ -11,6 +11,7 @@ import { HealthUtils } from "@/utils/HealthUtils";
 import { HealthChart } from "./charts/HealthChart";
 import { HealthDetailsModal } from "./modals/HealthDetailsModal";
 import { Button } from "@mui/material";
+import { AppContext } from "@/context/AppContext";
 import { useLoadingTask } from "@/hooks/useLoadingTask";
 import "@/styles/Health/Health.css";
 
@@ -86,19 +87,27 @@ function HealthRow({
 
 export function HealthList() {
     const { translate } = useContext(I18nSettingsContext);
+    const { reloadMacrosMismatch } = useContext(AppContext);
 
     const [days, , refreshList, loaded, refreshQuietly] = useBackendList(
         BackendClient.getDailyHealth,
         [],
     );
     useBackendEvent<void>(BackendListener.onDailyHealthAdded, refreshQuietly);
+    // The coach may record the macros
+    useBackendEvent<void>(BackendListener.onDataChanged, refreshQuietly);
     const [visibleDays, sentinel] = useBatchedRows(days);
     const [details, setDetails] = useState<DailyHealthItem>();
     const withLoading = useLoadingTask();
     const dailyResting = HealthUtils.dailyRestingCalories(days);
 
+    const refresh = () => {
+        refreshList();
+        reloadMacrosMismatch();
+    };
+
     const sync = () => {
-        withLoading(BackendClient.importHealthFromConnect()).then(refreshList);
+        withLoading(BackendClient.importHealthFromConnect()).then(refresh);
     };
 
     // Nothing until the days arrive, so it doesn't say there are none meanwhile
@@ -169,6 +178,7 @@ export function HealthList() {
                 <HealthDetailsModal
                     day={details}
                     onClose={() => setDetails(undefined)}
+                    onSaved={refresh}
                 />
             )}
         </>
