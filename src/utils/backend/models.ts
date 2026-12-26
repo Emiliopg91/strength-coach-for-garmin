@@ -6,6 +6,8 @@ export interface ActivityDetails {
   activeTime: number;
   aerobicEffect: number | null;
   anaerobicEffect: number | null;
+  bodyBatteryEnd: number | null;
+  bodyBatteryStart: number | null;
   connectId: string | null;
   coordinates: ([number, number] | null)[];
   device: string | null;

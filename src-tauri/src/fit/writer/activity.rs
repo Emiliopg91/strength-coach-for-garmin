@@ -6,11 +6,12 @@ use rustyfit::{
             Set, Sport as FitSport, TimeInZone, TrainingFile, Workout as FitWorkout,
         },
         typedef::{
-            self, DateTime, DeviceIndex, EventType, ExerciseCategory, FitBaseUnit, LapTrigger,
-            LocalDateTime, MesgNum, MessageIndex, SessionTrigger, SetType, Sport, SubSport,
+            self, DateTime, DeviceIndex, EventType, ExerciseCategory, FitBaseType, FitBaseUnit,
+            LapTrigger, LocalDateTime, MesgNum, MessageIndex, SessionTrigger, SetType, Sport,
+            SubSport,
         },
     },
-    proto::Message,
+    proto::{Field, Message, Value},
 };
 
 use crate::utils::weight::to_kg;
@@ -28,7 +29,10 @@ use crate::{
             step::{StepType, WorkoutStep},
         },
     },
-    fit::writer::{FitWriter, ToFitMessages, errors},
+    fit::{
+        SESSION_BODY_BATTERY_END, SESSION_BODY_BATTERY_START,
+        writer::{FitWriter, ToFitMessages, errors},
+    },
     utils::translations::{Languages, translate},
 };
 
@@ -338,6 +342,19 @@ fn session_message(activity: &Activity, num_laps: u16, lang: Languages) -> Messa
     let training_effect = |te: Option<f32>| te.map_or(u8::MAX, |te| (te * 10.0).round() as u8);
     msg.total_training_effect = training_effect(activity.aerobic_effect);
     msg.total_anaerobic_training_effect = training_effect(activity.anaerobic_effect);
+    for (num, level) in [
+        (SESSION_BODY_BATTERY_START, activity.body_battery_start),
+        (SESSION_BODY_BATTERY_END, activity.body_battery_end),
+    ] {
+        if let Some(level) = level {
+            msg.unknown_fields.push(Field {
+                num,
+                base_type: FitBaseType::UINT8,
+                value: Value::Uint8(level),
+                is_expanded: false,
+            });
+        }
+    }
     // Activities imported before metabolic calories were kept only have the active ones
     let metabolic_calories = activity.metabolic_calories.unwrap_or_default();
     msg.total_calories = activity.active_calories.saturating_add(metabolic_calories);

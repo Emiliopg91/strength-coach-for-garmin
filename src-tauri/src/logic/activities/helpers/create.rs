@@ -220,6 +220,8 @@ impl From<NewActivity> for Activity {
             training_load: 0.0,
             aerobic_effect: None,
             anaerobic_effect: None,
+            body_battery_start: None,
+            body_battery_end: None,
             device: None,
             workout: new.workout,
             sport: STRENGTH_SPORT,

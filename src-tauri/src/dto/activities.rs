@@ -153,6 +153,10 @@ pub struct ActivityDetails {
     pub training_load: f32,
     pub aerobic_effect: Option<f32>,
     pub anaerobic_effect: Option<f32>,
+    /// Body Battery as it started, `None` if not known
+    pub body_battery_start: Option<u8>,
+    /// Body Battery as it ended, `None` if not known
+    pub body_battery_end: Option<u8>,
     pub sport: u8,
     pub sub_sport: u8,
 
@@ -212,6 +216,8 @@ impl From<(&Activity, &[Exercise], &[ActivityStep], &[ActivityLap])> for Activit
             training_load: activity.training_load,
             aerobic_effect: activity.aerobic_effect,
             anaerobic_effect: activity.anaerobic_effect,
+            body_battery_start: activity.body_battery_start,
+            body_battery_end: activity.body_battery_end,
             sport: activity.sport,
             sub_sport: activity.sub_sport,
             steps: steps.iter().map(ActivityStepDto::from).collect(),

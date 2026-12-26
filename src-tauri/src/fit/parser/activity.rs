@@ -4,6 +4,7 @@ use rustyfit::{
         mesgdef,
         typedef::{self, DeviceIndex, ExerciseCategory, MesgNum, SetType},
     },
+    proto::Value,
 };
 
 use crate::utils::weight::from_kg;
@@ -25,10 +26,13 @@ use crate::{
         },
     },
     dto::user::UserData,
-    fit::parser::{
-        FitParser,
-        errors::{self, ParseFitFileError},
-        workout::WorkoutAccumulator,
+    fit::{
+        SESSION_BODY_BATTERY_END, SESSION_BODY_BATTERY_START,
+        parser::{
+            FitParser,
+            errors::{self, ParseFitFileError},
+            workout::WorkoutAccumulator,
+        },
     },
 };
 
@@ -44,6 +48,7 @@ impl TryFrom<FitParser> for Activity {
         let mut hr_zones = None;
         let mut aerobic_effect = None;
         let mut anaerobic_effect = None;
+        let mut body_battery = None;
         let mut device = None;
         let mut rpe = None;
         let mut feeling = None;
@@ -87,6 +92,7 @@ impl TryFrom<FitParser> for Activity {
                             aerobic_effect = training_effect(activity_obj.total_training_effect);
                             anaerobic_effect =
                                 training_effect(activity_obj.total_anaerobic_training_effect);
+                            body_battery = session_body_battery(&activity_obj);
                             activity_data.set_activity(activity_obj)?;
                         }
                         MesgNum::WORKOUT_STEP => {
@@ -287,6 +293,8 @@ impl TryFrom<FitParser> for Activity {
             training_load: activity_data.training_load,
             aerobic_effect,
             anaerobic_effect,
+            body_battery_start: body_battery.map(|(start, _)| start),
+            body_battery_end: body_battery.map(|(_, end)| end),
             sport: activity_data.sub_sport_obj.sport,
             sub_sport: activity_data.sub_sport_obj.id,
             sub_sport_obj: Some(activity_data.sub_sport_obj),
@@ -322,6 +330,26 @@ fn set_kind(wkt_step: Option<&WorkoutStep>, has_exercise: bool, active: bool) ->
 /// Training Effect of the session (0-5), stored by the device in tenths.
 fn training_effect(value: u8) -> Option<f32> {
     (value != u8::MAX).then(|| f32::from(value) / 10.0)
+}
+
+/// Lowest Body Battery the devices tell.
+const MIN_BODY_BATTERY: u8 = 5;
+
+/// Body Battery as the session started and ended. None if it was at its minimum in both: it can't go
+/// lower, so it doesn't tell what the session took.
+fn session_body_battery(msg: &mesgdef::Session) -> Option<(u8, u8)> {
+    let level = |num: u8| {
+        msg.unknown_fields
+            .iter()
+            .find(|f| f.num == num)
+            .and_then(|f| match f.value {
+                Value::Uint8(level) if level <= 100 => Some(level),
+                _ => None,
+            })
+    };
+    level(SESSION_BODY_BATTERY_START)
+        .zip(level(SESSION_BODY_BATTERY_END))
+        .filter(|levels| *levels != (MIN_BODY_BATTERY, MIN_BODY_BATTERY))
 }
 
 /// Heart rate zones of the whole session. The device records the time below zone 1 apart, as the

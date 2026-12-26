@@ -38,3 +38,8 @@ impl FitFile {
         Ok(Self::new(path.display().to_string(), std::fs::read(path)?))
     }
 }
+
+/// Fields of the `session` message with the Body Battery as it started and ended. They aren't in the
+/// public FIT profile: found by comparing files with what Garmin Connect tells of them.
+const SESSION_BODY_BATTERY_START: u8 = 215;
+const SESSION_BODY_BATTERY_END: u8 = 216;

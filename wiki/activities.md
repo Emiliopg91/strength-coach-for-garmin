@@ -26,6 +26,10 @@ The [Coach](assistant.md#what-it-can-change) can register it too, from what you 
 
 Calories, training load and heart rate need a watch, so they are shown as not measured, and the averages and calorie estimates leave the activity out.
 
+## The details of an activity
+
+Along with its times, calories, training load and training effect, each activity shows the **Body Battery** as it started and ended, with the change between both. It comes from the file of the watch, so it can't be edited. It isn't shown in the activities imported before the app kept it, when the watch doesn't record it, nor when it was at its minimum of 5 all along, as then it doesn't tell what the activity took.
+
 ## Strength activities
 
 - **Sets** grouped by exercise, with weight, reps, duration and the rests between them, next to what the workout asked for.

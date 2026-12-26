@@ -168,6 +168,18 @@ export function ActivityDetailsTable({ activity, onStatsChange }: Props) {
                             </td>
                         </tr>
                     )}
+                {activity.bodyBatteryStart != null &&
+                    activity.bodyBatteryEnd != null && (
+                        <tr>
+                            <td>{translate("body_battery")}:</td>
+                            <td>
+                                {`${activity.bodyBatteryStart} → ${activity.bodyBatteryEnd} (${formatWhole(
+                                    activity.bodyBatteryEnd -
+                                        activity.bodyBatteryStart,
+                                )})`}
+                            </td>
+                        </tr>
+                    )}
                 <tr className="activity-details-select-row">
                     <td>{translate("rpe")}:</td>
                     <td>

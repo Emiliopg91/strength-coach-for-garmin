@@ -376,6 +376,22 @@ fn parses_the_session_heart_rate_zones_and_training_effect() {
 }
 
 #[test]
+fn parses_the_body_battery() {
+    let levels = |fixture| {
+        let activity = parse_fixture(fixture);
+        (activity.body_battery_start, activity.body_battery_end)
+    };
+
+    assert_eq!(levels("strength_1"), (Some(43), Some(33)));
+    // It reached the minimum along the way
+    assert_eq!(levels("strength_3"), (Some(9), Some(5)));
+    // At the minimum all along
+    assert_eq!(levels("walk_buenos_aires"), (None, None));
+    // Not recorded by the device
+    assert_eq!(levels("indoor_biking"), (None, None));
+}
+
+#[test]
 fn parses_the_exercise_done_over_the_planned_one() {
     let planned = parse_fixture("strength_1");
     let activity = parse_fixture("strength_swapped");

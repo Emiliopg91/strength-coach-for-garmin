@@ -238,6 +238,11 @@ fn activity_survives_a_fit_round_trip() {
             written.anaerobic_effect, activity.anaerobic_effect,
             "{name}"
         );
+        assert_eq!(
+            (written.body_battery_start, written.body_battery_end),
+            (activity.body_battery_start, activity.body_battery_end),
+            "{name}"
+        );
     }
 }
 

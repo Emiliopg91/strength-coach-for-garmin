@@ -110,3 +110,6 @@ or remove those that stop being true. Nothing personal about the user goes here.
   013 stores the times of records, sets and laps, and the heart rate per set is matched by time in
   `utils/heart_rate.rs`. Some stored times may be interpolated, and FIT files the app regenerated
   (`file_id.product` 65534) have made-up ones: never backfill from them.
+- **Body Battery of an activity**: in the FIT `session`, the undocumented fields 215 (start) and 216 (end), checked in
+  December 2026 against the `differenceBodyBattery` of Connect. Re-uploaded files lack them. A 5 → 5 is stored as null.
+  *Why*: 5 is the minimum, so it doesn't tell what the activity took.

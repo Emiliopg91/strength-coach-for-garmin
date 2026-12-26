@@ -53,6 +53,11 @@ pub struct Activity {
     pub aerobic_effect: Option<f32>,
     /// Anaerobic Training Effect (0-5); `None` for activities imported before it was kept
     pub anaerobic_effect: Option<f32>,
+    /// Body Battery (5-100) as the activity started; `None` if the device didn't record it, if it was at
+    /// its minimum all along, and for activities imported before it was kept
+    pub body_battery_start: Option<u8>,
+    /// Body Battery as the activity ended, known whenever the one at the start is
+    pub body_battery_end: Option<u8>,
     pub device: Option<String>,
     pub workout: Option<u16>,
     pub sport: u8,

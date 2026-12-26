@@ -38,6 +38,8 @@ const makeDetails = (
     trainingLoad: 0,
     aerobicEffect: null,
     anaerobicEffect: null,
+    bodyBatteryStart: null,
+    bodyBatteryEnd: null,
     primaryMuscles: [],
     secondaryMuscles: [],
     connectId: null,
