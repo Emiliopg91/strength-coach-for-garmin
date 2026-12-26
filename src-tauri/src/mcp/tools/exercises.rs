@@ -181,6 +181,8 @@ impl CoachServer {
     #[tool(
         annotations(read_only_hint = true),
         description = "History of one exercise: its sets in each of the latest sessions, each with \
+                       performancePct (the 1RM it estimates as a percentage of the best one in the 8 \
+                       weeks up to the session, itself included) and \
                        its heart rate (average, max, min, at its start and at its end) when the \
                        times of the samples were recorded, its \
                        personal record, its progression settings (reps range and load increment) \

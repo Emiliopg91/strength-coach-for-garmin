@@ -92,6 +92,7 @@ impl Units {
             planned_weight: step.weight_ref.map(|w| self.weight(w)),
             seconds: step.duration,
             intensity_pct: step.intensity,
+            performance_pct: step.performance,
             record: step.pr.then_some(true),
             was_record: (step.was_pr && !step.pr).then_some(true),
             heart_rate: None,
@@ -264,6 +265,9 @@ pub(crate) struct SetOut {
     /// Load as a percentage of the estimated 1RM of the exercise at the time
     #[serde(skip_serializing_if = "Option::is_none")]
     pub intensity_pct: Option<u16>,
+    /// 1RM estimated from the set as a percentage of the one of the exercise at the time
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub performance_pct: Option<u16>,
     /// Current personal record of the exercise
     #[serde(skip_serializing_if = "Option::is_none")]
     pub record: Option<bool>,
@@ -483,6 +487,35 @@ pub(crate) struct LoadingIssueOut {
     pub steps: Vec<u16>,
 }
 
+/// `sum` divided by `count`, rounded as the app shows it; `None` when it is 0.
+pub(crate) fn average(sum: u32, count: u32) -> Option<u32> {
+    (count > 0).then(|| (f64::from(sum) / f64::from(count)).round() as u32)
+}
+
+/// Average intensity of the sets of an activity, and average of the best performance of each of its
+/// exercises, as the app shows them: the sets after the best one don't lower it with their fatigue.
+pub(crate) fn average_percentages(steps: &[ActivityStepDto]) -> (Option<u32>, Option<u32>) {
+    let (mut intensity, mut sets) = (0, 0);
+    let mut best: HashMap<_, u16> = HashMap::new();
+    for step in steps {
+        if let Some(pct) = step.intensity {
+            intensity += u32::from(pct);
+            sets += 1;
+        }
+        if let Some(pct) = step.performance {
+            let best = best.entry((step.ex_cat, step.ex_id)).or_default();
+            *best = (*best).max(pct);
+        }
+    }
+    (
+        average(intensity, sets),
+        average(
+            best.values().map(|p| u32::from(*p)).sum(),
+            best.len() as u32,
+        ),
+    )
+}
+
 /// Body Battery (5-100) along an activity
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -527,6 +560,9 @@ pub(super) struct ActivitySummaryOut {
     /// Average load of its sets as a percentage of the estimated 1RM of each exercise
     #[serde(skip_serializing_if = "Option::is_none")]
     pub avg_intensity_pct: Option<u32>,
+    /// Average of the best performance of each exercise
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub avg_performance_pct: Option<u32>,
 }
 
 #[derive(Serialize)]
@@ -548,6 +584,12 @@ pub(super) struct ActivityOut {
     pub aerobic_effect: Option<f32>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub anaerobic_effect: Option<f32>,
+    /// Average load of its sets as a percentage of the estimated 1RM of each exercise
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub avg_intensity_pct: Option<u32>,
+    /// Average of the best performance of each exercise
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub avg_performance_pct: Option<u32>,
     /// Missing when the watch didn't record it, or it was at its minimum all along
     #[serde(skip_serializing_if = "Option::is_none")]
     pub body_battery: Option<BodyBatteryOut>,

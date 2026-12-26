@@ -28,8 +28,9 @@ use crate::{
     mcp::{
         confirm::{Change, NONE, activity_set, bold, detail, new_activity_sets},
         output::{
-            ActivityOut, ActivitySummaryOut, DraftOut, MuscleSetsOut, Units, date_time, heart_rate,
-            minutes, parse_date, parse_date_time, sets_heart_rate_of,
+            ActivityOut, ActivitySummaryOut, DraftOut, MuscleSetsOut, Units, average,
+            average_percentages, date_time, heart_rate, minutes, parse_date, parse_date_time,
+            sets_heart_rate_of,
         },
         server::{CoachServer, declined, failed, internal, invalid, json},
         tools::{DAY, RangeParams, parse_exercise_id, range},
@@ -216,7 +217,11 @@ impl CoachServer {
         annotations(read_only_hint = true),
         description = "Activities in a range of days, newest first: date, name, sport, duration, \
                        calories, training load, Body Battery at the start and end with its change, \
-                       and whether they have strength sets and records. Without `bodyBattery`, what \
+                       whether they have strength sets and records, and the average intensity and \
+                       performance of the sets. avgPerformancePct averages the best set of each \
+                       exercise: the 1RM it estimates as a percentage of the best one in the 8 \
+                       weeks up to the activity, itself included. 100 is matching that best, so \
+                       a value low for the user tells a bad day. Without `bodyBattery`, what \
                        it took is unknown, not zero: the watch didn't record it, or it was at its \
                        minimum of 5 all along."
     )]
@@ -247,8 +252,8 @@ impl CoachServer {
                     body_battery: a.body_battery.map(Into::into),
                     has_sets: a.has_sets,
                     has_record: a.has_record,
-                    avg_intensity_pct: (a.intensity_sets > 0)
-                        .then(|| a.intensity_sum / a.intensity_sets),
+                    avg_intensity_pct: average(a.intensity_sum, a.intensity_sets),
+                    avg_performance_pct: average(a.performance_sum, a.performance_exercises),
                 })
                 .collect::<Vec<_>>(),
         )
@@ -257,7 +262,9 @@ impl CoachServer {
     #[tool(
         annotations(read_only_hint = true),
         description = "One activity with every set and step in order (exercise, reps, load, what \
-                       the workout planned, rest seconds, intensity, records), its perceived \
+                       the workout planned, rest seconds, intensity, \
+                       performance, records), its average intensity and performance as in \
+                       `list_activities`, its perceived \
                        effort, feeling, notes, muscles worked, Body Battery at the start and end \
                        with its change (missing if unknown, not zero), and its heart rate with the \
                        time in each zone. Each set and rest has its heart rate (average, max, min, at \
@@ -279,6 +286,7 @@ impl CoachServer {
         let units = self.units();
         let heart_rate = heart_rate(&details);
         let sets_heart_rate = sets_heart_rate_of(&details);
+        let (avg_intensity_pct, avg_performance_pct) = average_percentages(&details.steps);
         json(&ActivityOut {
             id: details.timestamp,
             date: date_time(details.timestamp),
@@ -290,6 +298,8 @@ impl CoachServer {
             training_load: Some(details.training_load).filter(|load| *load > 0.0),
             aerobic_effect: details.aerobic_effect,
             anaerobic_effect: details.anaerobic_effect,
+            avg_intensity_pct,
+            avg_performance_pct,
             body_battery: details
                 .body_battery_start
                 .zip(details.body_battery_end)

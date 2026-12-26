@@ -30,7 +30,7 @@ An optional chat about your training, progression, recovery and nutrition, which
 
 ## What it can read
 
-Activities with their sets, heart rate and Body Battery, exercises with their history and records, progression suggestions, sets per muscle, workouts and their schedule, equipment, body composition, body measurements, daily health metrics and your user data.
+Activities with their sets, [intensity and performance](activities.md#intensity-and-performance), heart rate and Body Battery, exercises with their history and records, progression suggestions, sets per muscle, workouts and their schedule, equipment, body composition, body measurements, daily health metrics and your user data.
 
 It has no access to your files or the connectors of your account.
 

@@ -13,7 +13,7 @@ use crate::{
         workouts::step::StepType,
     },
     dto::{
-        activities::{ActivityDetails, NewActivitySet},
+        activities::{ActivityDetails, ActivityStepDto, NewActivitySet},
         app::Settings,
         equipment::{
             EquipmentItem, ExerciseLoading, LoadedExercise, LoadingIssue, LoadingIssueKind,
@@ -24,8 +24,8 @@ use crate::{
         confirm::{Change, detail, escape, new_activity_sets, workout_sets},
         more_changes::{MORE_CHANGES_ARG, more_changes, with_more_changes},
         output::{
-            BodyBatteryOut, LoadingIssueOut, Units, date_time, heart_rate, parse_date_time,
-            sets_heart_rate_of,
+            BodyBatteryOut, LoadingIssueOut, Units, average_percentages, date_time, heart_rate,
+            parse_date_time, sets_heart_rate_of,
         },
         serve,
         server::{CoachServer, unasked_answer},
@@ -488,6 +488,27 @@ async fn gives_the_heart_rate_of_each_set() {
         json!({"avg": 100, "max": 110, "min": 90, "start": 110, "end": 90})
     );
     assert!(json[2].get("heartRate").is_none());
+}
+
+#[test]
+fn averages_the_best_performance_of_each_exercise() {
+    let set = |idx, exercise, intensity, performance| {
+        let mut set = common::set(1, idx, exercise, 8, 50.0);
+        set.intensity = Some(intensity);
+        set.performance = performance;
+        ActivityStepDto::from(&set)
+    };
+    let steps = [
+        set(0, (0, 1), 70, Some(98)),
+        // Tired, it doesn't lower the best one
+        set(1, (0, 1), 70, Some(90)),
+        set(2, (0, 2), 81, Some(101)),
+        set(3, (0, 3), 81, None),
+    ];
+
+    // Both rounded, not truncated
+    assert_eq!(average_percentages(&steps), (Some(76), Some(100)));
+    assert_eq!(average_percentages(&[]), (None, None));
 }
 
 #[test]
