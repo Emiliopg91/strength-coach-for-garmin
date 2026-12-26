@@ -103,6 +103,15 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
+  wiki:
+    needs: release
+    if: needs.release.outputs.released == 'true'
+    permissions:
+      contents: write
+    uses: ./.github/workflows/wiki.yml
+    with:
+      version: ${{ needs.release.outputs.version }}
+
   linux:
     needs: release
     if: needs.release.outputs.released == 'true'

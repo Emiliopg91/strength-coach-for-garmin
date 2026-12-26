@@ -1,15 +1,14 @@
 name: Wiki
 
+# Called by the release workflow, so the wiki tells about the released version, not what is still to come
 on:
   workflow_dispatch:
-  push:
-    branches:
-      - main
-    paths:
-      - wiki/**
-      - README.md
-      - resources/scripts/build_wiki.py
-      - .github/workflows/wiki.yml
+  workflow_call:
+    inputs:
+      version:
+        description: Tag of the release
+        type: string
+        required: true
 
 # One at a time, so an older version is never published over a newer one
 concurrency:
@@ -19,12 +18,18 @@ jobs:
   publish:
     runs-on: ubuntu-latest
 
+    env:
+      # The images are linked to it, so they don't change until the next release either
+      REF: ${{ inputs.version || github.ref_name }}
+
     permissions:
       contents: write
 
     steps:
       - name: Checkout repository
         uses: actions/checkout@v6
+        with:
+          ref: ${{ env.REF }}
 
       # Fails until the wiki has its first page, created by hand on GitHub
       - name: Checkout wiki
@@ -34,7 +39,7 @@ jobs:
           path: .wiki-repo
 
       - name: Build pages
-        run: python3 resources/scripts/build_wiki.py .wiki-repo --repo "$GITHUB_REPOSITORY" --branch "$GITHUB_REF_NAME"
+        run: python3 resources/scripts/build_wiki.py .wiki-repo --repo "$GITHUB_REPOSITORY" --branch "$REF"
 
       - name: Publish
         working-directory: .wiki-repo
@@ -46,5 +51,5 @@ jobs:
             echo "The wiki is up to date"
             exit 0
           fi
-          git commit -m "Update from ${GITHUB_SHA::7}"
+          git commit -m "Update from $REF"
           git push
