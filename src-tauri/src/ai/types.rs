@@ -7,15 +7,18 @@
 pub enum ProviderId {
     /// Claude Code installed on the computer, with its own sign-in
     ClaudeCode,
+    /// Codex, of OpenAI, installed on the computer, with its own sign-in
+    Codex,
 }
 
 impl ProviderId {
-    pub const ALL: [ProviderId; 1] = [ProviderId::ClaudeCode];
+    pub const ALL: [ProviderId; 2] = [ProviderId::ClaudeCode, ProviderId::Codex];
 
     /// Text the provider is stored as.
     pub fn as_str(&self) -> &'static str {
         match self {
             ProviderId::ClaudeCode => "ClaudeCode",
+            ProviderId::Codex => "Codex",
         }
     }
 
@@ -23,24 +26,7 @@ impl ProviderId {
     pub fn name(&self) -> &'static str {
         match self {
             ProviderId::ClaudeCode => "Claude Code",
-        }
-    }
-
-    /// Models it offers, the default one first.
-    pub fn models(&self) -> &'static [&'static str] {
-        match self {
-            // Aliases of Claude Code for the latest model of each family
-            ProviderId::ClaudeCode => &["opus", "sonnet", "haiku"],
-        }
-    }
-
-    /// `model` if the provider offers it, else its default one.
-    pub fn model_or_default<'a>(&self, model: &'a str) -> &'a str {
-        let models = self.models();
-        if models.contains(&model) {
-            model
-        } else {
-            models[0]
+            ProviderId::Codex => "Codex",
         }
     }
 }
@@ -51,6 +37,7 @@ impl TryFrom<&str> for ProviderId {
     fn try_from(value: &str) -> Result<Self, Self::Error> {
         match value {
             "ClaudeCode" => Ok(ProviderId::ClaudeCode),
+            "Codex" => Ok(ProviderId::Codex),
             other => Err(format!("Invalid ProviderId '{other}'")),
         }
     }
@@ -158,10 +145,26 @@ pub struct Turn {
     pub stop: StopReason,
 }
 
+impl Turn {
+    pub fn text(&self) -> String {
+        self.parts
+            .iter()
+            .map(|Part::Text(text)| text.as_str())
+            .collect::<Vec<_>>()
+            .join("\n\n")
+    }
+}
+
 #[derive(Debug, thiserror::Error)]
 pub enum AiError {
     #[error("Could not reach the AI provider: {0}")]
     Connection(String),
+    /// The user has to sign in to the provider, named
+    #[error("Not signed in to {0}")]
+    SignedOut(&'static str),
+    /// The version installed of the provider, named, is too old
+    #[error("{0} is too old")]
+    Outdated(&'static str),
     #[error("{0}")]
     Other(String),
 }

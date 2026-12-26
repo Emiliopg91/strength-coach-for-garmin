@@ -3,7 +3,10 @@
 use rusqlite_orm::database::DatabasePool;
 
 use crate::{
-    ai::types::{Effort, ProviderId},
+    ai::{
+        registry,
+        types::{Effort, ProviderId},
+    },
     dao::assistant::Assistant,
 };
 
@@ -25,6 +28,19 @@ pub(crate) async fn active(pool: &DatabasePool) -> Result<Option<Assistant>, Str
     pool.run_in_connection(async |conn| Ok(Assistant::get_active(conn).await?))
         .await
         .map_err(|e| e.to_string())
+}
+
+/// The model to use of `provider`: the chosen one, or its default one.
+pub(crate) async fn model(pool: &DatabasePool, provider: ProviderId) -> Result<String, String> {
+    let chosen = pool
+        .run_in_connection(async move |conn| Ok(Assistant::get(conn, provider).await?))
+        .await
+        .map_err(|e| e.to_string())?;
+    let offered = registry::models(provider).await;
+    Ok(registry::model_or_default(
+        &offered,
+        chosen.model.as_deref(),
+    ))
 }
 
 /// Puts `provider` in use in place of the one that was, none if `None`.

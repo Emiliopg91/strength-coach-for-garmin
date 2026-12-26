@@ -125,9 +125,9 @@ export function AssistantSettings({
                                 <tr>
                                     <td colSpan={2}>
                                         <small>
-                                            {translate(
-                                                "ai_claude_code_missing",
-                                            )}
+                                            {translate("ai_provider_missing", [
+                                                provider.name,
+                                            ])}
                                         </small>
                                     </td>
                                 </tr>

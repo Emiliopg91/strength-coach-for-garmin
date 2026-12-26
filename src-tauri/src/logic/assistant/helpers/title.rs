@@ -29,7 +29,7 @@ pub(in crate::logic::assistant) async fn suggest(
         .ok_or("The assistant is off")?;
     let id = chosen.provider;
     let provider = registry::build(id).ok_or_else(|| format!("{} can't be used", id.name()))?;
-    let model = id.model_or_default(chosen.model.as_deref().unwrap_or_default());
+    let model = providers::model(pool, id).await?;
     let language = language_name(settings.read().unwrap().language);
     let system = format!(
         "You name the conversations of a user with the coach of a strength training app. You get \
@@ -41,7 +41,7 @@ pub(in crate::logic::assistant) async fn suggest(
         Some(subject) => format!("<message>\n{subject}: {question}\n</message>"),
         None => format!("<message>\n{question}\n</message>"),
     };
-    let answer = tokio::time::timeout(TIMEOUT, provider.answer_once(model, &system, &message))
+    let answer = tokio::time::timeout(TIMEOUT, provider.answer_once(&model, &system, &message))
         .await
         .map_err(|_| "The model took too long")?
         .map_err(|e| e.to_string())?;

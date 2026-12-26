@@ -1,12 +1,14 @@
-//! MCP server of the running app, through which the assistant (Claude Code) reads the training data
+//! MCP server of the running app, through which the assistant reads the training data
 //! of the profile and, after the user confirms each change in the app, changes it ([`tools`]). It
 //! asks for their permission to go out to the web through it too ([`tools::web`]).
 //!
 //! It is served over HTTP on the loopback interface, on a port picked at start, and every request
 //! must carry the token made at start. Both only reach Claude Code through the config file of
-//! [`config_file`], which only the user can read.
+//! [`config_file`], which only the user can read. For the other providers the app calls the tools
+//! itself, with [`client`].
 
 pub(crate) mod audit;
+pub(crate) mod client;
 pub(crate) mod confirm;
 pub(crate) mod more_changes;
 pub(crate) mod output;
@@ -18,7 +20,7 @@ use std::{
     convert::Infallible,
     net::{Ipv4Addr, TcpListener as StdTcpListener},
     path::PathBuf,
-    sync::{Arc, LazyLock},
+    sync::{Arc, LazyLock, OnceLock},
 };
 
 use bytes::Bytes;
@@ -59,6 +61,19 @@ pub(crate) static CONFIG_FILE: LazyLock<PathBuf> = LazyLock::new(|| {
     ))
 });
 
+/// Where the server is and what its requests must carry.
+pub(crate) struct Endpoint {
+    pub(crate) url: String,
+    pub(crate) token: String,
+}
+
+static ENDPOINT: OnceLock<Endpoint> = OnceLock::new();
+
+/// Where the server is, `None` if it could not start.
+pub(crate) fn endpoint() -> Option<&'static Endpoint> {
+    ENDPOINT.get()
+}
+
 type HttpResponse = Response<BoxBody<Bytes, Infallible>>;
 
 /// The config file for Claude Code, `None` if the server could not start.
@@ -78,12 +93,17 @@ pub(crate) fn listen(app: AppHandle) {
         Err(e) => return warn!("Could not open the MCP server for the assistant: {e}"),
     };
     let token = hex(&rand::random::<[u8; 32]>());
-    let res = listener
-        .local_addr()
-        .and_then(|address| write_config_file(address.port(), &token));
-    if let Err(e) = res {
+    let url = match listener.local_addr() {
+        Ok(address) => format!("http://127.0.0.1:{}/mcp", address.port()),
+        Err(e) => return warn!("Could not open the MCP server for the assistant: {e}"),
+    };
+    if let Err(e) = write_config_file(&url, &token) {
         return warn!("Could not write the MCP config of the assistant: {e}");
     }
+    let _ = ENDPOINT.set(Endpoint {
+        url,
+        token: token.clone(),
+    });
 
     tauri::async_runtime::spawn(serve(listener, token, move || {
         CoachServer::new(app.clone())
@@ -145,13 +165,13 @@ pub(crate) fn remove_config_file() {
     let _ = std::fs::remove_file(&*CONFIG_FILE);
 }
 
-/// Writes the Claude Code config of the server on `port`, readable by the user alone.
-fn write_config_file(port: u16, token: &str) -> std::io::Result<()> {
+/// Writes the Claude Code config of the server at `url`, readable by the user alone.
+fn write_config_file(url: &str, token: &str) -> std::io::Result<()> {
     let config = json!({
         "mcpServers": {
             SERVER_NAME: {
                 "type": "http",
-                "url": format!("http://127.0.0.1:{port}/mcp"),
+                "url": url,
                 "headers": {
                     "Authorization": format!("Bearer {token}"),
                     CONVERSATION_HEADER: format!("${{{CONVERSATION_ENV}}}"),

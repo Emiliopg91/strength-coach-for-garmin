@@ -106,14 +106,19 @@ pub(super) async fn write_line(
 /// Path of the command `name`: in the `PATH`, or in one of the `known` folders its installers put it
 /// in, as an app opened from the desktop may not have the `PATH` of the shell.
 pub(super) fn find_program(name: &str, known: &[PathBuf]) -> Option<PathBuf> {
-    let file = format!("{name}{}", std::env::consts::EXE_SUFFIX);
+    // On Windows, npm installs a script instead of a program
+    let files: &[String] = if cfg!(windows) {
+        &[format!("{name}.exe"), format!("{name}.cmd")]
+    } else {
+        &[name.to_string()]
+    };
     let in_path = std::env::var_os("PATH")
         .map(|path| std::env::split_paths(&path).collect::<Vec<_>>())
         .unwrap_or_default();
     in_path
         .iter()
         .chain(known)
-        .map(|dir| dir.join(&file))
+        .flat_map(|dir| files.iter().map(|file| dir.join(file)))
         .find(|p| is_file(p))
 }
 

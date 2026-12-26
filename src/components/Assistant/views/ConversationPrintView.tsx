@@ -59,7 +59,10 @@ export default function ConversationPrintView(): JSX.Element {
                 <span>
                     {[
                         formatTimeDate(now),
-                        provider && `${provider.name} · ${provider.model}`,
+                        provider &&
+                            [provider.name, provider.model]
+                                .filter(Boolean)
+                                .join(" · "),
                     ]
                         .filter(Boolean)
                         .join(" — ")}

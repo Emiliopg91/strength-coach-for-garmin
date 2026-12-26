@@ -21,6 +21,7 @@ fit together and the conventions the code follows.
 | `src-tauri/src/dao/<domain>/` | One file per table, the main one of the domain in its `mod.rs` and the rest without its prefix (`workouts/step.rs`): rusqlite_orm entities + repository queries |
 | `src-tauri/src/dto/` | Types that cross the IPC boundary (serde) |
 | `src-tauri/src/fit/` | FIT parser and writer (activities in, workouts/schedules out) |
+| `src-tauri/src/ai/` | AI providers of the assistant, each running a command installed on the computer: `claude_code.rs` and `codex.rs` (JSON-RPC, `json_rpc.rs`); `registry.rs` builds them and caches their models |
 | `src-tauri/src/mcp/` | MCP server the assistant reads and changes the profile's data through: `server.rs` holds `CoachServer` and what the tools share (confirming a change, telling the views to reload, errors); `tools/<domain>.rs` one file per domain with its tools, params, helpers and router, read-only tools annotated `read_only_hint`; `output.rs` the JSON they return, `confirm.rs` the Markdown of the confirmations |
 | `src-tauri/src/mtp/`, `udev/` | USB device access and udev rules |
 | `src-tauri/src/connect/` | Garmin Connect client — own code; HTTP through the shared reqwest client in `utils/http.rs` |

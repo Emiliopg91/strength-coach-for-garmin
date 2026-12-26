@@ -18,13 +18,13 @@ use tokio::{
 
 use crate::{
     ai::{
-        LlmProvider, TextFuture, TurnFuture,
+        LlmProvider, ModelsFuture, TextFuture, TurnFuture,
         process::{SessionSlot, find_program, question, with_history, write_line},
         types::{AiError, ChatRequest, Effort, Part, ProviderId, StopReason, StreamEvent, Turn},
     },
     mcp::{
         self,
-        tools::web::{APPROVE_TOOL, WEB_TOOLS},
+        tools::web::{APPROVE_TOOL, SEARCH_TOOL, WEB_TOOLS},
     },
     utils::constants,
 };
@@ -118,6 +118,11 @@ impl ClaudeCodeProvider {
             .arg("--mcp-config")
             .arg(mcp)
             .args(["--allowedTools", &format!("mcp__{}", mcp::SERVER_NAME)])
+            // It searches the web with its own tools
+            .args([
+                "--disallowedTools",
+                &format!("mcp__{}__{SEARCH_TOOL}", mcp::SERVER_NAME),
+            ])
             // The rest, the web, is asked to the user through the MCP server
             .args(["--permission-mode", "default"])
             .args([
@@ -153,6 +158,11 @@ impl ClaudeCodeProvider {
 impl LlmProvider for ClaudeCodeProvider {
     fn id(&self) -> ProviderId {
         ProviderId::ClaudeCode
+    }
+
+    fn models(&self) -> ModelsFuture<'_> {
+        // Its aliases for the latest model of each family
+        Box::pin(async { Ok(["opus", "sonnet", "haiku"].map(str::to_string).to_vec()) })
     }
 
     fn stream_turn<'a>(
@@ -218,12 +228,7 @@ impl LlmProvider for ClaudeCodeProvider {
                 }
                 return Err(AiError::Other(format!("Claude Code: {}", error.trim())));
             };
-            let turn = result(&message, String::new())?;
-            Ok(turn
-                .parts
-                .into_iter()
-                .map(|Part::Text(text)| text)
-                .collect())
+            Ok(result(&message, String::new())?.text())
         })
     }
 }

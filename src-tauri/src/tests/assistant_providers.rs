@@ -1,10 +1,34 @@
 use crate::{
-    ai::types::{Effort, ProviderId},
+    ai::{
+        registry::model_or_default,
+        types::{Effort, ProviderId},
+    },
     dao::assistant::Assistant,
     logic::assistant::helpers::providers::{active, providers, select, update},
     schema_ddls,
     tests::common::test_db,
 };
+
+/// The defaults of Codex, which the tests don't touch.
+fn codex() -> Assistant {
+    Assistant {
+        provider: ProviderId::Codex,
+        model: None,
+        effort: Effort::Low,
+        active: false,
+    }
+}
+
+#[test]
+fn uses_the_default_model_unless_the_chosen_one_is_offered() {
+    let offered = ["new".to_string(), "old".to_string()];
+    assert_eq!(model_or_default(&offered, Some("old")), "old");
+    assert_eq!(model_or_default(&offered, Some("retired")), "new");
+    assert_eq!(model_or_default(&offered, None), "new");
+    // Not knowing what is offered
+    assert_eq!(model_or_default(&[], Some("old")), "old");
+    assert_eq!(model_or_default(&[], None), "");
+}
 
 #[tokio::test]
 async fn keeps_the_choices_of_a_provider_while_off() {
@@ -15,7 +39,7 @@ async fn keeps_the_choices_of_a_provider_while_off() {
         effort: Effort::Low,
         active: false,
     };
-    assert_eq!(providers(&pool).await.unwrap(), [expected.clone()]);
+    assert_eq!(providers(&pool).await.unwrap(), [expected.clone(), codex()]);
     assert_eq!(active(&pool).await.unwrap(), None);
 
     select(&pool, Some(ProviderId::ClaudeCode)).await.unwrap();
@@ -30,7 +54,7 @@ async fn keeps_the_choices_of_a_provider_while_off() {
     select(&pool, None).await.unwrap();
     assert_eq!(active(&pool).await.unwrap(), None);
     expected.active = false;
-    assert_eq!(providers(&pool).await.unwrap(), [expected]);
+    assert_eq!(providers(&pool).await.unwrap(), [expected, codex()]);
 }
 
 /// What is stored after migrating the settings inserted with `values`, and how many of them are
@@ -79,14 +103,17 @@ async fn the_provider_moves_from_the_settings_to_its_table() {
             "('AiProvider', 'ClaudeCode'), ('AiModel', 'haiku'), ('AiEffort', 'Medium')"
         )
         .await,
-        (vec![chosen(Some("haiku"), Effort::Medium, true)], 0)
+        (
+            vec![chosen(Some("haiku"), Effort::Medium, true), codex()],
+            0
+        )
     );
     assert_eq!(
         migrated("assistant_only_provider", "('AiProvider', 'ClaudeCode')").await,
-        (vec![chosen(None, Effort::Low, true)], 0)
+        (vec![chosen(None, Effort::Low, true), codex()], 0)
     );
     assert_eq!(
         migrated("assistant_off", "('AiProvider', ''), ('AiModel', 'sonnet')").await,
-        (vec![chosen(Some("sonnet"), Effort::Low, false)], 0)
+        (vec![chosen(Some("sonnet"), Effort::Low, false), codex()], 0)
     );
 }

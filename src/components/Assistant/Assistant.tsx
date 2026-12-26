@@ -68,7 +68,7 @@ export function Assistant({
     const unavailable = !providerInfo
         ? translate("assistant_off")
         : !providerInfo.ready
-          ? translate("ai_claude_code_missing")
+          ? translate("ai_provider_missing", [providerInfo.name])
           : null;
 
     const change = (

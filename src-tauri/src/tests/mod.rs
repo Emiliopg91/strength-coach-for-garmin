@@ -13,6 +13,7 @@ mod batch_queries;
 // On Windows the generator names the sources with backslashes
 #[cfg(not(windows))]
 mod bindings;
+mod codex;
 mod commands;
 mod common;
 mod connect;

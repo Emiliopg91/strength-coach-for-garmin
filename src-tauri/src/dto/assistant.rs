@@ -7,9 +7,9 @@ pub struct AiProviderInfo {
     pub id: ProviderId,
     /// Name shown to the user
     pub name: String,
-    /// Models it offers, the default one first
+    /// Models it offers, the default one first. Empty while they aren't known, as when it isn't active
     pub models: Vec<String>,
-    /// The one of `models` the user chose, or the default one
+    /// The one of `models` the user chose, or the default one. Empty to leave it to the provider
     pub model: String,
     pub effort: Effort,
     /// Whether the assistant uses it: one at most, none while the assistant is off

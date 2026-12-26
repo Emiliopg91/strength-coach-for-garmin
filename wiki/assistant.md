@@ -6,12 +6,14 @@ An optional chat about your training, progression, recovery and nutrition, which
 
 ## Setting it up
 
-1. Install [Claude Code](https://claude.com/claude-code) on your computer and sign in to it with your Claude account. The coach uses that sign-in; the app doesn't ask for any key.
+1. Install one of these on your computer and sign in to it with your account. The coach uses that sign-in; the app doesn't ask for any key.
+   - [Claude Code](https://claude.com/claude-code), of Anthropic.
+   - [Codex](https://developers.openai.com/codex/cli), of OpenAI, version 0.180 or later.
 2. Open the coach from the top bar, and then its settings.
-3. Choose **Claude Code** as the provider, the model and the thinking effort: a higher one is slower and costs more of your plan.
+3. Choose the provider, the model and the thinking effort: a higher one is slower and costs more of your plan.
 
 > [!IMPORTANT]
-> This is the one feature that sends your training data to an AI service: your questions, and the data the coach reads to answer them, are processed by Claude under the terms of your account. With the provider set to **Off**, nothing is sent.
+> This is the one feature that sends your training data to an AI service: your questions, and the data the coach reads to answer them, are processed by the provider you choose under the terms of your account with it. With the provider set to **Off**, nothing is sent.
 
 ## Asking
 
@@ -29,7 +31,7 @@ An optional chat about your training, progression, recovery and nutrition, which
 
 Activities with their sets and heart rate, exercises with their history and records, progression suggestions, sets per muscle, workouts and their schedule, equipment, body composition, body measurements, daily health metrics and your user data.
 
-It has no access to your files or the connectors of your Claude account.
+It has no access to your files or the connectors of your account.
 
 ## Searching the internet
 
@@ -42,7 +44,7 @@ The app asks you once per question:
 
 **Accept all**, in the changes to your data, doesn't cover the internet, and allowing the internet doesn't accept any change.
 
-Searches and pages go through Claude Code. The coach is told not to put your data in them; `mcp-audit.log` records each one.
+Searches and pages go through the provider. The coach is told not to put your data in them; `mcp-audit.log` records each search. With Codex, another process does the search, which gets what to look for but neither your data nor the conversation, so it takes longer.
 
 ## What it can change
 

@@ -30,9 +30,12 @@ use crate::{
             state::{Assistant, Conversation},
             title,
         },
-        report_error,
+        report_error, settings_language,
     },
-    utils::{notifications::show_notification, translations::translate},
+    utils::{
+        notifications::show_notification,
+        translations::{translate, translate_and_replace},
+    },
 };
 
 /// The providers the assistant can use, what the user chose for each and whether it's ready.
@@ -48,23 +51,26 @@ pub async fn get_ai_providers(
             "Error reading the AI providers",
         )
     })?;
-    Ok(stored
-        .into_iter()
-        .map(|p| {
-            let id = p.provider;
-            AiProviderInfo {
-                id,
-                name: id.name().to_string(),
-                models: id.models().iter().map(|m| m.to_string()).collect(),
-                model: id
-                    .model_or_default(p.model.as_deref().unwrap_or_default())
-                    .to_string(),
-                effort: p.effort,
-                active: p.active,
-                ready: registry::is_ready(id),
-            }
-        })
-        .collect())
+    let mut infos = Vec::with_capacity(stored.len());
+    for p in stored {
+        let id = p.provider;
+        // Asking starts the provider: only the one in use
+        let models = if p.active {
+            registry::models(id).await
+        } else {
+            Vec::new()
+        };
+        infos.push(AiProviderInfo {
+            id,
+            name: id.name().to_string(),
+            model: registry::model_or_default(&models, p.model.as_deref()),
+            models,
+            effort: p.effort,
+            active: p.active,
+            ready: registry::is_ready(id),
+        });
+    }
+    Ok(infos)
 }
 
 /// Makes the assistant use `provider`, or turns it off if `None`. What was chosen for each
@@ -124,7 +130,20 @@ pub async fn ask_assistant(
     let conversation = assistant.open(id);
     let res = ask(pool, &conversation, settings, &channel, id, question).await;
     conversation.finish(&channel);
-    res.map_err(|e| report_error(e, settings, "error_assistant", "Error asking the assistant"))
+    res.map_err(|e| {
+        let lang = settings_language(settings);
+        let reason = match e {
+            AiError::SignedOut(name) => translate_and_replace("ai_signed_out", &[name], lang),
+            AiError::Outdated(name) => translate_and_replace("ai_outdated", &[name], lang),
+            e => e.to_string(),
+        };
+        report_error(
+            reason,
+            settings,
+            "error_assistant",
+            "Error asking the assistant",
+        )
+    })
 }
 
 async fn ask(
@@ -157,9 +176,7 @@ async fn ask(
     messages.push(Message::user(vec![Part::Text(question)]));
     let request = ChatRequest {
         conversation: conversation_id,
-        model: id
-            .model_or_default(chosen.model.as_deref().unwrap_or_default())
-            .to_string(),
+        model: providers::model(pool, id).await.map_err(AiError::Other)?,
         system,
         context: context::context(),
         messages,
@@ -194,14 +211,7 @@ async fn ask(
         }
     };
 
-    let text = turn
-        .parts
-        .iter()
-        .map(|part| match part {
-            Part::Text(text) => text.as_str(),
-        })
-        .collect::<Vec<_>>()
-        .join("\n\n");
+    let text = turn.text();
     let end = match turn.stop {
         StopReason::Refusal => AssistantReplyEnd::Refused,
         StopReason::MaxTokens => AssistantReplyEnd::Truncated,

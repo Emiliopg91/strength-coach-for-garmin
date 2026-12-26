@@ -6,6 +6,7 @@ use std::{
     },
 };
 
+use rusqlite_orm::database::DatabasePool;
 use tauri::ipc::Channel;
 use tauri_plugin_log::log::warn;
 use tokio::sync::watch;
@@ -17,6 +18,7 @@ use crate::{
     },
     dao::assistant::memory::AssistantMemory,
     dto::assistant::{AssistantExchange, AssistantStreamEvent},
+    logic::assistant::helpers::providers,
     mcp::status::Progress,
 };
 
@@ -113,6 +115,21 @@ impl Conversation {
         let provider = registry::build(id);
         self.provider.lock().unwrap().clone_from(&provider);
         provider
+    }
+
+    /// What the provider answering finds in the web for `query`.
+    pub(crate) async fn search_web(
+        &self,
+        pool: &DatabasePool,
+        query: &str,
+    ) -> Result<String, String> {
+        let provider = self.provider.lock().unwrap().clone();
+        let provider = provider.ok_or("Nothing is being answered")?;
+        let model = providers::model(pool, provider.id()).await?;
+        provider
+            .search_web(&model, query)
+            .await
+            .map_err(|e| e.to_string())
     }
 
     /// Takes the question that starts as the one [`cancel`](Self::cancel) stops and

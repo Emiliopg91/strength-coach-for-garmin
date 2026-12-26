@@ -87,6 +87,11 @@ or remove those that stop being true. Nothing personal about the user goes here.
   tool: the `ask` rule in the `--settings` of `ai/claude_code.rs` is what makes it always ask.
 - **Claude Code runs the tools that change something one at a time**, so the app can't see the changes to come: the
   model tells it in the `moreChanges` argument.
+- **Codex runs in isolated threads** (`isolatedDynamicTools`, experimental): the app gives it the tools and runs them
+  through its own MCP server. *Why*: its models bring tools of their own (`apply_patch`, sub-agents) that no setting
+  takes out, and test models unknown to Codex don't show them. It asks no permission to search the web and an isolated
+  thread has none, so `search_web` runs a separate process that only gets the query.
+- **Codex tells its models, not a list in the code**: they change often and may depend on the account.
 - **No images in the replies**: the app has no CSP, so showing one would download it without permission.
 
 ## Garmin

@@ -28,9 +28,16 @@ Edit its sets in the activity detail; records, 1RM and progression follow the ed
 
 It only appears while you are signed in to Garmin Connect, from **Profiles**.
 
-### The coach says Claude Code is not installed
+### The coach says Claude Code or Codex is not installed
 
-Install [Claude Code](https://claude.com/claude-code), sign in to it and open the coach again. The app looks for the `claude` command in the `PATH`, `~/.local/bin` and `~/.claude/local`.
+Install [Claude Code](https://claude.com/claude-code) or [Codex](https://developers.openai.com/codex/cli), sign in to it and open the coach again. The app looks for their commands in the `PATH` and in these folders:
+
+- `claude`: `~/.local/bin` and `~/.claude/local`.
+- `codex`: `~/.local/bin` and `~/.npm-global/bin`.
+
+### The coach says Codex is too old
+
+It needs Codex 0.180 or later: older versions may not keep the coach away from your files. Update it and ask again.
 
 ### Windows warns about an unknown publisher
 

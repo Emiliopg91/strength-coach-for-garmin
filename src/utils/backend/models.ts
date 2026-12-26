@@ -496,6 +496,7 @@ export interface PromptRequest {
 // From src-tauri/src/ai/types.rs
 export enum ProviderId {
 	ClaudeCode = "ClaudeCode",
+	Codex = "Codex",
 }
 
 // From src-tauri/src/dto/report.rs

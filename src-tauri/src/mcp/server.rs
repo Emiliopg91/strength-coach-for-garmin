@@ -82,7 +82,7 @@ impl CoachServer {
     }
 
     /// The conversation that calls the tools, if it's known and still open.
-    fn conversation(&self) -> Option<Arc<Conversation>> {
+    pub(super) fn conversation(&self) -> Option<Arc<Conversation>> {
         let id = self.conversation.get().copied().flatten()?;
         self.app.state::<Assistant>().conversation(id)
     }

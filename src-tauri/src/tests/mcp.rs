@@ -33,7 +33,7 @@ use crate::{
             activities::{NewSetParams, build_new_sets},
             equipment::{equipment_label, loading_text, parse_equipment_kind},
             exercises::parse_reps_range,
-            web::{APPROVE_TOOL, searching},
+            web::{APPROVE_TOOL, SEARCH_TOOL, searching},
             workouts::{StepParams, build_steps},
         },
     },
@@ -163,9 +163,10 @@ fn tells_what_is_searched_on_the_web() {
 }
 
 #[test]
-fn has_the_tool_that_approves_the_web() {
-    // The name Claude Code is told
+fn has_the_tools_for_the_web() {
+    // The names each provider is told, or not offered
     assert!(CoachServer::tools().get(APPROVE_TOOL).is_some());
+    assert!(CoachServer::tools().get(SEARCH_TOOL).is_some());
 }
 
 #[tokio::test]

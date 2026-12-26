@@ -1585,9 +1585,15 @@ ai_provider:
 ai_provider_off:
   en: "Off"
   es: Desactivado
-ai_claude_code_missing:
-  en: Claude Code is not installed on this computer. Install it and sign in with your Claude account to use it here
-  es: Claude Code no está instalado en este ordenador. Instálalo e inicia sesión con tu cuenta de Claude para usarlo aquí
+ai_provider_missing:
+  en: "{} is not installed on this computer. Install it and sign in with your account to use it here"
+  es: "{} no está instalado en este ordenador. Instálalo e inicia sesión con tu cuenta para usarlo aquí"
+ai_signed_out:
+  en: "You are not signed in to {}. Open it in a terminal, sign in and ask again."
+  es: "No has iniciado sesión en {}. Ábrelo en una terminal, inicia sesión y vuelve a preguntar."
+ai_outdated:
+  en: "The installed version of {} is too old. Update it and ask again."
+  es: "La versión instalada de {} es demasiado antigua. Actualízala y vuelve a preguntar."
 assistant_off:
   en: The coach is off. Choose a provider in its settings to use it.
   es: El coach está desactivado. Elige un proveedor en sus ajustes para usarlo.
