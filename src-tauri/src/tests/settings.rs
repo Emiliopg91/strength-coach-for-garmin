@@ -18,16 +18,16 @@ use crate::{
 #[test]
 fn units_parse_and_display_roundtrip() {
     for unit in [DistanceUnit::Kilometers, DistanceUnit::Miles] {
-        let parsed = DistanceUnit::try_from(unit.to_string().as_str()).unwrap();
+        let parsed = unit.to_string().parse::<DistanceUnit>().unwrap();
         assert_eq!(parsed.to_string(), unit.to_string());
     }
     for unit in [WeightUnit::Kilograms, WeightUnit::Pounds] {
-        let parsed = WeightUnit::try_from(unit.to_string().as_str()).unwrap();
+        let parsed = unit.to_string().parse::<WeightUnit>().unwrap();
         assert_eq!(parsed.to_string(), unit.to_string());
     }
 
     for gender in [Gender::Male, Gender::Female] {
-        let parsed = Gender::try_from(gender.to_string().as_str()).unwrap();
+        let parsed = gender.to_string().parse::<Gender>().unwrap();
         assert_eq!(parsed.to_string(), gender.to_string());
     }
 
@@ -43,8 +43,8 @@ fn units_parse_and_display_roundtrip() {
     assert!(parse_height("300").is_err());
     assert!(parse_height("tall").is_err());
 
-    assert!(DistanceUnit::try_from("Parsecs").is_err());
-    assert!(WeightUnit::try_from("kilograms").is_err());
+    assert!("Parsecs".parse::<DistanceUnit>().is_err());
+    assert!("kilograms".parse::<WeightUnit>().is_err());
 }
 
 #[tokio::test]

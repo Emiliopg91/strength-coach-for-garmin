@@ -53,13 +53,13 @@ pub async fn update_user_values(
         for &(key, value) in values {
             let mut data = UserData::default();
             match key {
-                UserKey::Gender => data.gender = Some(value.try_into()?),
+                UserKey::Gender => data.gender = Some(value.parse()?),
                 UserKey::BirthDate => data.birth_date = parse_birth_date(value)?,
-                UserKey::DailyActivity => data.daily_activity = value.try_into()?,
+                UserKey::DailyActivity => data.daily_activity = value.parse()?,
                 UserKey::Height => data.height = parse_height(value)?,
-                UserKey::WeightGoal => data.weight_goal = value.try_into()?,
-                UserKey::DistanceUnit => updated.distance_unit = value.try_into()?,
-                UserKey::WeightUnit => updated.weight_unit = value.try_into()?,
+                UserKey::WeightGoal => data.weight_goal = value.parse()?,
+                UserKey::DistanceUnit => updated.distance_unit = value.parse()?,
+                UserKey::WeightUnit => updated.weight_unit = value.parse()?,
                 UserKey::Language => updated.language = Languages::from_name(value),
                 UserKey::SyncOnStart => updated.sync_on_start = value == "true",
             }

@@ -39,10 +39,10 @@ impl ProviderId {
     }
 }
 
-impl TryFrom<&str> for ProviderId {
-    type Error = String;
+impl std::str::FromStr for ProviderId {
+    type Err = String;
 
-    fn try_from(value: &str) -> Result<Self, Self::Error> {
+    fn from_str(value: &str) -> Result<Self, Self::Err> {
         match value {
             "ClaudeCode" => Ok(ProviderId::ClaudeCode),
             "Codex" => Ok(ProviderId::Codex),
@@ -73,10 +73,10 @@ impl Effort {
     }
 }
 
-impl TryFrom<&str> for Effort {
-    type Error = String;
+impl std::str::FromStr for Effort {
+    type Err = String;
 
-    fn try_from(value: &str) -> Result<Self, Self::Error> {
+    fn from_str(value: &str) -> Result<Self, Self::Err> {
         match value {
             "Low" => Ok(Effort::Low),
             "Medium" => Ok(Effort::Medium),

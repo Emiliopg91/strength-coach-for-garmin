@@ -20,7 +20,10 @@ impl ToSql for ProviderId {
 
 impl FromSql for ProviderId {
     fn column_result(value: ValueRef<'_>) -> FromSqlResult<Self> {
-        ProviderId::try_from(value.as_str()?).map_err(|e| FromSqlError::Other(e.into()))
+        value
+            .as_str()?
+            .parse::<ProviderId>()
+            .map_err(|e| FromSqlError::Other(e.into()))
     }
 }
 
@@ -38,7 +41,10 @@ impl ToSql for Effort {
 
 impl FromSql for Effort {
     fn column_result(value: ValueRef<'_>) -> FromSqlResult<Self> {
-        Effort::try_from(value.as_str()?).map_err(|e| FromSqlError::Other(e.into()))
+        value
+            .as_str()?
+            .parse::<Effort>()
+            .map_err(|e| FromSqlError::Other(e.into()))
     }
 }
 

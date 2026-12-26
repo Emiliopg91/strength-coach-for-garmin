@@ -87,10 +87,10 @@ impl Settings {
             let value = value.as_str();
             match name {
                 UserKey::DistanceUnit => {
-                    settings.distance_unit = value.try_into().unwrap_or(DistanceUnit::Kilometers)
+                    settings.distance_unit = value.parse().unwrap_or(DistanceUnit::Kilometers)
                 }
                 UserKey::WeightUnit => {
-                    settings.weight_unit = value.try_into().unwrap_or(WeightUnit::Kilograms)
+                    settings.weight_unit = value.parse().unwrap_or(WeightUnit::Kilograms)
                 }
                 UserKey::SyncOnStart => settings.sync_on_start = value == "true",
                 UserKey::Language => settings.language = Languages::from(value),

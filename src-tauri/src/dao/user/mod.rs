@@ -47,10 +47,10 @@ impl UserKey {
     }
 }
 
-impl TryFrom<&str> for UserKey {
-    type Error = String;
+impl std::str::FromStr for UserKey {
+    type Err = String;
 
-    fn try_from(value: &str) -> Result<Self, Self::Error> {
+    fn from_str(value: &str) -> Result<Self, Self::Err> {
         match value {
             "BirthDate" => Ok(UserKey::BirthDate),
             "DailyActivity" => Ok(UserKey::DailyActivity),
@@ -74,7 +74,10 @@ impl ToSql for UserKey {
 
 impl FromSql for UserKey {
     fn column_result(value: ValueRef<'_>) -> FromSqlResult<Self> {
-        UserKey::try_from(value.as_str()?).map_err(|e| FromSqlError::Other(e.into()))
+        value
+            .as_str()?
+            .parse::<UserKey>()
+            .map_err(|e| FromSqlError::Other(e.into()))
     }
 }
 
@@ -148,15 +151,15 @@ impl From<Vec<User>> for UserData {
         let mut data = Self::default();
         for User { name, value } in rows {
             match name {
-                UserKey::Gender => data.gender = Gender::try_from(value.as_str()).ok(),
+                UserKey::Gender => data.gender = value.as_str().parse::<Gender>().ok(),
                 UserKey::BirthDate => data.birth_date = parse_birth_date(&value).ok().flatten(),
                 UserKey::DailyActivity => {
                     data.daily_activity =
-                        DailyActivity::try_from(value.as_str()).unwrap_or_default()
+                        value.as_str().parse::<DailyActivity>().unwrap_or_default()
                 }
                 UserKey::Height => data.height = parse_height(&value).ok().flatten(),
                 UserKey::WeightGoal => {
-                    data.weight_goal = WeightGoal::try_from(value.as_str()).unwrap_or_default()
+                    data.weight_goal = value.as_str().parse::<WeightGoal>().unwrap_or_default()
                 }
                 // Those of `Settings`
                 UserKey::DistanceUnit
@@ -177,10 +180,10 @@ pub enum Gender {
     Female,
 }
 
-impl TryFrom<&str> for Gender {
-    type Error = String;
+impl std::str::FromStr for Gender {
+    type Err = String;
 
-    fn try_from(value: &str) -> Result<Self, Self::Error> {
+    fn from_str(value: &str) -> Result<Self, Self::Err> {
         match value {
             "Male" => Ok(Gender::Male),
             "Female" => Ok(Gender::Female),
@@ -214,10 +217,10 @@ pub enum DailyActivity {
     Physical,
 }
 
-impl TryFrom<&str> for DailyActivity {
-    type Error = String;
+impl std::str::FromStr for DailyActivity {
+    type Err = String;
 
-    fn try_from(value: &str) -> Result<Self, Self::Error> {
+    fn from_str(value: &str) -> Result<Self, Self::Err> {
         match value {
             "Sedentary" => Ok(DailyActivity::Sedentary),
             "Light" => Ok(DailyActivity::Light),
@@ -255,10 +258,10 @@ pub enum WeightGoal {
     GainHalf,
 }
 
-impl TryFrom<&str> for WeightGoal {
-    type Error = String;
+impl std::str::FromStr for WeightGoal {
+    type Err = String;
 
-    fn try_from(value: &str) -> Result<Self, Self::Error> {
+    fn from_str(value: &str) -> Result<Self, Self::Err> {
         match value {
             "LoseHalf" => Ok(WeightGoal::LoseHalf),
             "LoseQuarter" => Ok(WeightGoal::LoseQuarter),
@@ -294,10 +297,10 @@ pub enum DistanceUnit {
     Miles,
 }
 
-impl TryFrom<&str> for DistanceUnit {
-    type Error = String;
+impl std::str::FromStr for DistanceUnit {
+    type Err = String;
 
-    fn try_from(value: &str) -> Result<Self, Self::Error> {
+    fn from_str(value: &str) -> Result<Self, Self::Err> {
         match value {
             "Kilometers" => Ok(DistanceUnit::Kilometers),
             "Miles" => Ok(DistanceUnit::Miles),
@@ -323,10 +326,10 @@ pub enum WeightUnit {
     Pounds,
 }
 
-impl TryFrom<&str> for WeightUnit {
-    type Error = String;
+impl std::str::FromStr for WeightUnit {
+    type Err = String;
 
-    fn try_from(value: &str) -> Result<Self, Self::Error> {
+    fn from_str(value: &str) -> Result<Self, Self::Err> {
         match value {
             "Kilograms" => Ok(WeightUnit::Kilograms),
             "Pounds" => Ok(WeightUnit::Pounds),

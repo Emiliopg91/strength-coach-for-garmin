@@ -75,7 +75,7 @@ impl CoachServer {
         let mut changes = Vec::new();
 
         if let Some(value) = &params.gender {
-            let gender = Gender::try_from(value.trim()).map_err(invalid)?;
+            let gender = value.trim().parse::<Gender>().map_err(invalid)?;
             if current.gender != Some(gender) {
                 changes.push(Change::new(
                     units.text("gender"),
@@ -117,7 +117,7 @@ impl CoachServer {
             }
         }
         if let Some(value) = &params.daily_activity {
-            let activity = DailyActivity::try_from(value.trim()).map_err(invalid)?;
+            let activity = value.trim().parse::<DailyActivity>().map_err(invalid)?;
             if current.daily_activity != activity {
                 let text = |a: DailyActivity| {
                     units.text(&format!("daily_activity_{}", a.to_string().to_lowercase()))
@@ -131,7 +131,7 @@ impl CoachServer {
             }
         }
         if let Some(value) = &params.weight_goal {
-            let goal = WeightGoal::try_from(value.trim()).map_err(invalid)?;
+            let goal = value.trim().parse::<WeightGoal>().map_err(invalid)?;
             if current.weight_goal != goal {
                 changes.push(Change::new(
                     units.text("weight_goal"),
