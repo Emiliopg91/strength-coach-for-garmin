@@ -28,7 +28,7 @@ Edit its sets in the activity detail; records, 1RM and progression follow the ed
 
 It only appears while you are signed in to Garmin Connect, from **Profiles**.
 
-### The coach says its provider is not installed
+### The coach says its provider is not installed, or doesn't list it
 
 Install [Claude Code](https://claude.com/claude-code), [Codex](https://developers.openai.com/codex/cli) or [GitHub Copilot CLI](https://docs.github.com/copilot/how-tos/copilot-cli), sign in to it and open the coach again. The app looks for their commands in the `PATH` and in these folders:
 

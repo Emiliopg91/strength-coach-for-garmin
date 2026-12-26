@@ -11,7 +11,7 @@ An optional chat about your training, progression, recovery and nutrition, which
    - [Codex](https://developers.openai.com/codex/cli), of OpenAI, version 0.180 or later.
    - [GitHub Copilot CLI](https://docs.github.com/copilot/how-tos/copilot-cli), tested with version 1.0.129.
 2. Open the coach from the top bar, and then its settings.
-3. Choose the provider, the model and the thinking effort: a higher one is slower and costs more of your plan.
+3. Choose the provider, among those installed, the model and the thinking effort: a higher one is slower and costs more of your plan.
 
 > [!IMPORTANT]
 > This is the one feature that sends your training data to an AI service: your questions, and the data the coach reads to answer them, are processed by the provider you choose under the terms of your account with it. With the provider set to **Off**, nothing is sent.

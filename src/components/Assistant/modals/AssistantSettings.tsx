@@ -21,7 +21,7 @@ import { useContext, useEffect, useEffectEvent, useState } from "react";
 import { Modal } from "@/components/Dialogs/Modal";
 
 type Props = {
-    /** Providers the assistant can use. */
+    /** All the providers, installed or not. */
     providers: AiProviderInfo[];
     onProvidersChange: (providers: AiProviderInfo[]) => void;
     onClose: () => void;
@@ -38,6 +38,8 @@ export function AssistantSettings({
     const [memories, setMemories] = useState<AssistantMemoryItem[]>([]);
 
     const provider = providers.find((p) => p.active);
+    // The one in use stays even if it was uninstalled, to tell it
+    const selectable = providers.filter((p) => p.ready || p.active);
 
     const loadMemories = useEffectEvent(() => {
         BackendClient.getAssistantMemories()
@@ -113,7 +115,7 @@ export function AssistantSettings({
                                         <MenuItem value="">
                                             {translate("ai_provider_off")}
                                         </MenuItem>
-                                        {providers.map((p) => (
+                                        {selectable.map((p) => (
                                             <MenuItem key={p.id} value={p.id}>
                                                 {p.name}
                                             </MenuItem>
@@ -121,6 +123,19 @@ export function AssistantSettings({
                                     </Select>
                                 </td>
                             </tr>
+                            {selectable.length === 0 && (
+                                <tr>
+                                    <td colSpan={2}>
+                                        <small>
+                                            {translate("ai_provider_none", [
+                                                providers
+                                                    .map((p) => p.name)
+                                                    .join(", "),
+                                            ])}
+                                        </small>
+                                    </td>
+                                </tr>
+                            )}
                             {provider && !provider.ready && (
                                 <tr>
                                     <td colSpan={2}>

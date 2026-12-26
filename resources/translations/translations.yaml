@@ -1588,6 +1588,9 @@ ai_provider_off:
 ai_provider_missing:
   en: "{} is not installed on this computer. Install it and sign in with your account to use it here"
   es: "{} no está instalado en este ordenador. Instálalo e inicia sesión con tu cuenta para usarlo aquí"
+ai_provider_none:
+  en: "No provider is installed on this computer. Install one of these and sign in with your account: {}"
+  es: "No hay ningún proveedor instalado en este ordenador. Instala uno de estos e inicia sesión con tu cuenta: {}"
 ai_signed_out:
   en: "You are not signed in to {}. Open it in a terminal, sign in and ask again."
   es: "No has iniciado sesión en {}. Ábrelo en una terminal, inicia sesión y vuelve a preguntar."
