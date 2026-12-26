@@ -9,6 +9,8 @@ Packages for every release are on the [releases page](https://github.com/Emiliop
 
 Install `strength-coach-for-garmin` from the AUR.
 
+The [coach](assistant.md) needs one of its optional dependencies: `claude-code`, `openai-codex` or `github-copilot-cli`.
+
 ## Debian 12+ / Ubuntu 22.04+
 
 ```bash
