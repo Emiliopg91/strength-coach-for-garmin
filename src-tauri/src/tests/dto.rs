@@ -29,14 +29,9 @@ fn activity_list_item_body_battery() {
 
     activity.body_battery_start = Some(69);
     activity.body_battery_end = Some(55);
-    let item = ActivityListItem::from(&activity);
-    assert_eq!(item.body_battery, Some((69, 55)));
-    // The views don't get it
-    assert!(
-        serde_json::to_value(&item)
-            .unwrap()
-            .get("bodyBattery")
-            .is_none()
+    assert_eq!(
+        ActivityListItem::from(&activity).body_battery,
+        Some((69, 55))
     );
 }
 

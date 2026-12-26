@@ -640,6 +640,7 @@ describe("ActivityUtils.calculateWorkoutLoad", () => {
         date.setDate(date.getDate() - daysAgo);
         return {
             activeCalories: 0,
+            bodyBattery: null,
             hasRecord: false,
             hadRecord: false,
             name: "Activity",

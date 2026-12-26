@@ -34,9 +34,7 @@ pub struct ActivityListItem {
     pub has_sets: bool,
     /// Left out of the stats: its sets don't count for the exercises nor the muscles
     pub hide_stats: bool,
-    /// Body Battery as it started and as it ended, if known. Only for the assistant: the lists of the
-    /// app don't show it
-    #[serde(skip)]
+    /// Body Battery as it started and as it ended, if known
     pub body_battery: Option<(u8, u8)>,
 }
 

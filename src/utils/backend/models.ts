@@ -50,6 +50,7 @@ export interface ActivityLapDto {
 // From src-tauri/src/dto/activities.rs
 export interface ActivityListItem {
   activeCalories: number;
+  bodyBattery: [number, number] | null;
   hadRecord: boolean;
   hasRecord: boolean;
   hasSets: boolean;

@@ -11,6 +11,7 @@ const activity = (
     overrides: Partial<ActivityListItem> = {},
 ): ActivityListItem => ({
     activeCalories: 100,
+    bodyBattery: null,
     hasRecord: false,
     hadRecord: false,
     hasSets: false,
@@ -60,6 +61,25 @@ describe("weeklyBySport", () => {
         expect(sum("time").at(-1)!.totals).toEqual({ 10: 1200 });
         expect(sum("load").at(-1)!.totals).toEqual({ 10: 80 });
         expect(sum("kcal").at(-2)!.totals).toEqual({ 1: 100 });
+    });
+
+    it("sums the Body Battery drained, without the activities where it isn't known", () => {
+        const activities = [
+            activity(new Date(2026, 11, 14, 8), 10, { bodyBattery: [69, 55] }),
+            activity(new Date(2026, 11, 15, 8), 10, { bodyBattery: [40, 37] }),
+            activity(new Date(2026, 11, 16, 8), 10),
+            // Recharged
+            activity(new Date(2026, 11, 16, 9), 11, { bodyBattery: [30, 32] }),
+        ];
+        const [weeks, sports] = weeklyBySport(
+            activities,
+            "bodyBattery",
+            today,
+            1,
+            mondayStart,
+        );
+        expect(weeks.at(-1)!.totals).toEqual({ 10: 17 });
+        expect(sports).toEqual([10]);
     });
 
     it("leaves out the activities before the first week, counting those hidden from the stats", () => {

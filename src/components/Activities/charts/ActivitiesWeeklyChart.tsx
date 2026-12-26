@@ -32,6 +32,7 @@ const METRIC_LABELS: Record<WeeklyMetric, string> = {
     time: "time",
     load: "workout_load",
     kcal: "active_calories",
+    bodyBattery: "body_battery",
 };
 
 type TooltipProps = TooltipContentProps & {
@@ -79,7 +80,7 @@ type Props = {
     activities: ActivityListItem[];
 };
 
-/** Activities, time, load or calories of each week of the last months, stacked by sport. */
+/** Activities, time, load, calories or Body Battery of each week of the last months, stacked by sport. */
 export function ActivitiesWeeklyChart({ activities }: Props) {
     const { translate } = useContext(I18nSettingsContext);
     const adapter = usePickerAdapter();

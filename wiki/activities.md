@@ -6,7 +6,7 @@
 
 ## The list
 
-Above the list, a chart shows each week of the last 6 months by sport: activities, time, load or active calories. It is hidden while the list is filtered.
+Above the list, a chart shows each week of the last 6 months by sport: activities, time, load, active calories or the Body Battery they drained, without the activities where it isn't known. It is hidden while the list is filtered.
 
 **Add activity** imports activities from disk, Garmin Connect or a plugged watch, or registers one by hand.
 

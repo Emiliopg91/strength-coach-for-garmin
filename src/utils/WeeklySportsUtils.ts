@@ -1,7 +1,10 @@
 import { ActivityListItem } from "./backend/models";
 
-/** What the weekly chart of the activities sums: how many there are, or their time, load or calories. */
-export type WeeklyMetric = "count" | "time" | "load" | "kcal";
+/**
+ * What the weekly chart of the activities sums: how many there are, or their time, load, calories or
+ * the Body Battery they drained.
+ */
+export type WeeklyMetric = "count" | "time" | "load" | "kcal" | "bodyBattery";
 
 /** A week of the chart: its start in milliseconds and the sum of each sport, keyed by sport id. */
 export interface SportsWeek {
@@ -19,6 +22,11 @@ const metricOf = (activity: ActivityListItem, metric: WeeklyMetric) => {
             return activity.trainingLoad;
         case "kcal":
             return activity.activeCalories;
+        case "bodyBattery": {
+            // Not known in all of them, and never below 0: a calm one may recharge it
+            const [start, end] = activity.bodyBattery ?? [0, 0];
+            return Math.max(0, start - end);
+        }
     }
 };
 
@@ -62,7 +70,7 @@ export function weeklyBySport(
         }
         const index = starts.findLastIndex((start) => start <= time);
         const value = metricOf(activity, metric);
-        // Not measured, as in the activities registered by hand
+        // Nothing to add, or not measured, as in the activities registered by hand
         if (value == 0) {
             continue;
         }
