@@ -102,8 +102,9 @@ fn memory(memories: &[AssistantMemory], language: &str) -> String {
          schedule and availability, equipment outside the app, how they respond to training), \
          save it with `remember`, without asking: one fact per call, short and self-contained, \
          in {language}. Don't save what only matters today. When a memory stops being true, \
-         remove it with `forget`, and save the new fact if there is one. The user can see and \
-         delete the memories in the app. What you remember:\n{known}"
+         remove it with `forget`, and save the new fact if there is one. When a memory contradicts \
+         their data in the app, trust the data and correct the memory the same way, keeping what \
+         still holds of it. The user can see and delete the memories in the app. What you remember:\n{known}"
     )
 }
 
