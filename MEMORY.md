@@ -84,7 +84,7 @@ or remove those that stop being true. Nothing personal about the user goes here.
 - **Accept or decline all only with several changes**; declining goes on the left of the prompts, accepting on the
   right.
 - **Claude Code opens some sites without asking** (seen with `docs.python.org`), even with a permission prompt
-  tool: the `ask` rule in the `--settings` of `ai/claude_code.rs` is what makes it always ask.
+  tool: the `ask` rule in the `--settings` of `ai/providers/claude_code.rs` is what makes it always ask.
 - **Claude Code runs the tools that change something one at a time**, so the app can't see the changes to come: the
   model tells it in the `moreChanges` argument.
 - **Codex runs in isolated threads** (`isolatedDynamicTools`, experimental): the app gives it the tools and runs them

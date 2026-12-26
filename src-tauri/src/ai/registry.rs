@@ -6,7 +6,8 @@ use tauri_plugin_log::log::warn;
 use tokio::sync::Mutex;
 
 use crate::ai::{
-    LlmProvider, claude_code::ClaudeCodeProvider, codex::CodexProvider, copilot::CopilotProvider,
+    LlmProvider,
+    providers::{claude_code::ClaudeCodeProvider, codex::CodexProvider, copilot::CopilotProvider},
     types::ProviderId,
 };
 

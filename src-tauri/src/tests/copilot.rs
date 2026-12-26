@@ -4,7 +4,7 @@ use serde_json::{Value, json};
 
 use crate::{
     ai::{
-        copilot::{account, model_names, offers, run_prompt},
+        providers::copilot::{account, model_names, offers, run_prompt},
         types::{AiError, StopReason, StreamEvent, Turn},
     },
     tests::codex::Agent,

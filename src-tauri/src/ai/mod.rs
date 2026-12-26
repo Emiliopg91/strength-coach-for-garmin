@@ -1,11 +1,9 @@
 //! AI providers behind one interface, so the assistant works the same with any of them. Adding one
-//! takes its adapter, its entry in [`ProviderId`] and its case in [`registry::build`].
+//! takes its adapter in `providers`, its entry in [`ProviderId`] and its case in [`registry::build`].
 
-mod claude_code;
-pub(crate) mod codex;
-pub(crate) mod copilot;
 pub(crate) mod json_rpc;
 mod process;
+pub(crate) mod providers;
 pub mod registry;
 pub mod types;
 

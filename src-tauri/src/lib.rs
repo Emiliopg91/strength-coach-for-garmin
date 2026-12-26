@@ -538,7 +538,7 @@ pub fn run(log_level: LevelFilter) {
             app.manage(MtpLock::new(tokio::sync::Mutex::new(MtpClient::default())));
             app.manage(Assistant::default());
             mcp::listen(app.handle().clone());
-            ai::copilot::remove_homes();
+            ai::providers::copilot::remove_homes();
 
             debug!("Setup finished");
             Ok(())
@@ -555,7 +555,7 @@ pub fn run(log_level: LevelFilter) {
                 // SQLite checkpoint the WAL and remove the -wal and -shm files
                 tauri::async_runtime::block_on(app.state::<DatabasePool>().close());
                 mcp::remove_config_file();
-                ai::copilot::remove_homes();
+                ai::providers::copilot::remove_homes();
                 info!(
                     "Stopped {} v{}",
                     *constants::APP_NAME,

@@ -15,8 +15,10 @@ use tokio::io::{
 
 use crate::{
     ai::{
-        codex::{isolated_thread, model_names, run_turn, search_thread, version, without_tools},
         json_rpc::{Incoming, JsonRpc},
+        providers::codex::{
+            isolated_thread, model_names, run_turn, search_thread, version, without_tools,
+        },
         types::{AiError, StopReason, StreamEvent, Turn},
     },
     mcp::{Endpoint, client::ToolClient, serve, server::conversation_id},
