@@ -10,7 +10,7 @@ use serde::Deserialize;
 use serde_json::json as value;
 
 use crate::{
-    logic::assistant::helpers::memory,
+    logic::assistant::helpers::{memory, state::MemoryChange},
     mcp::server::{CoachServer, invalid, json},
 };
 
@@ -39,6 +39,10 @@ impl CoachServer {
         let id = memory::remember(&self.pool, &params.text)
             .await
             .map_err(invalid)?;
+        self.memory_changed(&MemoryChange::Saved {
+            id,
+            text: params.text.trim().to_string(),
+        });
         json(&value!({ "remembered": true, "id": id }))
     }
 
@@ -53,6 +57,7 @@ impl CoachServer {
         if !forgotten {
             return Err(invalid(format!("No memory with id {}", params.id)));
         }
+        self.memory_changed(&MemoryChange::Forgotten(params.id));
         json(&value!({ "forgotten": true }))
     }
 }

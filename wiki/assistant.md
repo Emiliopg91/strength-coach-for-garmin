@@ -74,7 +74,7 @@ The tools it used and the changes and internet accesses you accepted or declined
 
 ![Coach settings and what it remembers](../resources/screenshots/screenshot21.png)
 
-The coach saves by itself the facts about you that will matter in later conversations, such as injuries, goals or preferences. When one contradicts your data in the app, it goes by the data and corrects what it remembered. See them, and delete any of them, in **What the coach remembers**, in its settings. Each profile has its own.
+The coach saves by itself the facts about you that will matter in later conversations, such as injuries, goals or preferences. When one contradicts your data in the app, it goes by the data and corrects what it remembered. See them, and delete any of them, in **What the coach remembers**, in its settings. What it saves and what you delete also reach the conversations already open, from their next question on. Each profile has its own.
 
 ---
 

@@ -27,7 +27,7 @@ use crate::{
     logic::{
         assistant::helpers::{
             context, memory, providers,
-            state::{Assistant, Conversation},
+            state::{Assistant, Conversation, MemoryChange},
             title,
         },
         report_error, settings_language,
@@ -167,12 +167,20 @@ async fn ask(
         .ok_or_else(|| AiError::Other(format!("{} can't be used", id.name())))?;
 
     let mut history = conversation.messages.lock().await;
+    let mut changes = conversation.memory_changes();
     if history.is_empty() {
+        // Already in the memories read now
+        conversation.memory_changes_told(changes.len());
+        changes.clear();
         *conversation.memories.lock().unwrap() =
             memory::memories(pool).await.map_err(AiError::Other)?;
     }
     let system = context::system_prompt(&settings, &conversation.memories.lock().unwrap());
     let mut messages = history.clone();
+    let question = match context::memory_changes(&changes) {
+        Some(note) => format!("{note}\n\n{question}"),
+        None => question,
+    };
     messages.push(Message::user(vec![Part::Text(question)]));
     let request = ChatRequest {
         conversation: conversation_id,
@@ -224,6 +232,8 @@ async fn ask(
             parts: turn.parts,
         });
         *history = messages;
+        // Only now: a question cancelled or failed is left out, with the changes it told
+        conversation.memory_changes_told(changes.len());
     }
     Ok(AssistantReply { text, end })
 }
@@ -287,18 +297,21 @@ pub async fn get_assistant_memories(
         .collect())
 }
 
-/// Makes the assistant forget the memory `id`, from its next conversation on.
+/// Makes the assistant forget the memory `id`, from the next question of each conversation on.
 pub async fn delete_assistant_memory(
     pool: &DatabasePool,
+    assistant: &Assistant,
     settings: &SettingsLock,
     id: u32,
 ) -> Result<(), String> {
-    memory::forget(pool, id).await.map(|_| ()).map_err(|e| {
+    memory::forget(pool, id).await.map_err(|e| {
         report_error(
             e,
             settings,
             "error_assistant_memory",
             "Error deleting an assistant memory",
         )
-    })
+    })?;
+    assistant.memory_changed(&MemoryChange::Forgotten(id), None);
+    Ok(())
 }

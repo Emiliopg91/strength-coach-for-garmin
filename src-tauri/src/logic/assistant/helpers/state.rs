@@ -47,6 +47,20 @@ impl Assistant {
         self.conversations.lock().unwrap().get(&id).cloned()
     }
 
+    /// Leaves `change` to tell in the next question of every open conversation but `except`, the
+    /// one that made it, if any.
+    pub(crate) fn memory_changed(&self, change: &MemoryChange, except: Option<u32>) {
+        for (id, conversation) in self.conversations.lock().unwrap().iter() {
+            if Some(*id) != except {
+                conversation
+                    .memory_changes
+                    .lock()
+                    .unwrap()
+                    .push(change.clone());
+            }
+        }
+    }
+
     /// Forgets the conversation `id`, stopping the question being answered in it, if any.
     pub(crate) fn close(&self, id: u32) {
         let closed = self.conversations.lock().unwrap().remove(&id);
@@ -56,6 +70,13 @@ impl Assistant {
     }
 }
 
+/// A change in the memories of the user, made after a conversation read them.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) enum MemoryChange {
+    Saved { id: u32, text: String },
+    Forgotten(u32),
+}
+
 /// A conversation with the assistant. Each has its own client of the provider, so they are
 /// answered at the same time.
 #[derive(Default)]
@@ -63,9 +84,11 @@ pub(crate) struct Conversation {
     /// Messages of the conversation, as the model sees them. Held for the whole of a question, so
     /// the questions of a conversation go one at a time
     pub(in crate::logic::assistant) messages: tokio::sync::Mutex<Vec<Message>>,
-    /// The memories of the user as the conversation started: those saved since are in the
-    /// conversation, and changing the instructions would restart the model
+    /// The memories of the user as the conversation started. Later changes are told with the
+    /// questions, as changing the instructions would restart the model
     pub(in crate::logic::assistant) memories: Mutex<Vec<AssistantMemory>>,
+    /// Changes in the memories the model hasn't been told yet, in order
+    memory_changes: Mutex<Vec<MemoryChange>>,
     /// Client of the provider last used, built again when the provider changes
     provider: Mutex<Option<Arc<dyn LlmProvider>>>,
     /// Cancels the question being answered
@@ -130,6 +153,16 @@ impl Conversation {
             .search_web(&model, query)
             .await
             .map_err(|e| e.to_string())
+    }
+
+    /// The changes in the memories the model hasn't been told yet, in order.
+    pub(crate) fn memory_changes(&self) -> Vec<MemoryChange> {
+        self.memory_changes.lock().unwrap().clone()
+    }
+
+    /// The model knows the first `count` changes in the memories: they aren't told again.
+    pub(crate) fn memory_changes_told(&self, count: usize) {
+        self.memory_changes.lock().unwrap().drain(..count);
     }
 
     /// Takes the question that starts as the one [`cancel`](Self::cancel) stops and

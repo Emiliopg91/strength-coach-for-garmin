@@ -3,7 +3,11 @@ use std::sync::Arc;
 use hyper::{Request, http::request::Parts};
 
 use crate::{
-    logic::assistant::helpers::{state::Assistant, title::clean},
+    logic::assistant::helpers::{
+        context::memory_changes,
+        state::{Assistant, MemoryChange},
+        title::clean,
+    },
     mcp::{CONVERSATION_HEADER, server::conversation_id},
 };
 
@@ -25,6 +29,51 @@ fn conversations_are_apart_and_kept_until_closed() {
     assert!(assistant.conversation(1).is_none());
     assert!(assistant.conversation(2).is_some());
     assert_eq!(assistant.open(1).answer_all(), None);
+}
+
+fn saved(id: u32, text: &str) -> MemoryChange {
+    MemoryChange::Saved {
+        id,
+        text: text.into(),
+    }
+}
+
+#[test]
+fn changes_in_the_memory_reach_the_other_conversations() {
+    let assistant = Assistant::default();
+    let first = assistant.open(1);
+    let second = assistant.open(2);
+
+    // Saved by the first one, which knows it
+    assistant.memory_changed(&saved(7, "Trains at home"), Some(1));
+    assert!(first.memory_changes().is_empty());
+    assert_eq!(second.memory_changes(), [saved(7, "Trains at home")]);
+
+    // Deleted by the user while the second one answers a question that told the first change
+    assistant.memory_changed(&MemoryChange::Forgotten(3), None);
+    second.memory_changes_told(1);
+    assert_eq!(first.memory_changes(), [MemoryChange::Forgotten(3)]);
+    assert_eq!(second.memory_changes(), [MemoryChange::Forgotten(3)]);
+}
+
+#[test]
+fn the_note_tells_the_changes_in_the_memory() {
+    assert_eq!(memory_changes(&[]), None);
+
+    let note = memory_changes(&[
+        saved(7, "Trains at home"),
+        saved(8, "Sore knee"),
+        MemoryChange::Forgotten(3),
+        MemoryChange::Forgotten(8),
+    ])
+    .unwrap();
+    assert!(note.contains("- [7] Trains at home"));
+    assert!(note.contains("deleted: [3], [8]."));
+    // Saved and then deleted
+    assert!(!note.contains("Sore knee"));
+
+    let note = memory_changes(&[MemoryChange::Forgotten(3)]).unwrap();
+    assert!(!note.contains("remember now"));
 }
 
 fn parts(conversation: &str) -> Parts {

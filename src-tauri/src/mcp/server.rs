@@ -29,7 +29,7 @@ use crate::{
         prompts::{CONFIRM_ALL, DECLINE_ALL, PromptKind},
     },
     logic::{
-        assistant::helpers::state::{Assistant, Conversation},
+        assistant::helpers::state::{Assistant, Conversation, MemoryChange},
         exercises,
         prompts::helpers::requests::{Prompts, request_confirmation},
     },
@@ -79,6 +79,12 @@ impl CoachServer {
             conversation: OnceLock::new(),
             tool_router: Self::tools(),
         }
+    }
+
+    /// Tells `change` to the other open conversations: the one that calls the tools knows it.
+    pub(super) fn memory_changed(&self, change: &MemoryChange) {
+        let caller = self.conversation.get().copied().flatten();
+        self.app.state::<Assistant>().memory_changed(change, caller);
     }
 
     /// The conversation that calls the tools, if it's known and still open.

@@ -121,15 +121,16 @@ pub async fn get_assistant_memories(
     assistant::get_assistant_memories(&pool, &settings).await
 }
 
-/// Makes the assistant forget the memory `id`, from its next conversation on. On failure, shows a
-/// persistent error notification and rejects with the message.
+/// Makes the assistant forget the memory `id`, from the next question of each conversation on. On
+/// failure, shows a persistent error notification and rejects with the message.
 #[tauri_rs_ts_ipc::command]
 pub async fn delete_assistant_memory(
     pool: State<'_, DatabasePool>,
+    assistant: State<'_, Assistant>,
     settings: State<'_, SettingsLock>,
     id: u32,
 ) -> Result<(), String> {
-    assistant::delete_assistant_memory(&pool, &settings, id).await
+    assistant::delete_assistant_memory(&pool, &assistant, &settings, id).await
 }
 
 /// Opens the hidden window that prints the conversation `exchanges` to PDF, once it calls

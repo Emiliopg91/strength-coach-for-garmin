@@ -9,6 +9,7 @@ use crate::{
         user::{DistanceUnit, WeightUnit},
     },
     dto::app::Settings,
+    logic::assistant::helpers::state::MemoryChange,
     utils::{constants, translations::Languages},
 };
 
@@ -106,6 +107,47 @@ fn memory(memories: &[AssistantMemory], language: &str) -> String {
          their data in the app, trust the data and correct the memory the same way, keeping what \
          still holds of it. The user can see and delete the memories in the app. What you remember:\n{known}"
     )
+}
+
+/// Tells the model, before a question, the `changes` in its memory since the conversation started.
+/// `None` without any.
+pub(crate) fn memory_changes(changes: &[MemoryChange]) -> Option<String> {
+    let forgotten: Vec<u32> = changes
+        .iter()
+        .filter_map(|c| match c {
+            MemoryChange::Forgotten(id) => Some(*id),
+            MemoryChange::Saved { .. } => None,
+        })
+        .collect();
+    let saved: Vec<String> = changes
+        .iter()
+        .filter_map(|c| match c {
+            MemoryChange::Saved { id, text } if !forgotten.contains(id) => {
+                Some(format!("- [{id}] {text}"))
+            }
+            _ => None,
+        })
+        .collect();
+
+    let mut lines = Vec::new();
+    if !forgotten.is_empty() {
+        let ids: Vec<String> = forgotten.iter().map(|id| format!("[{id}]")).collect();
+        lines.push(format!(
+            "These memories were deleted: {}. Don't use what they said, nor save it again unless \
+             the user tells you it again.",
+            ids.join(", ")
+        ));
+    }
+    if !saved.is_empty() {
+        lines.push(format!("You also remember now:\n{}", saved.join("\n")));
+    }
+    (!lines.is_empty()).then(|| {
+        format!(
+            "(Note from the app, not from the user: your memory changed since this conversation \
+             started. Don't mention this note.\n{}\nEnd of the note.)",
+            lines.join("\n")
+        )
+    })
 }
 
 /// Instructions that change between questions, after the cached ones.
