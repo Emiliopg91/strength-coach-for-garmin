@@ -12,7 +12,7 @@ Above the list, a chart shows each week of the last 6 months by sport: activitie
 
 ## Registering an activity by hand
 
-![Registering an activity by hand from a previous one](../resources/screenshots/screenshot13.png)
+![Registering an activity by hand from a workout](../resources/screenshots/screenshot13.png)
 
 For a strength session you did without the watch, choose **Add activity** → **Register manually** and what to start from:
 

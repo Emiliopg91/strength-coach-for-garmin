@@ -74,7 +74,9 @@ or remove those that stop being true. Nothing personal about the user goes here.
   answers were no better than with `grep`, and it missed many calls to Rust methods and all those through the IPC.
 - **Screenshots on the demo database** (`resources/demo/`, restored with `demo-database.py`), never on a real
   profile nor on newly made-up data. *Why*: they must be consistent between versions. Only the database is kept in
-  the repository, not scripts that take the screenshots: rejected.
+  the repository, not scripts that take the screenshots: rejected. Take them on an instance of the app visible on the
+  desktop, with a `HOME` and an `XDG_RUNTIME_DIR` of its own (another instance would close the one of the user), not on a
+  virtual compositor nor with WebKitWebDriver, which hang.
 - **Macros are entered by hand and not checked against the calories consumed**: no warning nor total of their
   calories. *Why*: those calories reach Connect from MyFitnessPal, which has no API to use, and Connect doesn't tell the
   macros. The check, within 8 kcal, was tried and removed by the user.

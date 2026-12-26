@@ -1,6 +1,6 @@
 # Equipment and plate notes
 
-![Equipment: adjustable dumbbells and the weights they can be set to](../resources/screenshots/screenshot11.png)
+![Equipment of a zone: adjustable dumbbells and the weights they can be set to](../resources/screenshots/screenshot11.png)
 
 ## Training zones
 

@@ -24,8 +24,8 @@ See [Watch and Garmin Connect](sync.md) for the details.
 ## Set up your training
 
 1. In [Exercises](exercises.md), give each exercise you train a rep range and a weight increment, and enable progression.
-2. In [Equipment](equipment.md), enter your bars, dumbbells, plates, bands and ballast, and assign them to the exercises.
-3. Build your [workouts](workouts.md) and plan them in the calendar. They reach the watch over USB or Garmin Connect.
+2. In [Equipment](equipment.md), add a [zone](equipment.md#training-zones) for each place you train at, enter its bars, dumbbells, plates, bands and ballast, and assign them to the exercises.
+3. Build your [workouts](workouts.md), with the zone you do them in to get notes of what to load, and plan them in the calendar. They reach the watch over USB or Garmin Connect.
 
 ## The training loop
 
