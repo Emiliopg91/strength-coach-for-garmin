@@ -2,6 +2,7 @@
 //! takes its adapter, its entry in [`ProviderId`] and its case in [`registry::build`].
 
 mod claude_code;
+mod process;
 pub mod registry;
 pub mod types;
 

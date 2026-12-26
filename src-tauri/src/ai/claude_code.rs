@@ -6,26 +6,21 @@
 //! A conversation is one `claude -p` process, kept open between questions and fed in stream-json,
 //! so it holds the conversation in memory, tool results included, and nothing is saved to disk.
 
-use std::{
-    path::{Path, PathBuf},
-    process::Stdio,
-    sync::Arc,
-};
+use std::{path::PathBuf, process::Stdio, sync::Arc};
 
 use serde_json::{Value, json};
 use tauri_plugin_log::log::{debug, warn};
 use tokio::{
     io::{AsyncBufReadExt, AsyncReadExt, AsyncWriteExt, BufReader, Lines},
     process::{Child, ChildStdin, ChildStdout, Command},
-    sync::{Mutex, OwnedMutexGuard},
+    sync::Mutex,
 };
 
 use crate::{
     ai::{
         LlmProvider, TextFuture, TurnFuture,
-        types::{
-            AiError, ChatRequest, Effort, Part, ProviderId, Role, StopReason, StreamEvent, Turn,
-        },
+        process::{SessionSlot, find_program, question, with_history, write_line},
+        types::{AiError, ChatRequest, Effort, Part, ProviderId, StopReason, StreamEvent, Turn},
     },
     mcp::{
         self,
@@ -33,6 +28,9 @@ use crate::{
     },
     utils::constants,
 };
+
+/// Name of the command in the errors.
+const NAME: &str = "Claude Code";
 
 pub struct ClaudeCodeProvider {
     program: PathBuf,
@@ -54,7 +52,12 @@ struct Session {
 impl ClaudeCodeProvider {
     /// The provider, `None` if Claude Code is not installed.
     pub fn find() -> Option<Self> {
-        program().map(|program| Self {
+        let home = &*constants::HOME_DIR;
+        let known = [
+            home.join(".local").join("bin"),
+            home.join(".claude").join("local"),
+        ];
+        find_program("claude", &known).map(|program| Self {
             program,
             session: Arc::default(),
         })
@@ -179,7 +182,7 @@ impl LlmProvider for ClaudeCodeProvider {
 
             let session = slot.session().expect("Session just set");
             let line = json!({"type": "user", "message": {"role": "user", "content": prompt}});
-            write_line(&mut session.stdin, &line).await?;
+            write_line(&mut session.stdin, &line, NAME).await?;
             let turn = read_turn(&mut session.stdout, sink).await?;
             session.seen = request.messages.len() + 1;
             slot.finish();
@@ -223,96 +226,6 @@ impl LlmProvider for ClaudeCodeProvider {
                 .collect())
         })
     }
-}
-
-/// The session while a question is answered: if the answer doesn't finish, as when it's
-/// cancelled, the process is left mid-answer, so it's killed.
-struct SessionSlot {
-    guard: OwnedMutexGuard<Option<Session>>,
-    finished: bool,
-}
-
-impl SessionSlot {
-    fn new(guard: OwnedMutexGuard<Option<Session>>) -> Self {
-        Self {
-            guard,
-            finished: false,
-        }
-    }
-
-    fn session(&mut self) -> Option<&mut Session> {
-        self.guard.as_mut()
-    }
-
-    fn set(&mut self, session: Session) {
-        *self.guard = Some(session);
-    }
-
-    fn finish(&mut self) {
-        self.finished = true;
-    }
-}
-
-impl Drop for SessionSlot {
-    fn drop(&mut self) {
-        if !self.finished {
-            *self.guard = None;
-        }
-    }
-}
-
-/// Text of the last message of `request`, the question.
-fn question(request: &ChatRequest) -> String {
-    request.messages.last().map(text).unwrap_or_default()
-}
-
-/// The question, after the messages before it, for a process that hasn't seen them.
-fn with_history(request: &ChatRequest) -> String {
-    let Some((last, previous)) = request.messages.split_last() else {
-        return String::new();
-    };
-    if previous.is_empty() {
-        return text(last);
-    }
-    let history = previous
-        .iter()
-        .map(|m| {
-            let who = match m.role {
-                Role::User => "User",
-                Role::Assistant => "Assistant",
-            };
-            format!("{who}: {}", text(m))
-        })
-        .collect::<Vec<_>>()
-        .join("\n\n");
-    format!(
-        "Earlier in this conversation:\n\n{history}\n\nThe user now says:\n\n{}",
-        text(last)
-    )
-}
-
-fn text(message: &crate::ai::types::Message) -> String {
-    message
-        .parts
-        .iter()
-        .map(|part| match part {
-            Part::Text(text) => text.as_str(),
-        })
-        .collect::<Vec<_>>()
-        .join("\n\n")
-}
-
-async fn write_line(stdin: &mut ChildStdin, value: &Value) -> Result<(), AiError> {
-    let mut line = value.to_string();
-    line.push('\n');
-    stdin
-        .write_all(line.as_bytes())
-        .await
-        .map_err(|e| AiError::Connection(format!("Claude Code closed: {e}")))?;
-    stdin
-        .flush()
-        .await
-        .map_err(|e| AiError::Connection(format!("Claude Code closed: {e}")))
 }
 
 /// Reads the output of the process until the answer ends, passing `sink` its text as it arrives.
@@ -391,31 +304,4 @@ fn result(message: &Value, text: String) -> Result<Turn, AiError> {
         vec![Part::Text(text)]
     };
     Ok(Turn { parts, stop })
-}
-
-/// Path of the `claude` command: in the `PATH`, or where its installer puts it, as an app opened
-/// from the desktop may not have the `PATH` of the shell.
-fn program() -> Option<PathBuf> {
-    let name = if cfg!(windows) {
-        "claude.exe"
-    } else {
-        "claude"
-    };
-    let in_path = std::env::var_os("PATH")
-        .map(|path| std::env::split_paths(&path).collect::<Vec<_>>())
-        .unwrap_or_default();
-    let home = &*constants::HOME_DIR;
-    let known = [
-        home.join(".local").join("bin"),
-        home.join(".claude").join("local"),
-    ];
-    in_path
-        .into_iter()
-        .chain(known)
-        .map(|dir| dir.join(name))
-        .find(|p| is_file(p))
-}
-
-fn is_file(path: &Path) -> bool {
-    path.metadata().is_ok_and(|m| m.is_file())
 }

@@ -1,0 +1,122 @@
+//! What the providers that run a command installed on the computer share: finding it, keeping its
+//! process open between questions and writing to it.
+
+use std::path::{Path, PathBuf};
+
+use serde_json::Value;
+use tokio::{io::AsyncWriteExt, process::ChildStdin, sync::OwnedMutexGuard};
+
+use crate::ai::types::{AiError, ChatRequest, Message, Part, Role};
+
+/// The session while a question is answered: if the answer doesn't finish, as when it's
+/// cancelled, the process is left mid-answer, so it's killed.
+pub(super) struct SessionSlot<S> {
+    guard: OwnedMutexGuard<Option<S>>,
+    finished: bool,
+}
+
+impl<S> SessionSlot<S> {
+    pub(super) fn new(guard: OwnedMutexGuard<Option<S>>) -> Self {
+        Self {
+            guard,
+            finished: false,
+        }
+    }
+
+    pub(super) fn session(&mut self) -> Option<&mut S> {
+        self.guard.as_mut()
+    }
+
+    pub(super) fn set(&mut self, session: S) {
+        *self.guard = Some(session);
+    }
+
+    pub(super) fn finish(&mut self) {
+        self.finished = true;
+    }
+}
+
+impl<S> Drop for SessionSlot<S> {
+    fn drop(&mut self) {
+        if !self.finished {
+            *self.guard = None;
+        }
+    }
+}
+
+/// Text of the last message of `request`, the question.
+pub(super) fn question(request: &ChatRequest) -> String {
+    request.messages.last().map(text).unwrap_or_default()
+}
+
+/// The question, after the messages before it, for a process that hasn't seen them.
+pub(super) fn with_history(request: &ChatRequest) -> String {
+    let Some((last, previous)) = request.messages.split_last() else {
+        return String::new();
+    };
+    if previous.is_empty() {
+        return text(last);
+    }
+    let history = previous
+        .iter()
+        .map(|m| {
+            let who = match m.role {
+                Role::User => "User",
+                Role::Assistant => "Assistant",
+            };
+            format!("{who}: {}", text(m))
+        })
+        .collect::<Vec<_>>()
+        .join("\n\n");
+    format!(
+        "Earlier in this conversation:\n\n{history}\n\nThe user now says:\n\n{}",
+        text(last)
+    )
+}
+
+fn text(message: &Message) -> String {
+    message
+        .parts
+        .iter()
+        .map(|part| match part {
+            Part::Text(text) => text.as_str(),
+        })
+        .collect::<Vec<_>>()
+        .join("\n\n")
+}
+
+/// Writes `value` as a line to the process of the provider `name`.
+pub(super) async fn write_line(
+    stdin: &mut ChildStdin,
+    value: &Value,
+    name: &str,
+) -> Result<(), AiError> {
+    let mut line = value.to_string();
+    line.push('\n');
+    stdin
+        .write_all(line.as_bytes())
+        .await
+        .map_err(|e| AiError::Connection(format!("{name} closed: {e}")))?;
+    stdin
+        .flush()
+        .await
+        .map_err(|e| AiError::Connection(format!("{name} closed: {e}")))
+}
+
+/// Path of the command `name`: in the `PATH`, or in one of the `known` folders its installers put it
+/// in, as an app opened from the desktop may not have the `PATH` of the shell.
+pub(super) fn find_program(name: &str, known: &[PathBuf]) -> Option<PathBuf> {
+    let file = format!("{name}{}", std::env::consts::EXE_SUFFIX);
+    let in_path = std::env::var_os("PATH")
+        .map(|path| std::env::split_paths(&path).collect::<Vec<_>>())
+        .unwrap_or_default();
+    in_path
+        .iter()
+        .chain(known)
+        .map(|dir| dir.join(&file))
+        .find(|p| is_file(p))
+}
+
+fn is_file(path: &Path) -> bool {
+    path.metadata().is_ok_and(|m| m.is_file())
+}
