@@ -69,9 +69,7 @@ impl CoachServer {
     #[tool(
         description = "Records the macronutrients eaten on a day, in grams, as the user tells them: \
                        never estimate them. Those left out keep the value the day already had, if \
-                       any. At 4, 4 and 9 kcal per gram they should add up to the \
-                       caloriesConsumedKcal of the day, within 8 kcal: the app shows a warning otherwise. The user \
-                       confirms it in the app first."
+                       any. The user confirms it in the app first."
     )]
     async fn save_macros(
         &self,

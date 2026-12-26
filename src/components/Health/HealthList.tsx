@@ -11,7 +11,6 @@ import { HealthUtils } from "@/utils/HealthUtils";
 import { HealthChart } from "./charts/HealthChart";
 import { HealthDetailsModal } from "./modals/HealthDetailsModal";
 import { Button } from "@mui/material";
-import { AppContext } from "@/context/AppContext";
 import { useLoadingTask } from "@/hooks/useLoadingTask";
 import "@/styles/Health/Health.css";
 
@@ -87,7 +86,6 @@ function HealthRow({
 
 export function HealthList() {
     const { translate } = useContext(I18nSettingsContext);
-    const { reloadMacrosMismatch } = useContext(AppContext);
 
     const [days, , refreshList, loaded, refreshQuietly] = useBackendList(
         BackendClient.getDailyHealth,
@@ -101,13 +99,8 @@ export function HealthList() {
     const withLoading = useLoadingTask();
     const dailyResting = HealthUtils.dailyRestingCalories(days);
 
-    const refresh = () => {
-        refreshList();
-        reloadMacrosMismatch();
-    };
-
     const sync = () => {
-        withLoading(BackendClient.importHealthFromConnect()).then(refresh);
+        withLoading(BackendClient.importHealthFromConnect()).then(refreshList);
     };
 
     // Nothing until the days arrive, so it doesn't say there are none meanwhile
@@ -178,7 +171,7 @@ export function HealthList() {
                 <HealthDetailsModal
                     day={details}
                     onClose={() => setDetails(undefined)}
-                    onSaved={refresh}
+                    onSaved={refreshList}
                 />
             )}
         </>

@@ -12,7 +12,6 @@ import { JSX } from "react/jsx-runtime";
 import { AppContext, ExerciseOption } from "./AppContext";
 import { I18nSettingsContext } from "./I18nSettingsContext";
 import { useLoadingTask } from "@/hooks/useLoadingTask";
-import { HealthUtils } from "@/utils/HealthUtils";
 
 export function AppProvider({
     children,
@@ -38,7 +37,6 @@ export function AppProvider({
     const [unloadableWorkouts, setUnloadableWorkouts] = useState<
         ReadonlySet<number>
     >(() => new Set());
-    const [macrosMismatch, setMacrosMismatch] = useState(false);
     const [rawCatalog, setRawCatalog] = useState<
         Record<number, CatalogExercise[]>
     >({});
@@ -98,22 +96,11 @@ export function AppProvider({
 
     const loadUnloadableWorkouts = useEffectEvent(reloadUnloadableWorkouts);
 
-    const reloadMacrosMismatch = () => {
-        BackendClient.getDailyHealth()
-            .then((days) =>
-                setMacrosMismatch(days.some(HealthUtils.macrosMismatch)),
-            )
-            .catch(() => console.warn("Could not check the macros"));
-    };
-
-    const loadMacrosMismatch = useEffectEvent(reloadMacrosMismatch);
-
     const loadBackendData = useEffectEvent(() => {
         // Nothing here is needed to use the app; it fills in without the overlay
         loadCatalog();
         loadUser();
         loadUnloadableWorkouts();
-        loadMacrosMismatch();
 
         BackendClient.getEnvironment().then((env) => {
             if (env != AppEnvironment.Debug) {
@@ -166,10 +153,7 @@ export function AppProvider({
         const unregisterDataChanged = BackendListener.onDataChanged(() => {
             setActivitiesVersion((previous) => previous + 1);
             loadUnloadableWorkouts();
-            loadMacrosMismatch();
         });
-        const unregisterHealthAdded =
-            BackendListener.onDailyHealthAdded(loadMacrosMismatch);
         const unregisterWorkoutSteps = BackendListener.onAddedWorkoutSteps(
             loadUnloadableWorkouts,
         );
@@ -183,7 +167,6 @@ export function AppProvider({
         return () => {
             unregisterActivitiesAdded();
             unregisterDataChanged();
-            unregisterHealthAdded();
             unregisterWorkoutSteps();
             unregisterConnectLogged();
             unregisterUserChanged();
@@ -251,8 +234,6 @@ export function AppProvider({
         setProgressionsAvailable,
         unloadableWorkouts,
         reloadUnloadableWorkouts,
-        macrosMismatch,
-        reloadMacrosMismatch,
     };
 
     // Children wait for the user, as the printable windows draw their body right away

@@ -44,10 +44,6 @@ interface AppContexType {
     unloadableWorkouts: ReadonlySet<number>;
     /** To call after changing the workouts, their loads or the equipment. */
     reloadUnloadableWorkouts: () => void;
-    /** Whether the macros of some day don't add up to its calories consumed. */
-    macrosMismatch: boolean;
-    /** To call after changing the macros or downloading the health metrics. */
-    reloadMacrosMismatch: () => void;
 }
 
 const defaultValue: AppContexType = {
@@ -83,10 +79,6 @@ const defaultValue: AppContexType = {
     },
     unloadableWorkouts: new Set(),
     reloadUnloadableWorkouts: () => {
-        /** */
-    },
-    macrosMismatch: false,
-    reloadMacrosMismatch: () => {
         /** */
     },
 };

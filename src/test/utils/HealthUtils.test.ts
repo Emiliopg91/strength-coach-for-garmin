@@ -86,28 +86,6 @@ describe("HealthUtils", () => {
         expect(HealthUtils.dailyRestingCalories([today])).toBeUndefined();
     });
 
-    it("tells the days whose macros don't match the calories consumed", () => {
-        const macros = { protein: 160, carbs: 320, fat: 90 };
-        const eaten = (overrides: Partial<DailyHealthItem>) =>
-            HealthUtils.macrosMismatch(
-                day({ ...macros, caloriesConsumed: 2730, ...overrides }),
-            );
-        expect(HealthUtils.macrosCalories(macros)).toBe(2730);
-        expect(eaten({})).toBe(false);
-        // Up to what rounding the grams may take
-        expect(eaten({ caloriesConsumed: 2738 })).toBe(false);
-        expect(eaten({ caloriesConsumed: 2722 })).toBe(false);
-        expect(eaten({ caloriesConsumed: 2739 })).toBe(true);
-        expect(eaten({ caloriesConsumed: 2721 })).toBe(true);
-        // A zero is a value, a macro not entered isn't
-        expect(eaten({ fat: 0 })).toBe(true);
-        expect(eaten({ fat: 0, caloriesConsumed: 1920 })).toBe(false);
-        expect(eaten({ fat: null })).toBe(false);
-        // Nothing to compare with, or not final yet
-        expect(eaten({ caloriesConsumed: null })).toBe(false);
-        expect(eaten({ caloriesConsumed: 2000, pending: true })).toBe(false);
-    });
-
     it("reads the grams of a macro", () => {
         expect(HealthUtils.parseMacro("")).toBeNull();
         expect(HealthUtils.parseMacro("0")).toBe(0);
