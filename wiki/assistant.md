@@ -26,7 +26,7 @@ An optional chat about your training, progression, recovery and nutrition, which
 - Each conversation has its own tab, and several can be answered at once. They are forgotten when you close their tab or the app.
 - **Export conversation as PDF** saves the one shown.
 - It answers in the language and units of the app.
-- It is friendly but demanding: it tells you plainly what is holding back your progress, and what to do about it.
+- It is encouraging and honest: it tells you what is holding back your progress, and what to do about it.
 
 ## What it can read
 
