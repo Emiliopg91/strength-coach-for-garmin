@@ -18,7 +18,7 @@ use serde_json::{Value, json};
 pub(crate) const STATUS_ARG: &str = "status";
 
 /// How long the status of a tool stays after it ends, if nothing new comes.
-const THINKING_AFTER: Duration = Duration::from_secs(2);
+const THINKING_AFTER: Duration = Duration::from_secs(1);
 
 /// What the panel shows the assistant does in a conversation.
 #[derive(Default)]
