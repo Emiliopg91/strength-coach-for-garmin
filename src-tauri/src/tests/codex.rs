@@ -56,14 +56,14 @@ fn serve_tools() -> Endpoint {
     }
 }
 
-/// The end of Codex of a connection.
-struct Agent {
+/// The end of the agent of a connection.
+pub(super) struct Agent {
     input: Lines<BufReader<ReadHalf<DuplexStream>>>,
     output: WriteHalf<DuplexStream>,
 }
 
 impl Agent {
-    fn connect() -> (JsonRpc, Self) {
+    pub(super) fn connect() -> (JsonRpc, Self) {
         let (app, agent) = tokio::io::duplex(64 * 1024);
         let (app_read, app_write) = tokio::io::split(app);
         let (read, output) = tokio::io::split(agent);
@@ -72,11 +72,11 @@ impl Agent {
         (rpc, Self { input, output })
     }
 
-    async fn receive(&mut self) -> Value {
+    pub(super) async fn receive(&mut self) -> Value {
         serde_json::from_str(&self.input.next_line().await.unwrap().unwrap()).unwrap()
     }
 
-    async fn send(&mut self, message: Value) {
+    pub(super) async fn send(&mut self, message: Value) {
         let line = format!("{message}\n");
         self.output.write_all(line.as_bytes()).await.unwrap();
     }

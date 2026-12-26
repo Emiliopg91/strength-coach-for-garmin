@@ -91,7 +91,11 @@ or remove those that stop being true. Nothing personal about the user goes here.
   through its own MCP server. *Why*: its models bring tools of their own (`apply_patch`, sub-agents) that no setting
   takes out, and test models unknown to Codex don't show them. It asks no permission to search the web and an isolated
   thread has none, so `search_web` runs a separate process that only gets the query.
-- **Codex tells its models, not a list in the code**: they change often and may depend on the account.
+- **Copilot runs in a `COPILOT_HOME` of its own per process**, in the runtime folder and removed with it, with a copy of
+  the user's `config.json`. *Why*: it saves every session, uploads them to the GitHub account unless told not to, and
+  applies the user's setup. The sign-in is in the system keyring, and `config.json` tells the account. Its own
+  instructions, about coding, can't be taken out: those of the app go in as an agent.
+- **Codex and Copilot tell their models, not a list in the code**: they change often and may depend on the account.
 - **No images in the replies**: the app has no CSP, so showing one would download it without permission.
 
 ## Garmin

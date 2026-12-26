@@ -497,6 +497,7 @@ export interface PromptRequest {
 export enum ProviderId {
 	ClaudeCode = "ClaudeCode",
 	Codex = "Codex",
+	Copilot = "Copilot",
 }
 
 // From src-tauri/src/dto/report.rs

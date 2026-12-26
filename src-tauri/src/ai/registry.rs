@@ -6,7 +6,8 @@ use tauri_plugin_log::log::warn;
 use tokio::sync::Mutex;
 
 use crate::ai::{
-    LlmProvider, claude_code::ClaudeCodeProvider, codex::CodexProvider, types::ProviderId,
+    LlmProvider, claude_code::ClaudeCodeProvider, codex::CodexProvider, copilot::CopilotProvider,
+    types::ProviderId,
 };
 
 /// Models of the providers asked for them so far, while the app runs.
@@ -19,6 +20,7 @@ pub fn build(provider: ProviderId) -> Option<Arc<dyn LlmProvider>> {
             ClaudeCodeProvider::find().map(|p| Arc::new(p) as Arc<dyn LlmProvider>)
         }
         ProviderId::Codex => CodexProvider::find().map(|p| Arc::new(p) as Arc<dyn LlmProvider>),
+        ProviderId::Copilot => CopilotProvider::find().map(|p| Arc::new(p) as Arc<dyn LlmProvider>),
     }
 }
 

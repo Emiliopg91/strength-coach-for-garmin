@@ -9,14 +9,19 @@ use crate::{
     tests::common::test_db,
 };
 
-/// The defaults of Codex, which the tests don't touch.
-fn codex() -> Assistant {
-    Assistant {
-        provider: ProviderId::Codex,
+/// `chosen` for Claude Code and the defaults of the others, which the tests don't touch.
+fn with_others(chosen: Assistant) -> Vec<Assistant> {
+    let default = |provider| Assistant {
+        provider,
         model: None,
         effort: Effort::Low,
         active: false,
-    }
+    };
+    vec![
+        chosen,
+        default(ProviderId::Codex),
+        default(ProviderId::Copilot),
+    ]
 }
 
 #[test]
@@ -39,7 +44,10 @@ async fn keeps_the_choices_of_a_provider_while_off() {
         effort: Effort::Low,
         active: false,
     };
-    assert_eq!(providers(&pool).await.unwrap(), [expected.clone(), codex()]);
+    assert_eq!(
+        providers(&pool).await.unwrap(),
+        with_others(expected.clone())
+    );
     assert_eq!(active(&pool).await.unwrap(), None);
 
     select(&pool, Some(ProviderId::ClaudeCode)).await.unwrap();
@@ -54,7 +62,7 @@ async fn keeps_the_choices_of_a_provider_while_off() {
     select(&pool, None).await.unwrap();
     assert_eq!(active(&pool).await.unwrap(), None);
     expected.active = false;
-    assert_eq!(providers(&pool).await.unwrap(), [expected, codex()]);
+    assert_eq!(providers(&pool).await.unwrap(), with_others(expected));
 }
 
 /// What is stored after migrating the settings inserted with `values`, and how many of them are
@@ -103,17 +111,14 @@ async fn the_provider_moves_from_the_settings_to_its_table() {
             "('AiProvider', 'ClaudeCode'), ('AiModel', 'haiku'), ('AiEffort', 'Medium')"
         )
         .await,
-        (
-            vec![chosen(Some("haiku"), Effort::Medium, true), codex()],
-            0
-        )
+        (with_others(chosen(Some("haiku"), Effort::Medium, true)), 0)
     );
     assert_eq!(
         migrated("assistant_only_provider", "('AiProvider', 'ClaudeCode')").await,
-        (vec![chosen(None, Effort::Low, true), codex()], 0)
+        (with_others(chosen(None, Effort::Low, true)), 0)
     );
     assert_eq!(
         migrated("assistant_off", "('AiProvider', ''), ('AiModel', 'sonnet')").await,
-        (vec![chosen(Some("sonnet"), Effort::Low, false), codex()], 0)
+        (with_others(chosen(Some("sonnet"), Effort::Low, false)), 0)
     );
 }

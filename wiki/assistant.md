@@ -9,6 +9,7 @@ An optional chat about your training, progression, recovery and nutrition, which
 1. Install one of these on your computer and sign in to it with your account. The coach uses that sign-in; the app doesn't ask for any key.
    - [Claude Code](https://claude.com/claude-code), of Anthropic.
    - [Codex](https://developers.openai.com/codex/cli), of OpenAI, version 0.180 or later.
+   - [GitHub Copilot CLI](https://docs.github.com/copilot/how-tos/copilot-cli), tested with version 1.0.129.
 2. Open the coach from the top bar, and then its settings.
 3. Choose the provider, the model and the thinking effort: a higher one is slower and costs more of your plan.
 
@@ -44,7 +45,7 @@ The app asks you once per question:
 
 **Accept all**, in the changes to your data, doesn't cover the internet, and allowing the internet doesn't accept any change.
 
-Searches and pages go through the provider. The coach is told not to put your data in them; `mcp-audit.log` records each search. With Codex, another process does the search, which gets what to look for but neither your data nor the conversation, so it takes longer.
+Searches and pages go through the provider. The coach is told not to put your data in them; `mcp-audit.log` records each search. With Codex and Copilot, another process does the search, which gets what to look for but neither your data nor the conversation, so it takes longer.
 
 ## What it can change
 

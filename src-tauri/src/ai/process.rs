@@ -6,7 +6,7 @@ use std::path::{Path, PathBuf};
 use serde_json::Value;
 use tokio::{io::AsyncWriteExt, process::ChildStdin, sync::OwnedMutexGuard};
 
-use crate::ai::types::{AiError, ChatRequest, Message, Part, Role};
+use crate::ai::types::{AiError, ChatRequest, Message, Part, Role, StopReason, StreamEvent, Turn};
 
 /// The session while a question is answered: if the answer doesn't finish, as when it's
 /// cancelled, the process is left mid-answer, so it's killed.
@@ -124,4 +124,36 @@ pub(super) fn find_program(name: &str, known: &[PathBuf]) -> Option<PathBuf> {
 
 fn is_file(path: &Path) -> bool {
     path.metadata().is_ok_and(|m| m.is_file())
+}
+
+/// The reply of a turn while it arrives: the text after the last tool call.
+#[derive(Default)]
+pub(super) struct Reply(String);
+
+impl Reply {
+    pub(super) fn is_empty(&self) -> bool {
+        self.0.is_empty()
+    }
+
+    /// What was written so far only led to what comes next: it's left out.
+    pub(super) fn preamble(&mut self, sink: &(dyn Fn(StreamEvent) + Sync)) {
+        self.0.clear();
+        sink(StreamEvent::ToolUse);
+    }
+
+    pub(super) fn push(&mut self, text: &str, sink: &(dyn Fn(StreamEvent) + Sync)) {
+        self.0.push_str(text);
+        sink(StreamEvent::TextDelta(text.to_string()));
+    }
+
+    /// The turn it makes, which ended for `stop`.
+    pub(super) fn turn(&mut self, stop: StopReason) -> Turn {
+        let text = std::mem::take(&mut self.0);
+        let parts = if text.trim().is_empty() {
+            Vec::new()
+        } else {
+            vec![Part::Text(text)]
+        };
+        Turn { parts, stop }
+    }
 }

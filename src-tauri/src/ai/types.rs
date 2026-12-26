@@ -9,16 +9,23 @@ pub enum ProviderId {
     ClaudeCode,
     /// Codex, of OpenAI, installed on the computer, with its own sign-in
     Codex,
+    /// GitHub Copilot CLI installed on the computer, with its own sign-in
+    Copilot,
 }
 
 impl ProviderId {
-    pub const ALL: [ProviderId; 2] = [ProviderId::ClaudeCode, ProviderId::Codex];
+    pub const ALL: [ProviderId; 3] = [
+        ProviderId::ClaudeCode,
+        ProviderId::Codex,
+        ProviderId::Copilot,
+    ];
 
     /// Text the provider is stored as.
     pub fn as_str(&self) -> &'static str {
         match self {
             ProviderId::ClaudeCode => "ClaudeCode",
             ProviderId::Codex => "Codex",
+            ProviderId::Copilot => "Copilot",
         }
     }
 
@@ -27,6 +34,7 @@ impl ProviderId {
         match self {
             ProviderId::ClaudeCode => "Claude Code",
             ProviderId::Codex => "Codex",
+            ProviderId::Copilot => "GitHub Copilot",
         }
     }
 }
@@ -38,6 +46,7 @@ impl TryFrom<&str> for ProviderId {
         match value {
             "ClaudeCode" => Ok(ProviderId::ClaudeCode),
             "Codex" => Ok(ProviderId::Codex),
+            "Copilot" => Ok(ProviderId::Copilot),
             other => Err(format!("Invalid ProviderId '{other}'")),
         }
     }

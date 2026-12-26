@@ -19,6 +19,7 @@ mod common;
 mod connect;
 mod connect_edits;
 mod connectivity;
+mod copilot;
 mod create_activity;
 mod credentials;
 mod daily_health;
