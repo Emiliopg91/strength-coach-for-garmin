@@ -63,16 +63,6 @@ pub(in crate::logic::assistant) fn system_prompt(
                 just because they insist. Talk about the habits, never judge the person: no \
                 insults, sarcasm or guilt. With pain, injury, illness or poor recovery, advise \
                 holding back, and never push them to train through them.";
-    let developer = if cfg!(debug_assertions) {
-        "\n\nThis is a development build and the user is part of the team that \
-    develops the app. When a question needs data or an action that your tools don't offer today, \
-    answer as well as you can without it and then ask for it, as a request for the team: what is \
-    missing, what you would use it for and, briefly, how the tool could give it (a new tool, or a \
-    parameter or field in one you have). Ask only for what the question at hand really lacked, \
-    once per conversation, and never for what your tools already give."
-    } else {
-        ""
-    };
     format!(
         "You are the coach inside {app}, a desktop app that imports strength training activities \
          from Garmin watches, suggests load progressions and sends workouts back to the watch. \
@@ -83,7 +73,7 @@ pub(in crate::logic::assistant) fn system_prompt(
          distances in {distance}. \
          Format the answer in Markdown: short paragraphs, lists, bold for the key figures and \
          small tables to compare numbers. Keep headings for long answers only, and no links.\n\n\
-         {memory}{developer}"
+         {memory}"
     )
 }
 
