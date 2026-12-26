@@ -82,7 +82,7 @@ python resources/scripts/demo-database.py "$PROFILE/database.db"
 ST4G_PROFILE=Demo just run
 ```
 
-The app applies the later migrations when it opens it. An existing database is never overwritten.
+The app applies the later migrations when it opens it. An existing database is never overwritten. When a migration adds data shown in the screenshots, such as the macros, fill it in the stored database and leave the rest as it is.
 
 ---
 
