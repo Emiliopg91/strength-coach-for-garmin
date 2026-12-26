@@ -9,6 +9,10 @@ on:
         description: Tag of the release
         type: string
         required: true
+  # A change here publishes the latest release again, not what is on main
+  push:
+    branches: [main]
+    paths: [.github/workflows/wiki.yml]
 
 # One at a time, so an older version is never published over a newer one
 concurrency:
@@ -18,14 +22,26 @@ jobs:
   publish:
     runs-on: ubuntu-latest
 
-    env:
-      # The images are linked to it, so they don't change until the next release either
-      REF: ${{ inputs.version || github.ref_name }}
-
     permissions:
       contents: write
 
     steps:
+      # The images are linked to it, so they don't change until the next release either
+      - name: Choose version
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ inputs.version }}
+        run: |
+          # The event of a call is that of the release workflow, a push too, but it tells the version
+          if [ -n "$VERSION" ]; then
+            REF="$VERSION"
+          elif [ "$GITHUB_EVENT_NAME" = push ]; then
+            REF="$(gh api "repos/$GITHUB_REPOSITORY/releases/latest" --jq .tag_name)"
+          else
+            REF="$GITHUB_REF_NAME"
+          fi
+          echo "REF=$REF" >> "$GITHUB_ENV"
+
       - name: Checkout repository
         uses: actions/checkout@v6
         with:
