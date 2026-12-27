@@ -219,10 +219,12 @@ impl ServerHandler for CoachServer {
             .unwrap_or_default();
         let call = audit::next_call();
         audit::tool_started(call, &tool, &arguments);
-        let thinking = || translate("assistant_thinking", self.units().lang);
-        let doing = status::status(request.arguments.as_ref()).unwrap_or_else(thinking);
+        let doing = status::status(request.arguments.as_ref()).map_or(
+            AssistantStreamEvent::Thinking,
+            AssistantStreamEvent::Activity,
+        );
         let running = conversation.as_ref().map(|c| {
-            c.send(AssistantStreamEvent::Activity(doing));
+            c.send(doing);
             status::Running::start(c.progress.clone())
         });
         let started = Instant::now();
@@ -241,10 +243,9 @@ impl ServerHandler for CoachServer {
         if let Some(conversation) = conversation
             && was_last
         {
-            let thinking = thinking();
             let progress = conversation.progress.clone();
             progress.thinking_unless_superseded(move || {
-                conversation.send(AssistantStreamEvent::Activity(thinking));
+                conversation.send(AssistantStreamEvent::Thinking);
             });
         }
         result

@@ -1720,9 +1720,10 @@ assistant_searching_web:
 assistant_searching_web_for:
   en: 'Searching the internet for "{}"'
   es: 'Buscando en internet "{}"'
-assistant_thinking:
-  en: Thinking
-  es: Pensando
+# Shown in turns while the coach thinks, separated by commas
+assistant_thinking_verbs:
+  en: Thinking, Warming up, Loading the bar, Chalking up, Counting reps, Adding plates, Pondering, Flexing neurons, Bracing, Crunching numbers, Racking ideas, Catching its breath, Tightening the belt, Mulling it over, Spotting, Stretching, Polishing the dumbbells, Chasing the pump, Sweating the details, Hydrating
+  es: Pensando, Calentando, Cargando la barra, Poniéndose magnesio, Contando repeticiones, Añadiendo discos, Cavilando, Flexionando neuronas, Apretando el abdomen, Haciendo números, Levantando ideas, Recuperando el aliento, Ajustando el cinturón, Dándole vueltas, Rumiando, Estirando, Sacando brillo a las mancuernas, Buscando la congestión, Sudando la respuesta, Hidratándose
 assistant_memory:
   en: What the coach remembers
   es: Lo que recuerda el coach

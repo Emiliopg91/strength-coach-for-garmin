@@ -46,6 +46,18 @@ export function suggestedQuestions(subject: AssistantSubject | null): string[] {
     return SUGGESTIONS[subject?.kind ?? "general"];
 }
 
+/**
+ * One of `verbs`, separated by commas as in the translations, at random but never `current`, so
+ * the one shown always changes.
+ */
+export function nextThinkingVerb(verbs: string, current?: string): string {
+    const others = verbs
+        .split(",")
+        .map((verb) => verb.trim())
+        .filter((verb) => verb !== current);
+    return others[Math.floor(Math.random() * others.length)] ?? current ?? "";
+}
+
 /** Id of an exercise for the assistant's tools. */
 export function exerciseSubjectId(category: number, id: number): string {
     return `${category}:${id}`;

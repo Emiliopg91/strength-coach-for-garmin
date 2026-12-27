@@ -148,7 +148,8 @@ export enum AssistantReplyEnd {
 // From src-tauri/src/dto/assistant.rs
 export type AssistantStreamEvent =
   | { kind: "delta"; text: string }
-  | { kind: "activity"; text: string };
+  | { kind: "activity"; text: string }
+  | { kind: "thinking" };
 
 // From src-tauri/src/dto/body.rs
 export interface BodyCompositionItem {

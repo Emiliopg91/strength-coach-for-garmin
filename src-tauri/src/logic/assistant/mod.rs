@@ -191,16 +191,13 @@ async fn ask(
         effort: chosen.effort,
     };
 
-    let lang = settings.language;
     let sink = |event| {
         // Replaces the status of a tool ended, so it doesn't turn into thinking later
         conversation.progress.superseded();
         conversation.send(match event {
             StreamEvent::TextDelta(text) => AssistantStreamEvent::Delta(text),
             // Until the tool tells what it does, if it does
-            StreamEvent::ToolUse => {
-                AssistantStreamEvent::Activity(translate("assistant_thinking", lang))
-            }
+            StreamEvent::ToolUse => AssistantStreamEvent::Thinking,
         });
     };
     let cancel = async {

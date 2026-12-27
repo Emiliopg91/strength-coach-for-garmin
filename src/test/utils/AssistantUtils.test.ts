@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
     assistantQuestion,
     exerciseSubjectId,
+    nextThinkingVerb,
     subjectPrompt,
     suggestedQuestions,
 } from "@/utils/AssistantUtils";
@@ -56,5 +57,19 @@ describe("assistantQuestion", () => {
         expect(assistantQuestion("¿Qué tal?", subject)).toBe(
             `${subjectPrompt(subject)}\n\n¿Qué tal?`,
         );
+    });
+});
+
+describe("nextThinkingVerb", () => {
+    it("never repeats the verb shown", () => {
+        for (let i = 0; i < 20; i++) {
+            expect(nextThinkingVerb("Thinking, Bracing", "Thinking")).toBe(
+                "Bracing",
+            );
+        }
+    });
+
+    it("keeps the only verb there is", () => {
+        expect(nextThinkingVerb("Thinking", "Thinking")).toBe("Thinking");
     });
 });

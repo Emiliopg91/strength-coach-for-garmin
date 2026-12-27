@@ -37,6 +37,7 @@ import {
     useState,
 } from "react";
 import { MarkdownText } from "../../Markdown/MarkdownText";
+import { ThinkingVerb } from "./ThinkingVerb";
 
 type Props = {
     conversation: Conversation;
@@ -129,7 +130,8 @@ export function ConversationView({
     const [streamed, setStreamed] = useState("");
     // What it wrote before each thing it did, kept in bubbles of their own
     const [preambles, setPreambles] = useState<AssistantText[]>([]);
-    // What the assistant is doing, such as the data it reads, until it writes again
+    // What the assistant is doing, such as the data it reads, until it writes again.
+    // Without it nor text of the reply, it is thinking
     const [activity, setActivity] = useState<string | null>(null);
     const messagesRef = useRef<HTMLDivElement>(null);
     // Whether the conversation is scrolled up from its end, which shows a button to go down
@@ -204,6 +206,7 @@ export function ConversationView({
                     setActivity(null);
                     break;
                 case "activity":
+                case "thinking":
                     if (text.trim() !== "") {
                         written.push({ text, time: now() });
                         setPreambles([...written]);
@@ -211,7 +214,11 @@ export function ConversationView({
                     text = "";
                     setStreamed("");
                     // The dots are added when shown
-                    setActivity(event.text.replace(/[.…\s]+$/u, ""));
+                    setActivity(
+                        event.kind === "activity"
+                            ? event.text.replace(/[.…\s]+$/u, "")
+                            : null,
+                    );
                     break;
             }
         };
@@ -338,9 +345,7 @@ export function ConversationView({
                                     <div className="assistant-activity">
                                         <CircularProgress size={18} />
                                         <span>
-                                            {activity ??
-                                                translate("assistant_thinking")}
-                                            …
+                                            {activity ?? <ThinkingVerb />}…
                                         </span>
                                     </div>
                                 )}
