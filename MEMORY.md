@@ -118,3 +118,7 @@ or remove those that stop being true. Nothing personal about the user goes here.
 - **Body Battery of an activity**: in the FIT `session`, the undocumented fields 215 (start) and 216 (end), checked in
   December 2026 against the `differenceBodyBattery` of Connect. Re-uploaded files lack them. A 5 → 5 is stored as null.
   *Why*: 5 is the minimum, so it doesn't tell what the activity took.
+- **Food logged in Connect (Connect+)**: the `consumedValue` of the daily summaries may miss it (668 of 2848 kcal, seen
+  in December 2026), so the calories consumed come from `/nutrition-service/food/logs/<day>`, one day per request, and
+  the summary is the fallback. It also has the macros, but only for food logged in Connect: with MyFitnessPal it just
+  tells the calories.

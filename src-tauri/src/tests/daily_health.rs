@@ -3,7 +3,7 @@ use chrono::NaiveDate;
 use crate::{
     dao::body::daily_health::DailyHealth,
     garmin::connect::{
-        client::{BodyBatteryReport, DailySummaries, HrvSummaries, SleepSummary},
+        client::{BodyBatteryReport, DailySummaries, HrvSummaries, NutritionLog, SleepSummary},
         health::merge_daily_health,
     },
     logic::garmin::helpers::connect::health::{first_day_to_fetch, store_health},
@@ -43,6 +43,7 @@ fn merges_the_health_endpoints_by_day() {
         &sleeps,
         &hrvs.hrv_summaries,
         &batteries,
+        &[],
         today,
     );
 
@@ -91,6 +92,30 @@ fn merges_the_health_endpoints_by_day() {
             },
         ]
     );
+}
+
+#[test]
+fn the_food_log_prevails_over_the_calories_of_the_summary() {
+    let consumed = |log: &str| {
+        let summaries: DailySummaries = serde_json::from_str(SUMMARIES).unwrap();
+        let log: NutritionLog = serde_json::from_str(log).unwrap();
+        let today = NaiveDate::from_ymd_opt(2026, 12, 22).unwrap();
+        merge_daily_health(&summaries.data, &[], &[], &[], &[log], today)[0].calories_consumed
+    };
+
+    assert_eq!(
+        consumed(
+            r#"{"mealDate":"2026-12-21","dailyNutritionContent":{"calories":2848,"carbs":261}}"#
+        ),
+        Some(2848)
+    );
+    // Nothing logged, or no answer
+    assert_eq!(consumed(r#"{"mealDate":"2026-12-21"}"#), Some(2522));
+    assert_eq!(
+        consumed(r#"{"mealDate":"2026-12-21","dailyNutritionContent":null}"#),
+        Some(2522)
+    );
+    assert_eq!(consumed("{}"), Some(2522));
 }
 
 fn day(date: &str, steps: u32, pending: bool) -> DailyHealth {

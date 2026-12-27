@@ -1,7 +1,8 @@
 use std::collections::BTreeMap;
 
 use chrono::{Days, NaiveDate};
-use tauri_plugin_log::log::info;
+use futures_util::stream::{self, StreamExt};
+use tauri_plugin_log::log::{info, warn};
 
 use super::{ConnectClient, log_error, with_retry};
 use crate::{
@@ -9,7 +10,7 @@ use crate::{
     garmin::connect::{
         client::{
             BodyBatteryReport, DailySummaries, DailySummary, GarminClient, HrvSummaries,
-            HrvSummary, SleepSummary,
+            HrvSummary, NutritionLog, SleepSummary,
         },
         errors::{ConnectError, Result},
     },
@@ -20,6 +21,8 @@ use crate::{
 const HEALTH_CHUNK_DAYS: u64 = 14;
 /// Days of history downloaded when none is stored yet.
 const HEALTH_HISTORY_DAYS: u64 = 90;
+/// Food logs downloaded at once: their endpoint only takes a day.
+const NUTRITION_CONCURRENCY: usize = 4;
 
 impl ConnectClient {
     /// Downloads the health metrics of each day from `from` (or the last `HEALTH_HISTORY_DAYS`
@@ -48,6 +51,7 @@ impl ConnectClient {
         end: NaiveDate,
         today: NaiveDate,
     ) -> Result<Vec<DailyHealth>> {
+        let nutrition = Self::fetch_nutrition(client, start, end);
         let (start, end) = (start.format("%Y-%m-%d"), end.format("%Y-%m-%d"));
         let summaries_path =
             format!("/usersummary-service/v2/dailysummaries?startDate={start}&endDate={end}");
@@ -59,11 +63,12 @@ impl ConnectClient {
             "/wellness-service/wellness/bodyBattery/reports/daily?startDate={start}&endDate={end}"
         );
 
-        let (summaries, sleeps, hrvs, batteries) = futures_util::try_join!(
+        let (summaries, sleeps, hrvs, batteries, nutrition) = futures_util::try_join!(
             with_retry(|| client.get_json_or_default::<DailySummaries>(&summaries_path)),
             with_retry(|| client.get_json_or_default::<Vec<SleepSummary>>(&sleep_path)),
             with_retry(|| client.get_json_or_default::<HrvSummaries>(&hrv_path)),
             with_retry(|| client.get_json_or_default::<Vec<BodyBatteryReport>>(&battery_path)),
+            async { Ok(nutrition.await) },
         )
         .map_err(|e| {
             log_error(
@@ -77,8 +82,36 @@ impl ConnectClient {
             &sleeps,
             &hrvs.hrv_summaries,
             &batteries,
+            &nutrition,
             today,
         ))
+    }
+
+    /// Food logs of the days from `start` to `end`. They only refine the calories of the daily
+    /// summaries, so on an error the days left are given up, without failing.
+    async fn fetch_nutrition(
+        client: &GarminClient,
+        start: NaiveDate,
+        end: NaiveDate,
+    ) -> Vec<NutritionLog> {
+        let mut requests = stream::iter(start.iter_days().take_while(|day| *day <= end))
+            .map(|day| async move {
+                let path = format!("/nutrition-service/food/logs/{}", day.format("%Y-%m-%d"));
+                with_retry(|| client.get_json_or_default::<NutritionLog>(&path)).await
+            })
+            .buffered(NUTRITION_CONCURRENCY);
+
+        let mut logs = Vec::new();
+        while let Some(log) = requests.next().await {
+            match log {
+                Ok(log) => logs.push(log),
+                Err(e) => {
+                    warn!("Food logs not available, using the calories of the summaries: {e}");
+                    break;
+                }
+            }
+        }
+        logs
     }
 }
 
@@ -89,6 +122,7 @@ pub fn merge_daily_health(
     sleeps: &[SleepSummary],
     hrvs: &[HrvSummary],
     batteries: &[BodyBatteryReport],
+    nutrition: &[NutritionLog],
     today: NaiveDate,
 ) -> Vec<DailyHealth> {
     let mut days: BTreeMap<NaiveDate, DailyHealth> = BTreeMap::new();
@@ -104,6 +138,15 @@ pub fn merge_daily_health(
             row.calories_consumed = to_int(s.calories.consumed_value);
             row.calories_active = to_int(s.calories.burned_active);
             row.calories_total = to_int(s.calories.burned_total);
+        }
+    }
+
+    // The summaries may miss food logged in Connect itself, so the total of the log prevails
+    for log in nutrition {
+        if let Some(calories) = to_int(log.daily_nutrition_content.calories)
+            && let Some(row) = day_row(&mut days, &log.meal_date)
+        {
+            row.calories_consumed = Some(calories);
         }
     }
 

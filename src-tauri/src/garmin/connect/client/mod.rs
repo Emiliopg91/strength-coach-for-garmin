@@ -20,9 +20,9 @@ pub use models::{
     ActivityDetails, ActivityEffortSummary, ActivityEffortUpdate, ActivitySummary, ActivityType,
     BodyBatteryReport, DailySummaries, DailySummary, DeviceMessage, DeviceSummary,
     ExerciseCandidate, ExerciseSet, ExerciseSetType, ExerciseSets, HrvSummaries, HrvSummary,
-    ImportEntry, ImportResult, ScheduledWorkout, SleepSummary, UploadResponse, UserSettings,
-    UserSettingsData, WeightEntry, WeightRange, WorkoutSchedule, WorkoutScheduleExport,
-    WorkoutScheduleRequest, WorkoutSummary,
+    ImportEntry, ImportResult, NutritionLog, ScheduledWorkout, SleepSummary, UploadResponse,
+    UserSettings, UserSettingsData, WeightEntry, WeightRange, WorkoutSchedule,
+    WorkoutScheduleExport, WorkoutScheduleRequest, WorkoutSummary,
 };
 pub use sso::SsoClient;
 pub use tokens::{OAuth1Token, OAuth2Token};

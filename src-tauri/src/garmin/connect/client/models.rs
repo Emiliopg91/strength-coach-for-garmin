@@ -423,6 +423,25 @@ pub struct SummaryCalories {
     pub burned_total: Option<f64>,
 }
 
+/// Food logged in one day
+#[derive(Debug, Clone, Default, Deserialize)]
+#[serde(rename_all = "camelCase", default)]
+pub struct NutritionLog {
+    /// As `YYYY-MM-DD`
+    #[serde(deserialize_with = "null_default")]
+    pub meal_date: String,
+    #[serde(deserialize_with = "null_default")]
+    pub daily_nutrition_content: NutritionContent,
+}
+
+/// Totals of the food logged in one day, empty without any
+#[derive(Debug, Clone, Default, Deserialize)]
+#[serde(rename_all = "camelCase", default)]
+pub struct NutritionContent {
+    /// In kcal
+    pub calories: Option<f64>,
+}
+
 #[derive(Debug, Clone, Default, Deserialize)]
 #[serde(rename_all = "camelCase", default)]
 pub struct SummaryMovement {
