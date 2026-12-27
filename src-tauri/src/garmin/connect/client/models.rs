@@ -440,6 +440,10 @@ pub struct NutritionLog {
 pub struct NutritionContent {
     /// In kcal
     pub calories: Option<f64>,
+    /// In grams; missing when the calories come from MyFitnessPal
+    pub protein: Option<f64>,
+    pub carbs: Option<f64>,
+    pub fat: Option<f64>,
 }
 
 #[derive(Debug, Clone, Default, Deserialize)]

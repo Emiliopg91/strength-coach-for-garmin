@@ -90,6 +90,12 @@ export function HealthDetailsModal({ day, onClose, onSaved }: Props) {
                         ? NONE
                         : `${balance > 0 ? "+" : balance < 0 ? "−" : ""}${value(Math.abs(balance), " kcal")}`,
                 ],
+                // Those logged in Connect can't be edited
+                ...(day.macrosLogged
+                    ? (["protein", "carbs", "fat"] as const).map(
+                          (key): Metric => [key, value(day[key], " g")],
+                      )
+                    : []),
             ],
         ],
         [
@@ -154,7 +160,7 @@ export function HealthDetailsModal({ day, onClose, onSaved }: Props) {
                                     ))}
                                 </tbody>
                             </table>
-                            {title === "calories" && (
+                            {title === "calories" && !day.macrosLogged && (
                                 <MacrosForm
                                     day={day}
                                     onSaved={() => {

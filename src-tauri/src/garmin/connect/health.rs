@@ -87,8 +87,7 @@ impl ConnectClient {
         ))
     }
 
-    /// Food logs of the days from `start` to `end`. They only refine the calories of the daily
-    /// summaries, so on an error the days left are given up, without failing.
+    /// Food logs of the days from `start` to `end`. They only complete the daily summaries, so on an error the days left are given up, without failing.
     async fn fetch_nutrition(
         client: &GarminClient,
         start: NaiveDate,
@@ -143,10 +142,15 @@ pub fn merge_daily_health(
 
     // The summaries may miss food logged in Connect itself, so the total of the log prevails
     for log in nutrition {
-        if let Some(calories) = to_int(log.daily_nutrition_content.calories)
-            && let Some(row) = day_row(&mut days, &log.meal_date)
-        {
-            row.calories_consumed = Some(calories);
+        let eaten = &log.daily_nutrition_content;
+        if let Some(row) = day_row(&mut days, &log.meal_date) {
+            row.calories_consumed = to_int(eaten.calories).or(row.calories_consumed);
+            row.protein = to_int(eaten.protein);
+            row.carbs = to_int(eaten.carbs);
+            row.fat = to_int(eaten.fat);
+            row.macros_logged = [row.protein, row.carbs, row.fat]
+                .iter()
+                .any(Option::is_some);
         }
     }
 

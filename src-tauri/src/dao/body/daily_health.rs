@@ -50,10 +50,13 @@ pub struct DailyHealth {
     pub calories_active: Option<u16>,
     /// Calories burned in all, resting and active ones, in kcal
     pub calories_total: Option<u16>,
-    /// Macronutrients eaten, in grams, which the user enters: Connect doesn't have them
+    /// Macronutrients eaten, in grams: those of the food logged in Connect, or else entered by the
+    /// user
     pub protein: Option<u16>,
     pub carbs: Option<u16>,
     pub fat: Option<u16>,
+    /// The macronutrients come from Connect, so the user can't change them
+    pub macros_logged: bool,
     /// The day wasn't over when downloaded: its totals are partial and it's downloaded again
     pub pending: bool,
 }
@@ -100,7 +103,8 @@ impl DailyHealth {
             .map(|row| row.get_u32(entity::columns::DATE.as_ref())))
     }
 
-    /// Sets the macronutrients eaten on `date`, in grams; returns whether the day is stored.
+    /// Sets the macronutrients eaten on `date`, in grams; returns whether they were set, which
+    /// they aren't if the day isn't stored or has those logged in Connect.
     pub async fn set_macros(
         conn: &Connection,
         date: u32,
@@ -112,7 +116,10 @@ impl DailyHealth {
             .set(entity::columns::PROTEIN, protein.into())
             .set(entity::columns::CARBS, carbs.into())
             .set(entity::columns::FAT, fat.into())
-            .where_(Where::Eq(entity::columns::DATE, date.into()))
+            .where_(Where::And(vec![
+                Where::Eq(entity::columns::DATE, date.into()),
+                Where::Eq(entity::columns::MACROS_LOGGED, false.into()),
+            ]))
             .execute_in(conn)
             .await?;
         Ok(updated > 0)

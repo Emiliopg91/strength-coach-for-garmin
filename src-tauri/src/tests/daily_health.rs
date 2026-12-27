@@ -82,6 +82,7 @@ fn merges_the_health_endpoints_by_day() {
                 protein: None,
                 carbs: None,
                 fat: None,
+                macros_logged: false,
                 pending: false,
             },
             // Today, still without data, with a negative stress meaning not enough of it
@@ -267,4 +268,67 @@ async fn a_download_keeps_the_macros_entered() {
             ..day("2026-12-20", 8256, false)
         }]
     );
+}
+
+#[test]
+fn takes_the_macros_of_the_food_log() {
+    let macros = |content: &str| {
+        let log = format!(r#"{{"mealDate":"2026-12-21","dailyNutritionContent":{content}}}"#);
+        let log: NutritionLog = serde_json::from_str(&log).unwrap();
+        let today = NaiveDate::from_ymd_opt(2026, 12, 22).unwrap();
+        let day = merge_daily_health(&[], &[], &[], &[], &[log], today).remove(0);
+        (day.protein, day.carbs, day.fat, day.macros_logged)
+    };
+
+    assert_eq!(
+        macros(r#"{"calories":2848,"carbs":261,"fat":78,"protein":103}"#),
+        (Some(103), Some(261), Some(78), true)
+    );
+    // From MyFitnessPal
+    assert_eq!(macros(r#"{"calories":3086}"#), (None, None, None, false));
+}
+
+#[tokio::test]
+async fn the_macros_logged_in_connect_replace_those_entered_and_cannot_be_changed() {
+    let db = test_db().await;
+    let set = async |protein: u16| {
+        let date = midnight("2026-12-20");
+        db.run_in_connection(async move |conn| {
+            Ok(DailyHealth::set_macros(conn, date, Some(protein), None, None).await?)
+        })
+        .await
+        .unwrap()
+    };
+    let stored = async || {
+        db.run_in_connection(async |conn| Ok(DailyHealth::get_by_range(conn, None).await?))
+            .await
+            .unwrap()
+            .remove(0)
+    };
+    let logged = DailyHealth {
+        protein: Some(103),
+        carbs: Some(261),
+        fat: Some(78),
+        macros_logged: true,
+        ..day("2026-12-20", 100, false)
+    };
+
+    upsert(&db, vec![day("2026-12-20", 100, true)]).await;
+    assert!(set(160).await);
+    store_health(&db, Ok(vec![logged.clone()])).await.unwrap();
+    assert!(!set(160).await);
+    assert_eq!(stored().await, logged);
+
+    // No longer logged in Connect: kept, but editable
+    store_health(&db, Ok(vec![day("2026-12-20", 100, false)]))
+        .await
+        .unwrap();
+    assert_eq!(
+        stored().await,
+        DailyHealth {
+            macros_logged: false,
+            ..logged
+        }
+    );
+    assert!(set(160).await);
 }

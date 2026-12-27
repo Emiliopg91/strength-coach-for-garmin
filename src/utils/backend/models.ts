@@ -205,6 +205,7 @@ export interface DailyHealthItem {
   hrvBaselineHigh: number | null;
   hrvBaselineLow: number | null;
   lightSleepSeconds: number | null;
+  macrosLogged: boolean;
   moderateMinutes: number | null;
   pending: boolean;
   protein: number | null;

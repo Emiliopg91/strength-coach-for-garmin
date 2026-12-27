@@ -158,10 +158,13 @@ pub struct DailyHealthItem {
     pub calories_active: Option<u16>,
     /// Calories burned in all, resting and active ones, in kcal
     pub calories_total: Option<u16>,
-    /// Macronutrients eaten, in grams, as the user entered them
+    /// Macronutrients eaten, in grams: those of the food logged in Connect, or else entered by the
+    /// user
     pub protein: Option<u16>,
     pub carbs: Option<u16>,
     pub fat: Option<u16>,
+    /// The macronutrients come from Connect, so they can't be changed
+    pub macros_logged: bool,
     /// The day wasn't over when downloaded, so its totals are partial
     pub pending: bool,
 }
@@ -197,6 +200,7 @@ impl From<&DailyHealth> for DailyHealthItem {
             protein: d.protein,
             carbs: d.carbs,
             fat: d.fat,
+            macros_logged: d.macros_logged,
             pending: d.pending,
         }
     }

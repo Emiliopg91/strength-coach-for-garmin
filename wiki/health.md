@@ -37,7 +37,9 @@ The list has a row per day, with the HRV colored by whether it is below, within 
 
 ## Macros
 
-Connect tells the calories consumed, but not the macronutrients. Enter the grams of protein, carbohydrates and fat of a day in its details, among the calories, or tell them to the [coach](assistant.md). Syncing with Connect keeps them.
+The details of a day show its grams of protein, carbohydrates and fat, among the calories. With the food logged in Connect, which needs Connect+, they come from there and can't be edited in the app.
+
+Otherwise, as when the calories reach Connect from MyFitnessPal, enter them there or tell them to the [coach](assistant.md). Syncing keeps them, unless you log food in Connect for that day.
 
 ---
 

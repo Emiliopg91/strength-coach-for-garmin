@@ -792,7 +792,7 @@ pub(super) struct DailyHealthOut {
     /// Burned in all, resting and active ones
     #[serde(skip_serializing_if = "Option::is_none")]
     pub calories_total_kcal: Option<u16>,
-    /// Macronutrients eaten, as the user entered them
+    /// Macronutrients eaten, logged in Connect or entered by the user
     #[serde(skip_serializing_if = "Option::is_none")]
     pub protein_g: Option<u16>,
     #[serde(skip_serializing_if = "Option::is_none")]

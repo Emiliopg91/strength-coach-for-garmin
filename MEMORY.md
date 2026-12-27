@@ -77,7 +77,7 @@ or remove those that stop being true. Nothing personal about the user goes here.
   the repository, not scripts that take the screenshots: rejected. Take them on an instance of the app visible on the
   desktop, with a `HOME` and an `XDG_RUNTIME_DIR` of its own (another instance would close the one of the user), not on a
   virtual compositor nor with WebKitWebDriver, which hang.
-- **Macros are entered by hand and not checked against the calories consumed**: no warning nor total of their
+- **Macros entered by hand are not checked against the calories consumed**: no warning nor total of their
   calories. *Why*: those calories reach Connect from MyFitnessPal, which has no API to use, and Connect doesn't tell the
   macros. The check, within 8 kcal, was tried and removed by the user.
 
@@ -121,4 +121,4 @@ or remove those that stop being true. Nothing personal about the user goes here.
 - **Food logged in Connect (Connect+)**: the `consumedValue` of the daily summaries may miss it (668 of 2848 kcal, seen
   in December 2026), so the calories consumed come from `/nutrition-service/food/logs/<day>`, one day per request, and
   the summary is the fallback. It also has the macros, but only for food logged in Connect: with MyFitnessPal it just
-  tells the calories.
+  tells the calories. *Why* `macros_logged`: the macros from Connect can't be edited in the app, by the user's choice.

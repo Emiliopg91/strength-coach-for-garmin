@@ -52,7 +52,7 @@ pub(in crate::logic::garmin) async fn fetch_health(
 }
 
 /// Stores the days of `fetched`, replacing those already stored but for the Body Battery levels Connect
-/// no longer has and the macronutrients the user entered, and returns how many were written.
+/// no longer has and the macronutrients of the days without them in Connect, and returns how many were written.
 /// Failures are only logged, not notified: the metrics are downloaded again on the next sync.
 pub(crate) async fn store_health(
     pool: &DatabasePool,
@@ -94,9 +94,12 @@ async fn keep_stored(
         if let Some(stored) = stored.get(&day.date) {
             day.body_battery_at_wake = day.body_battery_at_wake.or(stored.body_battery_at_wake);
             day.body_battery_latest = day.body_battery_latest.or(stored.body_battery_latest);
-            day.protein = stored.protein;
-            day.carbs = stored.carbs;
-            day.fat = stored.fat;
+            // Left editable, even if they came from food no longer logged in Connect
+            if !day.macros_logged {
+                day.protein = stored.protein;
+                day.carbs = stored.carbs;
+                day.fat = stored.fat;
+            }
         }
     }
     Ok(())

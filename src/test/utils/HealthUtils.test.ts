@@ -31,6 +31,7 @@ const day = (overrides: Partial<DailyHealthItem>): DailyHealthItem => ({
     protein: null,
     carbs: null,
     fat: null,
+    macrosLogged: false,
     pending: false,
     ...overrides,
 });

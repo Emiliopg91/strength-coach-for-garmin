@@ -47,7 +47,7 @@ impl CoachServer {
                        that day. caloriesConsumedKcal is what the \
                        user logged eating in Connect, caloriesTotalKcal all burned that day, \
                        caloriesActiveKcal included: don't add them up. proteinG, carbsG and fatG are the \
-                       macronutrients the user entered in the app, at 4, 4 and 9 kcal per gram. Values Connect lacks are left out. Defaults \
+                       macronutrients logged in Connect, or else entered by the user in the app, at 4, 4 and 9 kcal per gram. Values Connect lacks are left out. Defaults \
                        to the last 30 days."
     )]
     async fn get_daily_health(
@@ -69,7 +69,7 @@ impl CoachServer {
     #[tool(
         description = "Records the macronutrients eaten on a day, in grams, as the user tells them: \
                        never estimate them. Those left out keep the value the day already had, if \
-                       any. The user confirms it in the app first."
+                       any. Those of a day with food logged in Connect come from there and can't be changed. The user confirms it in the app first."
     )]
     async fn save_macros(
         &self,
@@ -93,6 +93,14 @@ impl CoachServer {
                     date(day)
                 ))
             })?;
+
+        if stored.macros_logged {
+            return Err(invalid(format!(
+                "The macronutrients of {} come from the food logged in Connect, so they can only \
+                 be changed there",
+                date(day)
+            )));
+        }
 
         let units = self.units();
         let grams = |value: u16| format!("{value} g");

@@ -70,7 +70,7 @@ pub async fn get_daily_health(
 }
 
 /// Stores the macronutrients eaten on `date`, in grams, replacing those it had; `None` clears one.
-/// Fails if the day isn't among the health metrics.
+/// Fails if the day isn't among the health metrics, or has the macronutrients logged in Connect.
 pub async fn save_macros(
     pool: &DatabasePool,
     settings: &SettingsLock,
@@ -85,9 +85,9 @@ pub async fn save_macros(
     .await
     .map_err(|e| e.to_string())
     .and_then(|stored| {
-        stored
-            .then_some(())
-            .ok_or_else(|| "No health metrics on that day".to_string())
+        stored.then_some(()).ok_or_else(|| {
+            "No health metrics on that day, or its macronutrients come from Connect".to_string()
+        })
     })
     .map_err(|e| {
         report_error(
