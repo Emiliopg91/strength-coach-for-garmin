@@ -18,6 +18,7 @@ use crate::{
         equipment::{
             EquipmentItem, ExerciseLoading, LoadedExercise, LoadingIssue, LoadingIssueKind,
         },
+        foods::{Food, FoodDay, FoodMeal, FoodNutrients, FoodServing, LoggedFood},
     },
     logic::assistant::helpers::state::WebAccess,
     mcp::{
@@ -34,6 +35,7 @@ use crate::{
             activities::{NewSetParams, build_new_sets},
             equipment::{equipment_label, loading_text, parse_equipment_kind},
             exercises::parse_reps_range,
+            foods::{FoodDayOut, FoodOut, amount_text, servings_of},
             web::{APPROVE_TOOL, SEARCH_TOOL, searching},
             workouts::{StepParams, build_steps},
         },
@@ -42,7 +44,7 @@ use crate::{
 };
 
 /// The tools that change something, the memories of the assistant included.
-const WRITE_TOOLS: [&str; 26] = [
+const WRITE_TOOLS: [&str; 29] = [
     "add_body_composition",
     "apply_progression_suggestion",
     "create_activity",
@@ -51,7 +53,9 @@ const WRITE_TOOLS: [&str; 26] = [
     "delete_body_measurements",
     "delete_equipment",
     "delete_equipment_zone",
+    "delete_logged_food",
     "forget",
+    "log_food",
     "remember",
     "reschedule_workout",
     "save_body_measurements",
@@ -68,6 +72,7 @@ const WRITE_TOOLS: [&str; 26] = [
     "unschedule_workout",
     "update_activity",
     "update_activity_sets",
+    "update_logged_food",
     "update_user",
 ];
 
@@ -703,4 +708,84 @@ fn reads_a_local_date_and_time() {
     for text in ["2026-01-15", "18:05", "2026-13-01 10:00", ""] {
         assert!(parse_date_time(text).is_err(), "{text} accepted");
     }
+}
+
+fn serving(unit: &str, units: f64) -> FoodServing {
+    FoodServing {
+        id: "64".into(),
+        unit: unit.into(),
+        units,
+        nutrients: FoodNutrients {
+            calories: Some(111.0),
+            protein: Some(22.39),
+            ..Default::default()
+        },
+    }
+}
+
+#[test]
+fn the_amounts_of_food_are_in_the_unit_of_the_serving() {
+    let (grams, hundreds) = (serving("g", 100.0), serving("100g", 1.0));
+    assert_eq!(servings_of(&grams, 60.0), Ok(0.6));
+    assert_eq!(servings_of(&hundreds, 2.0), Ok(2.0));
+    for amount in [0.0, -1.0, 10_001.0, f64::NAN] {
+        assert!(servings_of(&grams, amount).is_err(), "{amount}");
+    }
+    assert_eq!(amount_text(&grams, 60.0), "60 g");
+    assert_eq!(amount_text(&hundreds, 1.333), "1.33 × 100g");
+}
+
+#[test]
+fn tells_the_food_of_a_day() {
+    let day = FoodDay {
+        goals: FoodNutrients {
+            calories: Some(2851.0),
+            ..Default::default()
+        },
+        meals: vec![FoodMeal {
+            id: 1,
+            name: "LUNCH".into(),
+            nutrients: FoodNutrients::default(),
+            goals: FoodNutrients::default(),
+            foods: vec![LoggedFood {
+                log_id: "a".into(),
+                name: "Pechuga".into(),
+                brand: None,
+                quantity: 0.6,
+                serving: Some(serving("g", 100.0)),
+                nutrients: FoodNutrients {
+                    calories: Some(66.6),
+                    ..Default::default()
+                },
+            }],
+        }],
+    };
+    let date = parse_date_time("2026-12-28 00:00").unwrap();
+    assert_eq!(
+        serde_json::to_value(FoodDayOut::new(date, &day, false)).unwrap(),
+        json!({
+            "date": "2026-12-28", "goals": { "caloriesKcal": 2851.0 }, "macrosEntered": false,
+            "meals": [{
+                "mealId": 1, "name": "LUNCH", "eaten": {}, "goals": {},
+                "foods": [{ "logId": "a", "name": "Pechuga", "amount": 60.0, "unit": "g", "caloriesKcal": 66.6 }],
+            }],
+        })
+    );
+
+    let food = Food {
+        id: "66".into(),
+        name: "Pechuga".into(),
+        brand: None,
+        source: "FATSECRET".into(),
+        region: None,
+        language: None,
+        servings: vec![serving("g", 100.0)],
+    };
+    assert_eq!(
+        serde_json::to_value(FoodOut::from(&food)).unwrap(),
+        json!({
+            "foodId": "66", "name": "Pechuga",
+            "servings": [{ "servingId": "64", "unit": "g", "units": 100.0, "caloriesKcal": 111.0, "proteinG": 22.4 }],
+        })
+    );
 }

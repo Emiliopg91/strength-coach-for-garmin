@@ -31,6 +31,7 @@ With Connect+, the details of a day also show its meals, as you have set them up
 
 - **Add** a food with the **+** of a meal: search the food database of Garmin Connect, which suggests searches as you type, or choose one of your recent or favorite foods. Then choose the serving and the amount, with its calories and macros shown before adding it.
 - **Click a food** to change its amount or delete it.
+- **Tell the [coach](assistant.md#what-it-can-change)** what you ate, and it logs it once you confirm.
 
 The changes are made in Garmin Connect right away. The app doesn't store the food, only the totals of the day, so the meals aren't shown while offline or signed out. Macros [entered by hand](#macros) prevail over the meals.
 

@@ -2,7 +2,8 @@
 //! logged for the audit. The tools are in [`super::tools`], one file per domain.
 
 use std::{
-    sync::{Arc, OnceLock},
+    collections::HashMap,
+    sync::{Arc, Mutex, OnceLock},
     time::Instant,
 };
 
@@ -26,6 +27,7 @@ use crate::{
     SettingsLock,
     dto::{
         assistant::AssistantStreamEvent,
+        foods::Food,
         prompts::{CONFIRM_ALL, DECLINE_ALL, PromptKind},
     },
     logic::{
@@ -51,7 +53,7 @@ use crate::{
 const INSTRUCTIONS: &str = "Strength training data of one profile of Strength Coach for Garmin: \
     the activities imported from Garmin watches with their sets, the exercises with their history \
     and personal records, the load progression suggestions, the workouts and their schedule, \
-    the body composition and the gym equipment, and tools to change them: the user confirms each change in the app before it \
+    the body composition, the food logged in Garmin Connect and the gym equipment, and tools to change them: the user confirms each change in the app before it \
     is made. Loads are in the weight unit `get_profile` gives, dates in local \
     time. Exercise ids look like \"4:21\"; get them from `list_exercises`, \
     `search_exercises` or the activities.";
@@ -66,6 +68,8 @@ pub(crate) struct CoachServer {
     /// Id of the conversation of the assistant that calls the tools, taken from its first call: each
     /// one opens its own MCP session. `None` if the calls don't tell it
     conversation: OnceLock<Option<u32>>,
+    /// Foods of Connect the tools found, by id, to log them: only the conversation has them
+    pub(super) foods: Arc<Mutex<HashMap<String, Food>>>,
     tool_router: ToolRouter<Self>,
 }
 
@@ -77,6 +81,7 @@ impl CoachServer {
             settings: app.state::<SettingsLock>().inner().clone(),
             app,
             conversation: OnceLock::new(),
+            foods: Arc::default(),
             tool_router: Self::tools(),
         }
     }

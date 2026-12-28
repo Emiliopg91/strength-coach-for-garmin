@@ -87,7 +87,7 @@ impl CoachServer {
 
     #[tool(
         description = "Records the macronutrients eaten on a day, in grams, as the user tells them: \
-                       never estimate them. Those left out keep the value the day already had, if \
+                       never estimate them. If they tell the foods instead and have Connect+, use `log_food`. Those left out keep the value the day already had, if \
                        any. They prevail over those logged in Connect, and with the three given the calories \
                        consumed are worked out from them. The user confirms it in the app first."
     )]

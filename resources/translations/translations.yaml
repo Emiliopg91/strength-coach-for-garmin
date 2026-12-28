@@ -1072,6 +1072,21 @@ confirm_body_measurements:
 confirm_macros:
   en: "Record the macros of {}:"
   es: "Registrar los macros del {}:"
+meal:
+  en: Meal
+  es: Comida
+food:
+  en: Food
+  es: Alimento
+confirm_food:
+  en: "Log food in Garmin Connect on {}:"
+  es: "Registrar un alimento en Garmin Connect el {}:"
+confirm_food_update:
+  en: "Change {} of {} in Garmin Connect:"
+  es: "Cambiar {} del {} en Garmin Connect:"
+confirm_food_delete:
+  en: "Delete from Garmin Connect the food logged on {}. This can't be undone:"
+  es: "Eliminar de Garmin Connect el alimento registrado el {}. No se puede deshacer:"
 confirm_user:
   en: "Change your data:"
   es: "Cambiar tus datos:"

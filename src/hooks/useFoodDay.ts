@@ -1,5 +1,7 @@
 import { AppContext } from "@/context/AppContext";
+import { useBackendEvent } from "@/hooks/useBackendEvent";
 import { BackendClient } from "@/utils/backend/client";
+import { BackendListener } from "@/utils/backend/listener";
 import { FoodDay } from "@/utils/backend/models";
 import { useContext, useEffect, useState } from "react";
 
@@ -11,6 +13,10 @@ export function useFoodDay(date: number) {
     const { connectUser } = useContext(AppContext);
     const [day, setDay] = useState<FoodDay>();
     const [version, setVersion] = useState(0);
+
+    const reload = () => setVersion((v) => v + 1);
+    // The coach may change the food
+    useBackendEvent<void>(BackendListener.onDataChanged, reload);
 
     useEffect(() => {
         let current = true;
@@ -28,8 +34,5 @@ export function useFoodDay(date: number) {
         };
     }, [date, connectUser, version]);
 
-    return [
-        connectUser != null ? day : undefined,
-        () => setVersion((v) => v + 1),
-    ] as const;
+    return [connectUser != null ? day : undefined, reload] as const;
 }
