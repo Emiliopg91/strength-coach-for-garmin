@@ -17,12 +17,29 @@ describe("FoodUtils", () => {
         expect(FoodUtils.defaultServing([spoon])).toBe(spoon);
     });
 
-    it("parses the amounts with either decimal separator", () => {
-        expect(FoodUtils.parseAmount("1,5")).toBe(1.5);
-        expect(FoodUtils.parseAmount(" 60 ")).toBe(60);
-        for (const text of ["", " ", "0", "-1", "a", "10001"]) {
-            expect(FoodUtils.parseAmount(text)).toBeUndefined();
+    it("parses the servings with either decimal separator", () => {
+        const grams = serving("g", 100);
+        expect(FoodUtils.parseQuantity("0,5", grams)).toBe(0.5);
+        expect(FoodUtils.parseQuantity(" 100 ", grams)).toBe(100);
+        for (const text of ["", " ", "0", "-1", "a", "101"]) {
+            expect(FoodUtils.parseQuantity(text, grams)).toBeUndefined();
         }
+    });
+
+    it("measures the servings in grams or milliliters", () => {
+        const hundred = { amount: 100, unit: "g" };
+        expect(FoodUtils.measure(serving("g", 100))).toEqual(hundred);
+        expect(FoodUtils.measure(serving("100g", 1))).toEqual(hundred);
+        expect(FoodUtils.measure(serving("ración", 1))).toBeUndefined();
+    });
+
+    it("names the servings", () => {
+        const name = (unit: string, units: number) =>
+            FoodUtils.servingName(serving(unit, units), String);
+        expect(name("g", 100)).toBe("100 g");
+        expect(name("100g", 1)).toBe("100g");
+        expect(name("100g", 2)).toBe("2 × 100g");
+        expect(name("ración", 1)).toBe("1 ración");
     });
 
     it("tells the units of some servings", () => {
@@ -58,7 +75,7 @@ describe("FoodUtils", () => {
     });
 
     it("scales the nutrients, leaving out the unknown ones", () => {
-        expect(FoodUtils.nutrients(serving("g", 100), 200)).toEqual({
+        expect(FoodUtils.nutrients(serving("g", 100), 2)).toEqual({
             calories: 222,
             protein: 44,
             carbs: 0,

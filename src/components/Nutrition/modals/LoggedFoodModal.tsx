@@ -4,9 +4,10 @@ import { useLoadingTask } from "@/hooks/useLoadingTask";
 import { BackendClient } from "@/utils/backend/client";
 import { FoodDay, LoggedFood } from "@/utils/backend/models";
 import { FoodUtils } from "@/utils/FoodUtils";
-import { Button, TextField } from "@mui/material";
+import { Button } from "@mui/material";
 import { useContext, useState } from "react";
 import { Nutrients } from "../Nutrients";
+import { QuantityField } from "../QuantityField";
 
 type Props = {
     /** Local midnight of the day, Unix seconds */
@@ -22,11 +23,12 @@ export function LoggedFoodModal({ date, food, onClose, onChanged }: Props) {
     const { translate } = useContext(I18nSettingsContext);
     const withLoading = useLoadingTask();
     const { serving } = food;
-    const initial = serving
-        ? String(FoodUtils.amount(serving, food.quantity))
-        : "";
+    // Without the noise of the decimals
+    const initial = String(Math.round(food.quantity * 10000) / 10000);
     const [text, setText] = useState(initial);
-    const amount = FoodUtils.parseAmount(text);
+    const quantity = serving
+        ? FoodUtils.parseQuantity(text, serving)
+        : undefined;
 
     const run = (change: Promise<FoodDay | null | void>) => {
         withLoading(change).then((day) => {
@@ -43,20 +45,16 @@ export function LoggedFoodModal({ date, food, onClose, onChanged }: Props) {
             body={
                 <div className="dialog-fields dialog-fields-labelled">
                     {serving && (
-                        <TextField
-                            autoFocus
-                            size="small"
-                            label={`${translate("food_amount")} (${FoodUtils.unit(serving)})`}
-                            value={text}
-                            error={amount === undefined}
-                            slotProps={{ htmlInput: { inputMode: "decimal" } }}
-                            onChange={(e) => setText(e.target.value)}
+                        <QuantityField
+                            serving={serving}
+                            text={text}
+                            onChange={setText}
                         />
                     )}
                     <Nutrients
                         nutrients={
-                            serving && amount !== undefined
-                                ? FoodUtils.nutrients(serving, amount)
+                            serving && quantity !== undefined
+                                ? FoodUtils.nutrients(serving, quantity)
                                 : food.nutrients
                         }
                     />
@@ -78,15 +76,15 @@ export function LoggedFoodModal({ date, food, onClose, onChanged }: Props) {
                             <Button
                                 variant="contained"
                                 disabled={
-                                    amount === undefined || text === initial
+                                    quantity === undefined || text === initial
                                 }
                                 onClick={() =>
-                                    amount !== undefined &&
+                                    quantity !== undefined &&
                                     run(
                                         BackendClient.updateLoggedFood(
                                             date,
                                             food.logId,
-                                            amount / serving.units,
+                                            quantity,
                                         ),
                                     )
                                 }

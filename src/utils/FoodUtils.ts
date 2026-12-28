@@ -39,11 +39,41 @@ export class FoodUtils {
         );
     }
 
-    /** Units typed, with either decimal separator; undefined when not valid. */
-    public static parseAmount(text: string): number | undefined {
-        const amount = Number(text.trim().replace(",", "."));
-        return text.trim() !== "" && amount > 0 && amount <= MAX_AMOUNT
-            ? amount
+    /** `serving` as shown to choose it, like "100 g", "100g" or "1 cucharada". */
+    public static servingName(
+        serving: FoodServing,
+        formatNumber: (value: number, max: number, min: number) => string,
+    ): string {
+        return serving.units === 1 && /^\d/.test(serving.unit)
+            ? serving.unit
+            : `${formatNumber(serving.units, 2, 0)} ${FoodUtils.unit(serving)}`;
+    }
+
+    /** Grams or milliliters of `serving`, whether its unit is "g" or "100g"; undefined if unknown. */
+    public static measure(
+        serving: FoodServing,
+    ): { amount: number; unit: string } | undefined {
+        const match = /^(\d+(?:[.,]\d+)?)?\s*(g|ml)$/i.exec(
+            serving.unit.trim(),
+        );
+        return match
+            ? {
+                  amount:
+                      serving.units *
+                      Number((match[1] ?? "1").replace(",", ".")),
+                  unit: match[2].toLowerCase(),
+              }
+            : undefined;
+    }
+
+    /** Servings typed, with either decimal separator; undefined when not valid. */
+    public static parseQuantity(
+        text: string,
+        serving: FoodServing,
+    ): number | undefined {
+        const quantity = Number(text.trim().replace(",", "."));
+        return quantity > 0 && quantity * serving.units <= MAX_AMOUNT
+            ? quantity
             : undefined;
     }
 
@@ -86,13 +116,13 @@ export class FoodUtils {
             : undefined;
     }
 
-    /** What `amount` units of `serving` have. */
+    /** What `quantity` servings have. */
     public static nutrients(
         serving: FoodServing,
-        amount: number,
+        quantity: number,
     ): FoodNutrients {
         const total = (value: number | null) =>
-            value == null ? null : (value * amount) / serving.units;
+            value == null ? null : value * quantity;
         return {
             calories: total(serving.nutrients.calories),
             protein: total(serving.nutrients.protein),

@@ -14,6 +14,7 @@ import { openableRow } from "@/utils/RowUtils";
 import { Autocomplete, Button, MenuItem, TextField } from "@mui/material";
 import { useContext, useEffect, useState } from "react";
 import { Nutrients } from "../Nutrients";
+import { QuantityField } from "../QuantityField";
 
 /** Letters typed from which searches are suggested. */
 const MIN_QUERY = 2;
@@ -33,8 +34,8 @@ function FoodAmount({
     const [serving, setServing] = useState(() =>
         FoodUtils.defaultServing(food.servings),
     );
-    const [text, setText] = useState(String(serving.units));
-    const amount = FoodUtils.parseAmount(text);
+    const [text, setText] = useState("1");
+    const quantity = FoodUtils.parseQuantity(text, serving);
 
     return (
         <div className="dialog-fields">
@@ -53,34 +54,26 @@ function FoodAmount({
                     );
                     if (chosen) {
                         setServing(chosen);
-                        setText(String(chosen.units));
                     }
                 }}
             >
                 {food.servings.map((s) => (
                     <MenuItem key={s.id} value={s.id}>
-                        {formatNumber(s.units, 2, 0)} {FoodUtils.unit(s)}
+                        {FoodUtils.servingName(s, formatNumber)}
                     </MenuItem>
                 ))}
             </TextField>
-            <TextField
-                autoFocus
-                size="small"
-                label={`${translate("food_amount")} (${FoodUtils.unit(serving)})`}
-                value={text}
-                error={amount === undefined}
-                slotProps={{ htmlInput: { inputMode: "decimal" } }}
-                onChange={(e) => setText(e.target.value)}
+            <QuantityField serving={serving} text={text} onChange={setText} />
+            <Nutrients
+                nutrients={FoodUtils.nutrients(serving, quantity ?? 0)}
             />
-            <Nutrients nutrients={FoodUtils.nutrients(serving, amount ?? 0)} />
             <div className="food-actions">
                 <Button onClick={onBack}>{translate("cancel")}</Button>
                 <Button
                     variant="contained"
-                    disabled={amount === undefined}
+                    disabled={quantity === undefined}
                     onClick={() =>
-                        amount !== undefined &&
-                        onAdd(serving.id, amount / serving.units)
+                        quantity !== undefined && onAdd(serving.id, quantity)
                     }
                 >
                     {translate("add")}
@@ -118,7 +111,10 @@ function FoodOptions({
                             <small>
                                 {[
                                     food.brand,
-                                    `${formatNumber(serving.units, 2, 0)} ${FoodUtils.unit(serving)}`,
+                                    FoodUtils.servingName(
+                                        serving,
+                                        formatNumber,
+                                    ),
                                 ]
                                     .filter(Boolean)
                                     .join(" · ")}
