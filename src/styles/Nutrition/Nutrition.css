@@ -160,6 +160,10 @@
   }
 }
 
+.food-favorite {
+  color: var(--data-yellow);
+}
+
 /* Of a fixed width, as the nutrients, so the columns match in all the meals */
 .food-amount {
   flex: 0 0 9em;

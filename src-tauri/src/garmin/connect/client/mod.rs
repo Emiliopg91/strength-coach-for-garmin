@@ -19,9 +19,9 @@ pub use error::{GarminError, Result};
 pub use models::{
     ActivityDetails, ActivityEffortSummary, ActivityEffortUpdate, ActivitySummary, ActivityType,
     BodyBatteryReport, DailySummaries, DailySummary, DeviceMessage, DeviceSummary,
-    ExerciseCandidate, ExerciseSet, ExerciseSetType, ExerciseSets, FoodContent, FoodLogItem,
-    FoodLogRequest, FoodMetaData, HrvSummaries, HrvSummary, ImportEntry, ImportResult,
-    LoggedFoodEntry, NutritionContent, NutritionGoals, NutritionLog, NutritionMeal,
+    ExerciseCandidate, ExerciseSet, ExerciseSetType, ExerciseSets, FavoriteFoodRequest,
+    FoodContent, FoodLogItem, FoodLogRequest, FoodMetaData, HrvSummaries, HrvSummary, ImportEntry,
+    ImportResult, LoggedFoodEntry, NutritionContent, NutritionGoals, NutritionLog, NutritionMeal,
     NutritionSettings, ScheduledWorkout, SleepSummary, UploadResponse, UserSettings,
     UserSettingsData, WeightEntry, WeightRange, WorkoutSchedule, WorkoutScheduleExport,
     WorkoutScheduleRequest, WorkoutSummary,

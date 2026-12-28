@@ -561,6 +561,18 @@ pub struct FoodLogItem {
     pub custom_meal_id: Option<serde_json::Value>,
 }
 
+/// A food to mark as a favorite, with the serving to suggest
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct FavoriteFoodRequest {
+    pub food_id: String,
+    pub serving_id: String,
+    pub source: String,
+    pub serving_qty: f64,
+    pub region_code: Option<String>,
+    pub language_code: Option<String>,
+}
+
 /// Totals of the food logged in one day, empty without any
 #[derive(Debug, Clone, Default, Deserialize)]
 #[serde(rename_all = "camelCase", default)]

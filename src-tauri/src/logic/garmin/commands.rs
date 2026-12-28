@@ -153,6 +153,19 @@ pub async fn get_usual_foods(
     garmin::get_usual_foods(&connect, date, meal).await
 }
 
+/// Marks `food` as a favorite of the user in Connect, suggesting its serving `serving`, or takes it out of
+/// them. On failure, shows a persistent error notification and rejects with the message.
+#[tauri_rs_ts_ipc::command]
+pub async fn set_favorite_food(
+    settings: State<'_, SettingsLock>,
+    connect: State<'_, ConnectHandle>,
+    food: Food,
+    serving: &str,
+    favorite: bool,
+) -> Result<(), String> {
+    garmin::set_favorite_food(&settings, &connect, &food, serving, favorite).await
+}
+
 /// Logs in Connect `quantity` servings of `food`, of its serving `serving`, in the meal `meal` of the
 /// day at `date` (Unix seconds). Returns the day as it is left, `null` if it has to be asked. On
 /// failure, shows a persistent error notification and rejects with the message.

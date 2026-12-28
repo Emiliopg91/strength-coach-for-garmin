@@ -89,7 +89,7 @@ use crate::{
             get_registered_devices, get_usual_foods, import_from_connect, import_from_device,
             import_health_from_connect, import_nutrition_from_connect, import_weight_from_connect,
             log_food, search_foods, send_to_connect, send_to_device, set_device_name,
-            suggest_foods, update_logged_food,
+            set_favorite_food, suggest_foods, update_logged_food,
         },
         prompts::{
             commands::answer_prompt,
@@ -387,6 +387,7 @@ tauri_rs_ts_ipc::ipc! {
         search_foods,
         suggest_foods,
         get_usual_foods,
+        set_favorite_food,
         log_food,
         update_logged_food,
         delete_logged_food,

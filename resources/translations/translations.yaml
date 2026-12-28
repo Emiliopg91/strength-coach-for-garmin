@@ -1811,6 +1811,18 @@ recent_foods:
 favorite_foods:
   en: Favorites
   es: Favoritos
+no_recent_foods:
+  en: No food logged lately in this meal
+  es: No hay alimentos registrados últimamente en esta comida
+no_favorite_foods:
+  en: No favorites yet. Mark a food with its star to find it here
+  es: Aún no hay favoritos. Marca un alimento con su estrella para encontrarlo aquí
+add_favorite:
+  en: Add to favorites
+  es: Añadir a favoritos
+remove_favorite:
+  en: Remove from favorites
+  es: Quitar de favoritos
 more_foods:
   en: More results
   es: Más resultados
@@ -1832,6 +1844,9 @@ error_searching_foods:
 error_logging_food:
   en: Error logging the food in Garmin Connect
   es: Error registrando el alimento en Garmin Connect
+error_favorite_food:
+  en: Error changing the favorites in Garmin Connect
+  es: Error cambiando los favoritos en Garmin Connect
 error_deleting_food:
   en: Error deleting the food from Garmin Connect
   es: Error eliminando el alimento de Garmin Connect

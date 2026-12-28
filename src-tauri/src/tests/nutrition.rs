@@ -9,7 +9,10 @@ use crate::{
     },
     garmin::connect::{
         client::{DailySummaries, NutritionLog},
-        foods::{food_day, is_log_after, meal_time, parse_foods, parse_suggestions, updated_item},
+        foods::{
+            food_day, is_log_after, meal_time, parse_favorites, parse_foods, parse_suggestions,
+            updated_item,
+        },
         nutrition::{DownloadedNutrition, merge_nutrition},
     },
     logic::garmin::helpers::connect::{foods::store_logged_totals, nutrition::store_nutrition},
@@ -379,6 +382,17 @@ fn finds_the_foods_however_they_are_wrapped() {
         ["67", "66"]
     );
     assert!(ids(serde_json::Value::Null).is_empty());
+
+    // The foods of a favorite meal aren't favorites themselves
+    let favorites = serde_json::json!({
+        "consumables": [{"customMealId": 1, "foods": [logged]}, {"customMealId": null, "food": food}]
+    });
+    let favorites: Vec<_> = parse_favorites(&favorites)
+        .into_iter()
+        .map(|f| f.id)
+        .collect();
+    assert_eq!(favorites, ["66"]);
+    assert!(parse_favorites(&serde_json::Value::Null).is_empty());
 }
 
 #[test]

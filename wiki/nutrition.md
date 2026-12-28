@@ -29,7 +29,8 @@ The list has a row per day, at least the last 90 even without data, with the cal
 
 With Connect+, the details of a day also show its meals, as you have set them up in Garmin Connect, with the food logged in each one. The calories and macros of the day and of each meal are shown next to their goals in Garmin Connect, with bars of the progress, where what goes over the goal is hatched (or, without goals for the macros, a bar of how the calories are split among them), those of the day adjusted to its activity if you chose so there.
 
-- **Add** a food with the **+** of a meal: search the food database of Garmin Connect, which suggests searches as you type, or choose one of your recent or favorite foods. Then choose the serving and how many of them, such as 0.5 of 100 g for 50 g, with its calories and macros shown before adding it.
+- **Add** a food with the **+** of a meal: search the food database of Garmin Connect, which suggests searches as you type, or choose one from the **Recent** and **Favorites** tabs. Then choose the serving and how many of them, such as 0.5 of 100 g for 50 g, with its calories and macros shown before adding it.
+- **Star** a food, in the search or in the tabs, to have it in **Favorites**, or unstar it to take it out. They are those of Garmin Connect; your favorite meals there aren't shown.
 - **Click a food** to change its amount or delete it.
 - **Tell the [coach](assistant.md#what-it-can-change)** what you ate, and it logs it once you confirm.
 

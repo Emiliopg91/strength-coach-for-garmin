@@ -332,6 +332,29 @@ pub async fn get_usual_foods(
     })
 }
 
+/// Marks `food` in Connect as a favorite, suggesting its serving `serving`, or takes it out of them.
+pub async fn set_favorite_food(
+    settings: &SettingsLock,
+    connect: &ConnectHandle,
+    food: &Food,
+    serving: &str,
+    favorite: bool,
+) -> Result<(), String> {
+    let res = if favorite {
+        connect.add_favorite_food(food, serving).await
+    } else {
+        connect.remove_favorite_food(&food.id).await
+    };
+    res.map_err(|e| {
+        report_error(
+            e,
+            settings,
+            "error_favorite_food",
+            "Error changing a favorite food",
+        )
+    })
+}
+
 /// Logs in Connect `quantity` servings of `food` in the meal `meal` of the day at `date`.
 /// Returns the food log it leaves, `None` if Connect doesn't tell it.
 pub async fn log_food(

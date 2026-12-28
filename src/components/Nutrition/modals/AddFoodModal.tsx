@@ -11,13 +11,29 @@ import {
 } from "@/utils/backend/models";
 import { FoodUtils } from "@/utils/FoodUtils";
 import { openableRow } from "@/utils/RowUtils";
-import { Autocomplete, Button, MenuItem, TextField } from "@mui/material";
+import StarIcon from "@mui/icons-material/Star";
+import StarBorderIcon from "@mui/icons-material/StarBorder";
+import {
+    Autocomplete,
+    Button,
+    IconButton,
+    MenuItem,
+    Tab,
+    Tabs,
+    TextField,
+} from "@mui/material";
 import { useContext, useEffect, useState } from "react";
 import { Nutrients } from "../Nutrients";
 import { QuantityField } from "../QuantityField";
 
 /** Letters typed from which searches are suggested. */
 const MIN_QUERY = 2;
+
+/** The lists to choose from without searching: their title and what to say without foods. */
+const USUAL_LISTS = {
+    recent: ["recent_foods", "no_recent_foods"],
+    favorites: ["favorite_foods", "no_favorite_foods"],
+} as const satisfies Record<keyof UsualFoods, readonly [string, string]>;
 
 /** The amount of the food chosen, with what it has. */
 function FoodAmount({
@@ -83,22 +99,28 @@ function FoodAmount({
     );
 }
 
-/** Some foods to choose from, under their title, if any. */
+/** Some foods to choose from, with a star to mark the favorites. */
 function FoodOptions({
-    title,
     foods,
+    favorites,
     onSelect,
+    onFavorite,
 }: {
-    title?: string;
     foods: Food[];
+    /** Undefined until they are known */
+    favorites: Food[] | undefined;
     onSelect: (food: Food) => void;
+    onFavorite: (food: Food, favorite: boolean) => void;
 }) {
     const { translate, formatNumber } = useContext(I18nSettingsContext);
     return (
         <section>
-            {title && <strong>{translate(title)}</strong>}
             {foods.map((food) => {
                 const serving = FoodUtils.defaultServing(food.servings);
+                const favorite = favorites?.some((f) => f.id === food.id);
+                const favoriteLabel = translate(
+                    favorite ? "remove_favorite" : "add_favorite",
+                );
                 return (
                     <div
                         key={food.id}
@@ -121,6 +143,25 @@ function FoodOptions({
                             </small>
                         </span>
                         <Nutrients nutrients={serving.nutrients} />
+                        {favorite !== undefined && (
+                            <IconButton
+                                size="small"
+                                className={favorite ? "food-favorite" : ""}
+                                title={favoriteLabel}
+                                aria-label={favoriteLabel}
+                                onClick={(e) => {
+                                    // Not to choose the food too
+                                    e.stopPropagation();
+                                    onFavorite(food, !favorite);
+                                }}
+                            >
+                                {favorite ? (
+                                    <StarIcon fontSize="small" />
+                                ) : (
+                                    <StarBorderIcon fontSize="small" />
+                                )}
+                            </IconButton>
+                        )}
                     </div>
                 );
             })}
@@ -148,6 +189,7 @@ export function AddFoodModal({ date, meal, onClose, onAdded }: Props) {
         options: string[];
     }>();
     const [usual, setUsual] = useState<UsualFoods>();
+    const [list, setList] = useState<keyof UsualFoods>("recent");
     const [results, setResults] = useState<FoodPage & { query: string }>();
     const [food, setFood] = useState<Food>();
     const typed = query.trim();
@@ -204,6 +246,26 @@ export function AddFoodModal({ date, meal, onClose, onAdded }: Props) {
                 more: page.more && page.count > 0,
             });
         });
+    };
+
+    const setFavorite = (chosen: Food, favorite: boolean) => {
+        const serving = FoodUtils.defaultServing(chosen.servings).id;
+        withLoading(
+            BackendClient.setFavoriteFood(chosen, serving, favorite),
+        ).then(() =>
+            setUsual((foods) => {
+                const others = foods?.favorites.filter(
+                    (f) => f.id !== chosen.id,
+                );
+                return (
+                    foods &&
+                    others && {
+                        ...foods,
+                        favorites: favorite ? [chosen, ...others] : others,
+                    }
+                );
+            }),
+        );
     };
 
     const add = (chosen: Food, serving: string, quantity: number) => {
@@ -266,7 +328,9 @@ export function AddFoodModal({ date, meal, onClose, onAdded }: Props) {
                                 )}
                                 <FoodOptions
                                     foods={results.foods}
+                                    favorites={usual?.favorites}
                                     onSelect={setFood}
+                                    onFavorite={setFavorite}
                                 />
                                 {results.more && (
                                     <Button
@@ -279,22 +343,35 @@ export function AddFoodModal({ date, meal, onClose, onAdded }: Props) {
                                 )}
                             </>
                         ) : (
-                            (
-                                [
-                                    ["recent_foods", usual?.recent],
-                                    ["favorite_foods", usual?.favorites],
-                                ] as const
-                            ).map(
-                                ([title, foods]) =>
-                                    foods &&
-                                    foods.length > 0 && (
-                                        <FoodOptions
-                                            key={title}
-                                            title={title}
-                                            foods={foods}
-                                            onSelect={setFood}
-                                        />
-                                    ),
+                            usual && (
+                                <>
+                                    <Tabs
+                                        variant="fullWidth"
+                                        value={list}
+                                        onChange={(_, value) => setList(value)}
+                                    >
+                                        {Object.entries(USUAL_LISTS).map(
+                                            ([key, [title]]) => (
+                                                <Tab
+                                                    key={key}
+                                                    value={key}
+                                                    label={translate(title)}
+                                                />
+                                            ),
+                                        )}
+                                    </Tabs>
+                                    {usual[list].length === 0 && (
+                                        <span>
+                                            {translate(USUAL_LISTS[list][1])}
+                                        </span>
+                                    )}
+                                    <FoodOptions
+                                        foods={usual[list]}
+                                        favorites={usual.favorites}
+                                        onSelect={setFood}
+                                        onFavorite={setFavorite}
+                                    />
+                                </>
                             )
                         )}
                     </div>

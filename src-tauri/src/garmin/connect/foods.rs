@@ -8,15 +8,19 @@ use crate::{
     dto::foods::{Food, FoodDay, FoodMeal, FoodNutrients, FoodPage, FoodServing, LoggedFood},
     garmin::connect::{
         client::{
-            FoodContent, FoodLogItem, FoodLogRequest, FoodMetaData, GarminError, LoggedFoodEntry,
-            NutritionContent, NutritionGoals, NutritionLog, NutritionMeal, NutritionSettings,
+            FavoriteFoodRequest, FoodContent, FoodLogItem, FoodLogRequest, FoodMetaData,
+            GarminError, LoggedFoodEntry, NutritionContent, NutritionGoals, NutritionLog,
+            NutritionMeal, NutritionSettings,
         },
         errors::{ConnectError, Result},
     },
 };
 
 const FOOD_LOGS_PATH: &str = "/nutrition-service/food/logs";
+const FAVORITES_PATH: &str = "/nutrition-service/favorite";
 const FOODS_PER_PAGE: u32 = 20;
+const FAVORITES_PER_PAGE: usize = 50;
+const MAX_FAVORITES: usize = 500;
 
 fn foods_error(line: &str) -> impl Fn(GarminError) -> ConnectError {
     move |e| log_error(line, ConnectError::Foods(e))
@@ -104,8 +108,51 @@ impl ConnectClient {
 
     /// Foods the user marked as favorites.
     pub async fn favorite_foods(&self) -> Result<Vec<Food>> {
-        const PATH: &str = "/nutrition-service/favorite?start=0&limit=50&includeContent=true";
-        Ok(parse_foods(&self.get_foods(PATH).await?))
+        let mut favorites: Vec<Food> = Vec::new();
+        for start in (0..MAX_FAVORITES).step_by(FAVORITES_PER_PAGE) {
+            let page = self
+                .get_foods(&format!(
+                    "{FAVORITES_PATH}?start={start}&limit={FAVORITES_PER_PAGE}&includeContent=true"
+                ))
+                .await?;
+            for food in parse_favorites(&page) {
+                if !favorites.iter().any(|f| f.id == food.id) {
+                    favorites.push(food);
+                }
+            }
+            let count = page["consumables"].as_array().map_or(0, Vec::len);
+            if count < FAVORITES_PER_PAGE {
+                break;
+            }
+        }
+        Ok(favorites)
+    }
+
+    /// Marks `food` as a favorite, with its serving `serving` as the one to suggest.
+    pub async fn add_favorite_food(&self, food: &Food, serving: &str) -> Result<()> {
+        let locale = self.food_locale().await?;
+        let body = FavoriteFoodRequest {
+            food_id: food.id.clone(),
+            serving_id: serving.to_string(),
+            source: food.source.clone(),
+            serving_qty: 1.0,
+            region_code: food.region.clone().or(locale.region),
+            language_code: food.language.clone().or(locale.language),
+        };
+        self.api_client()
+            .await?
+            .put_json(&format!("{FAVORITES_PATH}/food"), &body)
+            .await
+            .map_err(foods_error("Error adding a favorite food"))
+    }
+
+    /// Takes the food `id` out of the favorites.
+    pub async fn remove_favorite_food(&self, id: &str) -> Result<()> {
+        self.api_client()
+            .await?
+            .delete(&format!("{FAVORITES_PATH}/food/{}", encode(id)))
+            .await
+            .map_err(foods_error("Error removing a favorite food"))
     }
 
     /// Logs `quantity` servings of `food` in the meal `meal` of `date`. Returns the food log it
@@ -211,12 +258,11 @@ impl ConnectClient {
             .map_err(foods_error("Error fetching foods"))
     }
 
-    /// Query parameters with the region and language of the food database the user chose in Connect,
-    /// asked once per session.
-    async fn food_locale_params(&self) -> Result<String> {
+    /// Region and language of the food database the user chose in Connect, asked once per session.
+    async fn food_locale(&self) -> Result<FoodLocale> {
         let cached = self.session.read().unwrap().food_locale.clone();
-        let locale = match cached {
-            Some(locale) => locale,
+        match cached {
+            Some(locale) => Ok(locale),
             None => {
                 let client = self.api_client().await?;
                 let path = format!("/nutrition-service/settings/{}", Local::now().date_naive());
@@ -228,9 +274,14 @@ impl ConnectClient {
                     language: settings.language_code,
                 };
                 self.session.write().unwrap().food_locale = Some(locale.clone());
-                locale
+                Ok(locale)
             }
-        };
+        }
+    }
+
+    /// Query parameters with the region and language of the food database.
+    async fn food_locale_params(&self) -> Result<String> {
+        let locale = self.food_locale().await?;
         let param = |name: &str, value: Option<String>| {
             value.map_or_else(String::new, |v| format!("&{name}={}", encode(&v)))
         };
@@ -402,6 +453,17 @@ fn serving(content: &FoodContent) -> Option<FoodServing> {
 pub fn parse_foods(answer: &Value) -> Vec<Food> {
     let mut foods = Vec::new();
     collect_foods(answer, &mut foods);
+    foods
+}
+
+/// The foods of a page of favorites, without those of the meals of the user, which are favorites too.
+pub fn parse_favorites(answer: &Value) -> Vec<Food> {
+    let mut foods = Vec::new();
+    for favorite in answer["consumables"].as_array().into_iter().flatten() {
+        if favorite["customMealId"].is_null() {
+            collect_foods(favorite, &mut foods);
+        }
+    }
     foods
 }
 
