@@ -24,7 +24,7 @@ export function NutritionDetailsModal({ day, onClose, onSaved }: Props) {
     const { translate, formatNumber } = useContext(I18nSettingsContext);
     const value = (v: number | null, unit: string) =>
         v == null ? NONE : `${formatNumber(v, 0)}${unit}`;
-    const [food, reloadFood] = useFoodDay(day.date);
+    const [food, onFoodChanged] = useFoodDay(day.date);
     const caloriesGoal = food?.goals.calories;
     const balance = HealthUtils.calorieBalance(day);
 
@@ -82,7 +82,7 @@ export function NutritionDetailsModal({ day, onClose, onSaved }: Props) {
                     <FoodMeals
                         date={day.date}
                         meals={food.meals}
-                        onChanged={reloadFood}
+                        onChanged={onFoodChanged}
                     />
                 </>
             )}

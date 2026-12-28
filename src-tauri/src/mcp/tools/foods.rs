@@ -13,6 +13,7 @@ use crate::{
     ConnectHandle,
     dao::body::nutrition::Nutrition,
     dto::foods::{Food, FoodDay, FoodMeal, FoodNutrients, FoodServing, LoggedFood},
+    garmin::connect::client::NutritionLog,
     logic::garmin,
     mcp::{
         confirm::{Change, NONE, bold, detail},
@@ -323,9 +324,19 @@ impl CoachServer {
     }
 
     /// Updates the totals of `day` after a change to its food and tells the views to reload.
-    async fn food_changed(&self, app: &AppHandle, day: u32) -> Result<(), McpError> {
-        // The change is made: if the totals can't be updated now, the next sync does
-        let _ = garmin::get_food_day(&self.pool, &self.food_connect()?, app, day).await;
+    /// `log` is its food log after it, if known.
+    async fn food_changed(
+        &self,
+        app: &AppHandle,
+        day: u32,
+        log: Option<NutritionLog>,
+    ) -> Result<(), McpError> {
+        if let Some(log) = log {
+            garmin::show_food_log(&self.pool, app, day, log).await;
+        } else {
+            // The change is made: if the totals can't be updated now, the next sync does
+            let _ = garmin::get_food_day(&self.pool, &self.food_connect()?, app, day).await;
+        }
         self.changed(app).await;
         Ok(())
     }
@@ -467,7 +478,7 @@ impl CoachServer {
             return Ok(declined());
         };
 
-        garmin::log_food(
+        let log = garmin::log_food(
             &self.settings,
             &self.food_connect()?,
             day,
@@ -478,7 +489,7 @@ impl CoachServer {
         )
         .await
         .map_err(failed)?;
-        self.food_changed(&app, day).await?;
+        self.food_changed(&app, day, log).await?;
         json(&value!({ "logged": true, "date": date(day) }))
     }
 
@@ -527,7 +538,7 @@ impl CoachServer {
             return Ok(declined());
         };
 
-        garmin::update_logged_food(
+        let log = garmin::update_logged_food(
             &self.settings,
             &self.food_connect()?,
             day,
@@ -536,7 +547,7 @@ impl CoachServer {
         )
         .await
         .map_err(failed)?;
-        self.food_changed(&app, day).await?;
+        self.food_changed(&app, day, log).await?;
         json(&value!({ "updated": true, "date": date(day) }))
     }
 
@@ -579,7 +590,7 @@ impl CoachServer {
         garmin::delete_logged_food(&self.settings, &self.food_connect()?, day, &food.log_id)
             .await
             .map_err(failed)?;
-        self.food_changed(&app, day).await?;
+        self.food_changed(&app, day, None).await?;
         json(&value!({ "deleted": true, "date": date(day) }))
     }
 }

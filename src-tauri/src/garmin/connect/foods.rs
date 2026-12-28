@@ -1,5 +1,7 @@
 use chrono::{Local, NaiveDate, SecondsFormat, Utc};
+use reqwest::Method;
 use serde_json::Value;
+use tauri_plugin_log::log::debug;
 
 use super::{ConnectClient, FoodLocale, log_error, with_retry};
 use crate::{
@@ -33,9 +35,38 @@ impl ConnectClient {
     pub async fn food_log(&self, date: NaiveDate) -> Result<NutritionLog> {
         let client = self.api_client().await?;
         let path = day_path(date);
-        with_retry(|| client.get_json_or_default(&path))
+        let log: NutritionLog = with_retry(|| client.get_json_or_default(&path))
             .await
-            .map_err(foods_error("Error fetching the food log"))
+            .map_err(foods_error("Error fetching the food log"))?;
+        self.keep_food_log(date, &log);
+        Ok(log)
+    }
+
+    fn keep_food_log(&self, date: NaiveDate, log: &NutritionLog) {
+        self.session.write().unwrap().food_log = Some((date, log.clone()));
+    }
+
+    /// The food log of `date` if it's the last one known.
+    fn known_food_log(&self, date: NaiveDate) -> Option<NutritionLog> {
+        let session = self.session.read().unwrap();
+        let (day, log) = session.food_log.as_ref()?;
+        (*day == date).then(|| log.clone())
+    }
+
+    /// What `find` finds in the food log of `date`: in the last one known, or else in the current one.
+    /// Returned with the log it was found in.
+    async fn find_in_food_log<T>(
+        &self,
+        date: NaiveDate,
+        find: impl Fn(&NutritionLog) -> Option<T>,
+    ) -> Result<Option<(NutritionLog, T)>> {
+        if let Some(log) = self.known_food_log(date)
+            && let Some(found) = find(&log)
+        {
+            return Ok(Some((log, found)));
+        }
+        let log = self.food_log(date).await?;
+        Ok(find(&log).map(|found| (log, found)))
     }
 
     /// Page of the foods that match `query`, from the one at `start` on.
@@ -77,7 +108,8 @@ impl ConnectClient {
         Ok(parse_foods(&self.get_foods(PATH).await?))
     }
 
-    /// Logs `quantity` servings of `food` in the meal `meal` of `date`.
+    /// Logs `quantity` servings of `food` in the meal `meal` of `date`. Returns the food log it
+    /// leaves, `None` if Connect doesn't tell it.
     pub async fn log_food(
         &self,
         date: NaiveDate,
@@ -85,13 +117,14 @@ impl ConnectClient {
         food: &Food,
         serving: &str,
         quantity: f64,
-    ) -> Result<()> {
-        let log = self.food_log(date).await?;
-        let time = log
-            .meal_details
-            .iter()
-            .find(|m| m.meal.meal_id == meal)
-            .map(|m| meal_time(&m.meal, &Local::now().format("%H:%M:%S").to_string()))
+    ) -> Result<Option<NutritionLog>> {
+        let now = Local::now().format("%H:%M:%S").to_string();
+        let (log, time) = self
+            .find_in_food_log(date, |log| {
+                let details = log.meal_details.iter().find(|m| m.meal.meal_id == meal)?;
+                Some(meal_time(&details.meal, &now))
+            })
+            .await?
             .ok_or_else(|| {
                 foods_error("Error logging food")(GarminError::invalid_response("Unknown meal"))
             })?;
@@ -111,24 +144,27 @@ impl ConnectClient {
             serving_qty: quantity,
             custom_meal_id: None,
         };
-        self.put_food(date, item).await
+        self.put_food(date, &log, item).await
     }
 
-    /// Changes to `quantity` the servings of the food logged as `log_id` on `date`.
+    /// Changes to `quantity` the servings of the food logged as `log_id` on `date`. Returns the food
+    /// log it leaves, `None` if Connect doesn't tell it.
     pub async fn update_logged_food(
         &self,
         date: NaiveDate,
         log_id: &str,
         quantity: f64,
-    ) -> Result<()> {
+    ) -> Result<Option<NutritionLog>> {
         // The item is sent whole
-        let log = self.food_log(date).await?;
-        let item = updated_item(&log, log_id, quantity).ok_or_else(|| {
-            foods_error("Error changing logged food")(GarminError::invalid_response(
-                "The food is no longer logged",
-            ))
-        })?;
-        self.put_food(date, item).await
+        let (log, item) = self
+            .find_in_food_log(date, |log| updated_item(log, log_id, quantity))
+            .await?
+            .ok_or_else(|| {
+                foods_error("Error changing logged food")(GarminError::invalid_response(
+                    "The food is no longer logged",
+                ))
+            })?;
+        self.put_food(date, &log, item).await
     }
 
     /// Deletes what was logged as `log_id` on `date`.
@@ -136,22 +172,36 @@ impl ConnectClient {
         let body = serde_json::json!({ "logIds": [log_id] });
         self.api_client()
             .await?
-            .delete_json(&day_path(date), &body)
+            .change_json::<_, Value>(Method::DELETE, &day_path(date), &body)
             .await
-            .map_err(foods_error("Error deleting logged food"))
+            .map_err(foods_error("Error deleting logged food"))?;
+        Ok(())
     }
 
     /// Not retried: an attempt without an answer may have been applied, and it would be logged twice.
-    async fn put_food(&self, date: NaiveDate, item: FoodLogItem) -> Result<()> {
+    async fn put_food(
+        &self,
+        date: NaiveDate,
+        before: &NutritionLog,
+        item: FoodLogItem,
+    ) -> Result<Option<NutritionLog>> {
         let body = FoodLogRequest {
             meal_date: date,
             food_log_items: [item],
         };
-        self.api_client()
+        let answer: Option<NutritionLog> = self
+            .api_client()
             .await?
-            .put_json(FOOD_LOGS_PATH, &body)
+            .change_json(Method::PUT, FOOD_LOGS_PATH, &body)
             .await
-            .map_err(foods_error("Error logging food"))
+            .map_err(foods_error("Error logging food"))?;
+        let [item] = &body.food_log_items;
+        let log = answer.filter(|log| is_log_after(log, before, item));
+        match &log {
+            Some(log) => self.keep_food_log(date, log),
+            None => debug!("The answer doesn't tell the food log: it has to be asked"),
+        }
+        Ok(log)
     }
 
     async fn get_foods(&self, path: &str) -> Result<Value> {
@@ -229,6 +279,52 @@ pub fn updated_item(log: &NutritionLog, log_id: &str, quantity: f64) -> Option<F
         serving_qty: quantity,
         custom_meal_id: entry.custom_meal_id.clone(),
     })
+}
+
+/// Whether `answer`, the one of Connect to `item`, is the whole food log of the day with it applied,
+/// `before` being the log until then. What it answers isn't documented, so nothing is taken for granted.
+pub fn is_log_after(answer: &NutritionLog, before: &NutritionLog, item: &FoodLogItem) -> bool {
+    let entries = |log: &NutritionLog| -> Vec<(u64, String)> {
+        log.meal_details
+            .iter()
+            .flat_map(|m| {
+                let meal = m.meal.meal_id;
+                m.logged_foods.iter().map(move |f| (meal, f.log_id.clone()))
+            })
+            .collect()
+    };
+    let known = entries(before);
+    let answered = entries(answer);
+    let applied = answer
+        .meal_details
+        .iter()
+        .filter(|m| m.meal.meal_id == item.meal_id)
+        .flat_map(|m| &m.logged_foods)
+        .any(|f| {
+            let same = match &item.log_id {
+                Some(id) => f.log_id == *id,
+                None => {
+                    !known.contains(&(item.meal_id, f.log_id.clone()))
+                        && f.food_meta_data
+                            .as_ref()
+                            .is_some_and(|food| food.food_id == item.food_id)
+                }
+            };
+            same && f
+                .serving_qty
+                .is_some_and(|quantity| (quantity - item.serving_qty).abs() < 0.01)
+        });
+    let has_goals = |log: &NutritionLog| goals(&log.daily_nutrition_goals).calories.is_some();
+    applied
+        && answer.daily_nutrition_content.calories.is_some()
+        && (has_goals(answer) || !has_goals(before))
+        && known.iter().all(|entry| answered.contains(entry))
+        && before.meal_details.iter().all(|m| {
+            answer
+                .meal_details
+                .iter()
+                .any(|a| a.meal.meal_id == m.meal.meal_id)
+        })
 }
 
 /// The goals and the meals of `log` with their food, in the order of Connect.

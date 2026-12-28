@@ -138,5 +138,8 @@ or remove those that stop being true. Nothing personal about the user goes here.
   many more (barcode, custom foods, recipes, quick add). Logging isn't retried, as it could be logged twice, and an
   update sends the whole item. Connect rejects food at a time within the hours of another meal for some of them.
   The shape of the recent foods, favorites and suggestions isn't documented, so they are parsed leniently.
+  The last food log is kept in memory to change it without asking for it first, and the answer to a change is taken for
+  the new log only if it's whole and has the change (`is_log_after`); otherwise the day is asked again. *Why*: each
+  request takes 150-250 ms, and what Connect answers isn't documented.
 - **The total of a food log may add two sources**: on a day, 2848 kcal were the 2180 of its food plus the 668 of the
   `consumedValue` of the summary (December 2026), which have no macros. They seem to be those of MyFitnessPal.

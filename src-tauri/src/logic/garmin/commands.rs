@@ -154,10 +154,13 @@ pub async fn get_usual_foods(
 }
 
 /// Logs in Connect `quantity` servings of `food`, of its serving `serving`, in the meal `meal` of the
-/// day at `date` (Unix seconds). On failure, shows a persistent error notification and rejects with
-/// the message.
+/// day at `date` (Unix seconds). Returns the day as it is left, `null` if it has to be asked. On
+/// failure, shows a persistent error notification and rejects with the message.
 #[tauri_rs_ts_ipc::command]
+#[allow(clippy::too_many_arguments)]
 pub async fn log_food(
+    app: AppHandle,
+    pool: State<'_, DatabasePool>,
     settings: State<'_, SettingsLock>,
     connect: State<'_, ConnectHandle>,
     date: u32,
@@ -165,21 +168,32 @@ pub async fn log_food(
     food: Food,
     serving: &str,
     quantity: f64,
-) -> Result<(), String> {
-    garmin::log_food(&settings, &connect, date, meal, &food, serving, quantity).await
+) -> Result<Option<FoodDay>, String> {
+    let log = garmin::log_food(&settings, &connect, date, meal, &food, serving, quantity).await?;
+    Ok(match log {
+        Some(log) => Some(garmin::show_food_log(&pool, &app, date, log).await),
+        None => None,
+    })
 }
 
 /// Changes in Connect to `quantity` the servings of the food logged as `log_id` on the day at `date`
-/// (Unix seconds). On failure, shows a persistent error notification and rejects with the message.
+/// (Unix seconds). Returns the day as it is left, `null` if it has to be asked. On failure, shows a
+/// persistent error notification and rejects with the message.
 #[tauri_rs_ts_ipc::command]
 pub async fn update_logged_food(
+    app: AppHandle,
+    pool: State<'_, DatabasePool>,
     settings: State<'_, SettingsLock>,
     connect: State<'_, ConnectHandle>,
     date: u32,
     log_id: &str,
     quantity: f64,
-) -> Result<(), String> {
-    garmin::update_logged_food(&settings, &connect, date, log_id, quantity).await
+) -> Result<Option<FoodDay>, String> {
+    let log = garmin::update_logged_food(&settings, &connect, date, log_id, quantity).await?;
+    Ok(match log {
+        Some(log) => Some(garmin::show_food_log(&pool, &app, date, log).await),
+        None => None,
+    })
 }
 
 /// Deletes from Connect what was logged as `log_id` on the day at `date` (Unix seconds). On failure,

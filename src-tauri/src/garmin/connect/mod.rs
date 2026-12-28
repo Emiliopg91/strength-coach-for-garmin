@@ -17,6 +17,7 @@ use std::{
     time::Duration,
 };
 
+use chrono::NaiveDate;
 use tauri_plugin_log::log::{error, warn};
 
 pub use activities::{ActivityEffort, ConnectActivityEdits};
@@ -24,8 +25,8 @@ pub use session::ConnectPrompter;
 
 use crate::garmin::connect::{
     client::{
-        Connectivity, GLOBAL_DOMAIN, GarminClient, GarminError, OAuth1Token, OAuth2Token,
-        api_base_url,
+        Connectivity, GLOBAL_DOMAIN, GarminClient, GarminError, NutritionLog, OAuth1Token,
+        OAuth2Token, api_base_url,
     },
     errors::{ConnectError, Result},
 };
@@ -53,6 +54,8 @@ struct Session {
     oauth2: Option<OAuth2Token>,
     /// `None` until it's first needed
     food_locale: Option<FoodLocale>,
+    /// The last food log known, to change it without asking for it again
+    food_log: Option<(NaiveDate, NutritionLog)>,
 }
 
 impl Session {

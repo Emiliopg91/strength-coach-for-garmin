@@ -2,7 +2,13 @@ import { Modal } from "@/components/Dialogs/Modal";
 import { I18nSettingsContext } from "@/context/I18nSettingsContext";
 import { useLoadingTask } from "@/hooks/useLoadingTask";
 import { BackendClient } from "@/utils/backend/client";
-import { Food, FoodMeal, FoodPage, UsualFoods } from "@/utils/backend/models";
+import {
+    Food,
+    FoodDay,
+    FoodMeal,
+    FoodPage,
+    UsualFoods,
+} from "@/utils/backend/models";
 import { FoodUtils } from "@/utils/FoodUtils";
 import { openableRow } from "@/utils/RowUtils";
 import { Autocomplete, Button, MenuItem, TextField } from "@mui/material";
@@ -131,7 +137,8 @@ type Props = {
     date: number;
     meal: FoodMeal;
     onClose: () => void;
-    onAdded: () => void;
+    /** With the day as it is left, if known */
+    onAdded: (day: FoodDay | null) => void;
 };
 
 /** Searches the food database of Connect, or picks a usual food, to log it in a meal. */
@@ -206,8 +213,8 @@ export function AddFoodModal({ date, meal, onClose, onAdded }: Props) {
     const add = (chosen: Food, serving: string, quantity: number) => {
         withLoading(
             BackendClient.logFood(date, meal.id, chosen, serving, quantity),
-        ).then(() => {
-            onAdded();
+        ).then((day) => {
+            onAdded(day);
             onClose();
         });
     };

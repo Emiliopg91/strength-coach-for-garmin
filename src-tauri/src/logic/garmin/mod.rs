@@ -14,7 +14,10 @@ use crate::{
         devices::DeviceListItem,
         foods::{Food, FoodDay, FoodPage, UsualFoods},
     },
-    garmin::{DownloadedFiles, connect::foods::food_day},
+    garmin::{
+        DownloadedFiles,
+        connect::{client::NutritionLog, foods::food_day},
+    },
     logic::{
         activities::helpers::import::{finish_activity_import, import_pending_activities},
         fit_settings,
@@ -248,6 +251,17 @@ pub async fn get_food_day<R: Runtime>(
     if log.meal_details.is_empty() {
         return Ok(None);
     }
+    Ok(Some(show_food_log(pool, app, date, log).await))
+}
+
+/// The goals and the meals of `log`, the food log of the day at `date`. The totals stored of the day
+/// are updated, letting the frontend know if they changed.
+pub async fn show_food_log<R: Runtime>(
+    pool: &DatabasePool,
+    app: &AppHandle<R>,
+    date: u32,
+    log: NutritionLog,
+) -> FoodDay {
     match store_logged_totals(pool, date, &log).await {
         Ok(true) => {
             let _ = NutritionAdded.emit(app);
@@ -255,7 +269,7 @@ pub async fn get_food_day<R: Runtime>(
         Ok(false) => {}
         Err(e) => error!("Error storing the totals of the food log: {e}"),
     }
-    Ok(Some(food_day(log)))
+    food_day(log)
 }
 
 /// Foods of Connect that match `query`, from the one at `start` on.
@@ -297,6 +311,7 @@ pub async fn get_usual_foods(
 }
 
 /// Logs in Connect `quantity` servings of `food` in the meal `meal` of the day at `date`.
+/// Returns the food log it leaves, `None` if Connect doesn't tell it.
 pub async fn log_food(
     settings: &SettingsLock,
     connect: &ConnectHandle,
@@ -305,7 +320,7 @@ pub async fn log_food(
     food: &Food,
     serving: &str,
     quantity: f64,
-) -> Result<(), String> {
+) -> Result<Option<NutritionLog>, String> {
     let res = async {
         check_quantity(quantity)?;
         connect
@@ -318,13 +333,14 @@ pub async fn log_food(
 }
 
 /// Changes in Connect the servings of the food logged as `log_id` on the day at `date`.
+/// Returns the food log it leaves, `None` if Connect doesn't tell it.
 pub async fn update_logged_food(
     settings: &SettingsLock,
     connect: &ConnectHandle,
     date: u32,
     log_id: &str,
     quantity: f64,
-) -> Result<(), String> {
+) -> Result<Option<NutritionLog>, String> {
     let res = async {
         check_quantity(quantity)?;
         connect

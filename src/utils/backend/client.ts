@@ -477,7 +477,7 @@ export class BackendClient {
 	
 
 	// From src-tauri/src/logic/garmin/commands.rs
-	public static logFood(date: number, meal: number, food: Food, serving: string, quantity: number): Promise<void> {
+	public static logFood(date: number, meal: number, food: Food, serving: string, quantity: number): Promise<FoodDay | null> {
 	  return BackendClient.inner_invoke("log_food", { date, meal, food, serving, quantity }); 
 	}
 	
@@ -699,7 +699,7 @@ export class BackendClient {
 	
 
 	// From src-tauri/src/logic/garmin/commands.rs
-	public static updateLoggedFood(date: number, logId: string, quantity: number): Promise<void> {
+	public static updateLoggedFood(date: number, logId: string, quantity: number): Promise<FoodDay | null> {
 	  return BackendClient.inner_invoke("update_logged_food", { date, logId, quantity }); 
 	}
 	

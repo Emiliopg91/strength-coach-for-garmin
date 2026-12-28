@@ -9,7 +9,7 @@ use crate::{
     },
     garmin::connect::{
         client::{DailySummaries, NutritionLog},
-        foods::{food_day, meal_time, parse_foods, parse_suggestions, updated_item},
+        foods::{food_day, is_log_after, meal_time, parse_foods, parse_suggestions, updated_item},
         nutrition::{DownloadedNutrition, merge_nutrition},
     },
     logic::garmin::helpers::connect::{foods::store_logged_totals, nutrition::store_nutrition},
@@ -308,6 +308,36 @@ fn changes_only_the_quantity_of_a_logged_food() {
     // Without a food, and not logged
     assert!(updated_item(&food_log(), "b", 1.5).is_none());
     assert!(updated_item(&food_log(), "c", 1.5).is_none());
+}
+
+#[test]
+fn takes_an_answer_for_the_food_log_only_if_whole_and_changed() {
+    let before = food_log();
+    let update = updated_item(&before, "a", 1.5).unwrap();
+    assert!(!is_log_after(&before, &before, &update));
+    assert!(!is_log_after(&NutritionLog::default(), &before, &update));
+
+    let mut after = food_log();
+    after.meal_details[0].logged_foods[0].serving_qty = Some(1.5);
+    assert!(is_log_after(&after, &before, &update));
+
+    // Without the other meal, or the other food
+    let mut partial = after.clone();
+    partial.meal_details.pop();
+    assert!(!is_log_after(&partial, &before, &update));
+    let mut partial = after.clone();
+    partial.meal_details[0].logged_foods.pop();
+    assert!(!is_log_after(&partial, &before, &update));
+
+    // The same food again, in the same amount as the one already logged
+    let mut add = updated_item(&before, "a", 0.6).unwrap();
+    add.log_id = None;
+    assert!(!is_log_after(&before, &before, &add));
+    let mut after = food_log();
+    let mut entry = after.meal_details[0].logged_foods[0].clone();
+    entry.log_id = "c".into();
+    after.meal_details[0].logged_foods.push(entry);
+    assert!(is_log_after(&after, &before, &add));
 }
 
 #[test]

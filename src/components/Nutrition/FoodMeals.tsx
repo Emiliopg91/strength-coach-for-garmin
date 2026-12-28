@@ -1,5 +1,5 @@
 import { I18nSettingsContext } from "@/context/I18nSettingsContext";
-import { FoodMeal, LoggedFood } from "@/utils/backend/models";
+import { FoodDay, FoodMeal, LoggedFood } from "@/utils/backend/models";
 import { FoodUtils } from "@/utils/FoodUtils";
 import { openableRow } from "@/utils/RowUtils";
 import AddIcon from "@mui/icons-material/Add";
@@ -13,8 +13,8 @@ type Props = {
     /** Local midnight of the day, Unix seconds */
     date: number;
     meals: FoodMeal[];
-    /** The food logged changed */
-    onChanged: () => void;
+    /** The food logged changed, with the day as it is left if known */
+    onChanged: (day?: FoodDay | null) => void;
 };
 
 /** The meals of a day with the food logged in Connect, to log more, change it or delete it. */

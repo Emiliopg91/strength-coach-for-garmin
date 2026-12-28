@@ -228,10 +228,16 @@ impl GarminClient {
         Ok(())
     }
 
-    /// Make an authenticated DELETE request with a JSON body, discarding the response body
-    pub async fn delete_json<B: Serialize + ?Sized>(&self, path: &str, body: &B) -> Result<()> {
-        self.send(Method::DELETE, path, |r| r.json(body)).await?;
-        Ok(())
+    /// Make an authenticated request that changes something, with a JSON body, and return what it
+    /// answers, `None` if it isn't a `T`: the change is made anyway, so it's no error
+    pub async fn change_json<B: Serialize + ?Sized, T: DeserializeOwned>(
+        &self,
+        method: Method,
+        path: &str,
+        body: &B,
+    ) -> Result<Option<T>> {
+        let response = self.send(method, path, |r| r.json(body)).await?;
+        Ok(serde_json::from_slice(&response.body).ok())
     }
 
     /// Make an authenticated GET request and return raw bytes (for file downloads)

@@ -2,7 +2,7 @@ import { Modal } from "@/components/Dialogs/Modal";
 import { I18nSettingsContext } from "@/context/I18nSettingsContext";
 import { useLoadingTask } from "@/hooks/useLoadingTask";
 import { BackendClient } from "@/utils/backend/client";
-import { LoggedFood } from "@/utils/backend/models";
+import { FoodDay, LoggedFood } from "@/utils/backend/models";
 import { FoodUtils } from "@/utils/FoodUtils";
 import { Button, TextField } from "@mui/material";
 import { useContext, useState } from "react";
@@ -13,7 +13,8 @@ type Props = {
     date: number;
     food: LoggedFood;
     onClose: () => void;
-    onChanged: () => void;
+    /** With the day as it is left, if known */
+    onChanged: (day?: FoodDay | null) => void;
 };
 
 /** A food logged in Connect, to change its amount or delete it. */
@@ -27,9 +28,9 @@ export function LoggedFoodModal({ date, food, onClose, onChanged }: Props) {
     const [text, setText] = useState(initial);
     const amount = FoodUtils.parseAmount(text);
 
-    const run = (change: Promise<void>) => {
-        withLoading(change).then(() => {
-            onChanged();
+    const run = (change: Promise<FoodDay | null | void>) => {
+        withLoading(change).then((day) => {
+            onChanged(day ?? undefined);
             onClose();
         });
     };

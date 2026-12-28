@@ -49,6 +49,7 @@ impl Session {
             oauth1,
             oauth2,
             food_locale: None,
+            food_log: None,
         }
     }
 }
@@ -106,6 +107,7 @@ impl ConnectClient {
             oauth1: Some(oauth1),
             oauth2: Some(oauth2),
             food_locale: None,
+            food_log: None,
         };
 
         info!("Logged in succesfully");

@@ -7,7 +7,8 @@ import { useContext, useEffect, useState } from "react";
 
 /**
  * The goals and the meals of the day at `date` with the food logged in Connect, asked each time as they aren't
- * stored: undefined until they arrive, or if they can't be known. Also returns how to ask again.
+ * stored: undefined until they arrive, or if they can't be known. Also returns what to call after a change, with the day as
+ * it is left, or without it to ask again.
  */
 export function useFoodDay(date: number) {
     const { connectUser } = useContext(AppContext);
@@ -34,5 +35,7 @@ export function useFoodDay(date: number) {
         };
     }, [date, connectUser, version]);
 
-    return [connectUser != null ? day : undefined, reload] as const;
+    const changed = (left?: FoodDay | null) => (left ? setDay(left) : reload());
+
+    return [connectUser != null ? day : undefined, changed] as const;
 }
