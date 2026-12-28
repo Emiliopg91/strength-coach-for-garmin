@@ -3,6 +3,8 @@ use tauri_rs_ts_ipc::TsEvent;
 pub mod commands;
 pub mod helpers;
 
+use std::{collections::BTreeSet, time::Duration};
+
 use chrono::{Datelike, Local, TimeZone, Timelike};
 use rusqlite_orm::{database::DatabasePool, errors::DatabaseError};
 use tauri_plugin_log::log::{error, info};
@@ -16,7 +18,7 @@ use crate::{
     },
     garmin::{
         DownloadedFiles,
-        connect::{client::NutritionLog, foods::food_day},
+        connect::{client::NutritionLog, errors::ConnectError, foods::food_day},
     },
     logic::{
         activities::helpers::import::{finish_activity_import, import_pending_activities},
@@ -25,7 +27,7 @@ use crate::{
             connect::{
                 activities::{activities_to_download, spawn_activity_uploads},
                 foods::{day_at, store_logged_totals},
-                health::{fetch_health, store_health},
+                health::{REFRESHED_DAYS, SYNCED_DAYS, fetch_health, store_health},
                 nutrition::{fetch_nutrition, store_nutrition},
                 pending::up_to_date_connect,
                 profile::fill_user_data_from_connect,
@@ -44,6 +46,14 @@ use crate::{
     utils::constants,
     utils::events::{ActivitiesAdded, BodyCompositionAdded, HealthAdded, NutritionAdded},
 };
+
+/// Time between the refreshes from Connect in the background.
+const REFRESH_INTERVAL: Duration = Duration::from_mins(5);
+
+/// Held while storing what was imported, so the refresh in the background and what the user imports
+/// don't write at once: SQLite fails a transaction that writes after reading if another one
+/// committed in between.
+static STORE_LOCK: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
 
 pub async fn connect_logged_user(connect: &ConnectHandle) -> Result<Option<String>, String> {
     Ok(connect.logged_user())
@@ -120,7 +130,7 @@ pub async fn import_from_connect<R: Runtime>(
     mtp: &MtpLock,
     app: &AppHandle<R>,
 ) -> Result<usize, String> {
-    let fetched = fetch_activities(pool, connect).await;
+    let fetched = fetch_activities(pool, connect, &mut BTreeSet::new()).await;
     let imported = store_activities(pool, settings, connect, mtp, app, fetched).await;
     // After the activities, which may have filled some of it already
     let (pool, connect, app) = (pool.clone(), connect.clone(), app.clone());
@@ -133,10 +143,12 @@ pub async fn import_from_connect<R: Runtime>(
 /// Activities downloaded from Connect, with the Connect pseudo-device they are imported as.
 type FetchedActivities = (Device, DownloadedFiles);
 
-/// Downloads the recent Connect activities not stored yet, and those whose download failed before.
+/// Downloads the recent Connect activities not stored yet, and those whose download failed before,
+/// but for those in `downloaded`, where the ones it downloads are added.
 async fn fetch_activities(
     pool: &DatabasePool,
     connect: &ConnectHandle,
+    downloaded: &mut BTreeSet<u64>,
 ) -> Result<FetchedActivities, String> {
     let ((device, stored), not_downloaded) = pool
         .run_in_connection(async |conn| {
@@ -153,14 +165,20 @@ async fn fetch_activities(
         .await
         .map_err(|e| e.to_string())?;
 
-    let pending = activities_to_download(&recent, &not_downloaded, &stored);
+    let mut pending = activities_to_download(&recent, &not_downloaded, &stored);
+    pending.retain(|id| !downloaded.contains(id));
 
-    let downloaded = connect
+    let files = connect
         .download_activities(&pending)
         .await
         .map_err(|e| e.to_string())?;
+    downloaded.extend(
+        pending
+            .iter()
+            .filter(|id| !files.failed.contains(&id.to_string())),
+    );
 
-    Ok((device, downloaded))
+    Ok((device, files))
 }
 
 /// Imports the `fetched` activities and notifies how it went. Returns how many were imported.
@@ -176,6 +194,7 @@ async fn store_activities<R: Runtime>(
         // The mark only follows what Connect has listed, so activities uploaded late are not
         // missed. Their places are looked up once finished, with the rest of activities pending it.
         Ok((mut device, downloaded)) => {
+            let _storing = STORE_LOCK.lock().await;
             import_pending_activities(pool, connect, downloaded, &mut device, None)
                 .await
                 .map_err(|e: DatabaseError| e.to_string())
@@ -192,6 +211,7 @@ pub async fn import_weight_from_connect(
     connect: &ConnectHandle,
 ) -> Result<usize, String> {
     let fetched = fetch_weight(pool, connect).await;
+    let _storing = STORE_LOCK.lock().await;
     store_weight(pool, settings, fetched).await
 }
 
@@ -202,7 +222,8 @@ pub async fn import_health_from_connect(
     settings: &SettingsLock,
     connect: &ConnectHandle,
 ) -> Result<usize, String> {
-    let fetched = fetch_health(pool, connect).await;
+    let fetched = fetch_health(pool, connect, SYNCED_DAYS).await;
+    let _storing = STORE_LOCK.lock().await;
     store_health(pool, fetched).await.map_err(|e| {
         report_error(
             e,
@@ -220,7 +241,8 @@ pub async fn import_nutrition_from_connect(
     settings: &SettingsLock,
     connect: &ConnectHandle,
 ) -> Result<usize, String> {
-    let fetched = fetch_nutrition(pool, connect).await;
+    let fetched = fetch_nutrition(pool, connect, SYNCED_DAYS).await;
+    let _storing = STORE_LOCK.lock().await;
     store_nutrition(pool, fetched).await.map_err(|e| {
         report_error(
             e,
@@ -409,12 +431,13 @@ pub async fn import_on_start<R: Runtime>(
     app: &AppHandle<R>,
 ) {
     info!("Importing from Connect on start...");
+    let mut downloaded = BTreeSet::new();
     let ((), activities, weight, health, nutrition) = futures_util::join!(
         get_devices_from_connect(pool, connect, app),
-        fetch_activities(pool, connect),
+        fetch_activities(pool, connect, &mut downloaded),
         fetch_weight(pool, connect),
-        fetch_health(pool, connect),
-        fetch_nutrition(pool, connect)
+        fetch_health(pool, connect, SYNCED_DAYS),
+        fetch_nutrition(pool, connect, SYNCED_DAYS)
     );
     let activities = store_activities(pool, settings, connect, mtp, app, activities).await;
     if let Ok(1..) = activities {
@@ -425,6 +448,7 @@ pub async fn import_on_start<R: Runtime>(
         error!("Error adding the body composition: {e}");
         return;
     }
+    let storing = STORE_LOCK.lock().await;
     if let Ok(1..) = store_weight(pool, settings, weight).await {
         let _ = BodyCompositionAdded.emit(app);
     }
@@ -434,7 +458,73 @@ pub async fn import_on_start<R: Runtime>(
     if let Ok(1..) = store_nutrition(pool, nutrition).await {
         let _ = NutritionAdded.emit(app);
     }
+    drop(storing);
     fill_user_data_from_connect(pool, connect, app).await;
+}
+
+/// Refreshes the data from Connect every [`REFRESH_INTERVAL`], while a user is logged in and Connect
+/// is reachable. Never ends.
+pub async fn keep_refreshed<R: Runtime>(
+    pool: &DatabasePool,
+    settings: &SettingsLock,
+    connect: &ConnectHandle,
+    mtp: &MtpLock,
+    app: &AppHandle<R>,
+) {
+    // Tried once per run: those that can't be imported would be downloaded, and notified, every time
+    let mut downloaded = BTreeSet::new();
+    // The session was rejected and the user didn't log in: not asked again, but waited for
+    let mut rejected = false;
+    loop {
+        tokio::time::sleep(REFRESH_INTERVAL).await;
+        if !connect.is_available() || (rejected && !connect.has_fresh_session()) {
+            continue;
+        }
+        // Before the requests, made at once, as each would ask to log in
+        let session = connect.renew_session().await;
+        rejected = matches!(session, Err(ConnectError::LoginRequired(..)));
+        if session.is_ok() {
+            refresh_from_connect(pool, settings, connect, mtp, app, &mut downloaded).await;
+        }
+    }
+}
+
+/// Imports what is new in Connect: the activities, but for those already `downloaded`, the body
+/// metrics and the daily health metrics and nutrition of today, letting the frontend know. As the
+/// user didn't ask for it, failures to download are only logged.
+async fn refresh_from_connect<R: Runtime>(
+    pool: &DatabasePool,
+    settings: &SettingsLock,
+    connect: &ConnectHandle,
+    mtp: &MtpLock,
+    app: &AppHandle<R>,
+    downloaded: &mut BTreeSet<u64>,
+) {
+    let (activities, weight, health, nutrition) = futures_util::join!(
+        fetch_activities(pool, connect, downloaded),
+        fetch_weight(pool, connect),
+        fetch_health(pool, connect, REFRESHED_DAYS),
+        fetch_nutrition(pool, connect, REFRESHED_DAYS)
+    );
+    if let Ok((_, files)) = &activities
+        && !files.files.is_empty()
+        && let Ok(1..) = store_activities(pool, settings, connect, mtp, app, activities).await
+    {
+        let _ = ActivitiesAdded.emit(app);
+    }
+
+    let _storing = STORE_LOCK.lock().await;
+    if weight.is_ok()
+        && let Ok(1..) = store_weight(pool, settings, weight).await
+    {
+        let _ = BodyCompositionAdded.emit(app);
+    }
+    if let Ok(1..) = store_health(pool, health).await {
+        let _ = HealthAdded.emit(app);
+    }
+    if let Ok(1..) = store_nutrition(pool, nutrition).await {
+        let _ = NutritionAdded.emit(app);
+    }
 }
 
 /// Downloads the activity files of the given device newer than its last sync, or left pending by a
@@ -486,6 +576,7 @@ pub async fn import_from_device<R: Runtime>(
 
     let res = match downloaded {
         Ok(downloaded) => {
+            let _storing = STORE_LOCK.lock().await;
             let now = Local::now().timestamp() as u32;
             import_pending_activities(pool, connect, downloaded, &mut device, Some(now))
                 .await

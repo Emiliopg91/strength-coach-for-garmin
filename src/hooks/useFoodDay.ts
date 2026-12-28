@@ -5,6 +5,9 @@ import { BackendListener } from "@/utils/backend/listener";
 import { FoodDay } from "@/utils/backend/models";
 import { useContext, useEffect, useState } from "react";
 
+/** Time between the refreshes of the meals, that of the rest of the data of Connect. */
+const REFRESH_MS = 5 * 60 * 1000;
+
 /**
  * The goals and the meals of the day at `date` with the food logged in Connect, asked each time as they aren't
  * stored: undefined until they arrive, or if they can't be known. Also returns what to call after a change, with the day as
@@ -18,6 +21,12 @@ export function useFoodDay(date: number) {
     const reload = () => setVersion((v) => v + 1);
     // The coach may change the food
     useBackendEvent<void>(BackendListener.onDataChanged, reload);
+
+    // Food may be logged outside the app
+    useEffect(() => {
+        const timer = setInterval(reload, REFRESH_MS);
+        return () => clearInterval(timer);
+    }, []);
 
     useEffect(() => {
         let current = true;

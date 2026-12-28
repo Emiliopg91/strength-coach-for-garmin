@@ -8,23 +8,29 @@ use crate::{ConnectHandle, dao::body::health::Health};
 
 /// Latest days downloaded on every sync, today included, even if stored already: some of their data
 /// may be completed later, as the food logged in Connect.
-const REFRESHED_DAYS: u64 = 7;
+pub(crate) const SYNCED_DAYS: u64 = 7;
+/// The same for the refresh in the background, frequent enough to only follow the current day.
+pub(crate) const REFRESHED_DAYS: u64 = 1;
 
 /// First day to download, given the oldest day still `pending` and the `last` one stored: the first
-/// of them that lacks final data, and at least the last [`REFRESHED_DAYS`]. `None`, for the whole
-/// history, without any day stored.
+/// of them that lacks final data, and at least the `latest` days. `None`, for the whole history, without any day stored.
 pub(crate) fn first_day_to_fetch(
     pending: Option<NaiveDate>,
     last: Option<NaiveDate>,
     today: NaiveDate,
+    latest: u64,
 ) -> Option<NaiveDate> {
     let missing = pending.or(last.map(|day| day + Days::new(1)))?;
-    Some(missing.min(today - Days::new(REFRESHED_DAYS - 1)))
+    Some(missing.min(today - Days::new(latest - 1)))
 }
 
 /// First day to download, as [`first_day_to_fetch`] tells, given the local midnights of the oldest day
 /// still `pending` and the `last` one downloaded.
-pub(super) fn resume_day(pending: Option<u32>, last: Option<u32>) -> Option<NaiveDate> {
+pub(super) fn resume_day(
+    pending: Option<u32>,
+    last: Option<u32>,
+    latest: u64,
+) -> Option<NaiveDate> {
     let local_day = |ts: u32| {
         DateTime::from_timestamp(ts.into(), 0).map(|dt| dt.with_timezone(&Local).date_naive())
     };
@@ -32,13 +38,16 @@ pub(super) fn resume_day(pending: Option<u32>, last: Option<u32>) -> Option<Naiv
         pending.and_then(local_day),
         last.and_then(local_day),
         Local::now().date_naive(),
+        latest,
     )
 }
 
-/// Downloads the daily health metrics from the first day that [`first_day_to_fetch`] tells.
+/// Downloads the daily health metrics from the first day that [`first_day_to_fetch`] tells, at least
+/// the `latest` days.
 pub(in crate::logic::garmin) async fn fetch_health(
     pool: &DatabasePool,
     connect: &ConnectHandle,
+    latest: u64,
 ) -> Result<Vec<Health>, String> {
     let (pending, last) = pool
         .run_in_connection(async |conn| {
@@ -50,7 +59,7 @@ pub(in crate::logic::garmin) async fn fetch_health(
         .await
         .map_err(|e| e.to_string())?;
     connect
-        .list_health(resume_day(pending, last))
+        .list_health(resume_day(pending, last, latest))
         .await
         .map_err(|e| e.to_string())
 }

@@ -7,7 +7,9 @@ use crate::{
         client::{BodyBatteryReport, DailySummaries, HrvSummaries, SleepSummary},
         health::merge_health,
     },
-    logic::garmin::helpers::connect::health::{first_day_to_fetch, store_health},
+    logic::garmin::helpers::connect::health::{
+        REFRESHED_DAYS, SYNCED_DAYS, first_day_to_fetch, store_health,
+    },
     tests::common::test_db,
     utils::time::date_midnight,
 };
@@ -148,10 +150,15 @@ async fn upserts_the_days_and_tells_where_to_resume() {
 }
 
 #[test]
-fn downloads_what_is_missing_and_at_least_the_last_week() {
+fn downloads_what_is_missing_and_at_least_the_latest_days() {
     let date = |day: &str| NaiveDate::parse_from_str(day, "%Y-%m-%d").unwrap();
     let first = |pending: Option<&str>, last: Option<&str>| {
-        first_day_to_fetch(pending.map(date), last.map(date), date("2026-12-24"))
+        first_day_to_fetch(
+            pending.map(date),
+            last.map(date),
+            date("2026-12-24"),
+            SYNCED_DAYS,
+        )
     };
     let week = Some(date("2026-12-18"));
 
@@ -166,6 +173,14 @@ fn downloads_what_is_missing_and_at_least_the_last_week() {
     assert_eq!(first(None, Some("2026-12-10")), Some(date("2026-12-11")));
     // The whole history
     assert_eq!(first(None, None), None);
+
+    // In the background, only today and what lacks final data
+    let refresh = |pending: &str| {
+        let day = Some(date(pending));
+        first_day_to_fetch(day, day, date("2026-12-24"), REFRESHED_DAYS)
+    };
+    assert_eq!(refresh("2026-12-24"), Some(date("2026-12-24")));
+    assert_eq!(refresh("2026-12-23"), Some(date("2026-12-23")));
 }
 
 #[tokio::test]

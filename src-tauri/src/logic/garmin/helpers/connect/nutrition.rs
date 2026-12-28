@@ -9,10 +9,11 @@ use crate::{
 };
 
 /// Downloads the daily nutrition from the first day that lacks final data, as [`resume_day`] tells,
-/// whatever the health metrics stored.
+/// at least the `latest` days, whatever the health metrics stored.
 pub(in crate::logic::garmin) async fn fetch_nutrition(
     pool: &DatabasePool,
     connect: &ConnectHandle,
+    latest: u64,
 ) -> Result<Vec<DownloadedNutrition>, String> {
     let (pending, last) = pool
         .run_in_connection(async |conn| {
@@ -25,7 +26,7 @@ pub(in crate::logic::garmin) async fn fetch_nutrition(
         .map_err(|e| e.to_string())?;
 
     connect
-        .list_nutrition(resume_day(pending, last))
+        .list_nutrition(resume_day(pending, last, latest))
         .await
         .map_err(|e| e.to_string())
 }

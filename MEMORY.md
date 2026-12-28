@@ -144,5 +144,8 @@ or remove those that stop being true. Nothing personal about the user goes here.
   The last food log is kept in memory to change it without asking for it first, and the answer to a change is taken for
   the new log only if it's whole and has the change (`is_log_after`); otherwise the day is asked again. *Why*: each
   request takes 150-250 ms, and what Connect answers isn't documented.
+- **The refresh every 5 minutes asks for little and stays quiet**: only today, each activity tried once per run, download
+  errors just logged, and a rejected session asks to log in once. *Why*: repeated as the sync is, it would download a
+  week and repeat its notices and the login prompt each time.
 - **The total of a food log may add two sources**: on a day, 2848 kcal were the 2180 of its food plus the 668 of the
   `consumedValue` of the summary (December 2026), which have no macros. They seem to be those of MyFitnessPal.

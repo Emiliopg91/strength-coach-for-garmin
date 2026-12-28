@@ -18,7 +18,7 @@ use crate::{
                 connect::pending::up_to_date_connect, devices::get_devices_from_connect,
                 mtp::watcher::start_device_watcher,
             },
-            import_on_start, imports_on_start,
+            import_on_start, imports_on_start, keep_refreshed,
         },
         prompts::helpers::requests::Prompts,
         settings_language,
@@ -53,7 +53,8 @@ pub async fn startup_sync<R: Runtime>(
 }
 
 /// Syncs the Connect devices, imports from Connect if enabled and retries the pending uploads, in
-/// the background. The uploads are retried again every time Connect is back after an outage.
+/// the background. The uploads are retried again every time Connect is back after an outage, and the
+/// data refreshed every few minutes.
 /// With an import, the loading overlay is requested before returning: the frontend is still showing
 /// its own for the startup, so it stays until the import ends.
 fn start_connect_sync<R: Runtime>(
@@ -83,10 +84,16 @@ fn start_connect_sync<R: Runtime>(
             get_devices_from_connect(&pool, &connect, &app).await;
         }
         // In the same task, so two rounds never upload the same at once
-        loop {
-            up_to_date_connect(&pool, &settings, &connect).await;
-            connect.recovered().await;
-        }
+        let uploads = async {
+            loop {
+                up_to_date_connect(&pool, &settings, &connect).await;
+                connect.recovered().await;
+            }
+        };
+        futures_util::join!(
+            uploads,
+            keep_refreshed(&pool, &settings, &connect, &mtp, &app)
+        );
     });
 }
 

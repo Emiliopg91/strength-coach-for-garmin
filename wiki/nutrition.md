@@ -8,7 +8,7 @@ The **Nutrition** tab shows the calories and macros of each day, with or without
 | Signed in to Connect | Those of Connect, or of the macros you enter | Entered by you | Those of Connect |
 | With Connect+ | Those of the food logged in Connect, or of the macros you change | Those of the food logged in Connect, which you can change | Those of Connect |
 
-While you are [signed in](sync.md#garmin-connect-optional), the data is downloaded on its own, apart from the [health metrics](health.md): on every start with *Sync on startup*, or by hand with **Sync with Garmin Connect**. The last 7 days are always downloaded again, so the food you log later is updated. A day downloaded before it was over is shown as partial and downloaded again on the next sync.
+While you are [signed in](sync.md#garmin-connect-optional), the data is downloaded on its own, apart from the [health metrics](health.md): on every start with *Sync on startup*, or by hand with **Sync with Garmin Connect**, and today is refreshed every 5 minutes. Each sync downloads the last 7 days again, so the food you log later is updated. A day downloaded before it was over is shown as partial and downloaded again on the next sync.
 
 ## Chart
 

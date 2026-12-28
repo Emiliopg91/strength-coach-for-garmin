@@ -124,6 +124,17 @@ impl ConnectClient {
         self.connectivity.recovered().await;
     }
 
+    /// Leaves the session ready for requests, refreshing its token if needed. If Connect rejects it,
+    /// the user is asked to log in again, and it fails with `LoginRequired` if they don't.
+    pub async fn renew_session(&self) -> Result<()> {
+        self.api_client().await.map(|_| ())
+    }
+
+    /// Whether requests can be made without refreshing the token.
+    pub fn has_fresh_session(&self) -> bool {
+        self.fresh_client().is_some()
+    }
+
     /// Refreshes the token if needed and builds an API client for the domain of the account.
     async fn api_client(&self) -> Result<GarminClient> {
         if let Some(client) = self.fresh_client() {
