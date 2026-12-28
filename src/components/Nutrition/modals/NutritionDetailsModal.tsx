@@ -26,14 +26,12 @@ export function NutritionDetailsModal({ day, onClose, onSaved }: Props) {
     const assistant = useContext(AssistantContext);
     const [food, onFoodChanged] = useFoodDay(day.date);
 
-    // The panel of the assistant opens under the dialogs, so this one closes
     const askAssistant = () => {
         assistant.askAbout({
             kind: "nutrition",
             id: format(new Date(day.date * 1000), "yyyy-MM-dd"),
             label: `${translate("nutrition")} · ${formatDate(day.date)}`,
         });
-        onClose();
     };
 
     return (

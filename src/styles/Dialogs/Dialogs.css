@@ -13,7 +13,7 @@
   white-space: nowrap;
 }
 
-/* Above the loading backdrop (1301), as prompts arrive while a task is running */
+/* Above the loading backdrop (1330), as prompts arrive while a task is running */
 .MuiDialog-root.prompt-dialog {
   z-index: 1400;
 }

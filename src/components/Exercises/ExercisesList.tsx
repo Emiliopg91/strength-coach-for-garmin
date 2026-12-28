@@ -70,14 +70,29 @@ export function ExercisesList() {
         null,
     );
 
+    const fetchExercise = (category: number, id: number) =>
+        Promise.all([
+            BackendClient.getExerciseDetails(category, id),
+            BackendClient.getProgressionSuggestion(category, id),
+        ]);
+
     const getExerciseDetails = (category: number, id: number) => {
-        loadingTask(
-            Promise.all([
-                BackendClient.getExerciseDetails(category, id),
-                BackendClient.getProgressionSuggestion(category, id),
-            ]),
-        ).then(([details, suggestion]) => {
-            setExerciseDetails(details);
+        loadingTask(fetchExercise(category, id)).then(
+            ([details, suggestion]) => {
+                setExerciseDetails(details);
+                setSuggestion(suggestion);
+            },
+        );
+    };
+
+    // From the background: without the overlay, and not to open it again if it was closed meanwhile
+    const reloadExercise = ({ category, id }: ExerciseDetails) => {
+        fetchExercise(category, id).then(([details, suggestion]) => {
+            setExerciseDetails((shown) =>
+                shown?.category === category && shown.id === id
+                    ? details
+                    : shown,
+            );
             setSuggestion(suggestion);
         });
     };
@@ -164,6 +179,7 @@ export function ExercisesList() {
                             setPendingProgression(exerciseDetails, sug)
                         }
                         onClose={() => setExerciseDetails(undefined)}
+                        onReload={() => reloadExercise(exerciseDetails)}
                     />
                 )}
             </div>

@@ -1,3 +1,8 @@
+/* Above the dialogs (1300), as it opens from some of them, which stay open below */
+.MuiDrawer-root.assistant-drawer {
+  z-index: 1310;
+}
+
 /* Its width and limits are set from the component, as the left edge is dragged */
 .assistant {
   position: relative;

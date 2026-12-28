@@ -85,6 +85,16 @@ export function WorkoutModal({
         }
     });
 
+    // The assistant may change it, asked from here, or delete it
+    useBackendEvent<void>(BackendListener.onDataChanged, () => {
+        BackendClient.getWorkoutDetails(initialWorkout.id)
+            .then((details) => {
+                setWorkout(details);
+                setEnabled(details.enabled);
+            })
+            .catch(onClose);
+    });
+
     const toggleEnabled = () => {
         withLoading(BackendClient.setWorkoutStatus(workout.id, !enabled)).then(
             () => {
@@ -114,14 +124,12 @@ export function WorkoutModal({
         }
     };
 
-    // The panel of the assistant opens under the dialogs, so this one closes
     const askAssistant = () => {
         assistant.askAbout({
             kind: "workout",
             id: String(workout.id),
             label: workout.name,
         });
-        onClose();
     };
 
     const steps = WorkoutUtils.parseWorkoutSteps(workout.steps, fromKg);

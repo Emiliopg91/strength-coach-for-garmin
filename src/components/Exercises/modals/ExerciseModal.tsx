@@ -9,8 +9,10 @@ import { ExerciseVolumeChart } from "../charts/ExerciseVolumeChart";
 import { ExerciseRepsChart } from "../charts/ExerciseRepsChart";
 import { ActivityUtils } from "@/utils/ActivityUtils";
 import { RecordTrophy } from "@/components/Activities/RecordTrophy";
+import { useBackendEvent } from "@/hooks/useBackendEvent";
 import { useLoadingTask } from "@/hooks/useLoadingTask";
 import { BackendClient } from "@/utils/backend/client";
+import { BackendListener } from "@/utils/backend/listener";
 import { MuscleModel } from "../charts/MuscleModel";
 import { AppContext } from "@/context/AppContext";
 import { Modal } from "@/components/Dialogs/Modal";
@@ -28,6 +30,8 @@ type Props = {
     onProgressionApplied: () => void;
     onSuggestionChange: (sug: ProgressionSuggestion | null) => void;
     onClose: () => void;
+    /** The exercise changed outside the dialog: gets it again. */
+    onReload: () => void;
 };
 
 export function ExerciseModal({
@@ -36,6 +40,7 @@ export function ExerciseModal({
     onClose,
     onProgressionApplied,
     onSuggestionChange,
+    onReload,
 }: Props) {
     const { translate, fromKg, getWeightUnit, formatTimeDate, formatNumber } =
         useContext(I18nSettingsContext);
@@ -47,14 +52,12 @@ export function ExerciseModal({
     } = useContext(AppContext);
     const assistant = useContext(AssistantContext);
 
-    // The panel of the assistant opens under the dialogs, so this one closes
     const askAssistant = () => {
         assistant.askAbout({
             kind: "exercise",
             id: exerciseSubjectId(exercise.category, exercise.id),
             label: exerciseName(exercise.category, exercise.id),
         });
-        onClose();
     };
 
     const [unilateral, setUnilateral] = useState(exercise.unilateral);
@@ -93,6 +96,14 @@ export function ExerciseModal({
     const [notes, setNotes] = useState(exercise.notes);
     const [originalNotes, setOriginalNotes] = useState(() => exercise.notes);
     const loadingTask = useLoadingTask();
+    // Reset to the new prop during render instead of in an effect
+    const [prevExercise, setPrevExercise] = useState(exercise);
+    if (prevExercise !== exercise) {
+        setPrevExercise(exercise);
+        setUnilateral(exercise.unilateral);
+        setNotes(exercise.notes);
+        setOriginalNotes(exercise.notes);
+    }
 
     const progressionState = useProgression(
         exercise,
@@ -103,6 +114,13 @@ export function ExerciseModal({
     );
     const { progression, suggestion, progressionStatus, toggleProgression } =
         progressionState;
+
+    // The assistant may change it, asked from here. What is being edited is kept
+    useBackendEvent<void>(BackendListener.onDataChanged, () => {
+        if (notes === originalNotes && !progressionState.edited) {
+            onReload();
+        }
+    });
 
     const toggleUnilateral = () => {
         loadingTask(

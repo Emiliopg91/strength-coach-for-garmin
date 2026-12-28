@@ -1,13 +1,15 @@
 import { useLoadingTask } from "@/hooks/useLoadingTask";
 import { I18nSettingsContext } from "@/context/I18nSettingsContext";
+import { useBackendEvent } from "@/hooks/useBackendEvent";
 import { BackendClient } from "@/utils/backend/client";
+import { BackendListener } from "@/utils/backend/listener";
 import { lazy, Suspense, useContext, useState } from "react";
 import { Button, IconButton, TextField, Tooltip } from "@mui/material";
 import DeleteIcon from "@mui/icons-material/Delete";
 import DownloadIcon from "@mui/icons-material/Download";
 import AutoAwesomeIcon from "@mui/icons-material/AutoAwesome";
 import { AssistantContext } from "@/context/AssistantContext";
-import { ActivityFrontDetails } from "@/utils/ActivityUtils";
+import { ActivityFrontDetails, ActivityUtils } from "@/utils/ActivityUtils";
 import { ActivityDetailsTable } from "../tables/ActivityDetailsTable";
 import { ActivityHeartRateChart } from "../charts/ActivityHeartRateChart";
 import { ActivitySetsTable } from "../tables/ActivitySetsTable";
@@ -40,7 +42,8 @@ type Props = {
 
 export function ActivityModal({ activity, onClose, onUpdate }: Props) {
     const withLoading = useLoadingTask();
-    const { translate, toKg, formatDate } = useContext(I18nSettingsContext);
+    const { translate, toKg, fromKg, formatDate } =
+        useContext(I18nSettingsContext);
     const { connectUser } = useContext(AppContext);
     const assistant = useContext(AssistantContext);
     const [confirmDelete, setConfirmDelete] = useState(false);
@@ -64,6 +67,24 @@ export function ActivityModal({ activity, onClose, onUpdate }: Props) {
         stepChanged(originalActivity.steps[idx], step),
     );
     const changed = notesChanged || setsChanged;
+
+    // The assistant may change it, asked from here, or delete it. What is being edited is kept
+    useBackendEvent<void>(BackendListener.onDataChanged, () => {
+        if (changed) {
+            return;
+        }
+        BackendClient.getActivityDetails(activity.timestamp)
+            .then((details) => {
+                const stored = ActivityUtils.detailsFromBackend(
+                    details,
+                    fromKg,
+                );
+                setOriginalActivity(stored);
+                setLocalActivity({ ...stored });
+                setNotes(stored.notes);
+            })
+            .catch(onClose);
+    });
 
     const updateSerieExercise = (
         idx: number,
@@ -166,14 +187,12 @@ export function ActivityModal({ activity, onClose, onUpdate }: Props) {
                       localActivity.subSport,
               );
 
-    // The panel of the assistant opens under the dialogs, so this one closes
     const askAssistant = () => {
         assistant.askAbout({
             kind: "activity",
             id: String(localActivity.timestamp),
             label: `${title} · ${formatDate(localActivity.timestamp)}`,
         });
-        onClose();
     };
 
     return (

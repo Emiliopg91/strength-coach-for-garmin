@@ -9,7 +9,8 @@ import {
 } from "@/utils/AssistantConversations";
 import { BackendClient } from "@/utils/backend/client";
 import { AiProviderInfo } from "@/utils/backend/models";
-import { Drawer, IconButton, Tooltip } from "@mui/material";
+import { Drawer, IconButton, Theme, Tooltip } from "@mui/material";
+import { ThemeProvider } from "@mui/material/styles";
 import CloseIcon from "@mui/icons-material/Close";
 import DragIndicatorIcon from "@mui/icons-material/DragIndicator";
 import PictureAsPdfIcon from "@mui/icons-material/PictureAsPdf";
@@ -37,6 +38,12 @@ const DEFAULT_WIDTH_RATIO = 0.67;
 const MIN_WIDTH_RATIO = 0.5;
 /** Widest the panel gets, as a share of the window. */
 const MAX_WIDTH_RATIO = 0.9;
+
+/** The dialogs and menus of the panel go over it, which is itself over the other dialogs. */
+const panelTheme = (theme: Theme): Theme => ({
+    ...theme,
+    zIndex: { ...theme.zIndex, modal: 1320 },
+});
 
 /**
  * Side panel to talk with the AI assistant, in several conversations at once, each in a tab. It
@@ -131,6 +138,7 @@ export function Assistant({
 
     return (
         <Drawer
+            className="assistant-drawer"
             anchor="right"
             open={open}
             // Escape stops the question being answered in the tab shown, if any, instead of closing the panel
@@ -149,98 +157,104 @@ export function Assistant({
                 },
             }}
         >
-            <div
-                className="assistant"
-                // The limits also hold when the window is resized afterwards
-                style={{
-                    width: width ?? `${DEFAULT_WIDTH_RATIO * 100}vw`,
-                    minWidth: `${MIN_WIDTH_RATIO * 100}vw`,
-                    maxWidth: `${MAX_WIDTH_RATIO * 100}vw`,
-                }}
-            >
+            <ThemeProvider theme={panelTheme}>
                 <div
-                    className="assistant-resize"
-                    onPointerDown={startResize}
-                    aria-hidden
+                    className="assistant"
+                    // The limits also hold when the window is resized afterwards
+                    style={{
+                        width: width ?? `${DEFAULT_WIDTH_RATIO * 100}vw`,
+                        minWidth: `${MIN_WIDTH_RATIO * 100}vw`,
+                        maxWidth: `${MAX_WIDTH_RATIO * 100}vw`,
+                    }}
                 >
-                    <DragIndicatorIcon className="assistant-resize-grip" />
-                </div>
-                <div className="assistant-header">
-                    <ConversationTabs
-                        conversations={list}
-                        activeId={active.id}
-                        onSelect={(id) =>
-                            onConversationsChange((current) => ({
-                                ...current,
-                                activeId: id,
-                            }))
-                        }
-                        onClose={close}
-                        onNew={() => onConversationsChange(openConversation)}
-                    />
-                    <Tooltip title={translate("assistant_settings")}>
-                        <IconButton
-                            onClick={() => setSettingsOpened(true)}
-                            aria-label={translate("assistant_settings")}
-                        >
-                            <SettingsIcon />
-                        </IconButton>
-                    </Tooltip>
-                    <Tooltip title={translate("assistant_export")}>
-                        <span>
-                            <IconButton
-                                onClick={exportConversation}
-                                disabled={
-                                    active.pending !== null ||
-                                    active.exchanges.length === 0
-                                }
-                                aria-label={translate("assistant_export")}
-                            >
-                                <PictureAsPdfIcon />
-                            </IconButton>
-                        </span>
-                    </Tooltip>
-                    <IconButton
-                        onClick={onClose}
-                        aria-label={translate("close")}
+                    <div
+                        className="assistant-resize"
+                        onPointerDown={startResize}
+                        aria-hidden
                     >
-                        <CloseIcon />
-                    </IconButton>
-                </div>
-
-                <div className="assistant-tab-panels">
-                    {list.map((conversation) => (
-                        <ConversationView
-                            key={conversation.id}
-                            conversation={conversation}
-                            active={conversation.id === active.id}
-                            focused={entered && conversation.id === active.id}
-                            unavailable={unavailable}
-                            onChange={(update) =>
-                                change(conversation.id, update)
+                        <DragIndicatorIcon className="assistant-resize-grip" />
+                    </div>
+                    <div className="assistant-header">
+                        <ConversationTabs
+                            conversations={list}
+                            activeId={active.id}
+                            onSelect={(id) =>
+                                onConversationsChange((current) => ({
+                                    ...current,
+                                    activeId: id,
+                                }))
                             }
-                            onTitle={(question, title) =>
-                                onConversationsChange((current) =>
-                                    suggestTitle(
-                                        current,
-                                        conversation.id,
-                                        question,
-                                        title,
-                                    ),
-                                )
+                            onClose={close}
+                            onNew={() =>
+                                onConversationsChange(openConversation)
                             }
-                            onStop={() => stop(conversation.id)}
                         />
-                    ))}
+                        <Tooltip title={translate("assistant_settings")}>
+                            <IconButton
+                                onClick={() => setSettingsOpened(true)}
+                                aria-label={translate("assistant_settings")}
+                            >
+                                <SettingsIcon />
+                            </IconButton>
+                        </Tooltip>
+                        <Tooltip title={translate("assistant_export")}>
+                            <span>
+                                <IconButton
+                                    onClick={exportConversation}
+                                    disabled={
+                                        active.pending !== null ||
+                                        active.exchanges.length === 0
+                                    }
+                                    aria-label={translate("assistant_export")}
+                                >
+                                    <PictureAsPdfIcon />
+                                </IconButton>
+                            </span>
+                        </Tooltip>
+                        <IconButton
+                            onClick={onClose}
+                            aria-label={translate("close")}
+                        >
+                            <CloseIcon />
+                        </IconButton>
+                    </div>
+
+                    <div className="assistant-tab-panels">
+                        {list.map((conversation) => (
+                            <ConversationView
+                                key={conversation.id}
+                                conversation={conversation}
+                                active={conversation.id === active.id}
+                                focused={
+                                    entered && conversation.id === active.id
+                                }
+                                unavailable={unavailable}
+                                onChange={(update) =>
+                                    change(conversation.id, update)
+                                }
+                                onTitle={(question, title) =>
+                                    onConversationsChange((current) =>
+                                        suggestTitle(
+                                            current,
+                                            conversation.id,
+                                            question,
+                                            title,
+                                        ),
+                                    )
+                                }
+                                onStop={() => stop(conversation.id)}
+                            />
+                        ))}
+                    </div>
                 </div>
-            </div>
-            {settingsOpened && (
-                <AssistantSettings
-                    providers={providers}
-                    onProvidersChange={onProvidersChange}
-                    onClose={() => setSettingsOpened(false)}
-                />
-            )}
+                {settingsOpened && (
+                    <AssistantSettings
+                        providers={providers}
+                        onProvidersChange={onProvidersChange}
+                        onClose={() => setSettingsOpened(false)}
+                    />
+                )}
+            </ThemeProvider>
         </Drawer>
     );
 }

@@ -1,7 +1,9 @@
 import { AppContext } from "@/context/AppContext";
 import { I18nSettingsContext } from "@/context/I18nSettingsContext";
+import { useBackendEvent } from "@/hooks/useBackendEvent";
 import { useLoadingTask } from "@/hooks/useLoadingTask";
 import { BackendClient } from "@/utils/backend/client";
+import { BackendListener } from "@/utils/backend/listener";
 import { ExerciseDetails, ProgressionSuggestion } from "@/utils/backend/models";
 import { useContext, useEffect, useEffectEvent, useRef, useState } from "react";
 
@@ -30,6 +32,17 @@ export function useProgression(
     const [rangeInput, setRangeInput] = useState(exercise.repsRange);
     const [weightInput, setWeightInput] = useState(fromKg(exercise.progWeight));
     const [weigh, setWeight] = useState(fromKg(exercise.progWeight));
+    // Reset to the new prop during render instead of in an effect
+    const [prevExercise, setPrevExercise] = useState(exercise);
+    if (prevExercise !== exercise) {
+        setPrevExercise(exercise);
+        setProgression(exercise.progression);
+        setSuggestion(suggestionInput);
+        setRange(exercise.repsRange);
+        setRangeInput(exercise.repsRange);
+        setWeightInput(fromKg(exercise.progWeight));
+        setWeight(fromKg(exercise.progWeight));
+    }
     const parsedRange = (() => {
         if (!/^\d+(-\d+)+$/.test(rangeInput)) {
             return null;
@@ -71,6 +84,13 @@ export function useProgression(
         loadingTask(
             BackendClient.getProgressionStatus(exercise.category, exercise.id),
         ).then(reportProgressionStatus);
+    });
+
+    // The status depends on the workouts too, which the assistant may change
+    useBackendEvent<void>(BackendListener.onDataChanged, () => {
+        BackendClient.getProgressionStatus(exercise.category, exercise.id).then(
+            setProgressionStatus,
+        );
     });
 
     const settingsKey = `${exercise.category}|${exercise.id}|${progression}|${unilateral}|${range}|${weigh}`;
@@ -222,6 +242,8 @@ export function useProgression(
         setWeightInput,
         parsedRange,
         parametersChanged,
+        /** Whether the parameters have something typed, valid or not, and not saved */
+        edited: rangeInput !== range || weightInput !== weigh,
         toggleProgression,
         applySuggestion,
         dismissSuggestion,

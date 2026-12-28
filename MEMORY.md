@@ -115,6 +115,9 @@ or remove those that stop being true. Nothing personal about the user goes here.
 - **Codex and Copilot tell their models, not a list in the code**: they change often and may depend on the account.
 - **No images in the replies**: the app has no CSP, so showing one would download it without permission.
 
+- **Asking the coach from a dialog leaves the dialog open**, with the panel above it. *Why*: the user wants to go back to
+  it. So those dialogs reload on `DataChanged`, except for what is being edited.
+
 ## Garmin
 
 - **Workout import on the watch** (seen on an EPIX, November 2026): a workout pushed to `GARMIN/NewFiles` is
