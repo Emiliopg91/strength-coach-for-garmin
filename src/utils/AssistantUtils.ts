@@ -1,20 +1,26 @@
 /** What the assistant can be asked about from the screen that shows it. */
-export type AssistantSubjectKind = "activity" | "exercise" | "workout";
+export type AssistantSubjectKind =
+    "activity" | "exercise" | "workout" | "nutrition";
 
-/** An activity, exercise or workout attached to the next question to the assistant. */
+/** An activity, exercise, workout or the nutrition of a day attached to the next question to the assistant. */
 export type AssistantSubject = {
     kind: AssistantSubjectKind;
-    /** Its id as the MCP tools take it: an activity's timestamp, `"cat:id"` for an exercise. */
+    /**
+     * Its id as the MCP tools take it: an activity's timestamp, `"cat:id"` for an exercise, the date
+     * as `YYYY-MM-DD` for the nutrition of a day.
+     */
     id: string;
-    /** What the user sees: its name, and the date for an activity. */
+    /** What the user sees: its name, and the date for an activity or the nutrition. */
     label: string;
 };
 
-// The tool of the MCP server that reads each kind
+// The tools of the MCP server that read each kind
 const TOOLS: Record<AssistantSubjectKind, string> = {
     activity: "get_activity",
     exercise: "get_exercise_history",
     workout: "get_workout",
+    nutrition:
+        "get_health, from and to that date, and its meals and goals with get_food_log",
 };
 
 // Keys of the questions suggested about each kind, and of the general ones
@@ -38,6 +44,11 @@ const SUGGESTIONS: Record<AssistantSubjectKind | "general", string[]> = {
         "assistant_suggestion_workout_review",
         "assistant_suggestion_workout_balance",
         "assistant_suggestion_workout_shorten",
+    ],
+    nutrition: [
+        "assistant_suggestion_nutrition_review",
+        "assistant_suggestion_nutrition_left",
+        "assistant_suggestion_nutrition_training",
     ],
 };
 

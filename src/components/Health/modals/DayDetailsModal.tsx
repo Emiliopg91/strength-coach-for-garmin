@@ -1,6 +1,6 @@
 import { I18nSettingsContext } from "@/context/I18nSettingsContext";
 import { Modal } from "@/components/Dialogs/Modal";
-import { ReactNode, useContext } from "react";
+import { JSX, ReactNode, useContext } from "react";
 
 /** A metric of a group: its label and value as shown. */
 export type Metric = [label: string, value: ReactNode];
@@ -17,6 +17,8 @@ type Props = {
     /** Shown before the groups */
     note?: string;
     groups?: MetricGroup[];
+    /** Buttons of the title bar */
+    actions?: JSX.Element;
     /** Shown after the groups */
     children?: ReactNode;
     onClose: () => void;
@@ -29,6 +31,7 @@ export function DayDetailsModal({
     date,
     note,
     groups = [],
+    actions,
     children,
     onClose,
     size,
@@ -40,6 +43,7 @@ export function DayDetailsModal({
             size={size}
             onClose={onClose}
             header={<span>{formatDate(date)}</span>}
+            actions={actions}
             body={
                 <>
                     {note && <p className="health-details-pending">{note}</p>}

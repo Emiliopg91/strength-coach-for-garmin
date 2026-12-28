@@ -28,6 +28,13 @@ describe("subjectPrompt", () => {
         expect(
             subjectPrompt({ kind: "workout", id: "7", label: "Pierna" }),
         ).toContain("read it with get_workout");
+        expect(
+            subjectPrompt({
+                kind: "nutrition",
+                id: "2026-12-28",
+                label: "Nutrición · 28/12/2026",
+            }),
+        ).toContain("id 2026-12-28 (");
     });
 
     it("escapes quotes in the label", () => {

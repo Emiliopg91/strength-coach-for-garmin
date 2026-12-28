@@ -1690,6 +1690,15 @@ assistant_suggestion_workout_balance:
 assistant_suggestion_workout_shorten:
   en: How could I shorten it when I'm short of time?
   es: ¿Cómo podría acortarlo cuando tenga poco tiempo?
+assistant_suggestion_nutrition_review:
+  en: How did I eat this day?
+  es: ¿Qué tal he comido este día?
+assistant_suggestion_nutrition_left:
+  en: What could I eat to reach my goals?
+  es: ¿Qué podría comer para llegar a mis objetivos?
+assistant_suggestion_nutrition_training:
+  en: Does it fit the training I did?
+  es: ¿Encaja con lo que he entrenado?
 assistant_placeholder:
   en: Write your question
   es: Escribe tu pregunta

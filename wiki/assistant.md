@@ -20,9 +20,9 @@ An optional chat about your training, progression, recovery and nutrition, which
 
 ![A new conversation, with the questions it suggests](../resources/screenshots/screenshot25.png)
 
-- A new conversation suggests a few questions to start with, about the activity, exercise or workout attached if there is one. Click one to send it.
+- A new conversation suggests a few questions to start with, about the activity, exercise, workout or nutrition attached if there is one. Click one to send it.
 - **Enter** sends the question and **Shift+Enter** adds a line. **Escape** or **Stop** stops the reply.
-- **Ask the coach**, in the detail of an activity, an exercise or a workout, starts a new conversation with it attached to your first question.
+- **Ask the coach**, in the detail of an activity, an exercise, a workout or the nutrition of a day, starts a new conversation with it attached to your first question.
 - While it answers, the panel shows what it is doing, such as the data it reads, or a changing verb while it thinks.
 - Each conversation has its own tab, and several can be answered at once. They are forgotten when you close their tab or the app.
 - **Export conversation as PDF** saves the one shown.

@@ -26,6 +26,7 @@ import DirectionsRunIcon from "@mui/icons-material/DirectionsRun";
 import FitnessCenterIcon from "@mui/icons-material/FitnessCenter";
 import KeyboardArrowDownIcon from "@mui/icons-material/KeyboardArrowDown";
 import ListAltIcon from "@mui/icons-material/ListAlt";
+import RestaurantIcon from "@mui/icons-material/Restaurant";
 import SendIcon from "@mui/icons-material/Send";
 import StopIcon from "@mui/icons-material/Stop";
 import {
@@ -61,6 +62,7 @@ const subjectIcons: Record<AssistantSubjectKind, JSX.Element> = {
     activity: <DirectionsRunIcon />,
     exercise: <FitnessCenterIcon />,
     workout: <ListAltIcon />,
+    nutrition: <RestaurantIcon />,
 };
 
 /** When a bubble was written: the time, and the day too on hovering it. */
