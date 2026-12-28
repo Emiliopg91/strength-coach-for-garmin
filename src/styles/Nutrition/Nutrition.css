@@ -21,11 +21,97 @@
   }
 }
 
+/* The color of each nutrient, as in the charts */
+.nutrient-calories {
+  --nutrient-color: var(--health-calories-consumed-color);
+}
+
+.nutrient-protein {
+  --nutrient-color: var(--health-protein-color);
+}
+
+.nutrient-carbs {
+  --nutrient-color: var(--health-carbs-color);
+}
+
+.nutrient-fat {
+  --nutrient-color: var(--health-fat-color);
+}
+
+/* Calories and macronutrients of a meal, with their bars aligned at the bottom */
+.nutrient-bars {
+  display: grid;
+  flex: 1;
+  grid-template-columns: 1.4fr repeat(3, 1fr);
+  gap: 6px 20px;
+  min-width: 0;
+  font-variant-numeric: tabular-nums;
+}
+
+.nutrient {
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  gap: 2px;
+  min-width: 0;
+}
+
+.nutrient-name {
+  overflow: hidden;
+  color: var(--nutrient-color);
+  font-size: var(--font-xs);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.nutrient-value {
+  color: var(--muted-text-color);
+  font-size: var(--font-sm);
+  white-space: nowrap;
+
+  > strong {
+    color: #fff;
+  }
+
+  .nutrient-calories > & > strong {
+    font-size: var(--font-lg);
+  }
+}
+
+.nutrient-bar {
+  display: flex;
+  height: 6px;
+  margin-top: 2px;
+  overflow: hidden;
+  border-radius: 3px;
+  background-color: rgb(255 255 255 / 12%);
+
+  > span {
+    background-color: var(--nutrient-color);
+  }
+
+  /* What goes over the goal, hatched as ///// */
+  > .nutrient-excess {
+    background: repeating-linear-gradient(
+      -45deg,
+      var(--nutrient-color) 0 2px,
+      transparent 2px 5px
+    );
+  }
+}
+
+/* How the calories are split, below the macronutrients */
+.nutrient-split {
+  grid-column: 2 / -1;
+  gap: 2px;
+}
+
 /* The totals of a meal, with the button to add food at the end */
 .food-meal-header {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 12px;
+  padding: 0 8px;
 
   > button {
     margin-left: auto;
@@ -60,6 +146,29 @@
     font-size: var(--font-sm);
     opacity: 0.7;
   }
+
+  /* The foods of a meal take a line each, as the rows of a table */
+  .food-meal & {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+
+    > small {
+      display: inline;
+      margin-left: 8px;
+    }
+  }
+}
+
+/* Of a fixed width, as the nutrients, so the columns match in all the meals */
+.food-amount {
+  flex: 0 0 9em;
+  overflow: hidden;
+  font-size: var(--font-sm);
+  text-align: right;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  opacity: 0.7;
 }
 
 .food-nutrients {
@@ -68,6 +177,30 @@
   font-size: var(--font-sm);
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
+
+  b {
+    color: var(--nutrient-color);
+  }
+
+  /* In columns, to compare the foods of a meal */
+  .food-meal & > span {
+    min-width: 4.5em;
+    text-align: right;
+  }
+
+  .food-meal & > .food-calories {
+    min-width: 6em;
+  }
+}
+
+.food-calories {
+  font-weight: bold;
+}
+
+.food-meal-header:not(:last-child) {
+  margin-bottom: 4px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid rgb(255 255 255 / 12%);
 }
 
 .food-actions {

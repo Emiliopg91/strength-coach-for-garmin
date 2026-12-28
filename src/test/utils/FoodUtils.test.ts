@@ -30,6 +30,33 @@ describe("FoodUtils", () => {
         expect(FoodUtils.amount(serving("100g", 1), 1.333)).toBe(1.33);
     });
 
+    it("tells the progress towards a goal, with the excess apart", () => {
+        const bar = (within: number, excess: number) => ({ within, excess });
+        expect(FoodUtils.progress(45, 50)).toEqual(bar(90, 0));
+        expect(FoodUtils.progress(50, 50)).toEqual(bar(100, 0));
+        expect(FoodUtils.progress(200, 150)).toEqual(bar(75, 25));
+        expect(FoodUtils.progress(null, 50)).toEqual(bar(0, 0));
+        expect(FoodUtils.progress(10, 0)).toEqual(bar(0, 100));
+        expect(FoodUtils.progress(0, 0)).toEqual(bar(0, 0));
+    });
+
+    it("splits the calories among the macronutrients", () => {
+        const grams = { calories: null, protein: 25, carbs: 52.5, fat: 10 };
+        expect(FoodUtils.energySplit(grams)).toEqual({
+            protein: 25,
+            carbs: 52.5,
+            fat: 22.5,
+        });
+        expect(
+            FoodUtils.energySplit({
+                calories: 90,
+                protein: null,
+                carbs: 0,
+                fat: null,
+            }),
+        ).toBeUndefined();
+    });
+
     it("scales the nutrients, leaving out the unknown ones", () => {
         expect(FoodUtils.nutrients(serving("g", 100), 200)).toEqual({
             calories: 222,

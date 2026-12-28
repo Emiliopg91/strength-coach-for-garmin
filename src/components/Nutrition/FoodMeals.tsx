@@ -7,6 +7,7 @@ import { IconButton } from "@mui/material";
 import { useContext, useState } from "react";
 import { AddFoodModal } from "./modals/AddFoodModal";
 import { LoggedFoodModal } from "./modals/LoggedFoodModal";
+import { NutrientBars } from "./NutrientBars";
 import { Nutrients } from "./Nutrients";
 
 type Props = {
@@ -30,14 +31,17 @@ export function FoodMeals({ date, meals, onChanged }: Props) {
     return (
         <>
             {meals.map((meal) => (
-                <fieldset key={meal.id} className="health-details-group">
+                <fieldset
+                    key={meal.id}
+                    className="health-details-group food-meal"
+                >
                     <legend>{FoodUtils.mealName(meal, translate)}</legend>
                     <header className="food-meal-header">
                         {(meal.foods.length > 0 ||
                             Object.values(meal.goals).some(
                                 (goal) => goal != null,
                             )) && (
-                            <Nutrients
+                            <NutrientBars
                                 nutrients={meal.nutrients}
                                 goals={meal.goals}
                             />
@@ -51,24 +55,33 @@ export function FoodMeals({ date, meals, onChanged }: Props) {
                             <AddIcon fontSize="small" />
                         </IconButton>
                     </header>
-                    {meal.foods.map((food) => (
-                        <div
-                            key={food.logId}
-                            role="button"
-                            className="food-row"
-                            {...openableRow(() => setEditing(food))}
-                        >
-                            <span className="food-name">
-                                {food.name || translate("quick_calories")}
-                                <small>
-                                    {[food.brand, amount(food)]
+                    {meal.foods.map((food) => {
+                        const name = food.name || translate("quick_calories");
+                        const eaten = amount(food) ?? undefined;
+                        return (
+                            <div
+                                key={food.logId}
+                                role="button"
+                                className="food-row"
+                                {...openableRow(() => setEditing(food))}
+                            >
+                                <span
+                                    className="food-name"
+                                    // Whole, as it is cut when it doesn't fit
+                                    title={[name, food.brand]
                                         .filter(Boolean)
                                         .join(" · ")}
-                                </small>
-                            </span>
-                            <Nutrients nutrients={food.nutrients} />
-                        </div>
-                    ))}
+                                >
+                                    {name}
+                                    {food.brand && <small>{food.brand}</small>}
+                                </span>
+                                <span className="food-amount" title={eaten}>
+                                    {eaten}
+                                </span>
+                                <Nutrients nutrients={food.nutrients} />
+                            </div>
+                        );
+                    })}
                 </fieldset>
             ))}
             {adding && (
