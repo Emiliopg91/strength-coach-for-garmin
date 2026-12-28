@@ -5,7 +5,7 @@ use crate::{
     ConnectHandle, MtpLock, SettingsLock,
     dto::{
         devices::DeviceListItem,
-        foods::{Food, FoodDay, FoodPage, UsualFoods},
+        foods::{Food, FoodDay, FoodPage, Recipe, RecipeSummary, UsualFoods},
     },
     logic::garmin,
 };
@@ -151,6 +151,59 @@ pub async fn get_usual_foods(
     meal: u64,
 ) -> Result<UsualFoods, String> {
     garmin::get_usual_foods(&connect, date, meal).await
+}
+
+/// Favorite foods of the user in Connect.
+/// On failure, shows a persistent error notification and rejects with the message.
+#[tauri_rs_ts_ipc::command]
+pub async fn get_favorite_foods(
+    settings: State<'_, SettingsLock>,
+    connect: State<'_, ConnectHandle>,
+) -> Result<Vec<Food>, String> {
+    garmin::get_favorite_foods(&settings, &connect).await
+}
+
+/// Recipes of the user in Connect, by name.
+/// On failure, shows a persistent error notification and rejects with the message.
+#[tauri_rs_ts_ipc::command]
+pub async fn get_recipes(
+    settings: State<'_, SettingsLock>,
+    connect: State<'_, ConnectHandle>,
+) -> Result<Vec<RecipeSummary>, String> {
+    garmin::get_recipes(&settings, &connect).await
+}
+
+/// The recipe `id` of the user in Connect, with its ingredients.
+/// On failure, shows a persistent error notification and rejects with the message.
+#[tauri_rs_ts_ipc::command]
+pub async fn get_recipe(
+    settings: State<'_, SettingsLock>,
+    connect: State<'_, ConnectHandle>,
+    id: &str,
+) -> Result<Recipe, String> {
+    garmin::get_recipe(&settings, &connect, id).await
+}
+
+/// Creates `recipe` in Connect, or changes it if it has an id.
+/// On failure, shows a persistent error notification and rejects with the message.
+#[tauri_rs_ts_ipc::command]
+pub async fn save_recipe(
+    settings: State<'_, SettingsLock>,
+    connect: State<'_, ConnectHandle>,
+    recipe: Recipe,
+) -> Result<(), String> {
+    garmin::save_recipe(&settings, &connect, recipe).await
+}
+
+/// Deletes the recipe `id` from Connect.
+/// On failure, shows a persistent error notification and rejects with the message.
+#[tauri_rs_ts_ipc::command]
+pub async fn delete_recipe(
+    settings: State<'_, SettingsLock>,
+    connect: State<'_, ConnectHandle>,
+    id: &str,
+) -> Result<(), String> {
+    garmin::delete_recipe(&settings, &connect, id).await
 }
 
 /// Marks `food` as a favorite of the user in Connect, suggesting its serving `serving`, or takes it out of

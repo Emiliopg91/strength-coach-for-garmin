@@ -22,9 +22,9 @@ pub use models::{
     ExerciseCandidate, ExerciseSet, ExerciseSetType, ExerciseSets, FavoriteFoodRequest,
     FoodContent, FoodLogItem, FoodLogRequest, FoodMetaData, HrvSummaries, HrvSummary, ImportEntry,
     ImportResult, LoggedFoodEntry, NutritionContent, NutritionGoals, NutritionLog, NutritionMeal,
-    NutritionSettings, ScheduledWorkout, SleepSummary, UploadResponse, UserSettings,
-    UserSettingsData, WeightEntry, WeightRange, WorkoutSchedule, WorkoutScheduleExport,
-    WorkoutScheduleRequest, WorkoutSummary,
+    NutritionSettings, RecipeIngredientItem, RecipeRequest, ScheduledWorkout, SleepSummary,
+    UploadResponse, UserSettings, UserSettingsData, WeightEntry, WeightRange, WorkoutSchedule,
+    WorkoutScheduleExport, WorkoutScheduleRequest, WorkoutSummary,
 };
 pub use sso::SsoClient;
 pub use tokens::{OAuth1Token, OAuth2Token};

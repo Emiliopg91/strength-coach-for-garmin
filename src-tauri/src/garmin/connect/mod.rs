@@ -8,6 +8,7 @@ pub mod foods;
 pub mod health;
 pub mod nutrition;
 mod profile;
+pub mod recipes;
 mod session;
 mod weight;
 pub mod workouts;
@@ -41,9 +42,9 @@ const TOKEN_EXPIRY_MARGIN_SECS: i64 = 300;
 
 /// Region and language of the food database, as chosen in Connect.
 #[derive(Clone, Default)]
-struct FoodLocale {
-    region: Option<String>,
-    language: Option<String>,
+pub(crate) struct FoodLocale {
+    pub(crate) region: Option<String>,
+    pub(crate) language: Option<String>,
 }
 
 /// The logged user and their tokens.

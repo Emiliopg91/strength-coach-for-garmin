@@ -62,6 +62,43 @@ pub struct UsualFoods {
     pub favorites: Vec<Food>,
 }
 
+/// A recipe of the user, in the list of them.
+#[tauri_rs_ts_ipc::model]
+#[derive(Clone, Debug, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct RecipeSummary {
+    pub id: String,
+    pub name: String,
+    /// The recipe as a food to log, `None` when Connect doesn't tell what it has
+    pub food: Option<Food>,
+}
+
+/// A recipe of the user, to see it or change it.
+#[tauri_rs_ts_ipc::model]
+#[derive(Clone, Debug, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct Recipe {
+    /// `None` for a new one
+    pub id: Option<String>,
+    pub name: String,
+    /// Servings it makes
+    pub servings: f64,
+    pub notes: Option<String>,
+    pub ingredients: Vec<RecipeIngredient>,
+}
+
+/// A food in a recipe.
+#[tauri_rs_ts_ipc::model]
+#[derive(Clone, Debug, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct RecipeIngredient {
+    pub food: Food,
+    /// Id of the one of its servings it is measured in
+    pub serving: String,
+    /// Servings in the whole recipe
+    pub quantity: f64,
+}
+
 /// A food logged in a meal.
 #[tauri_rs_ts_ipc::model]
 #[derive(Clone, Debug, PartialEq)]

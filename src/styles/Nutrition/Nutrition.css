@@ -125,9 +125,13 @@
   gap: 12px;
   padding: 4px 8px;
   border-radius: 4px;
-  cursor: pointer;
 
-  &:hover {
+  /* Not where they are only shown */
+  &[role="button"] {
+    cursor: pointer;
+  }
+
+  &[role="button"]:hover {
     background-color: rgb(255 255 255 / 8%);
   }
 
@@ -158,6 +162,15 @@
       margin-left: 8px;
     }
   }
+}
+
+/* What a serving of a recipe has, on a line */
+.recipe-serving {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 4px 12px;
+  padding: 0 8px;
 }
 
 .food-favorite {

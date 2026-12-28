@@ -26,7 +26,7 @@ export function FoodMeals({ date, meals, onChanged }: Props) {
 
     const amount = ({ serving, quantity }: LoggedFood) =>
         serving &&
-        `${formatNumber(FoodUtils.amount(serving, quantity), 2, 0)} ${FoodUtils.unit(serving)}`;
+        FoodUtils.amountText(serving, quantity, formatNumber, translate);
 
     return (
         <>

@@ -93,6 +93,9 @@ or remove those that stop being true. Nothing personal about the user goes here.
 - **Favorite foods aren't edited**, only starred and unstarred, in a tab of their own when adding food. *Why*: the user
   wants them to find a food quickly. The custom meals and foods of Connect are left out, and the coach doesn't manage
   favorites nor recipes for now.
+- **A recipe with an ingredient not understood isn't opened**, instead of leaving it out. *Why*: recipes are saved whole, so
+  it would be lost. Connect identifies them by their `foodId`, not their `recipeId`, still tells the ingredients taken
+  out (`isInactive`) and wants those to take out with `deleteIngredient` (from `python-garminconnect`).
 
 ## Coach
 

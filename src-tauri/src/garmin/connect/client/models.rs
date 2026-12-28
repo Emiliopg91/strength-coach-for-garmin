@@ -573,6 +573,43 @@ pub struct FavoriteFoodRequest {
     pub language_code: Option<String>,
 }
 
+/// A recipe to create, or already in Connect to change it
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct RecipeRequest {
+    /// Both missing in a new one
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub recipe_id: Option<serde_json::Value>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub food_id: Option<String>,
+    pub recipe_name: String,
+    #[serde(rename = "yield")]
+    pub servings: f64,
+    pub serving_unit: String,
+    /// These two may be missing in a new one, and are null to remove them from another
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub brand_name: Option<serde_json::Value>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub notes: Option<serde_json::Value>,
+    pub region_code: Option<String>,
+    pub language_code: Option<String>,
+    pub ingredients: Vec<RecipeIngredientItem>,
+}
+
+/// An ingredient of a recipe
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct RecipeIngredientItem {
+    pub food_id: String,
+    pub serving_id: String,
+    pub serving_qty: f64,
+    pub food_source: String,
+    pub region_code: Option<String>,
+    pub language_code: Option<String>,
+    /// To take it out of the recipe
+    pub delete_ingredient: bool,
+}
+
 /// Totals of the food logged in one day, empty without any
 #[derive(Debug, Clone, Default, Deserialize)]
 #[serde(rename_all = "camelCase", default)]

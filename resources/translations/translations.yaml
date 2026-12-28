@@ -1844,6 +1844,54 @@ error_searching_foods:
 error_logging_food:
   en: Error logging the food in Garmin Connect
   es: Error registrando el alimento en Garmin Connect
+favorites_and_recipes:
+  en: Favorites and recipes
+  es: Favoritos y recetas
+recipes:
+  en: Recipes
+  es: Recetas
+no_recipes:
+  en: No recipes yet
+  es: Aún no hay recetas
+new_recipe:
+  en: New recipe
+  es: Nueva receta
+recipe_servings:
+  en: Servings it makes
+  es: Raciones que salen
+recipe_per_serving:
+  en: Per serving
+  es: Por ración
+ingredients:
+  en: Ingredients
+  es: Ingredientes
+add_ingredient:
+  en: Add ingredient
+  es: Añadir ingrediente
+remove_ingredient:
+  en: Remove ingredient
+  es: Quitar ingrediente
+food_serving_unit:
+  en: serving
+  es: ración
+delete_recipe:
+  en: Delete recipe
+  es: Eliminar receta
+confirm_delete_recipe:
+  en: "'{}' will be deleted from Garmin Connect. This can't be undone."
+  es: "'{}' se eliminará de Garmin Connect. No se puede deshacer."
+error_getting_favorites:
+  en: Error getting the favorites from Garmin Connect
+  es: Error obteniendo los favoritos de Garmin Connect
+error_getting_recipes:
+  en: Error getting the recipes from Garmin Connect
+  es: Error obteniendo las recetas de Garmin Connect
+error_saving_recipe:
+  en: Error saving the recipe in Garmin Connect
+  es: Error guardando la receta en Garmin Connect
+error_deleting_recipe:
+  en: Error deleting the recipe from Garmin Connect
+  es: Error eliminando la receta de Garmin Connect
 error_favorite_food:
   en: Error changing the favorites in Garmin Connect
   es: Error cambiando los favoritos en Garmin Connect

@@ -14,7 +14,7 @@ use crate::{
     dao::{activities::pending::ActivityPending, devices::Device, workouts::device::DeviceStatus},
     dto::{
         devices::DeviceListItem,
-        foods::{Food, FoodDay, FoodPage, UsualFoods},
+        foods::{Food, FoodDay, FoodPage, Recipe, RecipeSummary, UsualFoods},
     },
     garmin::{
         DownloadedFiles,
@@ -329,6 +329,96 @@ pub async fn get_usual_foods(
     Ok(UsualFoods {
         recent: recent.unwrap_or_default(),
         favorites: favorites.unwrap_or_default(),
+    })
+}
+
+/// The favorite foods of the user in Connect, notifying a failure.
+pub async fn get_favorite_foods(
+    settings: &SettingsLock,
+    connect: &ConnectHandle,
+) -> Result<Vec<Food>, String> {
+    connect.favorite_foods().await.map_err(|e| {
+        report_error(
+            e,
+            settings,
+            "error_getting_favorites",
+            "Error getting the favorite foods",
+        )
+    })
+}
+
+/// The recipes of the user in Connect, by name.
+pub async fn get_recipes(
+    settings: &SettingsLock,
+    connect: &ConnectHandle,
+) -> Result<Vec<RecipeSummary>, String> {
+    connect.recipes().await.map_err(|e| {
+        report_error(
+            e,
+            settings,
+            "error_getting_recipes",
+            "Error getting the recipes",
+        )
+    })
+}
+
+/// The recipe `id` of the user in Connect, with its ingredients.
+pub async fn get_recipe(
+    settings: &SettingsLock,
+    connect: &ConnectHandle,
+    id: &str,
+) -> Result<Recipe, String> {
+    connect.recipe(id).await.map_err(|e| {
+        report_error(
+            e,
+            settings,
+            "error_getting_recipes",
+            "Error getting a recipe",
+        )
+    })
+}
+
+/// Creates `recipe` in Connect, or changes it if it has an id.
+pub async fn save_recipe(
+    settings: &SettingsLock,
+    connect: &ConnectHandle,
+    mut recipe: Recipe,
+) -> Result<(), String> {
+    let res = async {
+        recipe.name = recipe.name.trim().to_string();
+        recipe.notes = recipe
+            .notes
+            .map(|n| n.trim().to_string())
+            .filter(|n| !n.is_empty());
+        if recipe.name.is_empty() || recipe.ingredients.is_empty() {
+            return Err("A recipe needs a name and ingredients".to_string());
+        }
+        check_quantity(recipe.servings)?;
+        for ingredient in &recipe.ingredients {
+            check_quantity(ingredient.quantity)?;
+        }
+        connect
+            .save_recipe(&recipe)
+            .await
+            .map_err(|e| e.to_string())
+    };
+    res.await
+        .map_err(|e| report_error(e, settings, "error_saving_recipe", "Error saving a recipe"))
+}
+
+/// Deletes the recipe `id` from Connect.
+pub async fn delete_recipe(
+    settings: &SettingsLock,
+    connect: &ConnectHandle,
+    id: &str,
+) -> Result<(), String> {
+    connect.delete_recipe(id).await.map_err(|e| {
+        report_error(
+            e,
+            settings,
+            "error_deleting_recipe",
+            "Error deleting a recipe",
+        )
     })
 }
 

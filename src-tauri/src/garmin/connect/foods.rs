@@ -20,13 +20,14 @@ const FOOD_LOGS_PATH: &str = "/nutrition-service/food/logs";
 const FAVORITES_PATH: &str = "/nutrition-service/favorite";
 const FOODS_PER_PAGE: u32 = 20;
 const FAVORITES_PER_PAGE: usize = 50;
-const MAX_FAVORITES: usize = 500;
+/// Most items of the lists asked whole.
+const MAX_LISTED: usize = 500;
 
-fn foods_error(line: &str) -> impl Fn(GarminError) -> ConnectError {
+pub(super) fn foods_error(line: &str) -> impl Fn(GarminError) -> ConnectError {
     move |e| log_error(line, ConnectError::Foods(e))
 }
 
-fn encode(text: &str) -> String {
+pub(super) fn encode(text: &str) -> String {
     url::form_urlencoded::byte_serialize(text.as_bytes()).collect()
 }
 
@@ -108,24 +109,12 @@ impl ConnectClient {
 
     /// Foods the user marked as favorites.
     pub async fn favorite_foods(&self) -> Result<Vec<Food>> {
-        let mut favorites: Vec<Food> = Vec::new();
-        for start in (0..MAX_FAVORITES).step_by(FAVORITES_PER_PAGE) {
-            let page = self
-                .get_foods(&format!(
-                    "{FAVORITES_PATH}?start={start}&limit={FAVORITES_PER_PAGE}&includeContent=true"
-                ))
-                .await?;
-            for food in parse_favorites(&page) {
-                if !favorites.iter().any(|f| f.id == food.id) {
-                    favorites.push(food);
-                }
-            }
-            let count = page["consumables"].as_array().map_or(0, Vec::len);
-            if count < FAVORITES_PER_PAGE {
-                break;
-            }
-        }
-        Ok(favorites)
+        let path = format!("{FAVORITES_PATH}?includeContent=true&");
+        Ok(parse_favorites(
+            &self
+                .get_all_foods(&path, "consumables", FAVORITES_PER_PAGE)
+                .await?,
+        ))
     }
 
     /// Marks `food` as a favorite, with its serving `serving` as the one to suggest.
@@ -251,7 +240,32 @@ impl ConnectClient {
         Ok(log)
     }
 
-    async fn get_foods(&self, path: &str) -> Result<Value> {
+    /// The items `key` of all the pages of `per_page` of the list at `path`, which ends where its
+    /// parameters go on.
+    pub(super) async fn get_all_foods(
+        &self,
+        path: &str,
+        key: &str,
+        per_page: usize,
+    ) -> Result<Vec<Value>> {
+        let mut items = Vec::new();
+        for start in (0..MAX_LISTED).step_by(per_page) {
+            let mut page = self
+                .get_foods(&format!("{path}start={start}&limit={per_page}"))
+                .await?;
+            let Some(found) = page[key].as_array_mut() else {
+                break;
+            };
+            let last = found.len() < per_page;
+            items.append(found);
+            if last {
+                break;
+            }
+        }
+        Ok(items)
+    }
+
+    pub(super) async fn get_foods(&self, path: &str) -> Result<Value> {
         let client = self.api_client().await?;
         with_retry(|| client.get_json_or_default(path))
             .await
@@ -259,7 +273,7 @@ impl ConnectClient {
     }
 
     /// Region and language of the food database the user chose in Connect, asked once per session.
-    async fn food_locale(&self) -> Result<FoodLocale> {
+    pub(super) async fn food_locale(&self) -> Result<FoodLocale> {
         let cached = self.session.read().unwrap().food_locale.clone();
         match cached {
             Some(locale) => Ok(locale),
@@ -456,10 +470,10 @@ pub fn parse_foods(answer: &Value) -> Vec<Food> {
     foods
 }
 
-/// The foods of a page of favorites, without those of the meals of the user, which are favorites too.
-pub fn parse_favorites(answer: &Value) -> Vec<Food> {
+/// The foods of the `favorites`, without those of the meals of the user, which are favorites too.
+pub fn parse_favorites(favorites: &[Value]) -> Vec<Food> {
     let mut foods = Vec::new();
-    for favorite in answer["consumables"].as_array().into_iter().flatten() {
+    for favorite in favorites {
         if favorite["customMealId"].is_null() {
             collect_foods(favorite, &mut foods);
         }
@@ -483,7 +497,7 @@ fn collect_foods(value: &Value, foods: &mut Vec<Food>) {
 }
 
 /// `None` without a serving to log it with.
-fn parse_food(value: &Value) -> Option<Food> {
+pub(super) fn parse_food(value: &Value) -> Option<Food> {
     let meta: FoodMetaData = serde_json::from_value(value["foodMetaData"].clone()).ok()?;
     let contents = match &value["nutritionContents"] {
         Value::Array(contents) => contents.clone(),

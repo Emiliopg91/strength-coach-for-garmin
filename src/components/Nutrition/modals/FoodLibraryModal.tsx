@@ -1,0 +1,129 @@
+import { ConfirmDialog } from "@/components/Dialogs/ConfirmDialog";
+import { Modal } from "@/components/Dialogs/Modal";
+import { I18nSettingsContext } from "@/context/I18nSettingsContext";
+import { useLoadingTask } from "@/hooks/useLoadingTask";
+import { BackendClient } from "@/utils/backend/client";
+import { Recipe, RecipeSummary } from "@/utils/backend/models";
+import { openableRow } from "@/utils/RowUtils";
+import AddIcon from "@mui/icons-material/Add";
+import DeleteIcon from "@mui/icons-material/Delete";
+import { Button, IconButton, Tab, Tabs } from "@mui/material";
+import { useContext, useEffect, useEffectEvent, useState } from "react";
+import { FoodPicker } from "../FoodPicker";
+import { Nutrients } from "../Nutrients";
+import { RecipeModal } from "./RecipeModal";
+
+/** The recipes of the user, to open them, create them or delete them. */
+function Recipes() {
+    const { translate } = useContext(I18nSettingsContext);
+    const withLoading = useLoadingTask();
+    const [recipes, setRecipes] = useState<RecipeSummary[]>();
+    const [editing, setEditing] = useState<{ recipe?: Recipe }>();
+    const [deleting, setDeleting] = useState<RecipeSummary>();
+
+    const load = () => {
+        withLoading(BackendClient.getRecipes()).then(setRecipes);
+    };
+    const loadFirst = useEffectEvent(load);
+    useEffect(() => loadFirst(), []);
+
+    const open = (id: string) => {
+        withLoading(BackendClient.getRecipe(id)).then((recipe) =>
+            setEditing({ recipe }),
+        );
+    };
+
+    const remove = (id: string) => {
+        setDeleting(undefined);
+        withLoading(BackendClient.deleteRecipe(id)).then(() =>
+            setRecipes((current) => current?.filter((r) => r.id !== id)),
+        );
+    };
+
+    return (
+        <div className="dialog-fields">
+            {recipes?.length === 0 && <span>{translate("no_recipes")}</span>}
+            <section>
+                {recipes?.map((recipe) => (
+                    <div
+                        key={recipe.id}
+                        role="button"
+                        className="food-row"
+                        {...openableRow(() => open(recipe.id))}
+                    >
+                        <span className="food-name">{recipe.name}</span>
+                        {recipe.food && (
+                            <Nutrients
+                                nutrients={recipe.food.servings[0].nutrients}
+                            />
+                        )}
+                        <IconButton
+                            size="small"
+                            title={translate("delete_recipe")}
+                            aria-label={translate("delete_recipe")}
+                            onClick={(e) => {
+                                // Not to open it too
+                                e.stopPropagation();
+                                setDeleting(recipe);
+                            }}
+                        >
+                            <DeleteIcon fontSize="small" />
+                        </IconButton>
+                    </div>
+                ))}
+            </section>
+            <div className="food-actions">
+                <Button startIcon={<AddIcon />} onClick={() => setEditing({})}>
+                    {translate("new_recipe")}
+                </Button>
+            </div>
+            {editing && (
+                <RecipeModal
+                    recipe={editing.recipe}
+                    onClose={() => setEditing(undefined)}
+                    onSaved={load}
+                />
+            )}
+            {deleting && (
+                <ConfirmDialog
+                    title="delete_recipe"
+                    message="confirm_delete_recipe"
+                    messageValues={[deleting.name]}
+                    confirmLabel="delete"
+                    onConfirm={() => remove(deleting.id)}
+                    onCancel={() => setDeleting(undefined)}
+                />
+            )}
+        </div>
+    );
+}
+
+/** The favorite foods and the recipes the user has in Connect, to manage them. */
+export function FoodLibraryModal({ onClose }: { onClose: () => void }) {
+    const { translate } = useContext(I18nSettingsContext);
+    const [tab, setTab] = useState<"favorites" | "recipes">("favorites");
+
+    return (
+        <Modal
+            size="sm"
+            onClose={onClose}
+            header={<span>{translate("favorites_and_recipes")}</span>}
+            body={
+                <div className="dialog-fields">
+                    <Tabs
+                        variant="fullWidth"
+                        value={tab}
+                        onChange={(_, value) => setTab(value)}
+                    >
+                        <Tab
+                            value="favorites"
+                            label={translate("favorite_foods")}
+                        />
+                        <Tab value="recipes" label={translate("recipes")} />
+                    </Tabs>
+                    {tab === "favorites" ? <FoodPicker /> : <Recipes />}
+                </div>
+            }
+        />
+    );
+}

@@ -48,6 +48,7 @@ mod plate_notes;
 mod plates;
 mod progressions;
 mod prs;
+mod recipes;
 mod save_paths;
 mod schedule;
 mod schema;

@@ -1,4 +1,9 @@
-import { FoodMeal, FoodNutrients, FoodServing } from "./backend/models";
+import {
+    FoodMeal,
+    FoodNutrients,
+    FoodServing,
+    RecipeIngredient,
+} from "./backend/models";
 
 /** Translation keys of the meals Connect sets up; those of the user have a name of their own. */
 const MEAL_NAMES: Record<string, string> = {
@@ -14,6 +19,9 @@ export const MACROS = ["protein", "carbs", "fat"] as const;
 /** Calories of a gram of each macronutrient. */
 const KCAL_PER_GRAM = { protein: 4, carbs: 4, fat: 9 };
 
+/** Unit Connect gives to the servings of a recipe. */
+const RECIPE_UNIT = "SERVING";
+
 /** Most units of a food that can be logged. */
 const MAX_AMOUNT = 10000;
 
@@ -27,7 +35,13 @@ export class FoodUtils {
     }
 
     /** The unit of `serving`, set apart from the amount when it starts with a number, like "2 × 100g". */
-    public static unit(serving: FoodServing): string {
+    public static unit(
+        serving: FoodServing,
+        translate: (key: string) => string,
+    ): string {
+        if (serving.unit === RECIPE_UNIT) {
+            return translate("food_serving_unit");
+        }
         return /^\d/.test(serving.unit) ? `× ${serving.unit}` : serving.unit;
     }
 
@@ -43,10 +57,21 @@ export class FoodUtils {
     public static servingName(
         serving: FoodServing,
         formatNumber: (value: number, max: number, min: number) => string,
+        translate: (key: string) => string,
     ): string {
         return serving.units === 1 && /^\d/.test(serving.unit)
             ? serving.unit
-            : `${formatNumber(serving.units, 2, 0)} ${FoodUtils.unit(serving)}`;
+            : `${formatNumber(serving.units, 2, 0)} ${FoodUtils.unit(serving, translate)}`;
+    }
+
+    /** What `quantity` servings are, like "50 g" or "2 × 100g". */
+    public static amountText(
+        serving: FoodServing,
+        quantity: number,
+        formatNumber: (value: number, max: number, min: number) => string,
+        translate: (key: string) => string,
+    ): string {
+        return `${formatNumber(FoodUtils.amount(serving, quantity), 2, 0)} ${FoodUtils.unit(serving, translate)}`;
     }
 
     /** Grams or milliliters of `serving`, whether its unit is "g" or "100g"; undefined if unknown. */
@@ -71,10 +96,16 @@ export class FoodUtils {
         text: string,
         serving: FoodServing,
     ): number | undefined {
-        const quantity = Number(text.trim().replace(",", "."));
-        return quantity > 0 && quantity * serving.units <= MAX_AMOUNT
+        const quantity = FoodUtils.parsePositive(text);
+        return quantity !== undefined && quantity * serving.units <= MAX_AMOUNT
             ? quantity
             : undefined;
+    }
+
+    /** Number over zero typed, with either decimal separator; undefined when not valid. */
+    public static parsePositive(text: string): number | undefined {
+        const value = Number(text.trim().replace(",", "."));
+        return value > 0 && Number.isFinite(value) ? value : undefined;
     }
 
     /** Units, like the grams, that `quantity` servings are, without the noise of the decimals. */
@@ -128,6 +159,39 @@ export class FoodUtils {
             protein: total(serving.nutrients.protein),
             carbs: total(serving.nutrients.carbs),
             fat: total(serving.nutrients.fat),
+        };
+    }
+
+    /** The serving `ingredient` is measured in. */
+    public static ingredientServing({
+        food,
+        serving,
+    }: RecipeIngredient): FoodServing {
+        return food.servings.find((s) => s.id === serving) ?? food.servings[0];
+    }
+
+    /** What each of the `servings` of a recipe has; null what no ingredient tells. */
+    public static recipeNutrients(
+        ingredients: RecipeIngredient[],
+        servings: number,
+    ): FoodNutrients {
+        const eaten = ingredients.map((ingredient) =>
+            FoodUtils.nutrients(
+                FoodUtils.ingredientServing(ingredient),
+                ingredient.quantity,
+            ),
+        );
+        const share = (key: keyof FoodNutrients) => {
+            const known = eaten.flatMap((nutrients) => nutrients[key] ?? []);
+            return known.length > 0
+                ? known.reduce((sum, value) => sum + value, 0) / servings
+                : null;
+        };
+        return {
+            calories: share("calories"),
+            protein: share("protein"),
+            carbs: share("carbs"),
+            fat: share("fat"),
         };
     }
 }

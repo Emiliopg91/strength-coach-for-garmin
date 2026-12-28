@@ -21,7 +21,7 @@ export function QuantityField({ serving, text, onChange }: Props) {
         <TextField
             autoFocus
             size="small"
-            label={`${translate("food_amount")} (× ${FoodUtils.servingName(serving, formatNumber)})`}
+            label={`${translate("food_amount")} (× ${FoodUtils.servingName(serving, formatNumber, translate)})`}
             value={text}
             error={quantity === undefined}
             helperText={

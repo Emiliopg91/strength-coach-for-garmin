@@ -574,6 +574,29 @@ export enum ProviderId {
 	Copilot = "Copilot",
 }
 
+// From src-tauri/src/dto/foods.rs
+export interface Recipe {
+  id: string | null;
+  ingredients: RecipeIngredient[];
+  name: string;
+  notes: string | null;
+  servings: number;
+}
+
+// From src-tauri/src/dto/foods.rs
+export interface RecipeIngredient {
+  food: Food;
+  quantity: number;
+  serving: string;
+}
+
+// From src-tauri/src/dto/foods.rs
+export interface RecipeSummary {
+  food: Food | null;
+  id: string;
+  name: string;
+}
+
 // From src-tauri/src/dto/report.rs
 export interface ReportData {
   activities: ActivityDetails[];

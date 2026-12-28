@@ -384,15 +384,15 @@ fn finds_the_foods_however_they_are_wrapped() {
     assert!(ids(serde_json::Value::Null).is_empty());
 
     // The foods of a favorite meal aren't favorites themselves
-    let favorites = serde_json::json!({
-        "consumables": [{"customMealId": 1, "foods": [logged]}, {"customMealId": null, "food": food}]
-    });
+    let favorites = [
+        serde_json::json!({"customMealId": 1, "foods": [logged]}),
+        serde_json::json!({"customMealId": null, "food": food}),
+    ];
     let favorites: Vec<_> = parse_favorites(&favorites)
         .into_iter()
         .map(|f| f.id)
         .collect();
     assert_eq!(favorites, ["66"]);
-    assert!(parse_favorites(&serde_json::Value::Null).is_empty());
 }
 
 #[test]

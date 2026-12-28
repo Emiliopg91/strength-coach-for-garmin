@@ -35,11 +35,34 @@ describe("FoodUtils", () => {
 
     it("names the servings", () => {
         const name = (unit: string, units: number) =>
-            FoodUtils.servingName(serving(unit, units), String);
+            FoodUtils.servingName(serving(unit, units), String, String);
         expect(name("g", 100)).toBe("100 g");
         expect(name("100g", 1)).toBe("100g");
         expect(name("100g", 2)).toBe("2 × 100g");
         expect(name("ración", 1)).toBe("1 ración");
+        expect(name("SERVING", 1)).toBe("1 food_serving_unit");
+    });
+
+    it("tells what a serving of a recipe has", () => {
+        const food = {
+            id: "1",
+            name: "Avena",
+            brand: null,
+            source: "FATSECRET",
+            region: null,
+            language: null,
+            servings: [serving("taza", 1), serving("g", 100)],
+        };
+        const ingredients = [
+            { food, serving: "g", quantity: 2 },
+            { food, serving: "taza", quantity: 1 },
+        ];
+        expect(FoodUtils.recipeNutrients(ingredients, 3)).toEqual({
+            calories: 111,
+            protein: 22,
+            carbs: 0,
+            fat: null,
+        });
     });
 
     it("tells the units of some servings", () => {
@@ -84,8 +107,8 @@ describe("FoodUtils", () => {
     });
 
     it("sets apart the units that start with a number", () => {
-        expect(FoodUtils.unit(serving("100g", 1))).toBe("× 100g");
-        expect(FoodUtils.unit(serving("g", 100))).toBe("g");
+        expect(FoodUtils.unit(serving("100g", 1), String)).toBe("× 100g");
+        expect(FoodUtils.unit(serving("g", 100), String)).toBe("g");
     });
 
     it("translates only the meals of Connect", () => {

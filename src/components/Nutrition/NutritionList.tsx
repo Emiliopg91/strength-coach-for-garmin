@@ -12,6 +12,7 @@ import { NutritionDay, NutritionUtils } from "@/utils/NutritionUtils";
 import { openableRow } from "@/utils/RowUtils";
 import { Button } from "@mui/material";
 import { useContext, useState } from "react";
+import { FoodLibraryModal } from "./modals/FoodLibraryModal";
 import { NutritionDetailsModal } from "./modals/NutritionDetailsModal";
 import "@/styles/Health/Health.css";
 import "@/styles/Nutrition/Nutrition.css";
@@ -102,6 +103,7 @@ export function NutritionList() {
     // By its date, as the food logged changes the day while it is open
     const [detailsDate, setDetailsDate] = useState<number>();
     const details = days.find((day) => day.date === detailsDate);
+    const [libraryOpen, setLibraryOpen] = useState(false);
     const withLoading = useLoadingTask();
     const dailyResting = HealthUtils.dailyRestingCalories(days);
 
@@ -124,6 +126,9 @@ export function NutritionList() {
                     actions={
                         connectUser != null && (
                             <div className="list-actions">
+                                <Button onClick={() => setLibraryOpen(true)}>
+                                    {translate("favorites_and_recipes")}
+                                </Button>
                                 <Button variant="contained" onClick={sync}>
                                     {translate("sync_health")}
                                 </Button>
@@ -165,6 +170,9 @@ export function NutritionList() {
                     </tbody>
                 </table>
             </div>
+            {libraryOpen && (
+                <FoodLibraryModal onClose={() => setLibraryOpen(false)} />
+            )}
             {details && (
                 <NutritionDetailsModal
                     day={details}
