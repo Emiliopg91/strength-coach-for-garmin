@@ -3,7 +3,7 @@ use tauri::State;
 
 use crate::{
     SettingsLock,
-    dto::body::{BodyCompositionItem, BodyMeasurementsItem, DailyHealthItem},
+    dto::body::{BodyCompositionItem, BodyMeasurementsItem, HealthItem, NutritionItem},
     logic::body,
 };
 
@@ -20,16 +20,27 @@ pub async fn get_body_composition(
 /// The daily health metrics downloaded from Garmin Connect, newest first. On failure, shows a
 /// persistent error notification and rejects with the message.
 #[tauri_rs_ts_ipc::command]
-pub async fn get_daily_health(
+pub async fn get_health(
     pool: State<'_, DatabasePool>,
     settings: State<'_, SettingsLock>,
-) -> Result<Vec<DailyHealthItem>, String> {
-    body::get_daily_health(&pool, &settings).await
+) -> Result<Vec<HealthItem>, String> {
+    body::get_health(&pool, &settings).await
 }
 
-/// Stores the macronutrients eaten on `date` (Unix seconds), in grams, replacing those it had; null
-/// clears one. On failure, as on a day without health metrics, shows a persistent error notification
-/// and rejects with the message.
+/// The calories and macronutrients of the days with any data, newest first: those entered by the user
+/// over those downloaded from Garmin Connect. On failure, shows a persistent error notification and
+/// rejects with the message.
+#[tauri_rs_ts_ipc::command]
+pub async fn get_nutrition(
+    pool: State<'_, DatabasePool>,
+    settings: State<'_, SettingsLock>,
+) -> Result<Vec<NutritionItem>, String> {
+    body::get_nutrition(&pool, &settings).await
+}
+
+/// Stores the macronutrients eaten on `date` (Unix seconds), in grams, replacing those entered
+/// before and prevailing over those of Garmin Connect; without any, those of Connect come back. On
+/// failure, shows a persistent error notification and rejects with the message.
 #[tauri_rs_ts_ipc::command]
 pub async fn save_macros(
     pool: State<'_, DatabasePool>,

@@ -24,6 +24,8 @@ pub enum ConnectError {
     FetchWeight(#[source] GarminError),
     #[error("Error fetching the daily health metrics: {0}")]
     FetchHealth(#[source] GarminError),
+    #[error("Error fetching the daily nutrition: {0}")]
+    FetchNutrition(#[source] GarminError),
     #[error("Error fetching the user settings: {0}")]
     FetchUserSettings(#[source] GarminError),
     #[error("Error downloading activity '{0}': {1}")]

@@ -1,7 +1,7 @@
 import { I18nSettingsContext } from "@/context/I18nSettingsContext";
 import { useLoadingTask } from "@/hooks/useLoadingTask";
 import { BackendClient } from "@/utils/backend/client";
-import { DailyHealthItem } from "@/utils/backend/models";
+import { NutritionItem } from "@/utils/backend/models";
 import { HealthUtils, Macros, MAX_MACRO } from "@/utils/HealthUtils";
 import { Button, TextField } from "@mui/material";
 import { useContext, useState } from "react";
@@ -9,7 +9,7 @@ import { useContext, useState } from "react";
 const MACROS = ["protein", "carbs", "fat"] as const;
 
 type Props = {
-    day: DailyHealthItem;
+    day: NutritionItem;
     onSaved: () => void;
 };
 
@@ -46,8 +46,8 @@ export function MacrosForm({ day, onSaved }: Props) {
     };
 
     return (
-        <div className="health-macros">
-            <div className="health-macros-fields">
+        <div className="nutrition-macros">
+            <div className="nutrition-macros-fields">
                 {MACROS.map((key) => (
                     <TextField
                         key={key}
@@ -72,7 +72,10 @@ export function MacrosForm({ day, onSaved }: Props) {
                     />
                 ))}
             </div>
-            <div className="health-macros-footer">
+            <div className="nutrition-macros-footer">
+                {day.macrosEntered && (
+                    <span>{translate("macros_entered_hint")}</span>
+                )}
                 <Button
                     variant="contained"
                     size="small"

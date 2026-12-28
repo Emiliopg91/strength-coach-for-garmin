@@ -25,11 +25,12 @@ pub enum HelpPage {
     BodyComposition,
     BodyMeasurements,
     Health,
+    Nutrition,
 }
 
 impl HelpPage {
     #[cfg(test)]
-    pub const ALL: [Self; 7] = [
+    pub const ALL: [Self; 8] = [
         Self::Home,
         Self::Activities,
         Self::Workouts,
@@ -37,6 +38,7 @@ impl HelpPage {
         Self::BodyComposition,
         Self::BodyMeasurements,
         Self::Health,
+        Self::Nutrition,
     ];
 
     /// Name of the page in the published wiki: its title with dashes, see
@@ -50,6 +52,7 @@ impl HelpPage {
             Self::BodyComposition => "Body-composition",
             Self::BodyMeasurements => "Body-measurements",
             Self::Health => "Health",
+            Self::Nutrition => "Nutrition",
         }
     }
 

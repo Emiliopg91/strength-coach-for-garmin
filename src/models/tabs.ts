@@ -6,4 +6,5 @@ export enum Tabs {
     BODY_COMPOSITION,
     BODY_MEASUREMENTS,
     HEALTH,
+    NUTRITION,
 }

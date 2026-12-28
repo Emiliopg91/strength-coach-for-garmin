@@ -65,6 +65,9 @@
   --health-calories-consumed-color: var(--data-green);
   --health-calories-resting-color: var(--data-red);
   --health-calories-average-color: var(--data-yellow);
+  --health-protein-color: var(--data-blue);
+  --health-carbs-color: var(--data-yellow);
+  --health-fat-color: var(--data-red);
 }
 
 .reps-chart-dot {

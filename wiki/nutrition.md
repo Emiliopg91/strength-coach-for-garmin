@@ -1,0 +1,42 @@
+# Nutrition
+
+The **Nutrition** tab shows the calories and macros of each day, with or without Garmin Connect. What it can fill in by itself depends on it:
+
+| | Calories consumed | Macros | Calories burned |
+|---|---|---|---|
+| Without Connect | Those of the macros you enter | Entered by you | [Estimated](#calories-burned-without-connect) |
+| Signed in to Connect | Those of Connect, or of the macros you enter | Entered by you | Those of Connect |
+| With Connect+ | Those of the food logged in Connect, or of the macros you change | Those of the food logged in Connect, which you can change | Those of Connect |
+
+While you are [signed in](sync.md#garmin-connect-optional), the data is downloaded on its own, apart from the [health metrics](health.md): on every start with *Sync on startup*, or by hand with **Sync with Garmin Connect**. The last 7 days are always downloaded again, so the food you log later is updated. A day downloaded before it was over is shown as partial and downloaded again on the next sync.
+
+## Chart
+
+![Calories consumed and burned each day, with their balance](../resources/screenshots/screenshot17.png)
+
+| View | What it shows |
+|---|---|
+| Calories | Calories consumed next to those burned at rest and by activity. The daily chart adds the 7-day average of the balance. |
+| Macros | Grams of protein, carbohydrates and fat. |
+
+They can be grouped by the same [periods](health.md#chart) as the health metrics.
+
+## Days
+
+The list has a row per day, at least the last 90 even without data, with the calories consumed, all those burned, the balance and the macros. The balance is the calories consumed minus all those burned, so a negative one is a deficit. Today, the calories burned according to Connect are followed by those the day would end with by only resting until midnight, from the calories burned at rest in the last whole day, and the balance is against them. Click a day to see its details and enter or change its macros.
+
+## Macros
+
+Enter the grams of protein, carbohydrates and fat in the details of the day, or tell them to the [coach](assistant.md).
+
+- They prevail over those of Connect, and syncing keeps them.
+- With the three given, the calories consumed are worked out from them, at 4 kcal per gram of protein and carbohydrates and 9 per gram of fat. They replace those of Connect too, such as the ones it gets from MyFitnessPal.
+- Leave the three empty to remove them: the data of Connect comes back, if it has any.
+
+## Calories burned without Connect
+
+On the days without data from Connect, they are estimated and marked with ≈: the basal metabolic rate times the factor of your [daily activity](profiles.md#user-data), plus the active calories of the activities of that day. The basal rate is worked out [as in Body composition](body-composition.md#calories), with your last weight up to that day, so it needs a weight and either the body fat or the gender, height and date of birth of the profile. Those of today are already for the whole day.
+
+---
+
+[Home](../README.md) · [← Health](health.md) · [Coach →](assistant.md)

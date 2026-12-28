@@ -1,5 +1,7 @@
 //! The tools on the daily health metrics from Garmin Connect.
 
+use std::collections::BTreeMap;
+
 use rmcp::{
     ErrorData as McpError, handler::server::wrapper::Parameters, model::CallToolResult, schemars,
     tool, tool_router,
@@ -8,11 +10,11 @@ use serde::Deserialize;
 use serde_json::json as value;
 
 use crate::{
-    dao::body::daily_health::DailyHealth,
+    dao::body::{health::Health, nutrition::Nutrition},
     logic::body,
     mcp::{
         confirm::{Change, NONE, bold, detail},
-        output::{DailyHealthOut, date, parse_date},
+        output::{HealthOut, date, parse_date},
         server::{CoachServer, declined, failed, internal, invalid, json},
         tools::{RangeParams, range},
     },
@@ -45,31 +47,49 @@ impl CoachServer {
                        wasn't over when downloaded, so its totals (steps, stress, Body Battery, \
                        intensity minutes, calories) are partial. stepsGoal is the goal of steps of \
                        that day. caloriesConsumedKcal is what the \
-                       user logged eating in Connect, caloriesTotalKcal all burned that day, \
+                       user ate: the calories of the macronutrients if they entered the three, or \
+                       else those logged in Connect. caloriesTotalKcal are all burned that day, \
                        caloriesActiveKcal included: don't add them up. proteinG, carbsG and fatG are the \
-                       macronutrients logged in Connect, or else entered by the user in the app, at 4, 4 and 9 kcal per gram. Values Connect lacks are left out. Defaults \
+                       macronutrients entered by the user in the app, or else logged in Connect, at 4, 4 and 9 kcal per gram. \
+                       A day may only have the macronutrients entered. Missing values are left out. Defaults \
                        to the last 30 days."
     )]
-    async fn get_daily_health(
+    async fn get_health(
         &self,
         Parameters(params): Parameters<RangeParams>,
     ) -> Result<CallToolResult, McpError> {
         let (from, to) = range(&params.from, &params.to, 30)?;
-        let mut days = self
+        let (health, nutrition) = self
             .pool
             .run_in_connection(async move |conn| {
-                Ok(DailyHealth::get_by_range(conn, Some((from, to))).await?)
+                Ok((
+                    Health::get_by_range(conn, Some((from, to))).await?,
+                    Nutrition::get_by_range(conn, Some((from, to))).await?,
+                ))
             })
             .await
             .map_err(internal)?;
-        days.reverse();
-        json(&days.iter().map(DailyHealthOut::from).collect::<Vec<_>>())
+        // Downloaded apart, so a day may have just one of them
+        let mut days: BTreeMap<u32, (Option<&Health>, Option<&Nutrition>)> = BTreeMap::new();
+        for day in &health {
+            days.entry(day.date).or_default().0 = Some(day);
+        }
+        for day in &nutrition {
+            days.entry(day.date).or_default().1 = Some(day);
+        }
+        json(
+            &days
+                .into_iter()
+                .map(|(day, (health, nutrition))| HealthOut::new(day, health, nutrition))
+                .collect::<Vec<_>>(),
+        )
     }
 
     #[tool(
         description = "Records the macronutrients eaten on a day, in grams, as the user tells them: \
                        never estimate them. Those left out keep the value the day already had, if \
-                       any. Those of a day with food logged in Connect come from there and can't be changed. The user confirms it in the app first."
+                       any. They prevail over those logged in Connect, and with the three given the calories \
+                       consumed are worked out from them. The user confirms it in the app first."
     )]
     async fn save_macros(
         &self,
@@ -79,35 +99,26 @@ impl CoachServer {
             Some(day) => parse_date(day).map_err(invalid)?,
             None => today_local_midnight().unwrap_or_default(),
         };
+        if Some(day) > today_local_midnight() {
+            return Err(invalid(format!("{} is yet to come", date(day))));
+        }
         let stored = self
             .pool
             .run_in_connection(async move |conn| {
-                Ok(DailyHealth::get_by_range(conn, Some((day, day))).await?)
+                Ok(Nutrition::get_by_range(conn, Some((day, day))).await?)
             })
             .await
             .map_err(internal)?
             .pop()
-            .ok_or_else(|| {
-                invalid(format!(
-                    "No health metrics on {}: they may need a sync from Connect",
-                    date(day)
-                ))
-            })?;
-
-        if stored.macros_logged {
-            return Err(invalid(format!(
-                "The macronutrients of {} come from the food logged in Connect, so they can only \
-                 be changed there",
-                date(day)
-            )));
-        }
+            .unwrap_or_default();
+        let [protein, carbs, fat] = stored.macros();
 
         let units = self.units();
         let grams = |value: u16| format!("{value} g");
         let changes: Vec<Change> = [
-            ("protein", stored.protein, params.protein),
-            ("carbs", stored.carbs, params.carbs),
-            ("fat", stored.fat, params.fat),
+            ("protein", protein, params.protein),
+            ("carbs", carbs, params.carbs),
+            ("fat", fat, params.fat),
         ]
         .into_iter()
         .filter(|(_, before, after)| after.is_some() && before != after)
@@ -134,9 +145,9 @@ impl CoachServer {
             &self.pool,
             &self.settings,
             day,
-            params.protein.or(stored.protein),
-            params.carbs.or(stored.carbs),
-            params.fat.or(stored.fat),
+            params.protein.or(protein),
+            params.carbs.or(carbs),
+            params.fat.or(fat),
         )
         .await
         .map_err(failed)?;

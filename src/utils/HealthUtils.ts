@@ -1,4 +1,9 @@
-import { DailyHealthItem } from "./backend/models";
+import { HealthItem, NutritionItem } from "./backend/models";
+
+/** A day of the chart: its health metrics, its nutrition or both. */
+export type ChartDay = Pick<HealthItem, "date" | "pending"> &
+    Partial<HealthItem> &
+    Partial<NutritionItem>;
 
 /** Where the HRV of a night falls against the balanced baseline of the user. */
 export type HrvStatus = "low" | "balanced" | "high";
@@ -30,10 +35,15 @@ export type HealthChartPoint = {
     caloriesResting?: number;
     /** Burned in all, resting and active */
     caloriesTotal?: number;
+    /** Macronutrients eaten, in grams */
+    protein?: number;
+    carbs?: number;
+    fat?: number;
 };
 
-/** The views of the health chart. */
-export type HealthChartView = "hrv" | "sleep" | "stress" | "steps" | "calories";
+/** The views of the health chart; the last two are those of the nutrition. */
+export type HealthChartView =
+    "hrv" | "sleep" | "stress" | "steps" | "calories" | "macros";
 
 /**
  * How far back the health chart goes and how it groups the days: the last 28 days one by one, or
@@ -43,7 +53,7 @@ export type HealthChartView = "hrv" | "sleep" | "stress" | "steps" | "calories";
 export type HealthChartPeriod = "daily" | "weekly" | "monthly" | "weekday";
 
 /** Macronutrients of a day, in grams; null those not entered. */
-export type Macros = Pick<DailyHealthItem, "protein" | "carbs" | "fat">;
+export type Macros = Pick<NutritionItem, "protein" | "carbs" | "fat">;
 
 /** Most grams of a macronutrient that can be entered. */
 export const MAX_MACRO = 2000;
@@ -78,6 +88,9 @@ const METRICS = [
     "caloriesActive",
     "caloriesResting",
     "caloriesTotal",
+    "protein",
+    "carbs",
+    "fat",
 ] as const;
 
 /** Local midnight `days` days after `date`, which may be negative. */
@@ -109,7 +122,7 @@ export class HealthUtils {
     }
 
     /** Time asleep, the sum of the stages of the sleep, in seconds; undefined without any. */
-    public static sleepSeconds(day: DailyHealthItem): number | undefined {
+    public static sleepSeconds(day: ChartDay): number | undefined {
         const stages = [
             day.deepSleepSeconds,
             day.lightSleepSeconds,
@@ -134,16 +147,14 @@ export class HealthUtils {
     }
 
     /** Calories burned at rest, the total but the active ones; undefined without either. */
-    private static restingCalories(day: DailyHealthItem): number | undefined {
+    private static restingCalories(day: ChartDay): number | undefined {
         return day.caloriesTotal == null || day.caloriesActive == null
             ? undefined
             : day.caloriesTotal - day.caloriesActive;
     }
 
     /** Calories burned at rest in the last whole day of `days` (newest first), if any. */
-    public static dailyRestingCalories(
-        days: DailyHealthItem[],
-    ): number | undefined {
+    public static dailyRestingCalories(days: ChartDay[]): number | undefined {
         const last = days.find(
             (day) =>
                 !day.pending && HealthUtils.restingCalories(day) !== undefined,
@@ -156,7 +167,7 @@ export class HealthUtils {
      * those at rest of a whole day, `dailyResting`. Undefined for a day over or without the data.
      */
     public static projectedCalories(
-        day: DailyHealthItem,
+        day: ChartDay,
         dailyResting: number | undefined,
     ): number | undefined {
         if (
@@ -184,7 +195,7 @@ export class HealthUtils {
     }
 
     /** The HRV of the night against its baseline, undefined without either. */
-    public static hrvStatus(day: DailyHealthItem): HrvStatus | undefined {
+    public static hrvStatus(day: ChartDay): HrvStatus | undefined {
         const { hrv, hrvBaselineLow, hrvBaselineHigh } = day;
         if (hrv == null || hrvBaselineLow == null || hrvBaselineHigh == null) {
             return undefined;
@@ -200,7 +211,7 @@ export class HealthUtils {
      * pending, whose values aren't final yet; groups without days are left out.
      */
     public static periodPoints(
-        days: DailyHealthItem[],
+        days: ChartDay[],
         period: Exclude<HealthChartPeriod, "weekday">,
         now: Date = new Date(),
     ): HealthChartPoint[] {
@@ -290,7 +301,7 @@ export class HealthUtils {
      * their order. Leaves out the days still pending and the days of the week without any.
      */
     public static weekdayPoints(
-        days: DailyHealthItem[],
+        days: ChartDay[],
         weekStart: Date,
         now: Date = new Date(),
     ): HealthChartPoint[] {
@@ -333,9 +344,9 @@ export class HealthUtils {
      * leaving out those without one; undefined without any.
      */
     private static movingAverage(
-        days: DailyHealthItem[],
+        days: ChartDay[],
         date: number,
-        valueOf: (day: DailyHealthItem) => number | undefined,
+        valueOf: (day: ChartDay) => number | undefined,
     ): number | undefined {
         const from = addDays(new Date(date), 1 - AVERAGE_DAYS).getTime();
         return mean(
@@ -346,7 +357,7 @@ export class HealthUtils {
     }
 
     /** The points of the chart, oldest first, from the days as the backend lists them (newest first). */
-    public static chartPoints(days: DailyHealthItem[]): HealthChartPoint[] {
+    public static chartPoints(days: ChartDay[]): HealthChartPoint[] {
         return days.toReversed().map((day) => ({
             date: day.date * 1000,
             hrv: day.hrv ?? undefined,
@@ -366,6 +377,9 @@ export class HealthUtils {
             caloriesActive: day.caloriesActive ?? undefined,
             caloriesResting: HealthUtils.restingCalories(day),
             caloriesTotal: day.caloriesTotal ?? undefined,
+            protein: day.protein ?? undefined,
+            carbs: day.carbs ?? undefined,
+            fat: day.fat ?? undefined,
         }));
     }
 }

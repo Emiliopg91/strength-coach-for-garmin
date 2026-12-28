@@ -25,10 +25,6 @@ export class BackendListener {
 	  return BackendListener.inner_listen<string | null>("connect_logged", callback);
 	}
 
-	public static onDailyHealthAdded(callback: () => void): () => void {
-	  return BackendListener.inner_listen<undefined>("daily_health_added", callback);
-	}
-
 	public static onDataChanged(callback: () => void): () => void {
 	  return BackendListener.inner_listen<undefined>("data_changed", callback);
 	}
@@ -47,6 +43,14 @@ export class BackendListener {
 
 	public static onFinishLoading(callback: () => void): () => void {
 	  return BackendListener.inner_listen<undefined>("finish_loading", callback);
+	}
+
+	public static onHealthAdded(callback: () => void): () => void {
+	  return BackendListener.inner_listen<undefined>("health_added", callback);
+	}
+
+	public static onNutritionAdded(callback: () => void): () => void {
+	  return BackendListener.inner_listen<undefined>("nutrition_added", callback);
 	}
 
 	public static onProgressionsAvailable(callback: (payload: boolean) => void): () => void {

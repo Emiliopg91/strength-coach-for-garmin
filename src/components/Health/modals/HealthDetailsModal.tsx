@@ -1,25 +1,19 @@
 import { I18nSettingsContext } from "@/context/I18nSettingsContext";
-import { DailyHealthItem } from "@/utils/backend/models";
+import { HealthItem } from "@/utils/backend/models";
 import { HealthUtils } from "@/utils/HealthUtils";
-import { Modal } from "@/components/Dialogs/Modal";
-import { ReactNode, useContext } from "react";
-import { MacrosForm } from "./MacrosForm";
+import { useContext } from "react";
+import { DayDetailsModal, Metric } from "./DayDetailsModal";
 
 const NONE = "-";
 
-/** A metric of a group: its label and value as shown. */
-type Metric = [label: string, value: ReactNode];
-
 type Props = {
-    day: DailyHealthItem;
+    day: HealthItem;
     onClose: () => void;
-    /** The macros of the day were saved */
-    onSaved: () => void;
 };
 
 /** Every health metric of a day, grouped by what it is about. */
-export function HealthDetailsModal({ day, onClose, onSaved }: Props) {
-    const { translate, formatDate, formatNumber, formatTime, formatPercent } =
+export function HealthDetailsModal({ day, onClose }: Props) {
+    const { translate, formatNumber, formatTime, formatPercent } =
         useContext(I18nSettingsContext);
     const value = (v: number | null, unit = "") =>
         v == null ? NONE : `${formatNumber(v, 0)}${unit}`;
@@ -46,7 +40,6 @@ export function HealthDetailsModal({ day, onClose, onSaved }: Props) {
             : inBed
               ? `${HealthUtils.sleepTime(day.awakeSeconds)} (${formatPercent(day.awakeSeconds / inBed, 0)})`
               : HealthUtils.sleepTime(day.awakeSeconds);
-    const balance = HealthUtils.calorieBalance(day);
 
     const groups: [title: string, metrics: Metric[]][] = [
         [
@@ -76,26 +69,6 @@ export function HealthDetailsModal({ day, onClose, onSaved }: Props) {
                 ["steps_goal", value(day.stepsGoal)],
                 ["moderate_minutes", value(day.moderateMinutes, " min")],
                 ["vigorous_minutes", value(day.vigorousMinutes, " min")],
-            ],
-        ],
-        [
-            "calories",
-            [
-                ["consumed_calories", value(day.caloriesConsumed, " kcal")],
-                ["active_calories", value(day.caloriesActive, " kcal")],
-                ["total_calories", value(day.caloriesTotal, " kcal")],
-                [
-                    "calorie_balance",
-                    balance === undefined
-                        ? NONE
-                        : `${balance > 0 ? "+" : balance < 0 ? "−" : ""}${value(Math.abs(balance), " kcal")}`,
-                ],
-                // Those logged in Connect can't be edited
-                ...(day.macrosLogged
-                    ? (["protein", "carbs", "fat"] as const).map(
-                          (key): Metric => [key, value(day[key], " g")],
-                      )
-                    : []),
             ],
         ],
         [
@@ -133,46 +106,11 @@ export function HealthDetailsModal({ day, onClose, onSaved }: Props) {
     ];
 
     return (
-        <Modal
+        <DayDetailsModal
+            date={day.date}
+            note={day.pending ? translate("health_day_pending") : undefined}
             onClose={onClose}
-            header={<span>{formatDate(day.date)}</span>}
-            body={
-                <>
-                    {day.pending && (
-                        <p className="health-details-pending">
-                            {translate("health_day_pending")}
-                        </p>
-                    )}
-                    {groups.map(([title, metrics]) => (
-                        <fieldset key={title} className="health-details-group">
-                            <legend>{translate(title)}</legend>
-                            <table>
-                                <colgroup>
-                                    <col className="col-200" />
-                                    <col className="col-150" />
-                                </colgroup>
-                                <tbody>
-                                    {metrics.map(([label, shown]) => (
-                                        <tr key={label}>
-                                            <td>{translate(label)}:</td>
-                                            <td className="num">{shown}</td>
-                                        </tr>
-                                    ))}
-                                </tbody>
-                            </table>
-                            {title === "calories" && !day.macrosLogged && (
-                                <MacrosForm
-                                    day={day}
-                                    onSaved={() => {
-                                        onSaved();
-                                        onClose();
-                                    }}
-                                />
-                            )}
-                        </fieldset>
-                    ))}
-                </>
-            }
+            groups={groups.map(([title, metrics]) => ({ title, metrics }))}
         />
     );
 }

@@ -37,29 +37,6 @@
   opacity: 0.7;
 }
 
-/* The macronutrients of a day, below its calories */
-.health-macros {
-  margin-top: 12px;
-}
-
-.health-macros-fields {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 8px;
-  max-width: 420px;
-}
-
-.health-macros-footer {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  margin-top: 8px;
-
-  > button {
-    margin-left: auto;
-  }
-}
-
 .health-chart {
   padding: 5px 10px 0;
 

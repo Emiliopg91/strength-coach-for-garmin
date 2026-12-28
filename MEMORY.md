@@ -77,9 +77,13 @@ or remove those that stop being true. Nothing personal about the user goes here.
   the repository, not scripts that take the screenshots: rejected. Take them on an instance of the app visible on the
   desktop, with a `HOME` and an `XDG_RUNTIME_DIR` of its own (another instance would close the one of the user), not on a
   virtual compositor nor with WebKitWebDriver, which hang.
-- **Macros entered by hand are not checked against the calories consumed**: no warning nor total of their
-  calories. *Why*: those calories reach Connect from MyFitnessPal, which has no API to use, and Connect doesn't tell the
-  macros. The check, within 8 kcal, was tried and removed by the user.
+- **The macros entered by hand prevail over Connect**, and with the three given the calories consumed are worked out from
+  them, also over those of MyFitnessPal. *Why*: the user wants them editable always. A check
+  of the macros against those calories, within 8 kcal, was tried and removed by the user.
+- **Nutrition is independent of the health metrics**: table, `pending` flag, download and event of its own, by the user's
+  choice, although both read the daily summaries. `pending` is NULL on the days only entered by hand. *Why*: taken for
+  downloaded, they would make the first sync skip the history.
+- **Nutrition works without Connect**, unlike Health: the calories burned it lacks are estimated when read, never stored.
 
 ## Coach
 
@@ -121,4 +125,4 @@ or remove those that stop being true. Nothing personal about the user goes here.
 - **Food logged in Connect (Connect+)**: the `consumedValue` of the daily summaries may miss it (668 of 2848 kcal, seen
   in December 2026), so the calories consumed come from `/nutrition-service/food/logs/<day>`, one day per request, and
   the summary is the fallback. It also has the macros, but only for food logged in Connect: with MyFitnessPal it just
-  tells the calories. *Why* `macros_logged`: the macros from Connect can't be edited in the app, by the user's choice.
+  tells the calories.

@@ -1,6 +1,6 @@
 import { I18nSettingsContext } from "@/context/I18nSettingsContext";
-import { DailyHealthItem } from "@/utils/backend/models";
 import {
+    ChartDay,
     HealthChartPeriod,
     HealthChartPoint,
     HealthChartView,
@@ -29,6 +29,7 @@ const VIEW_LABELS: Record<HealthChartView, string> = {
     stress: "stress",
     steps: "daily_steps",
     calories: "calories",
+    macros: "macros",
 };
 
 const PERIOD_LABELS: Record<HealthChartPeriod, string> = {
@@ -46,6 +47,8 @@ type Series = {
     color: string;
     /** Values formatted for the tooltip */
     format?: (value: number) => string;
+    /** Unit after the value in the tooltip */
+    unit?: string;
     /** Axis shared with other series of the same unit; its own one without it */
     axis?: string;
     bars?: boolean;
@@ -156,6 +159,15 @@ const SERIES: Record<HealthChartView, Series[]> = {
             signed: true,
         },
     ],
+    macros: (["protein", "carbs", "fat"] as const).map((key) => ({
+        key,
+        label: key,
+        color: `--health-${key}-color`,
+        unit: " g",
+        axis: "grams",
+        bars: true,
+        stack: "macros",
+    })),
 };
 
 /** The series of `view` the chart of `period` shows, with their label in it. */
@@ -172,6 +184,7 @@ const seriesOf = (view: HealthChartView, period: HealthChartPeriod) =>
 const DOMAINS: Record<string, AxisDomain> = {
     steps: [0, "dataMax"],
     kcal: [0, "dataMax"],
+    grams: [0, "dataMax"],
 };
 const DEFAULT_DOMAIN: AxisDomain = ["dataMin - 5", "dataMax + 5"];
 
@@ -203,7 +216,7 @@ function ChartTooltip({ active, payload, view, period }: TooltipProps) {
                 </b>
             </div>
             {seriesOf(view, period).map((series) => {
-                const { key, label, format, signed } = series;
+                const { key, label, format, signed, unit } = series;
                 const value = point[key] as number | undefined;
                 return (
                     value != undefined &&
@@ -215,7 +228,7 @@ function ChartTooltip({ active, payload, view, period }: TooltipProps) {
                                 ? format(value)
                                 : signed
                                   ? withSign(value)
-                                  : formatNumber(value, 0)}
+                                  : `${formatNumber(value, 0)}${unit ?? ""}`}
                         </div>
                     )
                 );
@@ -248,16 +261,18 @@ function ChartTooltip({ active, payload, view, period }: TooltipProps) {
 }
 
 type Props = {
-    days: DailyHealthItem[];
+    days: ChartDay[];
+    /** Views to choose from, the first one shown at the start. */
+    views: HealthChartView[];
     /** Buttons at the end of its header. */
     actions: ReactNode;
 };
 
 /** Health metrics by days, weeks, months or days of the week, one view of them at a time. */
-export function HealthChart({ days, actions }: Props) {
+export function HealthChart({ days, views, actions }: Props) {
     const { translate, formatShortWeekday } = useContext(I18nSettingsContext);
     const adapter = usePickerAdapter();
-    const [view, setView] = useState<HealthChartView>("hrv");
+    const [view, setView] = useState(views[0]);
     const [period, setPeriod] = useState<HealthChartPeriod>("daily");
 
     const points =
@@ -292,13 +307,11 @@ export function HealthChart({ days, actions }: Props) {
                         value && setView(value)
                     }
                 >
-                    {(Object.keys(VIEW_LABELS) as HealthChartView[]).map(
-                        (key) => (
-                            <ToggleButton key={key} value={key}>
-                                {translate(VIEW_LABELS[key])}
-                            </ToggleButton>
-                        ),
-                    )}
+                    {views.map((key) => (
+                        <ToggleButton key={key} value={key}>
+                            {translate(VIEW_LABELS[key])}
+                        </ToggleButton>
+                    ))}
                 </ToggleButtonGroup>
                 {actions}
             </div>

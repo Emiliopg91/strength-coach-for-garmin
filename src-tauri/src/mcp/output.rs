@@ -9,7 +9,7 @@ use serde::Serialize;
 use crate::{
     dao::{
         activities::{data::ActivityData, step::ActivityStep},
-        body::daily_health::DailyHealth,
+        body::{health::Health, nutrition::Nutrition},
         user::WeightUnit,
         workouts::step::StepType,
     },
@@ -734,7 +734,7 @@ pub(super) struct BodyMeasurementsOut {
 /// Health metrics of a day from Garmin Connect; those Connect has no value for are left out.
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
-pub(super) struct DailyHealthOut {
+pub(super) struct HealthOut {
     pub date: String,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub hrv_ms: Option<u16>,
@@ -784,7 +784,7 @@ pub(super) struct DailyHealthOut {
     pub moderate_minutes: Option<u16>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub vigorous_minutes: Option<u16>,
-    /// Eaten, as logged in Connect
+    /// Eaten: of the macronutrients entered by the user, or logged in Connect
     #[serde(skip_serializing_if = "Option::is_none")]
     pub calories_consumed_kcal: Option<u16>,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -792,7 +792,7 @@ pub(super) struct DailyHealthOut {
     /// Burned in all, resting and active ones
     #[serde(skip_serializing_if = "Option::is_none")]
     pub calories_total_kcal: Option<u16>,
-    /// Macronutrients eaten, logged in Connect or entered by the user
+    /// Macronutrients eaten, entered by the user or logged in Connect
     #[serde(skip_serializing_if = "Option::is_none")]
     pub protein_g: Option<u16>,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -804,7 +804,7 @@ pub(super) struct DailyHealthOut {
 }
 
 /// Time asleep, the sum of the stages of the sleep; `None` without any.
-fn asleep_seconds(d: &DailyHealth) -> Option<u32> {
+fn asleep_seconds(d: &Health) -> Option<u32> {
     [
         d.deep_sleep_seconds,
         d.light_sleep_seconds,
@@ -815,10 +815,14 @@ fn asleep_seconds(d: &DailyHealth) -> Option<u32> {
     .reduce(|a, b| a + b)
 }
 
-impl From<&DailyHealth> for DailyHealthOut {
-    fn from(d: &DailyHealth) -> Self {
+impl HealthOut {
+    /// The day at `day`, with its health metrics and its nutrition, each if there is any.
+    pub fn new(day: u32, health: Option<&Health>, nutrition: Option<&Nutrition>) -> Self {
+        let d = &health.cloned().unwrap_or_default();
+        let n = &nutrition.cloned().unwrap_or_default();
+        let [protein_g, carbs_g, fat_g] = n.macros();
         Self {
-            date: date(d.date),
+            date: date(day),
             hrv_ms: d.hrv,
             hrv_baseline_low_ms: d.hrv_baseline_low,
             hrv_baseline_high_ms: d.hrv_baseline_high,
@@ -841,13 +845,13 @@ impl From<&DailyHealth> for DailyHealthOut {
             body_battery_latest: d.body_battery_latest,
             moderate_minutes: d.moderate_minutes,
             vigorous_minutes: d.vigorous_minutes,
-            calories_consumed_kcal: d.calories_consumed,
-            calories_active_kcal: d.calories_active,
-            calories_total_kcal: d.calories_total,
-            protein_g: d.protein,
-            carbs_g: d.carbs,
-            fat_g: d.fat,
-            pending: d.pending,
+            calories_consumed_kcal: n.calories_eaten(),
+            calories_active_kcal: n.calories_active,
+            calories_total_kcal: n.calories_total,
+            protein_g,
+            carbs_g,
+            fat_g,
+            pending: d.pending || n.pending == Some(true),
         }
     }
 }

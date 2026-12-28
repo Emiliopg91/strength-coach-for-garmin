@@ -6,10 +6,11 @@ use tauri_plugin_log::log::info;
 use crate::{
     SettingsLock,
     dao::body::{
-        composition::BodyComposition, daily_health::DailyHealth, measurement::BodyMeasurement,
+        composition::BodyComposition, health::Health, measurement::BodyMeasurement,
+        nutrition::Nutrition,
     },
     dto::{
-        body::{BodyCompositionItem, BodyMeasurementsItem, DailyHealthItem},
+        body::{BodyCompositionItem, BodyMeasurementsItem, HealthItem, NutritionItem},
         notifications::{NotificationDefinition, NotificationKind},
     },
     logic::{report_error, settings_language},
@@ -44,17 +45,17 @@ pub async fn get_body_composition(
 }
 
 /// Returns the daily health metrics downloaded from Connect, newest first.
-pub async fn get_daily_health(
+pub async fn get_health(
     pool: &DatabasePool,
     settings: &SettingsLock,
-) -> Result<Vec<DailyHealthItem>, String> {
+) -> Result<Vec<HealthItem>, String> {
     info!("Getting daily health metrics...");
 
     pool.run_in_connection(async move |conn| {
-        Ok(DailyHealth::get_by_range(conn, None)
+        Ok(Health::get_by_range(conn, None)
             .await?
             .iter()
-            .map(DailyHealthItem::from)
+            .map(HealthItem::from)
             .collect::<Vec<_>>())
     })
     .await
@@ -63,14 +64,41 @@ pub async fn get_daily_health(
         report_error(
             e,
             settings,
-            "error_daily_health_list",
+            "error_health_list",
             "Error getting the daily health metrics",
         )
     })
 }
 
-/// Stores the macronutrients eaten on `date`, in grams, replacing those it had; `None` clears one.
-/// Fails if the day isn't among the health metrics, or has the macronutrients logged in Connect.
+/// Returns the calories and macronutrients of the days with any data, newest first: those the user
+/// entered over those downloaded from Connect.
+pub async fn get_nutrition(
+    pool: &DatabasePool,
+    settings: &SettingsLock,
+) -> Result<Vec<NutritionItem>, String> {
+    info!("Getting daily nutrition...");
+
+    pool.run_in_connection(async move |conn| {
+        Ok(Nutrition::get_by_range(conn, None)
+            .await?
+            .iter()
+            .map(NutritionItem::from)
+            .collect::<Vec<_>>())
+    })
+    .await
+    .inspect(|res| info!("Retrieved {} days of nutrition", res.len()))
+    .map_err(|e| {
+        report_error(
+            e,
+            settings,
+            "error_nutrition_list",
+            "Error getting the daily nutrition",
+        )
+    })
+}
+
+/// Stores the macronutrients eaten on `date`, in grams, replacing those entered before and prevailing
+/// over those of Connect, which come back without any.
 pub async fn save_macros(
     pool: &DatabasePool,
     settings: &SettingsLock,
@@ -79,16 +107,10 @@ pub async fn save_macros(
     carbs: Option<u16>,
     fat: Option<u16>,
 ) -> Result<(), String> {
-    pool.run_in_connection(async move |conn| {
-        Ok(DailyHealth::set_macros(conn, date, protein, carbs, fat).await?)
+    pool.run_in_transaction(async move |tx| {
+        Ok(Nutrition::set_macros(tx, date, protein, carbs, fat).await?)
     })
     .await
-    .map_err(|e| e.to_string())
-    .and_then(|stored| {
-        stored.then_some(()).ok_or_else(|| {
-            "No health metrics on that day, or its macronutrients come from Connect".to_string()
-        })
-    })
     .map_err(|e| {
         report_error(
             e,

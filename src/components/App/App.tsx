@@ -39,6 +39,7 @@ const loadBodyCompositionList = () =>
 const loadBodyMeasurementsList = () =>
     import("../BodyMeasurements/BodyMeasurementsList");
 const loadHealthList = () => import("../Health/HealthList");
+const loadNutritionList = () => import("../Nutrition/NutritionList");
 const loadWorkoutsList = () => import("../Workouts/WorkoutList");
 const loadEquipment = () => import("../Equipment/Equipment");
 const loadDevices = () => import("../Devices/Devices");
@@ -61,6 +62,9 @@ const BodyMeasurementsList = lazy(() =>
 const HealthList = lazy(() =>
     loadHealthList().then((m) => ({ default: m.HealthList })),
 );
+const NutritionList = lazy(() =>
+    loadNutritionList().then((m) => ({ default: m.NutritionList })),
+);
 const WorkoutsList = lazy(() =>
     loadWorkoutsList().then((m) => ({ default: m.WorkoutsList })),
 );
@@ -81,6 +85,7 @@ const HELP_PAGES: Record<Tabs, HelpPage> = {
     [Tabs.BODY_COMPOSITION]: HelpPage.BodyComposition,
     [Tabs.BODY_MEASUREMENTS]: HelpPage.BodyMeasurements,
     [Tabs.HEALTH]: HelpPage.Health,
+    [Tabs.NUTRITION]: HelpPage.Nutrition,
 };
 
 export function App(): JSX.Element {
@@ -109,6 +114,7 @@ export function App(): JSX.Element {
         void loadBodyCompositionList();
         void loadBodyMeasurementsList();
         void loadHealthList();
+        void loadNutritionList();
         void loadWorkoutsList();
         void loadEquipment();
         void loadDevices();
@@ -246,6 +252,13 @@ export function App(): JSX.Element {
                   },
               ]
             : []),
+        {
+            label: <span>{translate("nutrition")}</span>,
+            onSelected: () => {
+                setTab(Tabs.NUTRITION);
+            },
+            selected: tab == Tabs.NUTRITION,
+        },
     ];
 
     const rightNavBarItems: NavBarItem[] = [
@@ -359,6 +372,7 @@ export function App(): JSX.Element {
                                 {tab == Tabs.HEALTH && healthAvailable && (
                                     <HealthList />
                                 )}
+                                {tab == Tabs.NUTRITION && <NutritionList />}
                                 {equipmentOpened && (
                                     <Equipment onClose={closeEquipment} />
                                 )}

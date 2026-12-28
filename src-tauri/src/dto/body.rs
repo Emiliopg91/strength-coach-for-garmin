@@ -1,6 +1,7 @@
 use crate::{
     dao::body::{
-        composition::BodyComposition, daily_health::DailyHealth, measurement::BodyMeasurement,
+        composition::BodyComposition, health::Health, measurement::BodyMeasurement,
+        nutrition::Nutrition,
     },
     utils::{
         time::local_midnight,
@@ -119,7 +120,7 @@ impl TryFrom<&BodyMeasurementsItem> for BodyMeasurement {
 /// and HRV are those of the night ending that morning.
 #[tauri_rs_ts_ipc::model]
 #[serde(rename_all = "camelCase")]
-pub struct DailyHealthItem {
+pub struct HealthItem {
     /// Local midnight of the day, Unix seconds
     pub date: u32,
     /// Average HRV of the night, in ms
@@ -152,25 +153,12 @@ pub struct DailyHealthItem {
     /// Falling asleep and waking up, Unix seconds
     pub sleep_start: Option<u32>,
     pub sleep_end: Option<u32>,
-    /// Calories eaten, as logged in Connect, in kcal
-    pub calories_consumed: Option<u16>,
-    /// Calories burned by activity, in kcal
-    pub calories_active: Option<u16>,
-    /// Calories burned in all, resting and active ones, in kcal
-    pub calories_total: Option<u16>,
-    /// Macronutrients eaten, in grams: those of the food logged in Connect, or else entered by the
-    /// user
-    pub protein: Option<u16>,
-    pub carbs: Option<u16>,
-    pub fat: Option<u16>,
-    /// The macronutrients come from Connect, so they can't be changed
-    pub macros_logged: bool,
     /// The day wasn't over when downloaded, so its totals are partial
     pub pending: bool,
 }
 
-impl From<&DailyHealth> for DailyHealthItem {
-    fn from(d: &DailyHealth) -> Self {
+impl From<&Health> for HealthItem {
+    fn from(d: &Health) -> Self {
         Self {
             date: d.date,
             hrv: d.hrv,
@@ -194,14 +182,47 @@ impl From<&DailyHealth> for DailyHealthItem {
             awake_seconds: d.awake_seconds,
             sleep_start: d.sleep_start,
             sleep_end: d.sleep_end,
-            calories_consumed: d.calories_consumed,
+            pending: d.pending,
+        }
+    }
+}
+
+/// Calories and macronutrients of a day, each `None` when neither Connect nor the user gave it.
+#[tauri_rs_ts_ipc::model]
+#[serde(rename_all = "camelCase")]
+pub struct NutritionItem {
+    /// Local midnight of the day, Unix seconds
+    pub date: u32,
+    /// Calories eaten, in kcal: those of the macronutrients if the user entered the three, or else
+    /// those logged in Connect
+    pub calories_consumed: Option<u16>,
+    /// Calories burned by activity, in kcal, from Connect
+    pub calories_active: Option<u16>,
+    /// Calories burned in all, resting and active ones, in kcal, from Connect
+    pub calories_total: Option<u16>,
+    /// Macronutrients eaten, in grams: those the user entered, or else those logged in Connect
+    pub protein: Option<u16>,
+    pub carbs: Option<u16>,
+    pub fat: Option<u16>,
+    /// The macronutrients were entered by the user
+    pub macros_entered: bool,
+    /// The day wasn't over when downloaded, so its totals are partial
+    pub pending: bool,
+}
+
+impl From<&Nutrition> for NutritionItem {
+    fn from(d: &Nutrition) -> Self {
+        let [protein, carbs, fat] = d.macros();
+        Self {
+            date: d.date,
+            calories_consumed: d.calories_eaten(),
             calories_active: d.calories_active,
             calories_total: d.calories_total,
-            protein: d.protein,
-            carbs: d.carbs,
-            fat: d.fat,
-            macros_logged: d.macros_logged,
-            pending: d.pending,
+            protein,
+            carbs,
+            fat,
+            macros_entered: d.macros_entered(),
+            pending: d.pending.unwrap_or(false),
         }
     }
 }

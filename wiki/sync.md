@@ -16,7 +16,7 @@ Leave the watch plugged in until the sync ends; the app shows it while it runs.
 
 Sign in from **Profiles**. If your account uses two-step verification, the app asks for the code. The session is stored in the system keyring, one per profile.
 
-- **Import** activities, weigh-ins and [health metrics](health.md), by hand or on every start with *Sync on startup*.
+- **Import** activities, weigh-ins, [health metrics](health.md) and [nutrition](nutrition.md), by hand or on every start with *Sync on startup*.
 - **Activities imported from the watch** over USB that Connect doesn't have yet are uploaded to it.
 - **Edits** to activities are synced back.
 - **Workouts** are uploaded and sent to the watch wirelessly, and **plans** scheduled.

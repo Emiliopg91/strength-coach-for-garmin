@@ -1,0 +1,22 @@
+/* The macronutrients of a day, to enter them */
+.nutrition-macros {
+  margin-top: 8px;
+}
+
+.nutrition-macros-fields {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+  max-width: 420px;
+}
+
+.nutrition-macros-footer {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 8px;
+
+  > button {
+    margin-left: auto;
+  }
+}

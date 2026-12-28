@@ -1,3 +1,4 @@
 pub mod composition;
-pub mod daily_health;
+pub mod health;
 pub mod measurement;
+pub mod nutrition;

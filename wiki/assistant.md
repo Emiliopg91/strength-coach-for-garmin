@@ -56,7 +56,7 @@ Searches and pages go through the provider. The coach is told not to put your da
 - **Workouts**: create, edit, enable or disable them, turn their progression on or off, and schedule, reschedule or unschedule them.
 - **Activities**: correct their sets, set the effort, feeling and notes, and [register the ones you did without the watch](activities.md#registering-an-activity-by-hand) from a workout, a previous activity or scratch. Tell it what was different, such as *"I did Push yesterday at 18:00, but only 6 reps in the last bench press set"*. It can delete them too, also from Garmin Connect if you are signed in.
 - **Equipment**: add, change or delete it and its training zones, and choose how each exercise is loaded in each one.
-- **Your data**: record or delete body composition and [body measurements](body-measurements.md), record the [macros](health.md#macros) of a day, and change your user data.
+- **Your data**: record or delete body composition and [body measurements](body-measurements.md), record the [macros](nutrition.md#macros) of a day, and change your user data.
 
 It can also import from Garmin Connect and generate the progression report as a PDF.
 
@@ -79,4 +79,4 @@ The coach saves by itself the facts about you that will matter in later conversa
 
 ---
 
-[Home](../README.md) · [← Health](health.md) · [Watch and Garmin Connect →](sync.md)
+[Home](../README.md) · [← Nutrition](nutrition.md) · [Watch and Garmin Connect →](sync.md)

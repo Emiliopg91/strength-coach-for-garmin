@@ -26,7 +26,7 @@ fit together and the conventions the code follows.
 | `src-tauri/src/mtp/`, `udev/` | USB device access and udev rules |
 | `src-tauri/src/connect/` | Garmin Connect client — own code; HTTP through the shared reqwest client in `utils/http.rs` |
 | `src-tauri/src/tests/` | Backend tests (`#[cfg(test)] mod tests` in `lib.rs`) |
-| `src/components/<Area>/` | React UI per tab: Home, Activities, Exercises, Workouts, BodyComposition, BodyMeasurements, Health, Profiles, Report |
+| `src/components/<Area>/` | React UI per tab: Home, Activities, Exercises, Workouts, BodyComposition, BodyMeasurements, Health, Nutrition, Profiles, Report |
 | `src/context/` | Providers: App, Device, I18nSettings, Loading |
 | `src/hooks/` | `useBackendList`, `useBackendEvent`, `useLoadingTask`, … |
 | `src/utils/backend/` | **Generated** `client.ts`, `listener.ts`, `models.ts` — never edit by hand |

@@ -15,7 +15,7 @@ The **?** button of the top bar opens the page of this wiki about the tab you ar
 Choose any of these; you can combine them.
 
 - **USB**: plug in the watch. New activities are imported and pending workouts are sent to it while it is connected.
-- **Garmin Connect**: sign in from **Profiles** to import activities, weigh-ins and [health metrics](health.md), and enable *Sync on startup* to do it every time the app starts.
+- **Garmin Connect**: sign in from **Profiles** to import activities, weigh-ins, [health metrics](health.md) and [nutrition](nutrition.md), and enable *Sync on startup* to do it every time the app starts.
 - **FIT files**: import activity files you already have.
 - **By hand**: [register a strength activity](activities.md#registering-an-activity-by-hand) you did without the watch.
 

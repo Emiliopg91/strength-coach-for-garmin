@@ -6,8 +6,8 @@ import { useBackendList } from "@/hooks/useBackendList";
 import { useBatchedRows } from "@/hooks/useBatchedRows";
 import { I18nSettingsContext } from "@/context/I18nSettingsContext";
 import { BackendListener } from "@/utils/backend/listener";
-import { DailyHealthItem } from "@/utils/backend/models";
-import { HealthUtils } from "@/utils/HealthUtils";
+import { HealthItem } from "@/utils/backend/models";
+import { HealthChartView, HealthUtils } from "@/utils/HealthUtils";
 import { HealthChart } from "./charts/HealthChart";
 import { HealthDetailsModal } from "./modals/HealthDetailsModal";
 import { Button } from "@mui/material";
@@ -15,16 +15,14 @@ import { useLoadingTask } from "@/hooks/useLoadingTask";
 import "@/styles/Health/Health.css";
 
 const NONE = "-";
+const CHART_VIEWS: HealthChartView[] = ["hrv", "sleep", "stress", "steps"];
 
 function HealthRow({
     day,
-    dailyResting,
     onSelect,
 }: {
-    day: DailyHealthItem;
-    /** Calories burned at rest in a whole day, if known */
-    dailyResting: number | undefined;
-    onSelect: (day: DailyHealthItem) => void;
+    day: HealthItem;
+    onSelect: (day: HealthItem) => void;
 }) {
     const { translate, formatDate, formatNumber } =
         useContext(I18nSettingsContext);
@@ -32,12 +30,6 @@ function HealthRow({
         v == null ? NONE : `${formatNumber(v, 0)}${unit}`;
     const hrvStatus = HealthUtils.hrvStatus(day);
     const asleep = HealthUtils.sleepSeconds(day);
-    const projected = HealthUtils.projectedCalories(day, dailyResting);
-    // Of a day not over yet, the balance it is heading to
-    const balance = HealthUtils.calorieBalance({
-        caloriesConsumed: day.caloriesConsumed,
-        caloriesTotal: projected ?? day.caloriesTotal,
-    });
 
     return (
         <tr
@@ -68,18 +60,6 @@ function HealthRow({
                 {value(day.steps)}
                 {day.stepsGoal != null && ` / ${value(day.stepsGoal)}`}
             </td>
-            <td className="num">
-                {value(day.caloriesTotal)}
-                {day.caloriesTotal != null &&
-                    day.caloriesActive != null &&
-                    ` (${value(day.caloriesActive)})`}
-                {projected !== undefined && ` / ${value(projected)}`}
-            </td>
-            <td className="num">
-                {value(day.caloriesConsumed)}
-                {balance !== undefined &&
-                    ` (${balance > 0 ? "+" : balance < 0 ? "−" : ""}${value(Math.abs(balance))})`}
-            </td>
         </tr>
     );
 }
@@ -88,16 +68,13 @@ export function HealthList() {
     const { translate } = useContext(I18nSettingsContext);
 
     const [days, , refreshList, loaded, refreshQuietly] = useBackendList(
-        BackendClient.getDailyHealth,
+        BackendClient.getHealth,
         [],
     );
-    useBackendEvent<void>(BackendListener.onDailyHealthAdded, refreshQuietly);
-    // The coach may record the macros
-    useBackendEvent<void>(BackendListener.onDataChanged, refreshQuietly);
+    useBackendEvent<void>(BackendListener.onHealthAdded, refreshQuietly);
     const [visibleDays, sentinel] = useBatchedRows(days);
-    const [details, setDetails] = useState<DailyHealthItem>();
+    const [details, setDetails] = useState<HealthItem>();
     const withLoading = useLoadingTask();
-    const dailyResting = HealthUtils.dailyRestingCalories(days);
 
     const sync = () => {
         withLoading(BackendClient.importHealthFromConnect()).then(refreshList);
@@ -127,7 +104,11 @@ export function HealthList() {
             ) : (
                 <div className="list-layer">
                     {days.length > 1 && (
-                        <HealthChart days={days} actions={actions} />
+                        <HealthChart
+                            days={days}
+                            views={CHART_VIEWS}
+                            actions={actions}
+                        />
                     )}
 
                     <table>
@@ -145,12 +126,6 @@ export function HealthList() {
                                 <th className="num">
                                     {translate("daily_steps")}
                                 </th>
-                                <th className="num">
-                                    {translate("total_calories")}
-                                </th>
-                                <th className="num">
-                                    {translate("consumed_calories")}
-                                </th>
                             </tr>
                         </thead>
                         <tbody>
@@ -158,7 +133,6 @@ export function HealthList() {
                                 <HealthRow
                                     key={day.date}
                                     day={day}
-                                    dailyResting={dailyResting}
                                     onSelect={setDetails}
                                 />
                             ))}
@@ -171,7 +145,6 @@ export function HealthList() {
                 <HealthDetailsModal
                     day={details}
                     onClose={() => setDetails(undefined)}
-                    onSaved={refreshList}
                 />
             )}
         </>

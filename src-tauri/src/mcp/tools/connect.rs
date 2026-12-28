@@ -13,7 +13,7 @@ use crate::{
     ConnectHandle, MtpLock,
     logic::garmin,
     mcp::server::{CoachServer, invalid, json},
-    utils::events::{ActivitiesAdded, BodyCompositionAdded, DailyHealthAdded},
+    utils::events::{ActivitiesAdded, BodyCompositionAdded, HealthAdded, NutritionAdded},
 };
 
 #[derive(Deserialize, schemars::JsonSchema)]
@@ -25,14 +25,16 @@ pub(super) struct SyncParams {
     body_composition: Option<bool>,
     /// Whether to import the daily health metrics (sleep, HRV, stress...). Defaults to true
     health: Option<bool>,
+    /// Whether to import the daily nutrition (calories and macronutrients). Defaults to true
+    nutrition: Option<bool>,
 }
 
 #[tool_router(router = connect_router, vis = "pub(crate)")]
 impl CoachServer {
     #[tool(
-        description = "Imports from Garmin Connect the recent activities, the body composition and the \
-                       daily health metrics not stored yet, as the sync buttons of the app do, \
-                       and the health metrics of the last 7 days again, as the food log may be \
+        description = "Imports from Garmin Connect the recent activities, the body composition, the \
+                       daily health metrics and the daily nutrition not stored yet, as the sync buttons of the app do, \
+                       and the health metrics and the nutrition of the last 7 days again, as the food log may be \
                        completed later. It only brings what Connect has, so it doesn't ask the user to confirm. Needs the user logged in to Connect in \
                        the app."
     )]
@@ -40,12 +42,13 @@ impl CoachServer {
         &self,
         Parameters(params): Parameters<SyncParams>,
     ) -> Result<CallToolResult, McpError> {
-        let (activities, body_composition, health) = (
+        let (activities, body_composition, health, nutrition) = (
             params.activities.unwrap_or(true),
             params.body_composition.unwrap_or(true),
             params.health.unwrap_or(true),
+            params.nutrition.unwrap_or(true),
         );
-        if !activities && !body_composition && !health {
+        if !activities && !body_composition && !health && !nutrition {
             return Err(invalid("Nothing to sync".into()));
         }
         let connect = self.app.state::<ConnectHandle>();
@@ -83,6 +86,11 @@ impl CoachServer {
         } else {
             None
         };
+        let imported_nutrition = if nutrition {
+            Some(garmin::import_nutrition_from_connect(&self.pool, &self.settings, &connect).await)
+        } else {
+            None
+        };
 
         if let Some(Ok(1..)) = imported_activities {
             let _ = ActivitiesAdded.emit(app);
@@ -91,7 +99,10 @@ impl CoachServer {
             let _ = BodyCompositionAdded.emit(app);
         }
         if let Some(Ok(1..)) = imported_health {
-            let _ = DailyHealthAdded.emit(app);
+            let _ = HealthAdded.emit(app);
+        }
+        if let Some(Ok(1..)) = imported_nutrition {
+            let _ = NutritionAdded.emit(app);
         }
         self.changed(app).await;
         // Each import failed on its own, which the app notified
@@ -104,6 +115,7 @@ impl CoachServer {
             "activities": outcome(imported_activities),
             "bodyComposition": outcome(imported_metrics),
             "health": outcome(imported_health),
+            "nutrition": outcome(imported_nutrition),
         }))
     }
 }

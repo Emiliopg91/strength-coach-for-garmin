@@ -1739,15 +1739,33 @@ change_since:
 health:
   en: Health
   es: Salud
+nutrition:
+  en: Nutrition
+  es: Nutrición
+macros:
+  en: Macros
+  es: Macros
+macros_entered_hint:
+  en: Leave the three empty to remove them. If Garmin Connect has its own, they come back
+  es: Deja los tres vacíos para quitarlos. Si Garmin Connect tiene los suyos, vuelven esos
+estimated_calories:
+  en: "Calories burned estimated from your weight, daily activity and activities"
+  es: "Calorías gastadas estimadas con tu peso, actividad diaria y actividades"
 error_importing_health:
   en: Error importing the health metrics from Garmin Connect
   es: Error importando las métricas de salud desde Garmin Connect
+error_importing_nutrition:
+  en: Error importing the nutrition from Garmin Connect
+  es: Error importando la nutrición desde Garmin Connect
 sync_health:
   en: Sync with Garmin Connect
   es: Sincronizar con Garmin Connect
-error_daily_health_list:
+error_health_list:
   en: Error getting the health metrics
   es: Error obteniendo las métricas de salud
+error_nutrition_list:
+  en: Error getting the nutrition
+  es: Error obteniendo la nutrición
 no_health_data:
   en: No health data yet
   es: Sin datos de salud todavía

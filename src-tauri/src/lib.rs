@@ -66,8 +66,8 @@ use crate::{
         },
         body::commands::{
             add_body_composition, delete_body_composition, delete_body_measurements,
-            get_body_composition, get_body_measurements, get_daily_health, save_body_measurements,
-            save_macros,
+            get_body_composition, get_body_measurements, get_health, get_nutrition,
+            save_body_measurements, save_macros,
         },
         equipment::commands::{
             delete_equipment, delete_equipment_zone, get_equipment, get_equipment_zones,
@@ -87,7 +87,8 @@ use crate::{
         garmin::commands::{
             connect_logged_user, connect_login, connect_logout, get_registered_devices,
             import_from_connect, import_from_device, import_health_from_connect,
-            import_weight_from_connect, send_to_connect, send_to_device, set_device_name,
+            import_nutrition_from_connect, import_weight_from_connect, send_to_connect,
+            send_to_device, set_device_name,
         },
         prompts::{
             commands::answer_prompt,
@@ -109,9 +110,9 @@ use crate::{
     },
     utils::events::{
         ActivitiesAdded, ActivityLocationUpdate, AddedWorkoutSteps, BodyCompositionAdded,
-        ConnectLogged, DailyHealthAdded, DataChanged, DeviceConnected, DeviceDisconnected,
-        DeviceDiscovered, FinishLoading, ProgressionsAvailable, PromptRequested, StartLoading,
-        UserChanged,
+        ConnectLogged, DataChanged, DeviceConnected, DeviceDisconnected, DeviceDiscovered,
+        FinishLoading, HealthAdded, NutritionAdded, ProgressionsAvailable, PromptRequested,
+        StartLoading, UserChanged,
     },
     utils::{constants, single_instance::SingleInstance},
 };
@@ -365,7 +366,8 @@ tauri_rs_ts_ipc::ipc! {
         restore_profile,
         //Body composition
         get_body_composition,
-        get_daily_health,
+        get_health,
+        get_nutrition,
         save_macros,
         add_body_composition,
         delete_body_composition,
@@ -379,6 +381,7 @@ tauri_rs_ts_ipc::ipc! {
         import_from_connect,
         import_weight_from_connect,
         import_health_from_connect,
+        import_nutrition_from_connect,
         connect_logged_user,
         connect_logout,
         connect_login,
@@ -402,7 +405,8 @@ tauri_rs_ts_ipc::ipc! {
         AddedWorkoutSteps,
         BodyCompositionAdded,
         ConnectLogged,
-        DailyHealthAdded,
+        HealthAdded,
+        NutritionAdded,
         DataChanged,
         DeviceConnected,
         DeviceDisconnected,

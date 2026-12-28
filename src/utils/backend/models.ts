@@ -188,40 +188,6 @@ export enum DailyActivity {
 	Physical = "Physical",
 }
 
-// From src-tauri/src/dto/body.rs
-export interface DailyHealthItem {
-  awakeSeconds: number | null;
-  bodyBatteryAtWake: number | null;
-  bodyBatteryCharged: number | null;
-  bodyBatteryDrained: number | null;
-  bodyBatteryLatest: number | null;
-  caloriesActive: number | null;
-  caloriesConsumed: number | null;
-  caloriesTotal: number | null;
-  carbs: number | null;
-  date: number;
-  deepSleepSeconds: number | null;
-  fat: number | null;
-  hrv: number | null;
-  hrvBaselineHigh: number | null;
-  hrvBaselineLow: number | null;
-  lightSleepSeconds: number | null;
-  macrosLogged: boolean;
-  moderateMinutes: number | null;
-  pending: boolean;
-  protein: number | null;
-  remSleepSeconds: number | null;
-  restingHr: number | null;
-  sleepEnd: number | null;
-  sleepScore: number | null;
-  sleepStart: number | null;
-  sleepStress: number | null;
-  steps: number | null;
-  stepsGoal: number | null;
-  stress: number | null;
-  vigorousMinutes: number | null;
-}
-
 // From src-tauri/src/dto/devices.rs
 export interface DeviceListItem {
   connectRegistered: boolean;
@@ -361,6 +327,33 @@ export enum Gender {
 	Female = "Female",
 }
 
+// From src-tauri/src/dto/body.rs
+export interface HealthItem {
+  awakeSeconds: number | null;
+  bodyBatteryAtWake: number | null;
+  bodyBatteryCharged: number | null;
+  bodyBatteryDrained: number | null;
+  bodyBatteryLatest: number | null;
+  date: number;
+  deepSleepSeconds: number | null;
+  hrv: number | null;
+  hrvBaselineHigh: number | null;
+  hrvBaselineLow: number | null;
+  lightSleepSeconds: number | null;
+  moderateMinutes: number | null;
+  pending: boolean;
+  remSleepSeconds: number | null;
+  restingHr: number | null;
+  sleepEnd: number | null;
+  sleepScore: number | null;
+  sleepStart: number | null;
+  sleepStress: number | null;
+  steps: number | null;
+  stepsGoal: number | null;
+  stress: number | null;
+  vigorousMinutes: number | null;
+}
+
 // From src-tauri/src/dto/app.rs
 export enum HelpPage {
 	Home = "Home",
@@ -370,6 +363,7 @@ export enum HelpPage {
 	BodyComposition = "BodyComposition",
 	BodyMeasurements = "BodyMeasurements",
 	Health = "Health",
+	Nutrition = "Nutrition",
 }
 
 // From src-tauri/src/dao/activities/data.rs
@@ -459,6 +453,19 @@ export interface NewActivitySet {
   repsRef: number | null;
   weight: number;
   weightRef: number | null;
+}
+
+// From src-tauri/src/dto/body.rs
+export interface NutritionItem {
+  caloriesActive: number | null;
+  caloriesConsumed: number | null;
+  caloriesTotal: number | null;
+  carbs: number | null;
+  date: number;
+  fat: number | null;
+  macrosEntered: boolean;
+  pending: boolean;
+  protein: number | null;
 }
 
 // From src-tauri/src/dto/workouts.rs

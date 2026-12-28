@@ -40,7 +40,11 @@ pub struct BodyCompositionAdded;
 
 /// A sync downloaded daily health metrics.
 #[derive(TsEvent)]
-pub struct DailyHealthAdded;
+pub struct HealthAdded;
+
+/// A sync downloaded daily nutrition.
+#[derive(TsEvent)]
+pub struct NutritionAdded;
 
 /// The steps of these workouts were downloaded from a device.
 #[derive(TsEvent)]

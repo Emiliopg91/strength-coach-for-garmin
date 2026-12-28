@@ -1,8 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { HealthUtils } from "@/utils/HealthUtils";
-import { DailyHealthItem } from "@/utils/backend/models";
+import { ChartDay, HealthUtils } from "@/utils/HealthUtils";
 
-const day = (overrides: Partial<DailyHealthItem>): DailyHealthItem => ({
+const day = (overrides: Partial<ChartDay>): ChartDay => ({
     date: 0,
     hrv: null,
     hrvBaselineLow: null,
@@ -31,7 +30,6 @@ const day = (overrides: Partial<DailyHealthItem>): DailyHealthItem => ({
     protein: null,
     carbs: null,
     fat: null,
-    macrosLogged: false,
     pending: false,
     ...overrides,
 });
@@ -156,6 +154,9 @@ describe("HealthUtils", () => {
                 stepsGoal: 11100,
                 caloriesActive: 615,
                 caloriesTotal: 2714,
+                protein: 150,
+                carbs: 280,
+                fat: 70,
             }),
         ]);
 
@@ -175,6 +176,9 @@ describe("HealthUtils", () => {
                 caloriesActive: 615,
                 caloriesResting: 2099,
                 caloriesTotal: 2714,
+                protein: 150,
+                carbs: 280,
+                fat: 70,
             },
             {
                 date: 200_000,

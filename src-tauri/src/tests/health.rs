@@ -1,10 +1,11 @@
 use chrono::NaiveDate;
+use rusqlite_orm::database::DatabasePool;
 
 use crate::{
-    dao::body::daily_health::DailyHealth,
+    dao::body::health::Health,
     garmin::connect::{
-        client::{BodyBatteryReport, DailySummaries, HrvSummaries, NutritionLog, SleepSummary},
-        health::merge_daily_health,
+        client::{BodyBatteryReport, DailySummaries, HrvSummaries, SleepSummary},
+        health::merge_health,
     },
     logic::garmin::helpers::connect::health::{first_day_to_fetch, store_health},
     tests::common::test_db,
@@ -38,19 +39,18 @@ fn merges_the_health_endpoints_by_day() {
     let batteries: Vec<BodyBatteryReport> = serde_json::from_str(BATTERIES).unwrap();
 
     let today = NaiveDate::from_ymd_opt(2026, 12, 22).unwrap();
-    let days = merge_daily_health(
+    let days = merge_health(
         &summaries.data,
         &sleeps,
         &hrvs.hrv_summaries,
         &batteries,
-        &[],
         today,
     );
 
     assert_eq!(
         days,
         vec![
-            DailyHealth {
+            Health {
                 date: midnight("2026-12-21"),
                 hrv: Some(58),
                 hrv_baseline_low: Some(60),
@@ -76,17 +76,10 @@ fn merges_the_health_endpoints_by_day() {
                 body_battery_latest: Some(5),
                 moderate_minutes: Some(28),
                 vigorous_minutes: Some(30),
-                calories_consumed: Some(2522),
-                calories_active: Some(615),
-                calories_total: Some(2714),
-                protein: None,
-                carbs: None,
-                fat: None,
-                macros_logged: false,
                 pending: false,
             },
             // Today, still without data, with a negative stress meaning not enough of it
-            DailyHealth {
+            Health {
                 date: midnight("2026-12-22"),
                 pending: true,
                 ..Default::default()
@@ -95,32 +88,8 @@ fn merges_the_health_endpoints_by_day() {
     );
 }
 
-#[test]
-fn the_food_log_prevails_over_the_calories_of_the_summary() {
-    let consumed = |log: &str| {
-        let summaries: DailySummaries = serde_json::from_str(SUMMARIES).unwrap();
-        let log: NutritionLog = serde_json::from_str(log).unwrap();
-        let today = NaiveDate::from_ymd_opt(2026, 12, 22).unwrap();
-        merge_daily_health(&summaries.data, &[], &[], &[], &[log], today)[0].calories_consumed
-    };
-
-    assert_eq!(
-        consumed(
-            r#"{"mealDate":"2026-12-21","dailyNutritionContent":{"calories":2848,"carbs":261}}"#
-        ),
-        Some(2848)
-    );
-    // Nothing logged, or no answer
-    assert_eq!(consumed(r#"{"mealDate":"2026-12-21"}"#), Some(2522));
-    assert_eq!(
-        consumed(r#"{"mealDate":"2026-12-21","dailyNutritionContent":null}"#),
-        Some(2522)
-    );
-    assert_eq!(consumed("{}"), Some(2522));
-}
-
-fn day(date: &str, steps: u32, pending: bool) -> DailyHealth {
-    DailyHealth {
+fn day(date: &str, steps: u32, pending: bool) -> Health {
+    Health {
         date: midnight(date),
         steps: Some(steps),
         pending,
@@ -128,8 +97,8 @@ fn day(date: &str, steps: u32, pending: bool) -> DailyHealth {
     }
 }
 
-async fn upsert(db: &rusqlite_orm::database::DatabasePool, mut days: Vec<DailyHealth>) {
-    db.run_in_transaction(async move |tx| Ok(DailyHealth::upsert(tx, &mut days).await?))
+async fn upsert(db: &DatabasePool, mut days: Vec<Health>) {
+    db.run_in_transaction(async move |tx| Ok(Health::upsert(tx, &mut days).await?))
         .await
         .unwrap();
 }
@@ -144,7 +113,7 @@ async fn upserts_the_days_and_tells_where_to_resume() {
     )
     .await;
     let oldest_pending = db
-        .run_in_connection(async |conn| Ok(DailyHealth::oldest_pending(conn).await?))
+        .run_in_connection(async |conn| Ok(Health::oldest_pending(conn).await?))
         .await
         .unwrap();
     assert_eq!(oldest_pending, Some(midnight("2026-12-21")));
@@ -159,9 +128,9 @@ async fn upserts_the_days_and_tells_where_to_resume() {
     let (stored, last, oldest_pending) = db
         .run_in_connection(async |conn| {
             Ok((
-                DailyHealth::get_by_range(conn, None).await?,
-                DailyHealth::last_date(conn).await?,
-                DailyHealth::oldest_pending(conn).await?,
+                Health::get_by_range(conn, None).await?,
+                Health::last_date(conn).await?,
+                Health::oldest_pending(conn).await?,
             ))
         })
         .await
@@ -202,7 +171,7 @@ fn downloads_what_is_missing_and_at_least_the_last_week() {
 #[tokio::test]
 async fn keeps_the_battery_levels_connect_no_longer_has() {
     let db = test_db().await;
-    let with_battery = |day: DailyHealth, at_wake, latest| DailyHealth {
+    let with_battery = |day: Health, at_wake, latest| Health {
         body_battery_at_wake: at_wake,
         body_battery_latest: latest,
         ..day
@@ -226,7 +195,7 @@ async fn keeps_the_battery_levels_connect_no_longer_has() {
     .unwrap();
 
     let stored = db
-        .run_in_connection(async |conn| Ok(DailyHealth::get_by_range(conn, None).await?))
+        .run_in_connection(async |conn| Ok(Health::get_by_range(conn, None).await?))
         .await
         .unwrap();
     assert_eq!(
@@ -236,99 +205,4 @@ async fn keeps_the_battery_levels_connect_no_longer_has() {
             with_battery(old(), Some(70), None),
         ]
     );
-}
-
-#[tokio::test]
-async fn a_download_keeps_the_macros_entered() {
-    let db = test_db().await;
-    let set = async |date: u32| {
-        db.run_in_connection(async move |conn| {
-            Ok(DailyHealth::set_macros(conn, date, Some(160), None, Some(0)).await?)
-        })
-        .await
-        .unwrap()
-    };
-    upsert(&db, vec![day("2026-12-20", 100, true)]).await;
-    assert!(set(midnight("2026-12-20")).await);
-    // A day not stored
-    assert!(!set(midnight("2026-12-21")).await);
-
-    store_health(&db, Ok(vec![day("2026-12-20", 8256, false)]))
-        .await
-        .unwrap();
-    let stored = db
-        .run_in_connection(async |conn| Ok(DailyHealth::get_by_range(conn, None).await?))
-        .await
-        .unwrap();
-    assert_eq!(
-        stored,
-        vec![DailyHealth {
-            protein: Some(160),
-            fat: Some(0),
-            ..day("2026-12-20", 8256, false)
-        }]
-    );
-}
-
-#[test]
-fn takes_the_macros_of_the_food_log() {
-    let macros = |content: &str| {
-        let log = format!(r#"{{"mealDate":"2026-12-21","dailyNutritionContent":{content}}}"#);
-        let log: NutritionLog = serde_json::from_str(&log).unwrap();
-        let today = NaiveDate::from_ymd_opt(2026, 12, 22).unwrap();
-        let day = merge_daily_health(&[], &[], &[], &[], &[log], today).remove(0);
-        (day.protein, day.carbs, day.fat, day.macros_logged)
-    };
-
-    assert_eq!(
-        macros(r#"{"calories":2848,"carbs":261,"fat":78,"protein":103}"#),
-        (Some(103), Some(261), Some(78), true)
-    );
-    // From MyFitnessPal
-    assert_eq!(macros(r#"{"calories":3086}"#), (None, None, None, false));
-}
-
-#[tokio::test]
-async fn the_macros_logged_in_connect_replace_those_entered_and_cannot_be_changed() {
-    let db = test_db().await;
-    let set = async |protein: u16| {
-        let date = midnight("2026-12-20");
-        db.run_in_connection(async move |conn| {
-            Ok(DailyHealth::set_macros(conn, date, Some(protein), None, None).await?)
-        })
-        .await
-        .unwrap()
-    };
-    let stored = async || {
-        db.run_in_connection(async |conn| Ok(DailyHealth::get_by_range(conn, None).await?))
-            .await
-            .unwrap()
-            .remove(0)
-    };
-    let logged = DailyHealth {
-        protein: Some(103),
-        carbs: Some(261),
-        fat: Some(78),
-        macros_logged: true,
-        ..day("2026-12-20", 100, false)
-    };
-
-    upsert(&db, vec![day("2026-12-20", 100, true)]).await;
-    assert!(set(160).await);
-    store_health(&db, Ok(vec![logged.clone()])).await.unwrap();
-    assert!(!set(160).await);
-    assert_eq!(stored().await, logged);
-
-    // No longer logged in Connect: kept, but editable
-    store_health(&db, Ok(vec![day("2026-12-20", 100, false)]))
-        .await
-        .unwrap();
-    assert_eq!(
-        stored().await,
-        DailyHealth {
-            macros_logged: false,
-            ..logged
-        }
-    );
-    assert!(set(160).await);
 }

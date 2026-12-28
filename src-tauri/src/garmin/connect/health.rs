@@ -1,16 +1,15 @@
 use std::collections::BTreeMap;
 
 use chrono::{Days, NaiveDate};
-use futures_util::stream::{self, StreamExt};
-use tauri_plugin_log::log::{info, warn};
+use tauri_plugin_log::log::info;
 
 use super::{ConnectClient, log_error, with_retry};
 use crate::{
-    dao::body::daily_health::DailyHealth,
+    dao::body::health::Health,
     garmin::connect::{
         client::{
             BodyBatteryReport, DailySummaries, DailySummary, GarminClient, HrvSummaries,
-            HrvSummary, NutritionLog, SleepSummary,
+            HrvSummary, SleepSummary,
         },
         errors::{ConnectError, Result},
     },
@@ -21,24 +20,19 @@ use crate::{
 const HEALTH_CHUNK_DAYS: u64 = 14;
 /// Days of history downloaded when none is stored yet.
 const HEALTH_HISTORY_DAYS: u64 = 90;
-/// Food logs downloaded at once: their endpoint only takes a day.
-const NUTRITION_CONCURRENCY: usize = 4;
 
 impl ConnectClient {
     /// Downloads the health metrics of each day from `from` (or the last `HEALTH_HISTORY_DAYS`
     /// without it) to today, both included; today is marked pending.
-    pub async fn list_daily_health(&self, from: Option<NaiveDate>) -> Result<Vec<DailyHealth>> {
+    pub async fn list_health(&self, from: Option<NaiveDate>) -> Result<Vec<Health>> {
         info!("Listing daily health metrics...");
 
         let client = self.api_client().await?;
         let today = chrono::Local::now().date_naive();
-        let mut start = from.unwrap_or_else(|| today - Days::new(HEALTH_HISTORY_DAYS - 1));
 
         let mut days = Vec::new();
-        while start <= today {
-            let end = (start + Days::new(HEALTH_CHUNK_DAYS - 1)).min(today);
+        for (start, end) in day_chunks(from, today) {
             days.extend(Self::fetch_health_range(&client, start, end, today).await?);
-            start = end + Days::new(1);
         }
 
         info!("Listed {} days of health metrics.", days.len());
@@ -50,9 +44,7 @@ impl ConnectClient {
         start: NaiveDate,
         end: NaiveDate,
         today: NaiveDate,
-    ) -> Result<Vec<DailyHealth>> {
-        let nutrition = Self::fetch_nutrition(client, start, end);
-        let (start, end) = (start.format("%Y-%m-%d"), end.format("%Y-%m-%d"));
+    ) -> Result<Vec<Health>> {
         let summaries_path =
             format!("/usersummary-service/v2/dailysummaries?startDate={start}&endDate={end}");
         let sleep_path = format!(
@@ -63,12 +55,11 @@ impl ConnectClient {
             "/wellness-service/wellness/bodyBattery/reports/daily?startDate={start}&endDate={end}"
         );
 
-        let (summaries, sleeps, hrvs, batteries, nutrition) = futures_util::try_join!(
+        let (summaries, sleeps, hrvs, batteries) = futures_util::try_join!(
             with_retry(|| client.get_json_or_default::<DailySummaries>(&summaries_path)),
             with_retry(|| client.get_json_or_default::<Vec<SleepSummary>>(&sleep_path)),
             with_retry(|| client.get_json_or_default::<HrvSummaries>(&hrv_path)),
             with_retry(|| client.get_json_or_default::<Vec<BodyBatteryReport>>(&battery_path)),
-            async { Ok(nutrition.await) },
         )
         .map_err(|e| {
             log_error(
@@ -77,54 +68,40 @@ impl ConnectClient {
             )
         })?;
 
-        Ok(merge_daily_health(
+        Ok(merge_health(
             &summaries.data,
             &sleeps,
             &hrvs.hrv_summaries,
             &batteries,
-            &nutrition,
             today,
         ))
     }
+}
 
-    /// Food logs of the days from `start` to `end`. They only complete the daily summaries, so on an error the days left are given up, without failing.
-    async fn fetch_nutrition(
-        client: &GarminClient,
-        start: NaiveDate,
-        end: NaiveDate,
-    ) -> Vec<NutritionLog> {
-        let mut requests = stream::iter(start.iter_days().take_while(|day| *day <= end))
-            .map(|day| async move {
-                let path = format!("/nutrition-service/food/logs/{}", day.format("%Y-%m-%d"));
-                with_retry(|| client.get_json_or_default::<NutritionLog>(&path)).await
-            })
-            .buffered(NUTRITION_CONCURRENCY);
-
-        let mut logs = Vec::new();
-        while let Some(log) = requests.next().await {
-            match log {
-                Ok(log) => logs.push(log),
-                Err(e) => {
-                    warn!("Food logs not available, using the calories of the summaries: {e}");
-                    break;
-                }
-            }
-        }
-        logs
-    }
+/// First and last day of each request from `from` (or the last `HEALTH_HISTORY_DAYS` without it) to
+/// `today`, both included.
+pub(super) fn day_chunks(
+    from: Option<NaiveDate>,
+    today: NaiveDate,
+) -> impl Iterator<Item = (NaiveDate, NaiveDate)> {
+    let start = from.unwrap_or_else(|| today - Days::new(HEALTH_HISTORY_DAYS - 1));
+    std::iter::successors(Some(start), |start| {
+        Some(*start + Days::new(HEALTH_CHUNK_DAYS))
+    })
+    .take_while(move |start| *start <= today)
+    .map(move |start| (start, (start + Days::new(HEALTH_CHUNK_DAYS - 1)).min(today)))
 }
 
 /// Joins the answers of the health endpoints into one row per day, oldest first. Days from `today`
 /// on are marked pending, as they aren't over.
-pub fn merge_daily_health(
+pub fn merge_health(
     summaries: &[DailySummary],
     sleeps: &[SleepSummary],
     hrvs: &[HrvSummary],
     batteries: &[BodyBatteryReport],
-    nutrition: &[NutritionLog],
     today: NaiveDate,
-) -> Vec<DailyHealth> {
-    let mut days: BTreeMap<NaiveDate, DailyHealth> = BTreeMap::new();
+) -> Vec<Health> {
+    let mut days: BTreeMap<NaiveDate, Health> = BTreeMap::new();
 
     for s in summaries {
         if let Some(row) = day_row(&mut days, &s.calendar_date) {
@@ -134,23 +111,6 @@ pub fn merge_daily_health(
             row.stress = to_int(s.stress.avg_level);
             row.moderate_minutes = to_int(s.intensity_minutes.moderate);
             row.vigorous_minutes = to_int(s.intensity_minutes.vigorous);
-            row.calories_consumed = to_int(s.calories.consumed_value);
-            row.calories_active = to_int(s.calories.burned_active);
-            row.calories_total = to_int(s.calories.burned_total);
-        }
-    }
-
-    // The summaries may miss food logged in Connect itself, so the total of the log prevails
-    for log in nutrition {
-        let eaten = &log.daily_nutrition_content;
-        if let Some(row) = day_row(&mut days, &log.meal_date) {
-            row.calories_consumed = to_int(eaten.calories).or(row.calories_consumed);
-            row.protein = to_int(eaten.protein);
-            row.carbs = to_int(eaten.carbs);
-            row.fat = to_int(eaten.fat);
-            row.macros_logged = [row.protein, row.carbs, row.fat]
-                .iter()
-                .any(Option::is_some);
         }
     }
 
@@ -194,7 +154,7 @@ pub fn merge_daily_health(
     }
 
     days.into_iter()
-        .map(|(day, row)| DailyHealth {
+        .map(|(day, row)| Health {
             pending: day >= today,
             ..row
         })
@@ -204,7 +164,7 @@ pub fn merge_daily_health(
 /// Fills the stages of the sleep of `row` from `s`, working out those Connect lacks: a single
 /// stage missing is what the others leave of the time asleep, and the time awake what the time
 /// asleep leaves of the time in bed.
-fn sleep_stages(row: &mut DailyHealth, s: &SleepSummary) {
+fn sleep_stages(row: &mut Health, s: &SleepSummary) {
     row.deep_sleep_seconds = to_int(s.deep_sleep_seconds);
     row.light_sleep_seconds = to_int(s.light_sleep_seconds);
     row.rem_sleep_seconds = to_int(s.rem_sleep_seconds);
@@ -239,13 +199,10 @@ fn sleep_stages(row: &mut DailyHealth, s: &SleepSummary) {
 }
 
 /// Row of the day `date` (`YYYY-MM-DD`), added empty if missing; `None` if the date is invalid.
-fn day_row<'a>(
-    days: &'a mut BTreeMap<NaiveDate, DailyHealth>,
-    date: &str,
-) -> Option<&'a mut DailyHealth> {
+fn day_row<'a>(days: &'a mut BTreeMap<NaiveDate, Health>, date: &str) -> Option<&'a mut Health> {
     let day = NaiveDate::parse_from_str(date, "%Y-%m-%d").ok()?;
     let midnight = date_midnight(day)?;
-    Some(days.entry(day).or_insert_with(|| DailyHealth {
+    Some(days.entry(day).or_insert_with(|| Health {
         date: midnight,
         ..Default::default()
     }))
@@ -263,7 +220,7 @@ fn level_at(values: &[Vec<Option<f64>>], time: i64) -> Option<u8> {
 }
 
 /// A non-negative number Connect sent, as the integer type of its column.
-fn to_int<T: TryFrom<i64>>(value: Option<f64>) -> Option<T> {
+pub(super) fn to_int<T: TryFrom<i64>>(value: Option<f64>) -> Option<T> {
     value
         .filter(|v| v.is_finite() && *v >= 0.0)
         .and_then(|v| T::try_from(v.round() as i64).ok())

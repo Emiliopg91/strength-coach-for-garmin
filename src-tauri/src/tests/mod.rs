@@ -22,9 +22,10 @@ mod connectivity;
 mod copilot;
 mod create_activity;
 mod credentials;
-mod daily_health;
 mod device_sync;
 mod dto;
+mod health;
+mod nutrition;
 // The dump tool only exists in debug builds
 #[cfg(debug_assertions)]
 mod dump;
