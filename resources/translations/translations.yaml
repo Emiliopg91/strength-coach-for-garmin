@@ -1760,6 +1760,12 @@ nutrition:
 macros:
   en: Macros
   es: Macros
+day_total:
+  en: Total of the day
+  es: Total del día
+edit_macros:
+  en: Edit macros
+  es: Editar macros
 macros_entered_hint:
   en: Leave the three empty to remove them. If Garmin Connect has its own, they come back
   es: Deja los tres vacíos para quitarlos. Si Garmin Connect tiene los suyos, vuelven esos

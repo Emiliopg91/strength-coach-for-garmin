@@ -5,11 +5,10 @@ import { ReactNode, useContext } from "react";
 /** A metric of a group: its label and value as shown. */
 export type Metric = [label: string, value: ReactNode];
 
-/** Metrics about the same, with what goes below them, if anything. */
+/** Metrics about the same. */
 export type MetricGroup = {
     title: string;
     metrics: Metric[];
-    footer?: ReactNode;
 };
 
 type Props = {
@@ -17,7 +16,7 @@ type Props = {
     date: number;
     /** Shown before the groups */
     note?: string;
-    groups: MetricGroup[];
+    groups?: MetricGroup[];
     /** Shown after the groups */
     children?: ReactNode;
     onClose: () => void;
@@ -29,7 +28,7 @@ type Props = {
 export function DayDetailsModal({
     date,
     note,
-    groups,
+    groups = [],
     children,
     onClose,
     size,
@@ -44,7 +43,7 @@ export function DayDetailsModal({
             body={
                 <>
                     {note && <p className="health-details-pending">{note}</p>}
-                    {groups.map(({ title, metrics, footer }) => (
+                    {groups.map(({ title, metrics }) => (
                         <fieldset key={title} className="health-details-group">
                             <legend>{translate(title)}</legend>
                             <table>
@@ -61,7 +60,6 @@ export function DayDetailsModal({
                                     ))}
                                 </tbody>
                             </table>
-                            {footer}
                         </fieldset>
                     ))}
                     {children}
