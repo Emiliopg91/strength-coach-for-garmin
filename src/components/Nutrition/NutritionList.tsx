@@ -99,7 +99,9 @@ export function NutritionList() {
     // The coach may record the macros
     useBackendEvent<void>(BackendListener.onDataChanged, refreshQuietly);
     const [visibleDays, sentinel] = useBatchedRows(days);
-    const [details, setDetails] = useState<NutritionDay>();
+    // By its date, as the food logged changes the day while it is open
+    const [detailsDate, setDetailsDate] = useState<number>();
+    const details = days.find((day) => day.date === detailsDate);
     const withLoading = useLoadingTask();
     const dailyResting = HealthUtils.dailyRestingCalories(days);
 
@@ -154,7 +156,9 @@ export function NutritionList() {
                                 key={day.date}
                                 day={day}
                                 dailyResting={dailyResting}
-                                onSelect={setDetails}
+                                onSelect={(selected) =>
+                                    setDetailsDate(selected.date)
+                                }
                             />
                         ))}
                         {sentinel}
@@ -164,7 +168,7 @@ export function NutritionList() {
             {details && (
                 <NutritionDetailsModal
                     day={details}
-                    onClose={() => setDetails(undefined)}
+                    onClose={() => setDetailsDate(undefined)}
                     onSaved={refreshList}
                 />
             )}

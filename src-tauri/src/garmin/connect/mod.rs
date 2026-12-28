@@ -4,6 +4,7 @@ pub mod errors;
 
 pub mod activities;
 pub(crate) mod credentials;
+pub mod foods;
 pub mod health;
 pub mod nutrition;
 mod profile;
@@ -37,12 +38,21 @@ const NETWORK_RETRY_ATTEMPTS: u32 = 2;
 const NETWORK_RETRY_DELAY: Duration = Duration::from_millis(500);
 const TOKEN_EXPIRY_MARGIN_SECS: i64 = 300;
 
+/// Region and language of the food database, as chosen in Connect.
+#[derive(Clone, Default)]
+struct FoodLocale {
+    region: Option<String>,
+    language: Option<String>,
+}
+
 /// The logged user and their tokens.
 #[derive(Default)]
 struct Session {
     email: Option<String>,
     oauth1: Option<OAuth1Token>,
     oauth2: Option<OAuth2Token>,
+    /// `None` until it's first needed
+    food_locale: Option<FoodLocale>,
 }
 
 impl Session {

@@ -20,3 +20,65 @@
     margin-left: auto;
   }
 }
+
+/* The totals of a meal, with the button to add food at the end */
+.food-meal-header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+
+  > button {
+    margin-left: auto;
+  }
+}
+
+/* A food to open or choose */
+.food-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 4px 8px;
+  border-radius: 4px;
+  cursor: pointer;
+
+  &:hover {
+    background-color: rgb(255 255 255 / 8%);
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--primary-text-color);
+  }
+}
+
+.food-name {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+
+  > small {
+    display: block;
+    font-size: var(--font-sm);
+    opacity: 0.7;
+  }
+}
+
+.food-nutrients {
+  display: flex;
+  gap: 10px;
+  font-size: var(--font-sm);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.food-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.food-meals-hint {
+  margin: 10px 0;
+  font-size: var(--font-sm);
+  font-style: italic;
+  opacity: 0.7;
+}

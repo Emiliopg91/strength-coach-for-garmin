@@ -10,14 +10,18 @@ use tauri_plugin_log::log::{error, info};
 use crate::{
     ConnectHandle, MtpLock, SettingsLock,
     dao::{activities::pending::ActivityPending, devices::Device, workouts::device::DeviceStatus},
-    dto::devices::DeviceListItem,
-    garmin::DownloadedFiles,
+    dto::{
+        devices::DeviceListItem,
+        foods::{Food, FoodDay, FoodPage, UsualFoods},
+    },
+    garmin::{DownloadedFiles, connect::foods::food_day},
     logic::{
         activities::helpers::import::{finish_activity_import, import_pending_activities},
         fit_settings,
         garmin::helpers::{
             connect::{
                 activities::{activities_to_download, spawn_activity_uploads},
+                foods::{day_at, store_logged_totals},
                 health::{fetch_health, store_health},
                 nutrition::{fetch_nutrition, store_nutrition},
                 pending::up_to_date_connect,
@@ -222,6 +226,151 @@ pub async fn import_nutrition_from_connect(
             "Error importing the daily nutrition",
         )
     })
+}
+
+/// The goals and the meals of the day at `date` with the food logged in Connect, `None` if they can't be known: no
+/// session, no network or no meals set up, as without Connect+. The totals stored of the day are
+/// updated, letting the frontend know if they changed.
+pub async fn get_food_day<R: Runtime>(
+    pool: &DatabasePool,
+    connect: &ConnectHandle,
+    app: &AppHandle<R>,
+    date: u32,
+) -> Result<Option<FoodDay>, String> {
+    let day = day_at(date)?;
+    if !connect.is_available() {
+        return Ok(None);
+    }
+    // Already logged
+    let Ok(log) = connect.food_log(day).await else {
+        return Ok(None);
+    };
+    if log.meal_details.is_empty() {
+        return Ok(None);
+    }
+    match store_logged_totals(pool, date, &log).await {
+        Ok(true) => {
+            let _ = NutritionAdded.emit(app);
+        }
+        Ok(false) => {}
+        Err(e) => error!("Error storing the totals of the food log: {e}"),
+    }
+    Ok(Some(food_day(log)))
+}
+
+/// Foods of Connect that match `query`, from the one at `start` on.
+pub async fn search_foods(
+    settings: &SettingsLock,
+    connect: &ConnectHandle,
+    query: &str,
+    start: u32,
+) -> Result<FoodPage, String> {
+    connect.search_foods(query, start).await.map_err(|e| {
+        report_error(
+            e,
+            settings,
+            "error_searching_foods",
+            "Error searching foods",
+        )
+    })
+}
+
+/// Searches suggested while typing `query`; none if they can't be known.
+pub async fn suggest_foods(connect: &ConnectHandle, query: &str) -> Result<Vec<String>, String> {
+    Ok(connect.suggest_foods(query).await.unwrap_or_default())
+}
+
+/// Foods logged lately in the meal `meal` and favorites, each empty if it can't be known.
+pub async fn get_usual_foods(
+    connect: &ConnectHandle,
+    date: u32,
+    meal: u64,
+) -> Result<UsualFoods, String> {
+    let (recent, favorites) = futures_util::join!(
+        connect.recent_foods(day_at(date)?, meal),
+        connect.favorite_foods()
+    );
+    Ok(UsualFoods {
+        recent: recent.unwrap_or_default(),
+        favorites: favorites.unwrap_or_default(),
+    })
+}
+
+/// Logs in Connect `quantity` servings of `food` in the meal `meal` of the day at `date`.
+pub async fn log_food(
+    settings: &SettingsLock,
+    connect: &ConnectHandle,
+    date: u32,
+    meal: u64,
+    food: &Food,
+    serving: &str,
+    quantity: f64,
+) -> Result<(), String> {
+    let res = async {
+        check_quantity(quantity)?;
+        connect
+            .log_food(day_at(date)?, meal, food, serving, quantity)
+            .await
+            .map_err(|e| e.to_string())
+    };
+    res.await
+        .map_err(|e| report_error(e, settings, "error_logging_food", "Error logging food"))
+}
+
+/// Changes in Connect the servings of the food logged as `log_id` on the day at `date`.
+pub async fn update_logged_food(
+    settings: &SettingsLock,
+    connect: &ConnectHandle,
+    date: u32,
+    log_id: &str,
+    quantity: f64,
+) -> Result<(), String> {
+    let res = async {
+        check_quantity(quantity)?;
+        connect
+            .update_logged_food(day_at(date)?, log_id, quantity)
+            .await
+            .map_err(|e| e.to_string())
+    };
+    res.await.map_err(|e| {
+        report_error(
+            e,
+            settings,
+            "error_logging_food",
+            "Error changing logged food",
+        )
+    })
+}
+
+/// Deletes from Connect what was logged as `log_id` on the day at `date`.
+pub async fn delete_logged_food(
+    settings: &SettingsLock,
+    connect: &ConnectHandle,
+    date: u32,
+    log_id: &str,
+) -> Result<(), String> {
+    let res = async {
+        connect
+            .delete_logged_food(day_at(date)?, log_id)
+            .await
+            .map_err(|e| e.to_string())
+    };
+    res.await.map_err(|e| {
+        report_error(
+            e,
+            settings,
+            "error_deleting_food",
+            "Error deleting logged food",
+        )
+    })
+}
+
+fn check_quantity(quantity: f64) -> Result<(), String> {
+    if quantity.is_finite() && quantity > 0.0 {
+        Ok(())
+    } else {
+        Err(format!("Invalid quantity: {quantity}"))
+    }
 }
 
 /// Whether Connect has to be imported when the app starts: the user enabled it and is logged in.

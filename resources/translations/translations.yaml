@@ -1754,6 +1754,57 @@ estimated_calories:
 error_importing_health:
   en: Error importing the health metrics from Garmin Connect
   es: Error importando las métricas de salud desde Garmin Connect
+meal_breakfast:
+  en: Breakfast
+  es: Desayuno
+meal_lunch:
+  en: Lunch
+  es: Comida
+meal_dinner:
+  en: Dinner
+  es: Cena
+meal_snacks:
+  en: Snacks
+  es: Tentempiés
+add_food:
+  en: Add food
+  es: Añadir alimento
+search_food:
+  en: Search food
+  es: Buscar alimento
+no_foods_found:
+  en: No food found
+  es: No se ha encontrado ningún alimento
+recent_foods:
+  en: Recent
+  es: Recientes
+favorite_foods:
+  en: Favorites
+  es: Favoritos
+more_foods:
+  en: More results
+  es: Más resultados
+food_serving:
+  en: Serving
+  es: Ración
+food_amount:
+  en: Amount
+  es: Cantidad
+quick_calories:
+  en: Calories without a food
+  es: Calorías sin alimento
+macros_entered_meals:
+  en: The macros entered by hand prevail over these meals. Remove them to use those of Garmin Connect
+  es: Los macros introducidos a mano prevalecen sobre estas comidas. Quítalos para usar los de Garmin Connect
+error_searching_foods:
+  en: Error searching food in Garmin Connect
+  es: Error buscando alimentos en Garmin Connect
+error_logging_food:
+  en: Error logging the food in Garmin Connect
+  es: Error registrando el alimento en Garmin Connect
+error_deleting_food:
+  en: Error deleting the food from Garmin Connect
+  es: Error eliminando el alimento de Garmin Connect
 error_importing_nutrition:
   en: Error importing the nutrition from Garmin Connect
   es: Error importando la nutrición desde Garmin Connect

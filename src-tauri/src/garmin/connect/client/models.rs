@@ -432,6 +432,133 @@ pub struct NutritionLog {
     pub meal_date: String,
     #[serde(deserialize_with = "null_default")]
     pub daily_nutrition_content: NutritionContent,
+    #[serde(deserialize_with = "null_default")]
+    pub daily_nutrition_goals: NutritionGoals,
+    #[serde(deserialize_with = "null_default")]
+    pub meal_details: Vec<MealDetails>,
+}
+
+/// A meal of a day with the food logged in it
+#[derive(Debug, Clone, Default, Deserialize)]
+#[serde(rename_all = "camelCase", default)]
+pub struct MealDetails {
+    #[serde(deserialize_with = "null_default")]
+    pub meal: NutritionMeal,
+    #[serde(deserialize_with = "null_default")]
+    pub meal_nutrition_content: NutritionContent,
+    #[serde(deserialize_with = "null_default")]
+    pub meal_nutrition_goals: NutritionGoals,
+    #[serde(deserialize_with = "null_default")]
+    pub logged_foods: Vec<LoggedFoodEntry>,
+}
+
+/// What to eat in a day or a meal, each missing without a goal: as set up and adjusted to the
+/// activity of the day
+#[derive(Debug, Clone, Default, Deserialize)]
+#[serde(rename_all = "camelCase", default)]
+pub struct NutritionGoals {
+    #[serde(flatten)]
+    pub base: NutritionContent,
+    pub adjusted_calories: Option<f64>,
+    pub adjusted_protein: Option<f64>,
+    pub adjusted_carbs: Option<f64>,
+    pub adjusted_fat: Option<f64>,
+}
+
+/// A meal as set up by the user
+#[derive(Debug, Clone, Default, Deserialize)]
+#[serde(rename_all = "camelCase", default)]
+pub struct NutritionMeal {
+    pub meal_id: u64,
+    #[serde(deserialize_with = "null_default")]
+    pub meal_name: String,
+    /// Hours of the meal as `HH:MM:SS`, missing in those the user added
+    pub start_time: Option<String>,
+    pub end_time: Option<String>,
+}
+
+/// A food logged, or some calories without one
+#[derive(Debug, Clone, Default, Deserialize)]
+#[serde(rename_all = "camelCase", default)]
+pub struct LoggedFoodEntry {
+    #[serde(deserialize_with = "null_default")]
+    pub log_id: String,
+    pub log_timestamp: Option<String>,
+    pub log_category: Option<String>,
+    pub meal_time: Option<String>,
+    pub serving_qty: Option<f64>,
+    /// Missing without a food
+    pub food_meta_data: Option<FoodMetaData>,
+    /// Of one serving
+    #[serde(deserialize_with = "null_default")]
+    pub nutrition_content: FoodContent,
+    /// Name of the calories added without a food
+    pub name: Option<String>,
+    pub custom_meal_id: Option<serde_json::Value>,
+}
+
+/// What identifies a food
+#[derive(Debug, Clone, Default, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct FoodMetaData {
+    pub food_id: String,
+    pub food_name: String,
+    pub brand_name: Option<String>,
+    /// `FATSECRET`, or `GARMIN` for those of the user
+    pub source: String,
+    pub region_code: Option<String>,
+    pub language_code: Option<String>,
+}
+
+/// A serving of a food
+#[derive(Debug, Clone, Default, Deserialize)]
+#[serde(rename_all = "camelCase", default)]
+pub struct FoodContent {
+    pub serving_id: Option<String>,
+    pub serving_unit: Option<String>,
+    pub number_of_units: Option<f64>,
+    #[serde(flatten)]
+    pub nutrients: NutritionContent,
+}
+
+/// Settings of the food log
+#[derive(Debug, Clone, Default, Deserialize)]
+#[serde(rename_all = "camelCase", default)]
+pub struct NutritionSettings {
+    pub region_code: Option<String>,
+    pub language_code: Option<String>,
+}
+
+/// Change to the food logged on a day
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct FoodLogRequest {
+    pub meal_date: NaiveDate,
+    pub food_log_items: [FoodLogItem; 1],
+}
+
+/// A food to log, or already logged to change it
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct FoodLogItem {
+    /// `None` for a new one
+    pub log_id: Option<String>,
+    /// In UTC, with milliseconds
+    pub log_timestamp: String,
+    pub log_source: &'static str,
+    pub log_category: String,
+    /// As `HH:MM:SS`
+    pub meal_time: Option<String>,
+    /// `ADD` or `UPDATE`
+    pub action: &'static str,
+    pub meal_id: u64,
+    pub food_id: String,
+    pub serving_id: String,
+    pub source: String,
+    pub region_code: Option<String>,
+    pub language_code: Option<String>,
+    pub serving_qty: f64,
+    pub custom_meal_id: Option<serde_json::Value>,
 }
 
 /// Totals of the food logged in one day, empty without any

@@ -18,15 +18,27 @@ type Props = {
     /** Shown before the groups */
     note?: string;
     groups: MetricGroup[];
+    /** Shown after the groups */
+    children?: ReactNode;
     onClose: () => void;
+    /** Takes the whole width up to this breakpoint; without it the dialog fits its content */
+    size?: "sm" | "md";
 };
 
 /** The metrics of a day, each group in its box. */
-export function DayDetailsModal({ date, note, groups, onClose }: Props) {
+export function DayDetailsModal({
+    date,
+    note,
+    groups,
+    children,
+    onClose,
+    size,
+}: Props) {
     const { translate, formatDate } = useContext(I18nSettingsContext);
 
     return (
         <Modal
+            size={size}
             onClose={onClose}
             header={<span>{formatDate(date)}</span>}
             body={
@@ -52,6 +64,7 @@ export function DayDetailsModal({ date, note, groups, onClose }: Props) {
                             {footer}
                         </fieldset>
                     ))}
+                    {children}
                 </>
             }
         />

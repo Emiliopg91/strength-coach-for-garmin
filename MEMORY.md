@@ -85,6 +85,12 @@ or remove those that stop being true. Nothing personal about the user goes here.
   downloaded, they would make the first sync skip the history.
 - **Nutrition works without Connect**, unlike Health: the calories burned it lacks are estimated when read, never stored.
 
+- **The food of Connect isn't stored**, only the totals of the day: meals, searches, recent foods and favorites are asked
+  each time. *Why*: the user's choice. Without session, network or Connect+, the meals are just not shown, with no
+  notice; only what the user asks for (searching, logging, changing, deleting) notifies its errors.
+- **Totals of the food log only update days already downloaded**. *Why*: a new row would be taken for a sync and make the
+  next one skip the days before it.
+
 ## Coach
 
 - **Internet asked once per question**, not per search, and only when the user asks for it, plainly or by what
@@ -126,3 +132,9 @@ or remove those that stop being true. Nothing personal about the user goes here.
   in December 2026), so the calories consumed come from `/nutrition-service/food/logs/<day>`, one day per request, and
   the summary is the fallback. It also has the macros, but only for food logged in Connect: with MyFitnessPal it just
   tells the calories.
+- **Writing the food log (Connect+)**: the endpoints come from `python-garminconnect` (`docs/API_ENDPOINTS.md`), which has
+  many more (barcode, custom foods, recipes, quick add). Logging isn't retried, as it could be logged twice, and an
+  update sends the whole item. Connect rejects food at a time within the hours of another meal for some of them.
+  The shape of the recent foods, favorites and suggestions isn't documented, so they are parsed leniently.
+- **The total of a food log may add two sources**: on a day, 2848 kcal were the 2180 of its food plus the 668 of the
+  `consumedValue` of the summary (December 2026), which have no macros. They seem to be those of MyFitnessPal.

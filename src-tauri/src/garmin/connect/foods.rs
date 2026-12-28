@@ -1,0 +1,365 @@
+use chrono::{Local, NaiveDate, SecondsFormat, Utc};
+use serde_json::Value;
+
+use super::{ConnectClient, FoodLocale, log_error, with_retry};
+use crate::{
+    dto::foods::{Food, FoodDay, FoodMeal, FoodNutrients, FoodPage, FoodServing, LoggedFood},
+    garmin::connect::{
+        client::{
+            FoodContent, FoodLogItem, FoodLogRequest, FoodMetaData, GarminError, LoggedFoodEntry,
+            NutritionContent, NutritionGoals, NutritionLog, NutritionMeal, NutritionSettings,
+        },
+        errors::{ConnectError, Result},
+    },
+};
+
+const FOOD_LOGS_PATH: &str = "/nutrition-service/food/logs";
+const FOODS_PER_PAGE: u32 = 20;
+
+fn foods_error(line: &str) -> impl Fn(GarminError) -> ConnectError {
+    move |e| log_error(line, ConnectError::Foods(e))
+}
+
+fn encode(text: &str) -> String {
+    url::form_urlencoded::byte_serialize(text.as_bytes()).collect()
+}
+
+fn day_path(date: NaiveDate) -> String {
+    format!("{FOOD_LOGS_PATH}/{date}")
+}
+
+impl ConnectClient {
+    /// The food logged on `date`.
+    pub async fn food_log(&self, date: NaiveDate) -> Result<NutritionLog> {
+        let client = self.api_client().await?;
+        let path = day_path(date);
+        with_retry(|| client.get_json_or_default(&path))
+            .await
+            .map_err(foods_error("Error fetching the food log"))
+    }
+
+    /// Page of the foods that match `query`, from the one at `start` on.
+    pub async fn search_foods(&self, query: &str, start: u32) -> Result<FoodPage> {
+        let path = format!(
+            "/nutrition-service/food/search?searchExpression={}{}&start={start}&limit={FOODS_PER_PAGE}",
+            encode(query),
+            self.food_locale_params().await?
+        );
+        let page = self.get_foods(&path).await?;
+        Ok(FoodPage {
+            foods: parse_foods(&page),
+            count: page["results"].as_array().map_or(0, |r| r.len() as u32),
+            more: page["moreDataAvailable"].as_bool().unwrap_or(false),
+        })
+    }
+
+    /// Searches suggested for the partly typed `query`.
+    pub async fn suggest_foods(&self, query: &str) -> Result<Vec<String>> {
+        let path = format!(
+            "/nutrition-service/food/search/autocomplete?searchExpression={}{}",
+            encode(query),
+            self.food_locale_params().await?
+        );
+        Ok(parse_suggestions(&self.get_foods(&path).await?))
+    }
+
+    /// Foods logged lately in the meal `meal`, up to `date`.
+    pub async fn recent_foods(&self, date: NaiveDate, meal: u64) -> Result<Vec<Food>> {
+        let path = format!(
+            "/nutrition-service/food/recent/{date}?mealId={meal}&start=0&limit={FOODS_PER_PAGE}&sort=TIME_DESC"
+        );
+        Ok(parse_foods(&self.get_foods(&path).await?))
+    }
+
+    /// Foods the user marked as favorites.
+    pub async fn favorite_foods(&self) -> Result<Vec<Food>> {
+        const PATH: &str = "/nutrition-service/favorite?start=0&limit=50&includeContent=true";
+        Ok(parse_foods(&self.get_foods(PATH).await?))
+    }
+
+    /// Logs `quantity` servings of `food` in the meal `meal` of `date`.
+    pub async fn log_food(
+        &self,
+        date: NaiveDate,
+        meal: u64,
+        food: &Food,
+        serving: &str,
+        quantity: f64,
+    ) -> Result<()> {
+        let log = self.food_log(date).await?;
+        let time = log
+            .meal_details
+            .iter()
+            .find(|m| m.meal.meal_id == meal)
+            .map(|m| meal_time(&m.meal, &Local::now().format("%H:%M:%S").to_string()))
+            .ok_or_else(|| {
+                foods_error("Error logging food")(GarminError::invalid_response("Unknown meal"))
+            })?;
+        let item = FoodLogItem {
+            log_id: None,
+            log_timestamp: Utc::now().to_rfc3339_opts(SecondsFormat::Millis, true),
+            log_source: "GCW",
+            log_category: "REGULAR_LOG".into(),
+            meal_time: Some(time),
+            action: "ADD",
+            meal_id: meal,
+            food_id: food.id.clone(),
+            serving_id: serving.to_string(),
+            source: food.source.clone(),
+            region_code: food.region.clone(),
+            language_code: food.language.clone(),
+            serving_qty: quantity,
+            custom_meal_id: None,
+        };
+        self.put_food(date, item).await
+    }
+
+    /// Changes to `quantity` the servings of the food logged as `log_id` on `date`.
+    pub async fn update_logged_food(
+        &self,
+        date: NaiveDate,
+        log_id: &str,
+        quantity: f64,
+    ) -> Result<()> {
+        // The item is sent whole
+        let log = self.food_log(date).await?;
+        let item = updated_item(&log, log_id, quantity).ok_or_else(|| {
+            foods_error("Error changing logged food")(GarminError::invalid_response(
+                "The food is no longer logged",
+            ))
+        })?;
+        self.put_food(date, item).await
+    }
+
+    /// Deletes what was logged as `log_id` on `date`.
+    pub async fn delete_logged_food(&self, date: NaiveDate, log_id: &str) -> Result<()> {
+        let body = serde_json::json!({ "logIds": [log_id] });
+        self.api_client()
+            .await?
+            .delete_json(&day_path(date), &body)
+            .await
+            .map_err(foods_error("Error deleting logged food"))
+    }
+
+    /// Not retried: an attempt without an answer may have been applied, and it would be logged twice.
+    async fn put_food(&self, date: NaiveDate, item: FoodLogItem) -> Result<()> {
+        let body = FoodLogRequest {
+            meal_date: date,
+            food_log_items: [item],
+        };
+        self.api_client()
+            .await?
+            .put_json(FOOD_LOGS_PATH, &body)
+            .await
+            .map_err(foods_error("Error logging food"))
+    }
+
+    async fn get_foods(&self, path: &str) -> Result<Value> {
+        let client = self.api_client().await?;
+        with_retry(|| client.get_json_or_default(path))
+            .await
+            .map_err(foods_error("Error fetching foods"))
+    }
+
+    /// Query parameters with the region and language of the food database the user chose in Connect,
+    /// asked once per session.
+    async fn food_locale_params(&self) -> Result<String> {
+        let cached = self.session.read().unwrap().food_locale.clone();
+        let locale = match cached {
+            Some(locale) => locale,
+            None => {
+                let client = self.api_client().await?;
+                let path = format!("/nutrition-service/settings/{}", Local::now().date_naive());
+                let settings: NutritionSettings = with_retry(|| client.get_json_or_default(&path))
+                    .await
+                    .map_err(foods_error("Error fetching the nutrition settings"))?;
+                let locale = FoodLocale {
+                    region: settings.region_code,
+                    language: settings.language_code,
+                };
+                self.session.write().unwrap().food_locale = Some(locale.clone());
+                locale
+            }
+        };
+        let param = |name: &str, value: Option<String>| {
+            value.map_or_else(String::new, |v| format!("&{name}={}", encode(&v)))
+        };
+        Ok(param("regionCode", locale.region) + &param("languageCode", locale.language))
+    }
+}
+
+/// Time to log food at in `meal`: `now` (`HH:MM:SS`) if it falls within it or it has no hours of its
+/// own, or else when it starts, as Connect rejects some meals at the time of others.
+pub fn meal_time(meal: &NutritionMeal, now: &str) -> String {
+    match (&meal.start_time, &meal.end_time) {
+        (Some(start), Some(end)) if !(start.as_str()..=end.as_str()).contains(&now) => {
+            start.clone()
+        }
+        _ => now.to_string(),
+    }
+}
+
+/// What to send to leave what was logged as `log_id` in `quantity` servings, `None` if it isn't in
+/// `log` or isn't a food.
+pub fn updated_item(log: &NutritionLog, log_id: &str, quantity: f64) -> Option<FoodLogItem> {
+    let (meal, entry) = log.meal_details.iter().find_map(|m| {
+        let entry = m.logged_foods.iter().find(|f| f.log_id == log_id)?;
+        Some((m.meal.meal_id, entry))
+    })?;
+    let food = entry.food_meta_data.as_ref()?;
+    Some(FoodLogItem {
+        log_id: Some(entry.log_id.clone()),
+        log_timestamp: entry
+            .log_timestamp
+            .clone()
+            .unwrap_or_else(|| Utc::now().to_rfc3339_opts(SecondsFormat::Millis, true)),
+        log_source: "GCW",
+        log_category: entry
+            .log_category
+            .clone()
+            .unwrap_or_else(|| "REGULAR_LOG".into()),
+        meal_time: entry.meal_time.clone(),
+        action: "UPDATE",
+        meal_id: meal,
+        food_id: food.food_id.clone(),
+        serving_id: entry.nutrition_content.serving_id.clone()?,
+        source: food.source.clone(),
+        region_code: food.region_code.clone(),
+        language_code: food.language_code.clone(),
+        serving_qty: quantity,
+        custom_meal_id: entry.custom_meal_id.clone(),
+    })
+}
+
+/// The goals and the meals of `log` with their food, in the order of Connect.
+pub fn food_day(log: NutritionLog) -> FoodDay {
+    FoodDay {
+        goals: goals(&log.daily_nutrition_goals),
+        meals: log
+            .meal_details
+            .into_iter()
+            .map(|details| FoodMeal {
+                id: details.meal.meal_id,
+                name: details.meal.meal_name,
+                nutrients: nutrients(&details.meal_nutrition_content),
+                goals: goals(&details.meal_nutrition_goals),
+                foods: details.logged_foods.into_iter().map(logged_food).collect(),
+            })
+            .collect(),
+    }
+}
+
+/// The goals adjusted to the activity, or else as set up.
+fn goals(goals: &NutritionGoals) -> FoodNutrients {
+    FoodNutrients {
+        calories: goals.adjusted_calories.or(goals.base.calories),
+        protein: goals.adjusted_protein.or(goals.base.protein),
+        carbs: goals.adjusted_carbs.or(goals.base.carbs),
+        fat: goals.adjusted_fat.or(goals.base.fat),
+    }
+}
+
+fn nutrients(content: &NutritionContent) -> FoodNutrients {
+    FoodNutrients {
+        calories: content.calories,
+        protein: content.protein,
+        carbs: content.carbs,
+        fat: content.fat,
+    }
+}
+
+fn logged_food(entry: LoggedFoodEntry) -> LoggedFood {
+    let content = &entry.nutrition_content;
+    let quantity = entry.serving_qty.unwrap_or(1.0);
+    let total = |value: Option<f64>| value.map(|v| v * quantity);
+    let of_serving = nutrients(&content.nutrients);
+    let (name, brand) = match &entry.food_meta_data {
+        Some(food) => (Some(food.food_name.clone()), food.brand_name.clone()),
+        None => (entry.name.clone(), None),
+    };
+    LoggedFood {
+        name: name.unwrap_or_default(),
+        brand,
+        quantity,
+        nutrients: FoodNutrients {
+            calories: total(of_serving.calories),
+            protein: total(of_serving.protein),
+            carbs: total(of_serving.carbs),
+            fat: total(of_serving.fat),
+        },
+        serving: entry.food_meta_data.as_ref().and(serving(content)),
+        log_id: entry.log_id,
+    }
+}
+
+fn serving(content: &FoodContent) -> Option<FoodServing> {
+    Some(FoodServing {
+        id: content.serving_id.clone()?,
+        unit: content.serving_unit.clone().unwrap_or_default(),
+        units: content.number_of_units.filter(|u| *u > 0.0).unwrap_or(1.0),
+        nutrients: nutrients(&content.nutrients),
+    })
+}
+
+/// The foods of an answer of Connect, wherever they are, each once: the search, the recent foods and
+/// the favorites wrap them differently, and the last two mix them with meals of the user.
+pub fn parse_foods(answer: &Value) -> Vec<Food> {
+    let mut foods = Vec::new();
+    collect_foods(answer, &mut foods);
+    foods
+}
+
+fn collect_foods(value: &Value, foods: &mut Vec<Food>) {
+    match value {
+        Value::Array(items) => items.iter().for_each(|item| collect_foods(item, foods)),
+        Value::Object(fields) if fields.contains_key("foodMetaData") => {
+            if let Some(food) = parse_food(value)
+                && !foods.iter().any(|f| f.id == food.id)
+            {
+                foods.push(food);
+            }
+        }
+        Value::Object(fields) => fields.values().for_each(|v| collect_foods(v, foods)),
+        _ => {}
+    }
+}
+
+/// `None` without a serving to log it with.
+fn parse_food(value: &Value) -> Option<Food> {
+    let meta: FoodMetaData = serde_json::from_value(value["foodMetaData"].clone()).ok()?;
+    let contents = match &value["nutritionContents"] {
+        Value::Array(contents) => contents.clone(),
+        _ => vec![value["nutritionContent"].clone()],
+    };
+    let servings: Vec<FoodServing> = contents
+        .into_iter()
+        .filter_map(|c| serving(&serde_json::from_value(c).ok()?))
+        .collect();
+    (!servings.is_empty()).then_some(Food {
+        id: meta.food_id,
+        name: meta.food_name,
+        brand: meta.brand_name,
+        source: meta.source,
+        region: meta.region_code,
+        language: meta.language_code,
+        servings,
+    })
+}
+
+/// The texts suggested, plain or as the first text of an object.
+pub fn parse_suggestions(answer: &Value) -> Vec<String> {
+    let text = |value: &Value| match value {
+        Value::Object(fields) => fields.values().find_map(Value::as_str).map(str::to_string),
+        value => value.as_str().map(str::to_string),
+    };
+    let mut suggestions: Vec<String> = Vec::new();
+    for suggestion in answer["suggestions"].as_array().into_iter().flatten() {
+        // The field shows each option by its text
+        if let Some(text) = text(suggestion)
+            && !suggestions.contains(&text)
+        {
+            suggestions.push(text);
+        }
+    }
+    suggestions
+}

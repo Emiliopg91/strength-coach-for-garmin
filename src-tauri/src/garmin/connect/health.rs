@@ -220,7 +220,7 @@ fn level_at(values: &[Vec<Option<f64>>], time: i64) -> Option<u8> {
 }
 
 /// A non-negative number Connect sent, as the integer type of its column.
-pub(super) fn to_int<T: TryFrom<i64>>(value: Option<f64>) -> Option<T> {
+pub(crate) fn to_int<T: TryFrom<i64>>(value: Option<f64>) -> Option<T> {
     value
         .filter(|v| v.is_finite() && *v >= 0.0)
         .and_then(|v| T::try_from(v.round() as i64).ok())

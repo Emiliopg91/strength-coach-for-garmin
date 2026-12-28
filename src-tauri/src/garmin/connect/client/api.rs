@@ -228,6 +228,12 @@ impl GarminClient {
         Ok(())
     }
 
+    /// Make an authenticated DELETE request with a JSON body, discarding the response body
+    pub async fn delete_json<B: Serialize + ?Sized>(&self, path: &str, body: &B) -> Result<()> {
+        self.send(Method::DELETE, path, |r| r.json(body)).await?;
+        Ok(())
+    }
+
     /// Make an authenticated GET request and return raw bytes (for file downloads)
     pub async fn download(&self, path: &str) -> Result<Bytes> {
         let response = self.send(Method::GET, path, |r| r).await?;

@@ -6,6 +6,7 @@ pub mod connect;
 pub mod devices;
 pub mod equipment;
 pub mod exercises;
+pub mod foods;
 pub mod notifications;
 pub mod prompts;
 pub mod report;

@@ -321,6 +321,55 @@ export interface ExerciseLoading {
   plates: boolean;
 }
 
+// From src-tauri/src/dto/foods.rs
+export interface Food {
+  brand: string | null;
+  id: string;
+  language: string | null;
+  name: string;
+  region: string | null;
+  servings: FoodServing[];
+  source: string;
+}
+
+// From src-tauri/src/dto/foods.rs
+export interface FoodDay {
+  goals: FoodNutrients;
+  meals: FoodMeal[];
+}
+
+// From src-tauri/src/dto/foods.rs
+export interface FoodMeal {
+  foods: LoggedFood[];
+  goals: FoodNutrients;
+  id: number;
+  name: string;
+  nutrients: FoodNutrients;
+}
+
+// From src-tauri/src/dto/foods.rs
+export interface FoodNutrients {
+  calories: number | null;
+  carbs: number | null;
+  fat: number | null;
+  protein: number | null;
+}
+
+// From src-tauri/src/dto/foods.rs
+export interface FoodPage {
+  count: number;
+  foods: Food[];
+  more: boolean;
+}
+
+// From src-tauri/src/dto/foods.rs
+export interface FoodServing {
+  id: string;
+  nutrients: FoodNutrients;
+  unit: string;
+  units: number;
+}
+
 // From src-tauri/src/dao/user/mod.rs
 export enum Gender {
 	Male = "Male",
@@ -399,6 +448,16 @@ export enum LoadingIssueKind {
 	Weight = "Weight",
 	Bars = "Bars",
 	Plates = "Plates",
+}
+
+// From src-tauri/src/dto/foods.rs
+export interface LoggedFood {
+  brand: string | null;
+  logId: string;
+  name: string;
+  nutrients: FoodNutrients;
+  quantity: number;
+  serving: FoodServing | null;
 }
 
 // From src-tauri/src/dao/muscles/mod.rs
@@ -571,6 +630,12 @@ export enum UserKey {
 	SyncOnStart = "SyncOnStart",
 	WeightGoal = "WeightGoal",
 	WeightUnit = "WeightUnit",
+}
+
+// From src-tauri/src/dto/foods.rs
+export interface UsualFoods {
+  favorites: Food[];
+  recent: Food[];
 }
 
 // From src-tauri/src/dao/user/mod.rs

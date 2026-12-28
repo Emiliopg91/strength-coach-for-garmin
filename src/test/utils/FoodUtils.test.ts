@@ -1,0 +1,56 @@
+import { FoodServing } from "@/utils/backend/models";
+import { FoodUtils } from "@/utils/FoodUtils";
+import { describe, expect, it } from "vitest";
+
+const serving = (unit: string, units: number): FoodServing => ({
+    id: unit,
+    unit,
+    units,
+    nutrients: { calories: 111, protein: 22, carbs: 0, fat: null },
+});
+
+describe("FoodUtils", () => {
+    it("suggests the serving in grams or milliliters", () => {
+        const spoon = serving("cucharada", 1);
+        const grams = serving("g", 100);
+        expect(FoodUtils.defaultServing([spoon, grams])).toBe(grams);
+        expect(FoodUtils.defaultServing([spoon])).toBe(spoon);
+    });
+
+    it("parses the amounts with either decimal separator", () => {
+        expect(FoodUtils.parseAmount("1,5")).toBe(1.5);
+        expect(FoodUtils.parseAmount(" 60 ")).toBe(60);
+        for (const text of ["", " ", "0", "-1", "a", "10001"]) {
+            expect(FoodUtils.parseAmount(text)).toBeUndefined();
+        }
+    });
+
+    it("tells the units of some servings", () => {
+        expect(FoodUtils.amount(serving("g", 100), 0.6)).toBe(60);
+        expect(FoodUtils.amount(serving("100g", 1), 1.333)).toBe(1.33);
+    });
+
+    it("scales the nutrients, leaving out the unknown ones", () => {
+        expect(FoodUtils.nutrients(serving("g", 100), 200)).toEqual({
+            calories: 222,
+            protein: 44,
+            carbs: 0,
+            fat: null,
+        });
+    });
+
+    it("sets apart the units that start with a number", () => {
+        expect(FoodUtils.unit(serving("100g", 1))).toBe("× 100g");
+        expect(FoodUtils.unit(serving("g", 100))).toBe("g");
+    });
+
+    it("translates only the meals of Connect", () => {
+        const translate = (key: string) => `t:${key}`;
+        expect(FoodUtils.mealName({ name: "LUNCH" }, translate)).toBe(
+            "t:meal_lunch",
+        );
+        expect(FoodUtils.mealName({ name: "Merienda" }, translate)).toBe(
+            "Merienda",
+        );
+    });
+});

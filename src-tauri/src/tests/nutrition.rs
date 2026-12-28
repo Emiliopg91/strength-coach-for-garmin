@@ -3,12 +3,16 @@ use rusqlite_orm::{database::DatabasePool, rusqlite::Connection};
 
 use crate::{
     dao::body::{health::Health, nutrition::Nutrition},
-    dto::body::NutritionItem,
+    dto::{
+        body::NutritionItem,
+        foods::{FoodDay, FoodNutrients},
+    },
     garmin::connect::{
         client::{DailySummaries, NutritionLog},
+        foods::{food_day, meal_time, parse_foods, parse_suggestions, updated_item},
         nutrition::{DownloadedNutrition, merge_nutrition},
     },
-    logic::garmin::helpers::connect::nutrition::store_nutrition,
+    logic::garmin::helpers::connect::{foods::store_logged_totals, nutrition::store_nutrition},
     tests::common::test_db,
     utils::time::date_midnight,
 };
@@ -241,4 +245,140 @@ fn moves_the_nutrition_out_of_the_health_metrics() {
         1
     );
     assert_eq!(count("SELECT COUNT(*) FROM HEALTH"), 2);
+}
+
+/// Trimmed food log of Connect, with a food, some calories without one and a meal of the user.
+const FOOD_LOG: &str = r#"{"mealDate":"2026-12-20","dailyNutritionContent":{"calories":267,"protein":13},
+    "dailyNutritionGoals":{"calories":2800,"adjustedCalories":3223,"protein":150},
+    "mealDetails":[
+      {"meal":{"mealId":1,"mealName":"BREAKFAST","startTime":"07:00:00","endTime":"08:59:00"},
+       "mealNutritionContent":{"calories":267,"protein":13},
+       "mealNutritionGoals":{"calories":1026,"adjustedCalories":1026,"fat":28.4,"adjustedFat":28.4},
+       "loggedFoods":[
+        {"logId":"a","logTimestamp":"2026-12-20T17:30:30.945Z","logCategory":"REGULAR_LOG","servingQty":0.6,
+         "foodMetaData":{"foodId":"66","foodName":"Pechuga","source":"FATSECRET","regionCode":"ES","languageCode":"es"},
+         "nutritionContent":{"servingId":"64","servingUnit":"g","numberOfUnits":100,"calories":111,"protein":22},
+         "mealTime":"18:30:13"},
+        {"logId":"b","name":"Extra","nutritionContent":{"calories":200}}]},
+      {"meal":{"mealId":2,"mealName":"Merienda"},"mealNutritionContent":null,"loggedFoods":null}]}"#;
+
+fn food_log() -> NutritionLog {
+    serde_json::from_str(FOOD_LOG).unwrap()
+}
+
+#[test]
+fn lists_the_food_of_each_meal() {
+    let FoodDay { goals, meals } = food_day(food_log());
+    // Adjusted to the activity, if they are
+    assert_eq!(
+        goals,
+        FoodNutrients {
+            calories: Some(3223.0),
+            protein: Some(150.0),
+            ..Default::default()
+        }
+    );
+    assert_eq!(meals[0].goals.fat, Some(28.4));
+    assert_eq!(meals[1].goals, FoodNutrients::default());
+    let names: Vec<_> = meals.iter().map(|m| (m.id, m.name.as_str())).collect();
+    assert_eq!(names, [(1, "BREAKFAST"), (2, "Merienda")]);
+    assert!(meals[1].foods.is_empty());
+
+    let [food, quick] = &meals[0].foods[..] else {
+        panic!("Two foods expected");
+    };
+    assert_eq!(food.serving.as_ref().unwrap().units, 100.0);
+    assert!((food.nutrients.calories.unwrap() - 66.6).abs() < 1e-9);
+    assert_eq!((quick.name.as_str(), &quick.serving), ("Extra", &None));
+    assert_eq!(quick.nutrients.calories, Some(200.0));
+}
+
+#[test]
+fn changes_only_the_quantity_of_a_logged_food() {
+    let item = updated_item(&food_log(), "a", 1.5).unwrap();
+    assert_eq!(
+        serde_json::to_value(&item).unwrap(),
+        serde_json::json!({
+            "logId": "a", "logTimestamp": "2026-12-20T17:30:30.945Z", "logSource": "GCW",
+            "logCategory": "REGULAR_LOG", "mealTime": "18:30:13", "action": "UPDATE", "mealId": 1,
+            "foodId": "66", "servingId": "64", "source": "FATSECRET", "regionCode": "ES",
+            "languageCode": "es", "servingQty": 1.5, "customMealId": null
+        })
+    );
+    // Without a food, and not logged
+    assert!(updated_item(&food_log(), "b", 1.5).is_none());
+    assert!(updated_item(&food_log(), "c", 1.5).is_none());
+}
+
+#[test]
+fn logs_the_food_within_the_hours_of_its_meal() {
+    let log = food_log();
+    let time = |meal: usize, now| meal_time(&log.meal_details[meal].meal, now);
+    assert_eq!(time(0, "08:10:00"), "08:10:00");
+    assert_eq!(time(0, "18:30:00"), "07:00:00");
+    assert_eq!(time(1, "18:30:00"), "18:30:00");
+}
+
+#[test]
+fn finds_the_foods_however_they_are_wrapped() {
+    let food = serde_json::json!({
+        "foodMetaData": {"foodId": "66", "foodName": "Pechuga", "source": "FATSECRET"},
+        "nutritionContents": [{"servingId": "64", "servingUnit": "g", "numberOfUnits": 100, "calories": 111}]
+    });
+    let logged = serde_json::json!({
+        "foodMetaData": {"foodId": "67", "foodName": "Arroz", "source": "FATSECRET"},
+        "nutritionContent": {"servingId": "65", "servingUnit": "100g", "numberOfUnits": 1}
+    });
+    let without_serving = serde_json::json!({
+        "foodMetaData": {"foodId": "68", "foodName": "Nada", "source": "FATSECRET"}
+    });
+    let ids = |answer| {
+        parse_foods(&answer)
+            .into_iter()
+            .map(|f| f.id)
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(
+        ids(serde_json::json!({"results": [food, without_serving]})),
+        ["66"]
+    );
+    assert_eq!(
+        ids(
+            serde_json::json!({"consumables": [{"customMealId": 1}, {"food": logged}, food, food]})
+        ),
+        ["67", "66"]
+    );
+    assert!(ids(serde_json::Value::Null).is_empty());
+}
+
+#[test]
+fn reads_the_suggestions_plain_or_wrapped() {
+    let answer = serde_json::json!({"suggestions": ["pollo", {"text": "pavo"}, "pollo", 3]});
+    assert_eq!(parse_suggestions(&answer), ["pollo", "pavo"]);
+    assert!(parse_suggestions(&serde_json::Value::Null).is_empty());
+}
+
+#[tokio::test]
+async fn updates_the_totals_only_of_the_days_downloaded() {
+    let db = test_db().await;
+    let day = logged("2026-12-20");
+    let log = food_log();
+    assert!(!store_logged_totals(&db, day.date, &log).await.unwrap());
+    enter(&db, "2026-12-20", [Some(160), None, None]).await;
+    assert!(!store_logged_totals(&db, day.date, &log).await.unwrap());
+
+    download(&db, day.clone(), true).await;
+    assert!(store_logged_totals(&db, day.date, &log).await.unwrap());
+    assert!(!store_logged_totals(&db, day.date, &log).await.unwrap());
+    assert_eq!(
+        stored(&db).await,
+        vec![Nutrition {
+            protein: Some(160),
+            calories_consumed: Some(267),
+            logged_protein: Some(13),
+            logged_carbs: None,
+            logged_fat: None,
+            ..day
+        }]
+    );
 }

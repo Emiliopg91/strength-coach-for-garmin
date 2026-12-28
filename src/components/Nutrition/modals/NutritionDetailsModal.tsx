@@ -1,8 +1,10 @@
 import { DayDetailsModal } from "@/components/Health/modals/DayDetailsModal";
 import { I18nSettingsContext } from "@/context/I18nSettingsContext";
+import { useFoodDay } from "@/hooks/useFoodDay";
 import { HealthUtils } from "@/utils/HealthUtils";
 import { NutritionDay, NutritionUtils } from "@/utils/NutritionUtils";
 import { useContext } from "react";
+import { FoodMeals } from "../FoodMeals";
 import { MacrosForm } from "./MacrosForm";
 
 const NONE = "-";
@@ -14,15 +16,21 @@ type Props = {
     onSaved: () => void;
 };
 
-/** The calories and macronutrients of a day, these to be entered or changed. */
+/**
+ * The calories and macronutrients of a day, these to be entered or changed, and its meals if the food
+ * is logged in Connect.
+ */
 export function NutritionDetailsModal({ day, onClose, onSaved }: Props) {
     const { translate, formatNumber } = useContext(I18nSettingsContext);
     const value = (v: number | null, unit: string) =>
         v == null ? NONE : `${formatNumber(v, 0)}${unit}`;
+    const [food, reloadFood] = useFoodDay(day.date);
+    const caloriesGoal = food?.goals.calories;
     const balance = HealthUtils.calorieBalance(day);
 
     return (
         <DayDetailsModal
+            size="md"
             date={day.date}
             note={NutritionUtils.note(day, translate)}
             onClose={onClose}
@@ -32,7 +40,9 @@ export function NutritionDetailsModal({ day, onClose, onSaved }: Props) {
                     metrics: [
                         [
                             "consumed_calories",
-                            value(day.caloriesConsumed, " kcal"),
+                            caloriesGoal == null
+                                ? value(day.caloriesConsumed, " kcal")
+                                : `${value(day.caloriesConsumed, "")} / ${value(caloriesGoal, " kcal")}`,
                         ],
                         ["active_calories", value(day.caloriesActive, " kcal")],
                         ["total_calories", value(day.caloriesTotal, " kcal")],
@@ -49,7 +59,10 @@ export function NutritionDetailsModal({ day, onClose, onSaved }: Props) {
                     metrics: [],
                     footer: (
                         <MacrosForm
+                            // Starts over when the food logged changes them
+                            key={`${day.protein}-${day.carbs}-${day.fat}`}
                             day={day}
+                            goals={food?.goals}
                             onSaved={() => {
                                 onSaved();
                                 onClose();
@@ -58,6 +71,21 @@ export function NutritionDetailsModal({ day, onClose, onSaved }: Props) {
                     ),
                 },
             ]}
-        />
+        >
+            {food && (
+                <>
+                    {day.macrosEntered && (
+                        <p className="food-meals-hint">
+                            {translate("macros_entered_meals")}
+                        </p>
+                    )}
+                    <FoodMeals
+                        date={day.date}
+                        meals={food.meals}
+                        onChanged={reloadFood}
+                    />
+                </>
+            )}
+        </DayDetailsModal>
     );
 }

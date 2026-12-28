@@ -1,0 +1,101 @@
+//! Food of the database of Garmin Connect and food logged there. None of it is stored.
+
+/// Totals of a meal or of a serving, or the goals of a day or of a meal, each `None` when Connect doesn't tell it.
+#[tauri_rs_ts_ipc::model]
+#[derive(Clone, Debug, Default, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct FoodNutrients {
+    /// In kcal
+    pub calories: Option<f64>,
+    /// In grams
+    pub protein: Option<f64>,
+    pub carbs: Option<f64>,
+    pub fat: Option<f64>,
+}
+
+/// A size a food can be measured in, with what one serving has.
+#[tauri_rs_ts_ipc::model]
+#[derive(Clone, Debug, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct FoodServing {
+    pub id: String,
+    /// Such as `g`, `100g` or `cucharada`
+    pub unit: String,
+    /// Units in a serving, such as 100 with grams
+    pub units: f64,
+    pub nutrients: FoodNutrients,
+}
+
+/// A food of the database of Connect.
+#[tauri_rs_ts_ipc::model]
+#[derive(Clone, Debug, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct Food {
+    pub id: String,
+    pub name: String,
+    pub brand: Option<String>,
+    /// Database it comes from, needed to log it
+    pub source: String,
+    pub region: Option<String>,
+    pub language: Option<String>,
+    /// At least one
+    pub servings: Vec<FoodServing>,
+}
+
+/// A page of the foods found by a search.
+#[tauri_rs_ts_ipc::model]
+#[derive(Clone, Debug, Default, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct FoodPage {
+    pub foods: Vec<Food>,
+    /// Foods Connect sent in the page, to ask for the next one, as some may be left out of `foods`
+    pub count: u32,
+    pub more: bool,
+}
+
+/// The foods to choose from without searching.
+#[tauri_rs_ts_ipc::model]
+#[derive(Clone, Debug, Default, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct UsualFoods {
+    pub recent: Vec<Food>,
+    pub favorites: Vec<Food>,
+}
+
+/// A food logged in a meal.
+#[tauri_rs_ts_ipc::model]
+#[derive(Clone, Debug, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct LoggedFood {
+    pub log_id: String,
+    pub name: String,
+    pub brand: Option<String>,
+    /// Servings eaten
+    pub quantity: f64,
+    /// `None` for calories added without a food, which can only be deleted
+    pub serving: Option<FoodServing>,
+    /// Of all that was eaten
+    pub nutrients: FoodNutrients,
+}
+
+/// A meal of a day, as set up in Connect.
+#[tauri_rs_ts_ipc::model]
+#[derive(Clone, Debug, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct FoodMeal {
+    pub id: u64,
+    /// `BREAKFAST`, `LUNCH`, `DINNER`, `SNACKS` or the name the user gave it
+    pub name: String,
+    pub nutrients: FoodNutrients,
+    pub goals: FoodNutrients,
+    pub foods: Vec<LoggedFood>,
+}
+
+/// The meals of a day and what to eat in all, adjusted to its activity.
+#[tauri_rs_ts_ipc::model]
+#[derive(Clone, Debug, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct FoodDay {
+    pub goals: FoodNutrients,
+    pub meals: Vec<FoodMeal>,
+}

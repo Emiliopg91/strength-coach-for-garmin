@@ -25,6 +25,15 @@ They can be grouped by the same [periods](health.md#chart) as the health metrics
 
 The list has a row per day, at least the last 90 even without data, with the calories consumed, all those burned, the balance and the macros. The balance is the calories consumed minus all those burned, so a negative one is a deficit. Today, the calories burned according to Connect are followed by those the day would end with by only resting until midnight, from the calories burned at rest in the last whole day, and the balance is against them. Click a day to see its details and enter or change its macros.
 
+## Meals
+
+With Connect+, the details of a day also show its meals, as you have set them up in Garmin Connect, with the food logged in each one. The calories and macros of the day and of each meal are shown next to their goals in Garmin Connect, those of the day adjusted to its activity if you chose so there.
+
+- **Add** a food with the **+** of a meal: search the food database of Garmin Connect, which suggests searches as you type, or choose one of your recent or favorite foods. Then choose the serving and the amount, with its calories and macros shown before adding it.
+- **Click a food** to change its amount or delete it.
+
+The changes are made in Garmin Connect right away. The app doesn't store the food, only the totals of the day, so the meals aren't shown while offline or signed out. Macros [entered by hand](#macros) prevail over the meals.
+
 ## Macros
 
 Enter the grams of protein, carbohydrates and fat in the details of the day, or tell them to the [coach](assistant.md).

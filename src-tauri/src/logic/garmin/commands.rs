@@ -1,7 +1,14 @@
 use rusqlite_orm::database::DatabasePool;
 use tauri::{AppHandle, State};
 
-use crate::{ConnectHandle, MtpLock, SettingsLock, dto::devices::DeviceListItem, logic::garmin};
+use crate::{
+    ConnectHandle, MtpLock, SettingsLock,
+    dto::{
+        devices::DeviceListItem,
+        foods::{Food, FoodDay, FoodPage, UsualFoods},
+    },
+    logic::garmin,
+};
 
 /// Email of the user logged into Connect, `null` if none.
 #[tauri_rs_ts_ipc::command]
@@ -100,6 +107,91 @@ pub async fn import_nutrition_from_connect(
     connect: State<'_, ConnectHandle>,
 ) -> Result<usize, String> {
     garmin::import_nutrition_from_connect(&pool, &settings, &connect).await
+}
+
+/// The goals and the meals of the day at `date` (Unix seconds) with the food logged in Connect, `null` if they
+/// can't be known: no session, no network or no Connect+. Updates the totals stored of the day.
+#[tauri_rs_ts_ipc::command]
+pub async fn get_food_day(
+    app: AppHandle,
+    pool: State<'_, DatabasePool>,
+    connect: State<'_, ConnectHandle>,
+    date: u32,
+) -> Result<Option<FoodDay>, String> {
+    garmin::get_food_day(&pool, &connect, &app, date).await
+}
+
+/// Searches `query` in the food database of Connect, skipping the first `start` foods. On failure,
+/// shows a persistent error notification and rejects with the message.
+#[tauri_rs_ts_ipc::command]
+pub async fn search_foods(
+    settings: State<'_, SettingsLock>,
+    connect: State<'_, ConnectHandle>,
+    query: &str,
+    start: u32,
+) -> Result<FoodPage, String> {
+    garmin::search_foods(&settings, &connect, query, start).await
+}
+
+/// Searches Connect suggests for the partly typed `query`; none on failure.
+#[tauri_rs_ts_ipc::command]
+pub async fn suggest_foods(
+    connect: State<'_, ConnectHandle>,
+    query: &str,
+) -> Result<Vec<String>, String> {
+    garmin::suggest_foods(&connect, query).await
+}
+
+/// Foods logged lately in the meal `meal`, up to the day at `date` (Unix seconds), and favorites of
+/// the user in Connect; none on failure.
+#[tauri_rs_ts_ipc::command]
+pub async fn get_usual_foods(
+    connect: State<'_, ConnectHandle>,
+    date: u32,
+    meal: u64,
+) -> Result<UsualFoods, String> {
+    garmin::get_usual_foods(&connect, date, meal).await
+}
+
+/// Logs in Connect `quantity` servings of `food`, of its serving `serving`, in the meal `meal` of the
+/// day at `date` (Unix seconds). On failure, shows a persistent error notification and rejects with
+/// the message.
+#[tauri_rs_ts_ipc::command]
+pub async fn log_food(
+    settings: State<'_, SettingsLock>,
+    connect: State<'_, ConnectHandle>,
+    date: u32,
+    meal: u64,
+    food: Food,
+    serving: &str,
+    quantity: f64,
+) -> Result<(), String> {
+    garmin::log_food(&settings, &connect, date, meal, &food, serving, quantity).await
+}
+
+/// Changes in Connect to `quantity` the servings of the food logged as `log_id` on the day at `date`
+/// (Unix seconds). On failure, shows a persistent error notification and rejects with the message.
+#[tauri_rs_ts_ipc::command]
+pub async fn update_logged_food(
+    settings: State<'_, SettingsLock>,
+    connect: State<'_, ConnectHandle>,
+    date: u32,
+    log_id: &str,
+    quantity: f64,
+) -> Result<(), String> {
+    garmin::update_logged_food(&settings, &connect, date, log_id, quantity).await
+}
+
+/// Deletes from Connect what was logged as `log_id` on the day at `date` (Unix seconds). On failure,
+/// shows a persistent error notification and rejects with the message.
+#[tauri_rs_ts_ipc::command]
+pub async fn delete_logged_food(
+    settings: State<'_, SettingsLock>,
+    connect: State<'_, ConnectHandle>,
+    date: u32,
+    log_id: &str,
+) -> Result<(), String> {
+    garmin::delete_logged_food(&settings, &connect, date, log_id).await
 }
 
 /// Downloads over USB the activities recorded by the device `serial` since its last sync and

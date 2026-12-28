@@ -48,6 +48,7 @@ impl Session {
             email,
             oauth1,
             oauth2,
+            food_locale: None,
         }
     }
 }
@@ -104,6 +105,7 @@ impl ConnectClient {
             email: Some(email.to_string()),
             oauth1: Some(oauth1),
             oauth2: Some(oauth2),
+            food_locale: None,
         };
 
         info!("Logged in succesfully");

@@ -113,6 +113,33 @@ impl Nutrition {
         Self::upsert(tx, &mut [day]).await.map(|_| ())
     }
 
+    /// Sets what was eaten on `date` according to Connect: the calories and the protein, carbohydrates
+    /// and fat. Returns whether it changed. A day never downloaded is left alone, as storing it would
+    /// make the next sync skip those before it.
+    pub async fn set_logged(
+        tx: &'_ Transaction<'_>,
+        date: u32,
+        calories: Option<u16>,
+        [protein, carbs, fat]: [Option<u16>; 3],
+    ) -> rusqlite_orm::errors::Result<bool> {
+        let stored = Self::get_by_range(tx, Some((date, date))).await?.pop();
+        let Some(stored) = stored.filter(|day| day.pending.is_some()) else {
+            return Ok(false);
+        };
+        let day = Nutrition {
+            calories_consumed: calories,
+            logged_protein: protein,
+            logged_carbs: carbs,
+            logged_fat: fat,
+            ..stored.clone()
+        };
+        if day == stored {
+            return Ok(false);
+        }
+        Self::upsert(tx, &mut [day]).await?;
+        Ok(true)
+    }
+
     /// Stores the `days`, replacing those already stored. Returns how many were written.
     pub async fn upsert(
         tx: &'_ Transaction<'_>,
