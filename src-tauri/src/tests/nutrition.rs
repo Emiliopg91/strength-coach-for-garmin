@@ -231,6 +231,7 @@ fn moves_the_nutrition_out_of_the_health_metrics() {
         "CREATE TABLE DAILY_HEALTH (date INTEGER PRIMARY KEY, calories_consumed INTEGER,
              calories_active INTEGER, calories_total INTEGER, pending BOOLEAN NOT NULL,
              protein INTEGER, carbs INTEGER, fat INTEGER);
+         CREATE TABLE USER (name TEXT PRIMARY KEY, value TEXT);
          INSERT INTO DAILY_HEALTH VALUES (1, 2500, 600, 2700, 0, 160, NULL, 0), (2, NULL, 5, 900, 1, NULL, NULL, NULL);",
     )
     .unwrap();
