@@ -381,7 +381,7 @@ describe("WorkoutUtils", () => {
             WorkoutUtils.parseWorkoutSteps(steps, (kg) => kg),
         );
 
-    it("folds the warm-ups alike into ramp-up sets and writes them back as they were", () => {
+    it("folds the warm-ups alike into sets of one and writes them back as they were", () => {
         // 3 warm-ups with their rests, then 3x [ex + rest]
         const steps: WorkoutStep[] = [
             warmup({ idx: 0, notes: "(5)---(5)" }),
@@ -400,7 +400,7 @@ describe("WorkoutUtils", () => {
         expect(folded[0]).toMatchObject({
             kind: StepType.Warmup,
             rest: 60,
-            rampUp: [
+            sets: [
                 { reps: 8, oneRmPct: 40, notes: "(5)---(5)" },
                 { reps: 5, oneRmPct: 55 },
                 { reps: 3, oneRmPct: 70 },
@@ -418,7 +418,7 @@ describe("WorkoutUtils", () => {
         ).toEqual(steps.map(shape));
     });
 
-    it("estimates ramp-up sets as their separate warm-ups", () => {
+    it("estimates the sets of a warm-up as their separate warm-ups", () => {
         const steps = [
             warmup({ idx: 0, oneRmPct: null, weight: 20, reps: 10 }),
             restStep({ idx: 1, time: 60 }),
@@ -436,9 +436,6 @@ describe("WorkoutUtils", () => {
         const others: Partial<WorkoutStep>[] = [
             { exId: 17 },
             { exCat: null, exId: null, oneRmPct: null },
-            { oneRmPct: null, weight: 20 },
-            { oneRmPct: null, weight: null },
-            { reps: null, time: 60 },
             { kind: StepType.Cooldown },
         ];
         for (const other of others) {
@@ -458,27 +455,53 @@ describe("WorkoutUtils", () => {
         ).toHaveLength(2);
     });
 
-    it("requires the exercise and the load of the ramp-up sets", () => {
-        const ramp = structuredClone(WorkoutUtils.DEFAULT_RAMP_UP);
-        expect(WorkoutUtils.validateSteps([ramp])).toBe(false);
+    it("folds warm-ups with any limit and load, with or without exercise", () => {
+        const sets: Partial<WorkoutStep>[] = [
+            { oneRmPct: null, reps: null, time: 300 },
+            { oneRmPct: null, reps: null },
+            { oneRmPct: null, weight: 20 },
+        ];
+        for (const key of [{}, { exCat: null, exId: null }]) {
+            const folded = foldAll(
+                sets.map((set, idx) => warmup({ idx, ...set, ...key })),
+            );
+            expect(folded).toHaveLength(1);
+            expect(folded[0]).toMatchObject({
+                sets: [
+                    { reps: null, time: 300, weight: null },
+                    { reps: null, time: null, weight: null },
+                    { reps: 8, time: null, weight: 20 },
+                ],
+            });
+            expect(WorkoutUtils.validateSteps(folded)).toBe(true);
+        }
+    });
 
-        const picked = { ...ramp, exCat: 7, exId: 16 };
-        expect(WorkoutUtils.validateSteps([picked])).toBe(true);
+    it("adds sets to a warm-up and goes back to a single one", () => {
+        const leaf = {
+            ...WorkoutUtils.DEFAULT_WARMUP,
+            exCat: 7,
+            exId: 16,
+            weight: null,
+            oneRmPct: 95,
+            notes: "(5)---(5)",
+        };
+        const next = WorkoutUtils.nextSet(leaf);
+        expect(next).toMatchObject({ reps: 8, oneRmPct: 100, notes: "" });
 
-        const byWeight = WorkoutUtils.rampUpLoadedBy(picked.rampUp!, false);
-        expect(
-            WorkoutUtils.validateSteps([{ ...picked, rampUp: byWeight }]),
-        ).toBe(false);
-        expect(
-            WorkoutUtils.validateSteps([
-                {
-                    ...picked,
-                    rampUp: byWeight.map((set) => ({ ...set, weight: 20 })),
-                },
-            ]),
-        ).toBe(true);
-        expect(WorkoutUtils.rampUpLoadedBy(byWeight, true)).toEqual(
-            ramp.rampUp,
+        const several = WorkoutUtils.withSets(leaf, [leaf, next]);
+        expect(WorkoutUtils.leafSets(several)).toEqual([leaf, next]);
+        // The editor compares them as JSON to know whether something changed
+        expect(JSON.stringify(WorkoutUtils.withSets(several, [leaf]))).toBe(
+            JSON.stringify(leaf),
         );
+    });
+
+    it("rejects a warm-up with an invalid set", () => {
+        const leaf = { ...WorkoutUtils.DEFAULT_WARMUP };
+        const steps = [
+            WorkoutUtils.withSets(leaf, [leaf, { ...leaf, reps: 0 }]),
+        ];
+        expect(WorkoutUtils.validateSteps(steps)).toBe(false);
     });
 });

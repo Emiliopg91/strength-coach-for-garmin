@@ -64,8 +64,9 @@ or remove those that stop being true. Nothing personal about the user goes here.
 - **The training zone is of the workout**, optional, and without it there are no automatic notes. Rejected: choosing
   it when planning or for the PDF, and a default zone. *Why*: the plans of a workout share its file on the watch; for
   two zones, the workout is duplicated.
-- **Ramp-up sets are plain warm-up steps**, folded in the editor by pattern as the rests are, with nothing stored to
-  mark them. *Why*: no migration, and the imported workouts and those of the coach show them too.
+- **Any warm-up can have several sets**, one by default, with no concept of "ramp-up sets" nor a type to choose: rejected.
+  They are plain warm-up steps, folded in the editor when consecutive with the same exercise (or none) and rest, with
+  nothing stored to mark them. *Why*: no migration, and the imported workouts and those of the coach show them too.
 - **Only warm-ups round their % of the 1RM down to what the equipment can load**; working sets keep rounding to the
   increment. Typed weights are never adjusted, just reported as not loadable. *Why*: the user's choice.
 - **Past plans are kept**: a planned workout missed stays on its day as a record; rescheduling it plans it again

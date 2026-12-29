@@ -81,7 +81,7 @@ export function WorkoutStepsModal({ workout, isEdit, onClose }: Props) {
     const [name, setName] = useState(workout?.name);
     const [notes, setNotes] = useState(workout?.notes);
     const [originalNotes] = useState(() => workout?.notes);
-    // Rests are edited as an option of the step before them, and ramp-up sets as a single step
+    // Rests are edited as an option of the step before them, and the sets of a warm-up as a single step
     const [originalSteps] = useState(() =>
         JSON.stringify(
             WorkoutUtils.foldSteps(

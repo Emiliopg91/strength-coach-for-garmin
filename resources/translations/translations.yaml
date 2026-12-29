@@ -688,16 +688,7 @@ step_type_exercise:
 step_type_warmup:
   en: Warm-up
   es: Calentamiento
-warmup_type:
-  en: Sets
-  es: Series
-warmup_type_normal:
-  en: Normal
-  es: Normal
-warmup_type_ramp_up:
-  en: Ramp-up sets
-  es: Series de aproximación
-add_ramp_up_set:
+add_warmup_set:
   en: Add set
   es: Añadir serie
 step_type_cooldown:
