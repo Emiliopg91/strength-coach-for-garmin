@@ -20,11 +20,12 @@ pub use models::{
     ActivityDetails, ActivityEffortSummary, ActivityEffortUpdate, ActivitySummary, ActivityType,
     BodyBatteryReport, DailySummaries, DailySummary, DeviceMessage, DeviceSummary,
     ExerciseCandidate, ExerciseSet, ExerciseSetType, ExerciseSets, FavoriteFoodRequest,
-    FoodContent, FoodLogItem, FoodLogRequest, FoodMetaData, HrvSummaries, HrvSummary, ImportEntry,
-    ImportResult, LoggedFoodEntry, NutritionContent, NutritionGoals, NutritionLog, NutritionMeal,
-    NutritionSettings, QuickAddItem, QuickAddRequest, RecipeIngredientItem, RecipeRequest,
-    ScheduledWorkout, SleepSummary, UploadResponse, UserSettings, UserSettingsData, WeightEntry,
-    WeightRange, WorkoutSchedule, WorkoutScheduleExport, WorkoutScheduleRequest, WorkoutSummary,
+    FoodContent, FoodCopyItem, FoodCopyRequest, FoodLogItem, FoodLogRequest, FoodMetaData,
+    HrvSummaries, HrvSummary, ImportEntry, ImportResult, LoggedFoodEntry, NutritionContent,
+    NutritionGoals, NutritionLog, NutritionMeal, NutritionSettings, QuickAddItem, QuickAddRequest,
+    RecipeIngredientItem, RecipeRequest, ScheduledWorkout, SleepSummary, UploadResponse,
+    UserSettings, UserSettingsData, WeightEntry, WeightRange, WorkoutSchedule,
+    WorkoutScheduleExport, WorkoutScheduleRequest, WorkoutSummary,
 };
 pub use sso::SsoClient;
 pub use tokens::{OAuth1Token, OAuth2Token};

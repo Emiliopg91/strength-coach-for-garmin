@@ -1069,6 +1069,9 @@ confirm_food:
 confirm_food_update:
   en: "Change {} of {} in Garmin Connect:"
   es: "Cambiar {} del {} en Garmin Connect:"
+confirm_meal_copy:
+  en: "Copy {} of {} to {} of {} in Garmin Connect:"
+  es: "Copiar {} del {} a {} del {} en Garmin Connect:"
 confirm_food_delete:
   en: "Delete from Garmin Connect the food logged on {}. This can't be undone:"
   es: "Eliminar de Garmin Connect el alimento registrado el {}. No se puede deshacer:"
@@ -1805,6 +1808,21 @@ macros_entered_meals:
 error_searching_foods:
   en: Error searching food in Garmin Connect
   es: Error buscando alimentos en Garmin Connect
+copy_food:
+  en: Copy
+  es: Copiar
+copy_food_to:
+  en: Copy to another meal
+  es: Copiar a otra comida
+copy_food_from:
+  en: Copy from another meal
+  es: Copiar de otra comida
+empty_meal:
+  en: Nothing logged in this meal
+  es: No hay nada registrado en esta comida
+error_copying_food:
+  en: Error copying the food in Garmin Connect
+  es: Error copiando los alimentos en Garmin Connect
 error_logging_food:
   en: Error logging the food in Garmin Connect
   es: Error registrando el alimento en Garmin Connect

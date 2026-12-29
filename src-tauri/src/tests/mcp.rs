@@ -44,9 +44,10 @@ use crate::{
 };
 
 /// The tools that change something, the memories of the assistant included.
-const WRITE_TOOLS: [&str; 29] = [
+const WRITE_TOOLS: [&str; 30] = [
     "add_body_composition",
     "apply_progression_suggestion",
+    "copy_meal",
     "create_activity",
     "delete_activity",
     "delete_body_composition",

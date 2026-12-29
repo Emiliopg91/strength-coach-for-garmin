@@ -86,6 +86,19 @@ pub(super) struct DeleteFoodParams {
     log_id: String,
 }
 
+#[derive(Deserialize, schemars::JsonSchema)]
+#[serde(rename_all = "camelCase")]
+pub(super) struct CopyMealParams {
+    /// The day to copy from, as YYYY-MM-DD. Defaults to today
+    from_date: Option<String>,
+    /// Id of the meal to copy, from `get_food_log`
+    from_meal_id: u64,
+    /// The day to copy to, as YYYY-MM-DD. Defaults to today
+    to_date: Option<String>,
+    /// Id of the meal to copy it to, from `get_food_log` of that day
+    to_meal_id: u64,
+}
+
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
 struct NutrientsOut {
@@ -249,6 +262,15 @@ fn full_name(name: &str, brand: Option<&str>) -> String {
     }
 }
 
+/// Name of what was logged as the app shows it.
+fn logged_name(units: &Units, food: &LoggedFood) -> String {
+    if food.name.is_empty() {
+        units.text("quick_calories")
+    } else {
+        full_name(&food.name, food.brand.as_deref())
+    }
+}
+
 /// Name of the meal as the app shows it.
 fn meal_name(units: &Units, meal: &FoodMeal) -> String {
     match meal.name.as_str() {
@@ -283,6 +305,14 @@ fn day_of(text: &Option<String>) -> Result<u32, McpError> {
         return Err(invalid(format!("{} is yet to come", date(day))));
     }
     Ok(day)
+}
+
+/// The meal `id` of `day`.
+fn find_meal(day: &FoodDay, id: u64) -> Result<&FoodMeal, McpError> {
+    day.meals
+        .iter()
+        .find(|m| m.id == id)
+        .ok_or_else(|| invalid("Unknown meal: get it from `get_food_log`".into()))
 }
 
 /// The food logged as `log_id` in `day`, with its meal.
@@ -450,11 +480,7 @@ impl CoachServer {
             .ok_or_else(|| invalid(format!("{} has no such serving", food.name)))?;
         let quantity = servings_of(serving, params.amount).map_err(invalid)?;
         let log = self.food_day(day).await?;
-        let meal = log
-            .meals
-            .iter()
-            .find(|m| m.id == params.meal_id)
-            .ok_or_else(|| invalid("Unknown meal: get it from `get_food_log`".into()))?;
+        let meal = find_meal(&log, params.meal_id)?;
 
         let units = self.units();
         let mut changes = vec![
@@ -552,6 +578,79 @@ impl CoachServer {
     }
 
     #[tool(
+        description = "Logs again in Garmin Connect+ a whole meal, with all its food, in a meal of the same or \
+                       another day, after what it already has. Use it when the user had the same as in \
+                       another meal; for only some of its food, use `log_food`. The user confirms it in the app \
+                       first. If it fails, check `get_food_log` before trying again, as it may have been \
+                       copied."
+    )]
+    async fn copy_meal(
+        &self,
+        Parameters(params): Parameters<CopyMealParams>,
+    ) -> Result<CallToolResult, McpError> {
+        let (from, to) = (day_of(&params.from_date)?, day_of(&params.to_date)?);
+        if (from, params.from_meal_id) == (to, params.to_meal_id) {
+            return Err(invalid("It is the same meal".into()));
+        }
+        let from_log = self.food_day(from).await?;
+        let from_meal = find_meal(&from_log, params.from_meal_id)?;
+        if from_meal.foods.is_empty() {
+            return Err(invalid("Nothing is logged in that meal".into()));
+        }
+        let to_log = self.food_day(to).await?;
+        let to_meal = find_meal(&to_log, params.to_meal_id)?;
+
+        let units = self.units();
+        let mut changes: Vec<_> = from_meal
+            .foods
+            .iter()
+            .map(|food| {
+                let amount = food
+                    .serving
+                    .as_ref()
+                    .map(|s| amount_text(s, units_of(s, food.quantity)));
+                let [(_, calories), ..] = nutrient_texts(&food.nutrients, 1.0);
+                Change::added(
+                    logged_name(&units, food),
+                    amount.or(calories).unwrap_or_else(|| NONE.to_string()),
+                )
+            })
+            .collect();
+        changes.extend(
+            nutrient_texts(&from_meal.nutrients, 1.0)
+                .into_iter()
+                .filter_map(|(key, text)| Some(Change::added(units.text(key), text?))),
+        );
+        let header = translate_and_replace(
+            "confirm_meal_copy",
+            &[
+                &bold(&meal_name(&units, from_meal)),
+                &bold(&date(from)),
+                &bold(&meal_name(&units, to_meal)),
+                &bold(&date(to)),
+            ],
+            units.lang,
+        );
+        let Some(app) = self.confirm(detail(&units, header, &changes)).await else {
+            return Ok(declined());
+        };
+
+        let log_ids: Vec<_> = from_meal.foods.iter().map(|f| f.log_id.clone()).collect();
+        garmin::copy_logged_foods(
+            &self.settings,
+            &self.food_connect()?,
+            from,
+            &log_ids,
+            to,
+            to_meal.id,
+        )
+        .await
+        .map_err(failed)?;
+        self.food_changed(&app, to, None).await?;
+        json(&value!({ "copied": from_meal.foods.len(), "date": date(to) }))
+    }
+
+    #[tool(
         description = "Deletes from Garmin Connect+ a food logged, when the user asks for it. The user \
                        confirms it in the app first."
     )]
@@ -564,11 +663,7 @@ impl CoachServer {
         let (meal, food) = find_logged(&log, &params.log_id)?;
 
         let units = self.units();
-        let name = if food.name.is_empty() {
-            units.text("quick_calories")
-        } else {
-            full_name(&food.name, food.brand.as_deref())
-        };
+        let name = logged_name(&units, food);
         let mut values = vec![
             Change::new(units.text("meal"), meal_name(&units, meal), NONE),
             Change::new(units.text("food"), name, NONE),

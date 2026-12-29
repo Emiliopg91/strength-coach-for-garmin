@@ -285,6 +285,25 @@ pub async fn update_logged_food(
     })
 }
 
+/// Logs again in Connect what was logged as `log_ids` on the day at `from` (Unix seconds), in the meal
+/// `meal` of the day at `to`, after what it has. Returns the day at `to` as it is left, `null` if it can't
+/// be known. On failure, shows a persistent error notification and rejects with the message.
+#[tauri_rs_ts_ipc::command]
+#[allow(clippy::too_many_arguments)]
+pub async fn copy_logged_foods(
+    app: AppHandle,
+    pool: State<'_, DatabasePool>,
+    settings: State<'_, SettingsLock>,
+    connect: State<'_, ConnectHandle>,
+    from: u32,
+    log_ids: Vec<String>,
+    to: u32,
+    meal: u64,
+) -> Result<Option<FoodDay>, String> {
+    garmin::copy_logged_foods(&settings, &connect, from, &log_ids, to, meal).await?;
+    garmin::get_food_day(&pool, &connect, &app, to).await
+}
+
 /// Deletes from Connect what was logged as `log_id` on the day at `date` (Unix seconds). On failure,
 /// shows a persistent error notification and rejects with the message.
 #[tauri_rs_ts_ipc::command]

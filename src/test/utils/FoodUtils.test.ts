@@ -170,4 +170,17 @@ describe("FoodUtils", () => {
             ).toBeUndefined();
         }
     });
+
+    it("adds up what several foods have, leaving out what none tells", () => {
+        const food = (calories: number | null, protein: number | null) => ({
+            calories,
+            protein,
+            carbs: null,
+            fat: null,
+        });
+        expect(FoodUtils.sum([food(100, null), food(50, 7)])).toEqual(
+            food(150, 7),
+        );
+        expect(FoodUtils.sum([])).toEqual(food(null, null));
+    });
 });

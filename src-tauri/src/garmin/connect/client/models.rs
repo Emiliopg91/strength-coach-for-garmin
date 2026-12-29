@@ -574,6 +574,32 @@ pub struct FoodLogItem {
     pub custom_meal_id: Option<serde_json::Value>,
 }
 
+/// Food logged on a day to log again in the meal of another one
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct FoodCopyRequest {
+    pub action: &'static str,
+    pub from: NaiveDate,
+    pub to: [NaiveDate; 1],
+    pub food_log_items: Vec<FoodCopyItem>,
+    pub target_meal_id: u64,
+    /// As `HH:MM:SS`
+    pub target_meal_time: String,
+}
+
+/// What was logged as `log_id`, to copy it
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct FoodCopyItem {
+    pub log_id: String,
+    /// In UTC, with milliseconds
+    pub log_timestamp: String,
+    pub log_source: &'static str,
+    pub log_category: String,
+    /// As `HH:MM:SS`
+    pub meal_time: String,
+}
+
 /// Calories to log on a day without a food
 #[derive(Debug, Serialize)]
 #[serde(rename_all = "camelCase")]

@@ -10,8 +10,8 @@ use crate::{
     garmin::connect::{
         client::{DailySummaries, NutritionLog, QuickAddItem},
         foods::{
-            barcode, food_day, is_log_after, is_log_after_quick_add, meal_time, parse_favorites,
-            parse_foods, parse_suggestions, updated_item,
+            barcode, copy_request, food_day, is_log_after, is_log_after_quick_add, meal_time,
+            parse_favorites, parse_foods, parse_suggestions, updated_item,
         },
         nutrition::{DownloadedNutrition, merge_nutrition},
     },
@@ -441,6 +441,34 @@ fn logs_the_food_within_the_hours_of_its_meal() {
     assert_eq!(time(0, "08:10:00"), "08:10:00");
     assert_eq!(time(0, "18:30:00"), "07:00:00");
     assert_eq!(time(1, "18:30:00"), "18:30:00");
+}
+
+#[test]
+fn copies_only_the_food_chosen() {
+    let day = |d| NaiveDate::from_ymd_opt(2026, 12, d).unwrap();
+    let copy = |ids: &[&str]| {
+        let ids: Vec<_> = ids.iter().map(|id| id.to_string()).collect();
+        copy_request(&food_log(), (day(20), &ids), (day(21), 2), "18:30:00")
+    };
+    let mut body = serde_json::to_value(copy(&["b"])).unwrap();
+    assert!(body["foodLogItems"][0]["logTimestamp"].take().is_string());
+    assert_eq!(
+        body,
+        serde_json::json!({
+            "action": "COPY", "from": "2026-12-20", "to": ["2026-12-21"], "targetMealId": 2,
+            "targetMealTime": "18:30:00",
+            "foodLogItems": [
+                {"logId": "b", "logTimestamp": null, "logSource": "GCW",
+                 "logCategory": "QUICK_ADD", "mealTime": "18:30:00"}
+            ]
+        })
+    );
+    let both = copy(&["a", "b"]).unwrap().food_log_items;
+    let categories: Vec<_> = both.iter().map(|i| i.log_category.as_str()).collect();
+    assert_eq!(categories, ["REGULAR_LOG", "QUICK_ADD"]);
+    // Nothing chosen, and something no longer logged
+    assert!(copy(&[]).is_none());
+    assert!(copy(&["a", "c"]).is_none());
 }
 
 #[test]

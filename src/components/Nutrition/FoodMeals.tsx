@@ -3,9 +3,12 @@ import { FoodDay, FoodMeal, LoggedFood } from "@/utils/backend/models";
 import { FoodUtils } from "@/utils/FoodUtils";
 import { openableRow } from "@/utils/RowUtils";
 import AddIcon from "@mui/icons-material/Add";
+import ContentCopyIcon from "@mui/icons-material/ContentCopy";
+import ContentPasteIcon from "@mui/icons-material/ContentPaste";
 import { IconButton } from "@mui/material";
 import { useContext, useState } from "react";
 import { AddFoodModal } from "./modals/AddFoodModal";
+import { CopyFoodModal } from "./modals/CopyFoodModal";
 import { LoggedFoodModal } from "./modals/LoggedFoodModal";
 import { NutrientBars } from "./NutrientBars";
 import { Nutrients } from "./Nutrients";
@@ -18,11 +21,15 @@ type Props = {
     onChanged: (day?: FoodDay | null) => void;
 };
 
-/** The meals of a day with the food logged in Connect, to log more, change it or delete it. */
+/** The meals of a day with the food logged in Connect, to log more, copy it, change it or delete it. */
 export function FoodMeals({ date, meals, onChanged }: Props) {
     const { translate, formatNumber } = useContext(I18nSettingsContext);
     const [adding, setAdding] = useState<FoodMeal>();
     const [editing, setEditing] = useState<LoggedFood>();
+    const [copying, setCopying] = useState<{
+        meal: FoodMeal;
+        direction: "to" | "from";
+    }>();
 
     const amount = ({ serving, quantity }: LoggedFood) =>
         serving &&
@@ -46,6 +53,28 @@ export function FoodMeals({ date, meals, onChanged }: Props) {
                                 goals={meal.goals}
                             />
                         )}
+                        {meal.foods.length > 0 && (
+                            <IconButton
+                                size="small"
+                                title={translate("copy_food_to")}
+                                aria-label={translate("copy_food_to")}
+                                onClick={() =>
+                                    setCopying({ meal, direction: "to" })
+                                }
+                            >
+                                <ContentCopyIcon fontSize="small" />
+                            </IconButton>
+                        )}
+                        <IconButton
+                            size="small"
+                            title={translate("copy_food_from")}
+                            aria-label={translate("copy_food_from")}
+                            onClick={() =>
+                                setCopying({ meal, direction: "from" })
+                            }
+                        >
+                            <ContentPasteIcon fontSize="small" />
+                        </IconButton>
                         <IconButton
                             size="small"
                             title={translate("add_food")}
@@ -90,6 +119,15 @@ export function FoodMeals({ date, meals, onChanged }: Props) {
                     meal={adding}
                     onClose={() => setAdding(undefined)}
                     onAdded={onChanged}
+                />
+            )}
+            {copying && (
+                <CopyFoodModal
+                    date={date}
+                    meal={copying.meal}
+                    direction={copying.direction}
+                    onClose={() => setCopying(undefined)}
+                    onChanged={onChanged}
                 />
             )}
             {editing && (

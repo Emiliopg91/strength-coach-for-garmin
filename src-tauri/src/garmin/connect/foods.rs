@@ -13,9 +13,10 @@ use crate::{
     },
     garmin::connect::{
         client::{
-            FavoriteFoodRequest, FoodContent, FoodLogItem, FoodLogRequest, FoodMetaData,
-            GarminError, LoggedFoodEntry, NutritionContent, NutritionGoals, NutritionLog,
-            NutritionMeal, NutritionSettings, QuickAddItem, QuickAddRequest,
+            FavoriteFoodRequest, FoodContent, FoodCopyItem, FoodCopyRequest, FoodLogItem,
+            FoodLogRequest, FoodMetaData, GarminError, LoggedFoodEntry, NutritionContent,
+            NutritionGoals, NutritionLog, NutritionMeal, NutritionSettings, QuickAddItem,
+            QuickAddRequest,
         },
         errors::{ConnectError, Result},
     },
@@ -344,6 +345,36 @@ impl ConnectClient {
         Ok(())
     }
 
+    /// Logs again in the meal `meal` of `to` what is logged as `log_ids` on `from`. Not retried, as
+    /// [`Self::put_log`]. What it answers isn't documented, so the food log has to be asked.
+    pub async fn copy_logged_foods(
+        &self,
+        from: NaiveDate,
+        log_ids: &[String],
+        to: NaiveDate,
+        meal: u64,
+    ) -> Result<()> {
+        let (_, time) = self.time_to_log(to, meal).await?;
+        let (_, body) = self
+            .find_in_food_log(from, |log| {
+                copy_request(log, (from, log_ids), (to, meal), &time)
+            })
+            .await?
+            .ok_or_else(|| {
+                foods_error("Error copying food")(GarminError::invalid_response(
+                    "The food is no longer logged",
+                ))
+            })?;
+        let client = self.api_client().await?;
+        // Whatever comes back, the log known may be an old one
+        self.session.write().unwrap().food_log = None;
+        client
+            .change_json::<_, Value>(Method::PUT, &format!("{FOOD_LOGS_PATH}/bulk"), &body)
+            .await
+            .map_err(foods_error("Error copying food"))?;
+        Ok(())
+    }
+
     async fn put_food(
         &self,
         date: NaiveDate,
@@ -478,6 +509,43 @@ pub fn meal_time(meal: &NutritionMeal, now: &str) -> String {
         }
         _ => now.to_string(),
     }
+}
+
+/// What to send to copy what is logged as `log_ids` on the day `from`, that of `log`, to the meal `meal`
+/// of the day `to` at `time`. `None` if any of it isn't in `log`, or there is nothing to copy.
+pub fn copy_request(
+    log: &NutritionLog,
+    (from, log_ids): (NaiveDate, &[String]),
+    (to, meal): (NaiveDate, u64),
+    time: &str,
+) -> Option<FoodCopyRequest> {
+    let items: Vec<_> = log
+        .meal_details
+        .iter()
+        .flat_map(|m| &m.logged_foods)
+        .filter(|entry| log_ids.contains(&entry.log_id))
+        .map(|entry| FoodCopyItem {
+            log_id: entry.log_id.clone(),
+            log_timestamp: Utc::now().to_rfc3339_opts(SecondsFormat::Millis, true),
+            log_source: "GCW",
+            log_category: entry.log_category.clone().unwrap_or_else(|| {
+                if entry.food().is_some() {
+                    "REGULAR_LOG".into()
+                } else {
+                    "QUICK_ADD".into()
+                }
+            }),
+            meal_time: time.to_string(),
+        })
+        .collect();
+    (!items.is_empty() && items.len() == log_ids.len()).then(|| FoodCopyRequest {
+        action: "COPY",
+        from,
+        to: [to],
+        food_log_items: items,
+        target_meal_id: meal,
+        target_meal_time: time.to_string(),
+    })
 }
 
 /// What to send to leave what was logged as `log_id` in `quantity` servings, `None` if it isn't in

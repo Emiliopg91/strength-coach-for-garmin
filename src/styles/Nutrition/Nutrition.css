@@ -106,14 +106,14 @@
   gap: 2px;
 }
 
-/* The totals of a meal, with the button to add food at the end */
+/* The totals of a meal, with the buttons to copy it and add food at the end */
 .food-meal-header {
   display: flex;
   align-items: center;
   gap: 12px;
   padding: 0 8px;
 
-  > button {
+  > button:first-of-type {
     margin-left: auto;
   }
 }
@@ -138,6 +138,13 @@
   &:focus-visible {
     outline: 2px solid var(--primary-text-color);
   }
+}
+
+/* A food to tick, tighter as the checkbox has its own padding */
+.food-choice {
+  padding: 0 8px 0 0;
+  gap: 4px;
+  cursor: pointer;
 }
 
 .food-name {

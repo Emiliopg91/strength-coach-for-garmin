@@ -86,6 +86,12 @@ export class BackendClient {
 	}
 	
 
+	// From src-tauri/src/logic/garmin/commands.rs
+	public static copyLoggedFoods(from: number, logIds: string[], to: number, meal: number): Promise<FoodDay | null> {
+	  return BackendClient.inner_invoke("copy_logged_foods", { from, logIds, to, meal }); 
+	}
+	
+
 	// From src-tauri/src/logic/activities/commands.rs
 	public static createActivity(activity: NewActivity): Promise<void> {
 	  return BackendClient.inner_invoke("create_activity", { activity }); 

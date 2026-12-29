@@ -230,17 +230,30 @@ export class FoodUtils {
                 ingredient.quantity,
             ),
         );
-        const share = (key: keyof FoodNutrients) => {
-            const known = eaten.flatMap((nutrients) => nutrients[key] ?? []);
+        const total = FoodUtils.sum(eaten);
+        const share = (value: number | null) =>
+            value == null ? null : value / servings;
+        return {
+            calories: share(total.calories),
+            protein: share(total.protein),
+            carbs: share(total.carbs),
+            fat: share(total.fat),
+        };
+    }
+
+    /** What several foods have together; null what none of them tells. */
+    public static sum(foods: FoodNutrients[]): FoodNutrients {
+        const total = (key: keyof FoodNutrients) => {
+            const known = foods.flatMap((nutrients) => nutrients[key] ?? []);
             return known.length > 0
-                ? known.reduce((sum, value) => sum + value, 0) / servings
+                ? known.reduce((sum, value) => sum + value, 0)
                 : null;
         };
         return {
-            calories: share("calories"),
-            protein: share("protein"),
-            carbs: share("carbs"),
-            fat: share("fat"),
+            calories: total("calories"),
+            protein: total("protein"),
+            carbs: total("carbs"),
+            fat: total("fat"),
         };
     }
 }

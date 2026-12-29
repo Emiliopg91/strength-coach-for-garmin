@@ -581,6 +581,26 @@ pub async fn update_logged_food(
     })
 }
 
+/// Logs again in Connect what was logged as `log_ids` on the day at `from`, in the meal `meal` of the day
+/// at `to`.
+pub async fn copy_logged_foods(
+    settings: &SettingsLock,
+    connect: &ConnectHandle,
+    from: u32,
+    log_ids: &[String],
+    to: u32,
+    meal: u64,
+) -> Result<(), String> {
+    let res = async {
+        connect
+            .copy_logged_foods(day_at(from)?, log_ids, day_at(to)?, meal)
+            .await
+            .map_err(|e| e.to_string())
+    };
+    res.await
+        .map_err(|e| report_error(e, settings, "error_copying_food", "Error copying food"))
+}
+
 /// Deletes from Connect what was logged as `log_id` on the day at `date`.
 pub async fn delete_logged_food(
     settings: &SettingsLock,
