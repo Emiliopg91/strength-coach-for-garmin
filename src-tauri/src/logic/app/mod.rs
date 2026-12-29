@@ -54,7 +54,7 @@ pub async fn startup_sync<R: Runtime>(
 
 /// Syncs the Connect devices, imports from Connect if enabled and retries the pending uploads, in
 /// the background. The uploads are retried again every time Connect is back after an outage, and the
-/// data refreshed every few minutes.
+/// data refreshed every few minutes if enabled.
 /// With an import, the loading overlay is requested before returning: the frontend is still showing
 /// its own for the startup, so it stays until the import ends.
 fn start_connect_sync<R: Runtime>(

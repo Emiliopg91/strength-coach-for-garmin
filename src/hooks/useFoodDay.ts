@@ -1,4 +1,5 @@
 import { AppContext } from "@/context/AppContext";
+import { I18nSettingsContext } from "@/context/I18nSettingsContext";
 import { useBackendEvent } from "@/hooks/useBackendEvent";
 import { BackendClient } from "@/utils/backend/client";
 import { BackendListener } from "@/utils/backend/listener";
@@ -15,6 +16,7 @@ const REFRESH_MS = 5 * 60 * 1000;
  */
 export function useFoodDay(date: number) {
     const { connectUser } = useContext(AppContext);
+    const { autoSync } = useContext(I18nSettingsContext).settings;
     const [day, setDay] = useState<FoodDay>();
     const [version, setVersion] = useState(0);
 
@@ -24,9 +26,12 @@ export function useFoodDay(date: number) {
 
     // Food may be logged outside the app
     useEffect(() => {
+        if (!autoSync) {
+            return;
+        }
         const timer = setInterval(reload, REFRESH_MS);
         return () => clearInterval(timer);
-    }, []);
+    }, [autoSync]);
 
     useEffect(() => {
         let current = true;

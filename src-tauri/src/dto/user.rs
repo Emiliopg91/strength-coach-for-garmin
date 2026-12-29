@@ -23,7 +23,8 @@ impl UserData {
             UserKey::DailyActivity => Some(self.daily_activity.to_string()),
             UserKey::Height => self.height.map(|h| h.to_string()),
             UserKey::WeightGoal => Some(self.weight_goal.to_string()),
-            UserKey::DistanceUnit
+            UserKey::AutoSync
+            | UserKey::DistanceUnit
             | UserKey::Language
             | UserKey::SyncOnStart
             | UserKey::WeightUnit => None,

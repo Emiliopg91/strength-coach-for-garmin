@@ -532,6 +532,9 @@ name:
 sync_on_start:
   en: Sync on startup
   es: Sincronizar al inicio
+auto_sync:
+  en: Automatic sync (every 5 minutes)
+  es: Sincronización automática (cada 5 minutos)
 account:
   en: Account
   es: Cuenta

@@ -70,6 +70,8 @@ pub struct Settings {
     pub weight_unit: WeightUnit,
     /// Whether the activities and body composition of Garmin Connect are imported when the app starts
     pub sync_on_start: bool,
+    /// Whether the data of Garmin Connect is refreshed every few minutes while the app is open
+    pub auto_sync: bool,
     pub language: Languages,
 }
 
@@ -80,6 +82,7 @@ impl Settings {
             distance_unit: DistanceUnit::Kilometers,
             weight_unit: WeightUnit::Kilograms,
             sync_on_start: false,
+            auto_sync: true,
             language: *constants::SYSTEM_LANGUAGE,
         };
         let rows = UserRepository::select()
@@ -96,6 +99,7 @@ impl Settings {
                     settings.weight_unit = value.parse().unwrap_or(WeightUnit::Kilograms)
                 }
                 UserKey::SyncOnStart => settings.sync_on_start = value == "true",
+                UserKey::AutoSync => settings.auto_sync = value == "true",
                 UserKey::Language => settings.language = Languages::from(value),
                 // Those of `UserData`
                 UserKey::BirthDate
@@ -114,6 +118,7 @@ impl Settings {
             UserKey::DistanceUnit => Some(self.distance_unit.to_string()),
             UserKey::WeightUnit => Some(self.weight_unit.to_string()),
             UserKey::SyncOnStart => Some(self.sync_on_start.to_string()),
+            UserKey::AutoSync => Some(self.auto_sync.to_string()),
             UserKey::Language => Some(self.language.to_string()),
             UserKey::BirthDate
             | UserKey::DailyActivity

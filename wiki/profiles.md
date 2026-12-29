@@ -23,7 +23,7 @@ Several people can share an install. Each profile has its own database, files an
 
 ## Garmin Connect
 
-Sign in to Garmin Connect, or out of it, and enable *Sync on startup*. See [Watch and Garmin Connect](sync.md#garmin-connect-optional).
+Sign in to Garmin Connect, or out of it, and turn on or off *Sync on startup* and *Automatic sync*, which refreshes its data every 5 minutes and is on by default. See [Watch and Garmin Connect](sync.md#garmin-connect-optional).
 
 ## Backups
 

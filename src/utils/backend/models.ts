@@ -616,6 +616,7 @@ export interface ReportUser {
 
 // From src-tauri/src/dto/app.rs
 export interface Settings {
+  autoSync: boolean;
   distanceUnit: DistanceUnit;
   language: Languages;
   syncOnStart: boolean;
@@ -644,6 +645,7 @@ export interface UserData {
 
 // From src-tauri/src/dao/user/mod.rs
 export enum UserKey {
+	AutoSync = "AutoSync",
 	BirthDate = "BirthDate",
 	DailyActivity = "DailyActivity",
 	DistanceUnit = "DistanceUnit",

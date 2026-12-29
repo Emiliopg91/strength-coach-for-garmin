@@ -4,7 +4,7 @@
 
 The **Health** tab shows the daily health metrics of your Garmin Connect account. It only appears while you are [signed in](sync.md#garmin-connect-optional).
 
-They are downloaded on every start with *Sync on startup*, or by hand with **Sync with Garmin Connect**, and today is refreshed every 5 minutes. The first download brings the last 90 days, and the next ones the days missing and always the last 7 again, today included, so what you complete later in Connect is updated. A day downloaded before it was over is shown as partial and downloaded again on the next sync.
+They are downloaded on every start with *Sync on startup*, or by hand with **Sync with Garmin Connect**, and today is refreshed every 5 minutes with *Automatic sync*. The first download brings the last 90 days, and the next ones the days missing and always the last 7 again, today included, so what you complete later in Connect is updated. A day downloaded before it was over is shown as partial and downloaded again on the next sync.
 
 ## Chart
 

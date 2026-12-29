@@ -53,6 +53,7 @@ async fn seeded_defaults() {
 
     let settings = Settings::load(&db).await;
     assert!(!settings.sync_on_start);
+    assert!(settings.auto_sync);
     assert!(matches!(settings.weight_unit, WeightUnit::Kilograms));
     assert!(matches!(settings.distance_unit, DistanceUnit::Kilometers));
     assert_eq!(User::get(&db).await, UserData::default());
@@ -64,6 +65,7 @@ async fn settings_and_user_data_share_the_table() {
 
     for (key, value) in [
         (UserKey::SyncOnStart, "true"),
+        (UserKey::AutoSync, "false"),
         (UserKey::WeightUnit, "Pounds"),
         (UserKey::DistanceUnit, "Miles"),
         (UserKey::Language, "es"),
@@ -74,6 +76,7 @@ async fn settings_and_user_data_share_the_table() {
 
     let settings = Settings::load(&db).await;
     assert!(settings.sync_on_start);
+    assert!(!settings.auto_sync);
     assert!(matches!(settings.weight_unit, WeightUnit::Pounds));
     assert!(matches!(settings.distance_unit, DistanceUnit::Miles));
     assert!(matches!(settings.language, Languages::Spanish));

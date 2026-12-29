@@ -65,6 +65,15 @@ export function Profiles({ onClose }: Props) {
         });
     };
 
+    const updateAutoSync = (autoSync: boolean) => {
+        withLoading(
+            BackendClient.updateUserValue(
+                UserKey.AutoSync,
+                autoSync ? "true" : "false",
+            ),
+        ).then(() => updateSettings({ autoSync }));
+    };
+
     const updateLanguage = (language: Languages) => {
         withLoading(
             BackendClient.updateUserValue(UserKey.Language, language),
@@ -707,6 +716,24 @@ export function Profiles({ onClose }: Props) {
                                                         translate(
                                                             "sync_on_start",
                                                         ),
+                                                },
+                                            }}
+                                        />
+                                    </td>
+                                </tr>
+                                <tr>
+                                    <td>{translate("auto_sync")}</td>
+                                    <td>
+                                        <Switch
+                                            checked={settings.autoSync}
+                                            disabled={!connectUser}
+                                            onChange={(e) =>
+                                                updateAutoSync(e.target.checked)
+                                            }
+                                            slotProps={{
+                                                input: {
+                                                    "aria-label":
+                                                        translate("auto_sync"),
                                                 },
                                             }}
                                         />

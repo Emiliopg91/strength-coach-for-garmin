@@ -13,6 +13,7 @@ export const DEFAULT_SETTINGS: Settings = {
     distanceUnit: DistanceUnit.Kilometers,
     weightUnit: WeightUnit.Kilograms,
     syncOnStart: false,
+    autoSync: true,
     language: Languages.English,
 };
 

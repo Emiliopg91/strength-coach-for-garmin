@@ -19,6 +19,7 @@ use crate::dto::user::UserData;
 #[tauri_rs_ts_ipc::model]
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum UserKey {
+    AutoSync,
     BirthDate,
     DailyActivity,
     DistanceUnit,
@@ -34,6 +35,7 @@ impl UserKey {
     /// Text the key is stored as.
     pub fn as_str(&self) -> &'static str {
         match self {
+            UserKey::AutoSync => "AutoSync",
             UserKey::BirthDate => "BirthDate",
             UserKey::DailyActivity => "DailyActivity",
             UserKey::DistanceUnit => "DistanceUnit",
@@ -52,6 +54,7 @@ impl std::str::FromStr for UserKey {
 
     fn from_str(value: &str) -> Result<Self, Self::Err> {
         match value {
+            "AutoSync" => Ok(UserKey::AutoSync),
             "BirthDate" => Ok(UserKey::BirthDate),
             "DailyActivity" => Ok(UserKey::DailyActivity),
             "DistanceUnit" => Ok(UserKey::DistanceUnit),
@@ -162,7 +165,8 @@ impl From<Vec<User>> for UserData {
                     data.weight_goal = value.as_str().parse::<WeightGoal>().unwrap_or_default()
                 }
                 // Those of `Settings`
-                UserKey::DistanceUnit
+                UserKey::AutoSync
+                | UserKey::DistanceUnit
                 | UserKey::Language
                 | UserKey::SyncOnStart
                 | UserKey::WeightUnit => {}

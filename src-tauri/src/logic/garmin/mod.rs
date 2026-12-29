@@ -575,8 +575,8 @@ pub async fn import_on_start<R: Runtime>(
     fill_user_data_from_connect(pool, connect, app).await;
 }
 
-/// Refreshes the data from Connect every [`REFRESH_INTERVAL`], while a user is logged in and Connect
-/// is reachable. Never ends.
+/// Refreshes the data from Connect every [`REFRESH_INTERVAL`], while enabled, a user is logged in and
+/// Connect is reachable. Never ends.
 pub async fn keep_refreshed<R: Runtime>(
     pool: &DatabasePool,
     settings: &SettingsLock,
@@ -590,7 +590,8 @@ pub async fn keep_refreshed<R: Runtime>(
     let mut rejected = false;
     loop {
         tokio::time::sleep(REFRESH_INTERVAL).await;
-        if !connect.is_available() || (rejected && !connect.has_fresh_session()) {
+        let enabled = settings.read().unwrap().auto_sync;
+        if !enabled || !connect.is_available() || (rejected && !connect.has_fresh_session()) {
             continue;
         }
         // Before the requests, made at once, as each would ask to log in

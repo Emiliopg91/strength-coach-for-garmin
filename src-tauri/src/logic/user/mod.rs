@@ -62,6 +62,7 @@ pub async fn update_user_values(
                 UserKey::WeightUnit => updated.weight_unit = value.parse()?,
                 UserKey::Language => updated.language = Languages::from_name(value),
                 UserKey::SyncOnStart => updated.sync_on_start = value == "true",
+                UserKey::AutoSync => updated.auto_sync = value == "true",
             }
             let setting = updated.value(key);
             settings_changed |= setting.is_some();
