@@ -154,6 +154,9 @@ or remove those that stop being true. Nothing personal about the user goes here.
 - **The refresh every 5 minutes asks for little and stays quiet**: only today, each activity tried once per run, download
   errors just logged, and a rejected session asks to log in once. *Why*: repeated as the sync is, it would download a
   week and repeat its notices and the login prompt each time.
+- **A quick add in Connect comes with a `foodMetaData` without `foodId`** (seen in December 2026), which made the whole day
+  fail to parse. Such entries are read as calories without a food: shown, and only deletable. They are logged with
+  `PUT /food/logs/quickAdd` (`python-garminconnect`), with whole calories; no way to update them is known.
 - **The total of a food log may add two sources**: on a day, 2848 kcal were the 2180 of its food plus the 668 of the
   `consumedValue` of the summary (December 2026), which have no macros. They seem to be those of MyFitnessPal.
 - **No known endpoint tells whether the account has Connect+** (looked for in December 2026): none in `python-garminconnect`

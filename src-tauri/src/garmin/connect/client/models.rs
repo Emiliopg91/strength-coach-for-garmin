@@ -487,7 +487,7 @@ pub struct LoggedFoodEntry {
     pub log_category: Option<String>,
     pub meal_time: Option<String>,
     pub serving_qty: Option<f64>,
-    /// Missing without a food
+    /// Missing without a food, or without its id: see [`Self::food`]
     pub food_meta_data: Option<FoodMetaData>,
     /// Of one serving
     #[serde(deserialize_with = "null_default")]
@@ -497,14 +497,27 @@ pub struct LoggedFoodEntry {
     pub custom_meal_id: Option<serde_json::Value>,
 }
 
+impl LoggedFoodEntry {
+    /// The food logged, `None` for what was added without one (quick add).
+    pub fn food(&self) -> Option<&FoodMetaData> {
+        self.food_meta_data
+            .as_ref()
+            .filter(|food| !food.food_id.is_empty())
+    }
+}
+
 /// What identifies a food
 #[derive(Debug, Clone, Default, Deserialize)]
-#[serde(rename_all = "camelCase")]
+#[serde(rename_all = "camelCase", default)]
 pub struct FoodMetaData {
+    /// Empty in what was logged without a food
+    #[serde(deserialize_with = "null_default")]
     pub food_id: String,
+    #[serde(deserialize_with = "null_default")]
     pub food_name: String,
     pub brand_name: Option<String>,
     /// `FATSECRET`, or `GARMIN` for those of the user
+    #[serde(deserialize_with = "null_default")]
     pub source: String,
     pub region_code: Option<String>,
     pub language_code: Option<String>,
@@ -559,6 +572,35 @@ pub struct FoodLogItem {
     pub language_code: Option<String>,
     pub serving_qty: f64,
     pub custom_meal_id: Option<serde_json::Value>,
+}
+
+/// Calories to log on a day without a food
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct QuickAddRequest {
+    pub meal_date: NaiveDate,
+    pub quick_add_items: [QuickAddItem; 1],
+}
+
+/// Some calories to log, with their macronutrients in grams if known
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct QuickAddItem {
+    pub name: Option<String>,
+    /// Always `None`: they can only be added
+    pub log_id: Option<String>,
+    /// In UTC, with milliseconds
+    pub log_timestamp: String,
+    pub log_source: &'static str,
+    pub log_category: &'static str,
+    /// As `HH:MM:SS`
+    pub meal_time: String,
+    pub meal_id: u64,
+    pub action: &'static str,
+    pub calories: u32,
+    pub carbs: Option<f64>,
+    pub protein: Option<f64>,
+    pub fat: Option<f64>,
 }
 
 /// A food to mark as a favorite, with the serving to suggest

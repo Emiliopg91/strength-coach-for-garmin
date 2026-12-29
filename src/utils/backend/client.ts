@@ -2,7 +2,7 @@
 
 import { Channel, invoke, InvokeArgs } from "@tauri-apps/api/core";
 
-import { ActivityDetails, ActivityDraft, ActivityListItem, ActivityUpdate, AiProviderInfo, AppEnvironment, AssistantExchange, AssistantMemoryItem, AssistantReply, AssistantStreamEvent, BodyCompositionItem, BodyMeasurementsItem, CatalogExercise, DeviceListItem, Effort, EquipmentItem, EquipmentUpdate, EquipmentZoneItem, ExerciseDetails, ExerciseListItem, ExerciseLoading, Food, FoodDay, FoodPage, HealthItem, HelpPage, LoadingIssue, MuscleSets, NewActivity, NutritionItem, PercentLoadBase, ProgressionSuggestion, ProviderId, Recipe, RecipeSummary, ReportData, Settings, UserData, UserKey, UsualFoods, Workout, WorkoutDetails, WorkoutListItem, WorkoutLoadingIssues, WorkoutPlanListItem, WorkoutStep } from "./models";
+import { ActivityDetails, ActivityDraft, ActivityListItem, ActivityUpdate, AiProviderInfo, AppEnvironment, AssistantExchange, AssistantMemoryItem, AssistantReply, AssistantStreamEvent, BodyCompositionItem, BodyMeasurementsItem, CatalogExercise, DeviceListItem, Effort, EquipmentItem, EquipmentUpdate, EquipmentZoneItem, ExerciseDetails, ExerciseListItem, ExerciseLoading, Food, FoodDay, FoodNutrients, FoodPage, HealthItem, HelpPage, LoadingIssue, MuscleSets, NewActivity, NutritionItem, PercentLoadBase, ProgressionSuggestion, ProviderId, Recipe, RecipeSummary, ReportData, Settings, UserData, UserKey, UsualFoods, Workout, WorkoutDetails, WorkoutListItem, WorkoutLoadingIssues, WorkoutPlanListItem, WorkoutStep } from "./models";
 
 export class BackendClient {
 
@@ -515,6 +515,12 @@ export class BackendClient {
 	// From src-tauri/src/logic/app/commands.rs
 	public static openHelp(page: HelpPage): Promise<void> {
 	  return BackendClient.inner_invoke("open_help", { page }); 
+	}
+	
+
+	// From src-tauri/src/logic/garmin/commands.rs
+	public static quickAddFood(date: number, meal: number, name: string | null, nutrients: FoodNutrients): Promise<FoodDay | null> {
+	  return BackendClient.inner_invoke("quick_add_food", { date, meal, name, nutrients }); 
 	}
 	
 

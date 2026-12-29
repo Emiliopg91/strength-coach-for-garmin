@@ -2,6 +2,7 @@ use std::ops::RangeInclusive;
 
 use chrono::{Local, NaiveDate, SecondsFormat, Utc};
 use reqwest::Method;
+use serde::Serialize;
 use serde_json::Value;
 use tauri_plugin_log::log::{debug, warn};
 
@@ -12,7 +13,7 @@ use crate::{
         client::{
             FavoriteFoodRequest, FoodContent, FoodLogItem, FoodLogRequest, FoodMetaData,
             GarminError, LoggedFoodEntry, NutritionContent, NutritionGoals, NutritionLog,
-            NutritionMeal, NutritionSettings,
+            NutritionMeal, NutritionSettings, QuickAddItem, QuickAddRequest,
         },
         errors::{ConnectError, Result},
     },
@@ -188,16 +189,7 @@ impl ConnectClient {
         serving: &str,
         quantity: f64,
     ) -> Result<Option<NutritionLog>> {
-        let now = Local::now().format("%H:%M:%S").to_string();
-        let (log, time) = self
-            .find_in_food_log(date, |log| {
-                let details = log.meal_details.iter().find(|m| m.meal.meal_id == meal)?;
-                Some(meal_time(&details.meal, &now))
-            })
-            .await?
-            .ok_or_else(|| {
-                foods_error("Error logging food")(GarminError::invalid_response("Unknown meal"))
-            })?;
+        let (log, time) = self.time_to_log(date, meal).await?;
         let item = FoodLogItem {
             log_id: None,
             log_timestamp: Utc::now().to_rfc3339_opts(SecondsFormat::Millis, true),
@@ -215,6 +207,54 @@ impl ConnectClient {
             custom_meal_id: None,
         };
         self.put_food(date, &log, item).await
+    }
+
+    /// Logs `calories` without a food in the meal `meal` of `date`, with the macronutrients of
+    /// `nutrients` and a name if given. Returns the food log it leaves, `None` if Connect doesn't tell it.
+    pub async fn quick_add_food(
+        &self,
+        date: NaiveDate,
+        meal: u64,
+        name: Option<String>,
+        calories: u32,
+        nutrients: &FoodNutrients,
+    ) -> Result<Option<NutritionLog>> {
+        let (before, time) = self.time_to_log(date, meal).await?;
+        let body = QuickAddRequest {
+            meal_date: date,
+            quick_add_items: [QuickAddItem {
+                name,
+                log_id: None,
+                log_timestamp: Utc::now().to_rfc3339_opts(SecondsFormat::Millis, true),
+                log_source: "GCW",
+                log_category: "QUICK_ADD",
+                meal_time: time,
+                meal_id: meal,
+                action: "ADD",
+                calories,
+                carbs: nutrients.carbs,
+                protein: nutrients.protein,
+                fat: nutrients.fat,
+            }],
+        };
+        let [item] = &body.quick_add_items;
+        self.put_log(date, &format!("{FOOD_LOGS_PATH}/quickAdd"), &body, |log| {
+            is_log_after_quick_add(log, &before, item)
+        })
+        .await
+    }
+
+    /// The food log of `date` and the time to log food at in its meal `meal`.
+    async fn time_to_log(&self, date: NaiveDate, meal: u64) -> Result<(NutritionLog, String)> {
+        let now = Local::now().format("%H:%M:%S").to_string();
+        self.find_in_food_log(date, |log| {
+            let details = log.meal_details.iter().find(|m| m.meal.meal_id == meal)?;
+            Some(meal_time(&details.meal, &now))
+        })
+        .await?
+        .ok_or_else(|| {
+            foods_error("Error logging food")(GarminError::invalid_response("Unknown meal"))
+        })
     }
 
     /// Changes to `quantity` the servings of the food logged as `log_id` on `date`. Returns the food
@@ -248,7 +288,6 @@ impl ConnectClient {
         Ok(())
     }
 
-    /// Not retried: an attempt without an answer may have been applied, and it would be logged twice.
     async fn put_food(
         &self,
         date: NaiveDate,
@@ -259,14 +298,30 @@ impl ConnectClient {
             meal_date: date,
             food_log_items: [item],
         };
+        let [item] = &body.food_log_items;
+        self.put_log(date, FOOD_LOGS_PATH, &body, |log| {
+            is_log_after(log, before, item)
+        })
+        .await
+    }
+
+    /// Sends to `path` a change to the food log of `date`, and returns the log it leaves if `is_after`
+    /// takes the answer for it. Not retried: an attempt without an answer may have been applied, and it
+    /// would be logged twice.
+    async fn put_log<B: Serialize>(
+        &self,
+        date: NaiveDate,
+        path: &str,
+        body: &B,
+        is_after: impl Fn(&NutritionLog) -> bool,
+    ) -> Result<Option<NutritionLog>> {
         let answer: Option<NutritionLog> = self
             .api_client()
             .await?
-            .change_json(Method::PUT, FOOD_LOGS_PATH, &body)
+            .change_json(Method::PUT, path, body)
             .await
             .map_err(foods_error("Error logging food"))?;
-        let [item] = &body.food_log_items;
-        let log = answer.filter(|log| is_log_after(log, before, item));
+        let log = answer.filter(is_after);
         match &log {
             Some(log) => self.keep_food_log(date, log),
             None => debug!("The answer doesn't tell the food log: it has to be asked"),
@@ -355,7 +410,7 @@ pub fn updated_item(log: &NutritionLog, log_id: &str, quantity: f64) -> Option<F
         let entry = m.logged_foods.iter().find(|f| f.log_id == log_id)?;
         Some((m.meal.meal_id, entry))
     })?;
-    let food = entry.food_meta_data.as_ref()?;
+    let food = entry.food()?;
     Some(FoodLogItem {
         log_id: Some(entry.log_id.clone()),
         log_timestamp: entry
@@ -383,47 +438,72 @@ pub fn updated_item(log: &NutritionLog, log_id: &str, quantity: f64) -> Option<F
 /// Whether `answer`, the one of Connect to `item`, is the whole food log of the day with it applied,
 /// `before` being the log until then. What it answers isn't documented, so nothing is taken for granted.
 pub fn is_log_after(answer: &NutritionLog, before: &NutritionLog, item: &FoodLogItem) -> bool {
-    let entries = |log: &NutritionLog| -> Vec<(u64, String)> {
-        log.meal_details
-            .iter()
-            .flat_map(|m| {
-                let meal = m.meal.meal_id;
-                m.logged_foods.iter().map(move |f| (meal, f.log_id.clone()))
-            })
-            .collect()
-    };
     let known = entries(before);
-    let answered = entries(answer);
-    let applied = answer
-        .meal_details
-        .iter()
-        .filter(|m| m.meal.meal_id == item.meal_id)
-        .flat_map(|m| &m.logged_foods)
-        .any(|f| {
+    keeps_log(answer, before)
+        && foods_of(answer, item.meal_id).any(|f| {
             let same = match &item.log_id {
                 Some(id) => f.log_id == *id,
                 None => {
-                    !known.contains(&(item.meal_id, f.log_id.clone()))
-                        && f.food_meta_data
-                            .as_ref()
-                            .is_some_and(|food| food.food_id == item.food_id)
+                    !known.contains(&(item.meal_id, f.log_id.as_str()))
+                        && f.food().is_some_and(|food| food.food_id == item.food_id)
                 }
             };
             same && f
                 .serving_qty
                 .is_some_and(|quantity| (quantity - item.serving_qty).abs() < 0.01)
-        });
+        })
+}
+
+/// As [`is_log_after`], for some calories added without a food.
+pub fn is_log_after_quick_add(
+    answer: &NutritionLog,
+    before: &NutritionLog,
+    item: &QuickAddItem,
+) -> bool {
+    let known = entries(before);
+    keeps_log(answer, before)
+        && foods_of(answer, item.meal_id).any(|f| {
+            let calories = f.nutrition_content.nutrients.calories;
+            !known.contains(&(item.meal_id, f.log_id.as_str()))
+                && f.food().is_none()
+                && calories.is_some_and(|c| {
+                    (c * f.serving_qty.unwrap_or(1.0) - f64::from(item.calories)).abs() < 0.5
+                })
+        })
+}
+
+/// Whether `answer` is a whole food log with all that `before` has.
+fn keeps_log(answer: &NutritionLog, before: &NutritionLog) -> bool {
+    let answered = entries(answer);
     let has_goals = |log: &NutritionLog| goals(&log.daily_nutrition_goals).calories.is_some();
-    applied
-        && answer.daily_nutrition_content.calories.is_some()
+    answer.daily_nutrition_content.calories.is_some()
         && (has_goals(answer) || !has_goals(before))
-        && known.iter().all(|entry| answered.contains(entry))
+        && entries(before).iter().all(|entry| answered.contains(entry))
         && before.meal_details.iter().all(|m| {
             answer
                 .meal_details
                 .iter()
                 .any(|a| a.meal.meal_id == m.meal.meal_id)
         })
+}
+
+/// What is logged, by the id of its meal and its own.
+fn entries(log: &NutritionLog) -> Vec<(u64, &str)> {
+    log.meal_details
+        .iter()
+        .flat_map(|m| {
+            m.logged_foods
+                .iter()
+                .map(|f| (m.meal.meal_id, f.log_id.as_str()))
+        })
+        .collect()
+}
+
+fn foods_of(log: &NutritionLog, meal: u64) -> impl Iterator<Item = &LoggedFoodEntry> {
+    log.meal_details
+        .iter()
+        .filter(move |m| m.meal.meal_id == meal)
+        .flat_map(|m| &m.logged_foods)
 }
 
 /// The goals and the meals of `log` with their food, in the order of Connect.
@@ -468,13 +548,14 @@ fn logged_food(entry: LoggedFoodEntry) -> LoggedFood {
     let quantity = entry.serving_qty.unwrap_or(1.0);
     let total = |value: Option<f64>| value.map(|v| v * quantity);
     let of_serving = nutrients(&content.nutrients);
-    let (name, brand) = match &entry.food_meta_data {
-        Some(food) => (Some(food.food_name.clone()), food.brand_name.clone()),
-        None => (entry.name.clone(), None),
-    };
+    let meta = entry.food_meta_data.as_ref();
+    let name = meta
+        .map(|food| food.food_name.clone())
+        .filter(|name| !name.is_empty())
+        .or_else(|| entry.name.clone());
     LoggedFood {
         name: name.unwrap_or_default(),
-        brand,
+        brand: meta.and_then(|food| food.brand_name.clone()),
         quantity,
         nutrients: FoodNutrients {
             calories: total(of_serving.calories),
@@ -482,7 +563,7 @@ fn logged_food(entry: LoggedFoodEntry) -> LoggedFood {
             carbs: total(of_serving.carbs),
             fat: total(of_serving.fat),
         },
-        serving: entry.food_meta_data.as_ref().and(serving(content)),
+        serving: entry.food().and(serving(content)),
         log_id: entry.log_id,
     }
 }
@@ -537,7 +618,7 @@ fn collect_foods(value: &Value, foods: &mut Vec<Food>) {
     }
 }
 
-/// `None` without a serving to log it with.
+/// `None` without an id or a serving to log it with.
 pub(super) fn parse_food(value: &Value) -> Option<Food> {
     let meta: FoodMetaData = serde_json::from_value(value["foodMetaData"].clone()).ok()?;
     let contents = match &value["nutritionContents"] {
@@ -548,7 +629,7 @@ pub(super) fn parse_food(value: &Value) -> Option<Food> {
         .into_iter()
         .filter_map(|c| serving(&serde_json::from_value(c).ok()?))
         .collect();
-    (!servings.is_empty()).then_some(Food {
+    (!servings.is_empty() && !meta.food_id.is_empty()).then_some(Food {
         id: meta.food_id,
         name: meta.food_name,
         brand: meta.brand_name,

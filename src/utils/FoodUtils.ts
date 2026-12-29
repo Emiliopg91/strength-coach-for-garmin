@@ -108,6 +108,42 @@ export class FoodUtils {
         return value > 0 && Number.isFinite(value) ? value : undefined;
     }
 
+    /**
+     * What was typed to add calories without a food; undefined for each value not valid. Without calories, those of
+     * the macronutrients, which may be left out.
+     */
+    public static parseQuickAdd(
+        form: Record<keyof FoodNutrients, string>,
+    ): Record<keyof FoodNutrients, number | null | undefined> {
+        const macro = (text: string) => {
+            if (text.trim() === "") {
+                return null;
+            }
+            const value = Number(text.trim().replace(",", "."));
+            return value >= 0 && value <= MAX_AMOUNT ? value : undefined;
+        };
+        const macros = {
+            protein: macro(form.protein),
+            carbs: macro(form.carbs),
+            fat: macro(form.fat),
+        };
+        const calories = Math.round(
+            form.calories.trim() === ""
+                ? MACROS.reduce(
+                      (sum, key) =>
+                          sum + (macros[key] ?? 0) * KCAL_PER_GRAM[key],
+                      0,
+                  )
+                : (FoodUtils.parsePositive(form.calories) ?? 0),
+        );
+        return {
+            ...macros,
+            // Connect wants them whole
+            calories:
+                calories > 0 && calories <= MAX_AMOUNT ? calories : undefined,
+        };
+    }
+
     /** Units, like the grams, that `quantity` servings are, without the noise of the decimals. */
     public static amount(serving: FoodServing, quantity: number): number {
         return Math.round(quantity * serving.units * 100) / 100;

@@ -8,14 +8,17 @@ use crate::{
         foods::{FoodDay, FoodNutrients},
     },
     garmin::connect::{
-        client::{DailySummaries, NutritionLog},
+        client::{DailySummaries, NutritionLog, QuickAddItem},
         foods::{
-            barcode, food_day, is_log_after, meal_time, parse_favorites, parse_foods,
-            parse_suggestions, updated_item,
+            barcode, food_day, is_log_after, is_log_after_quick_add, meal_time, parse_favorites,
+            parse_foods, parse_suggestions, updated_item,
         },
         nutrition::{DownloadedNutrition, merge_nutrition},
     },
-    logic::garmin::helpers::connect::{foods::store_logged_totals, nutrition::store_nutrition},
+    logic::garmin::{
+        check_quick_add,
+        helpers::connect::{foods::store_logged_totals, nutrition::store_nutrition},
+    },
     tests::common::test_db,
     utils::time::date_midnight,
 };
@@ -297,6 +300,32 @@ fn lists_the_food_of_each_meal() {
 }
 
 #[test]
+fn reads_what_was_logged_with_a_food_without_id() {
+    for (meta, name, expected) in [
+        (r#"{"foodName":"Tapas"}"#, "null", "Tapas"),
+        (
+            r#"{"foodId":null,"foodName":null,"source":null}"#,
+            r#""Tapas""#,
+            "Tapas",
+        ),
+        ("{}", "null", ""),
+    ] {
+        let log: NutritionLog = serde_json::from_str(&FOOD_LOG.replace(
+            r#""name":"Extra""#,
+            &format!(r#""foodMetaData":{meta},"name":{name}"#),
+        ))
+        .unwrap();
+        assert!(updated_item(&log, "b", 1.5).is_none());
+
+        let meals = food_day(log).meals;
+        assert_eq!(meals[0].foods.len(), 2);
+        let quick = &meals[0].foods[1];
+        assert_eq!((quick.name.as_str(), &quick.serving), (expected, &None));
+        assert_eq!(quick.nutrients.calories, Some(200.0));
+    }
+}
+
+#[test]
 fn changes_only_the_quantity_of_a_logged_food() {
     let item = updated_item(&food_log(), "a", 1.5).unwrap();
     assert_eq!(
@@ -341,6 +370,67 @@ fn takes_an_answer_for_the_food_log_only_if_whole_and_changed() {
     entry.log_id = "c".into();
     after.meal_details[0].logged_foods.push(entry);
     assert!(is_log_after(&after, &before, &add));
+}
+
+#[test]
+fn takes_an_answer_for_the_food_log_only_with_the_calories_added() {
+    let item = QuickAddItem {
+        name: Some("Tapas".into()),
+        log_id: None,
+        log_timestamp: "2026-12-20T17:30:30.945Z".into(),
+        log_source: "GCW",
+        log_category: "QUICK_ADD",
+        meal_time: "07:00:00".into(),
+        meal_id: 1,
+        action: "ADD",
+        calories: 200,
+        carbs: None,
+        protein: Some(4.5),
+        fat: None,
+    };
+    let before = food_log();
+    // Those of before have the same calories
+    assert!(!is_log_after_quick_add(&before, &before, &item));
+
+    let mut after = food_log();
+    let mut entry = after.meal_details[0].logged_foods[1].clone();
+    entry.log_id = "c".into();
+    after.meal_details[0].logged_foods.push(entry);
+    assert!(is_log_after_quick_add(&after, &before, &item));
+
+    let mut partial = after.clone();
+    partial.meal_details[0].logged_foods.remove(0);
+    assert!(!is_log_after_quick_add(&partial, &before, &item));
+
+    after.meal_details[0].logged_foods[2]
+        .nutrition_content
+        .nutrients
+        .calories = Some(150.0);
+    assert!(!is_log_after_quick_add(&after, &before, &item));
+}
+
+#[test]
+fn adds_without_a_food_only_valid_calories_and_macros() {
+    let check = |calories, protein| {
+        check_quick_add(&FoodNutrients {
+            calories,
+            protein,
+            ..Default::default()
+        })
+    };
+    assert_eq!(check(Some(350.4), None), Ok(350));
+    assert_eq!(check(Some(350.0), Some(0.0)), Ok(350));
+    for (calories, protein) in [
+        (None, Some(10.0)),
+        (Some(0.0), None),
+        (Some(-5.0), None),
+        (Some(f64::NAN), None),
+        (Some(20_000.0), None),
+        (Some(350.0), Some(-1.0)),
+        (Some(350.0), Some(f64::INFINITY)),
+    ] {
+        assert!(check(calories, protein).is_err());
+    }
 }
 
 #[test]

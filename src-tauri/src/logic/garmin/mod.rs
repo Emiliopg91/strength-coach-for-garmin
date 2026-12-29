@@ -14,7 +14,7 @@ use crate::{
     dao::{activities::pending::ActivityPending, devices::Device, workouts::device::DeviceStatus},
     dto::{
         devices::DeviceListItem,
-        foods::{Food, FoodDay, FoodPage, Recipe, RecipeSummary, UsualFoods},
+        foods::{Food, FoodDay, FoodNutrients, FoodPage, Recipe, RecipeSummary, UsualFoods},
     },
     garmin::{
         DownloadedFiles,
@@ -46,6 +46,11 @@ use crate::{
     utils::constants,
     utils::events::{ActivitiesAdded, BodyCompositionAdded, HealthAdded, NutritionAdded},
 };
+
+/// Most calories, or grams of a macronutrient, that can be added without a food, as in the app.
+const MAX_QUICK_ADD: f64 = 10_000.0;
+/// Characters Connect allows in the name of what is added without a food.
+const MAX_QUICK_ADD_NAME: usize = 100;
 
 /// Time between the refreshes from Connect in the background.
 const REFRESH_INTERVAL: Duration = Duration::from_mins(5);
@@ -465,6 +470,59 @@ pub async fn log_food(
     };
     res.await
         .map_err(|e| report_error(e, settings, "error_logging_food", "Error logging food"))
+}
+
+/// Logs in Connect the calories of `nutrients`, with its macronutrients if any, in the meal `meal` of
+/// the day at `date` without a food, `name` telling what they are. Returns the food log it leaves, `None`
+/// if Connect doesn't tell it.
+pub async fn quick_add_food(
+    settings: &SettingsLock,
+    connect: &ConnectHandle,
+    date: u32,
+    meal: u64,
+    name: Option<&str>,
+    nutrients: &FoodNutrients,
+) -> Result<Option<NutritionLog>, String> {
+    let res = async {
+        let calories = check_quick_add(nutrients)?;
+        let name = name.map(str::trim).filter(|name| !name.is_empty());
+        connect
+            .quick_add_food(
+                day_at(date)?,
+                meal,
+                name.map(|name| name.chars().take(MAX_QUICK_ADD_NAME).collect()),
+                calories,
+                nutrients,
+            )
+            .await
+            .map_err(|e| e.to_string())
+    };
+    res.await
+        .map_err(|e| report_error(e, settings, "error_logging_food", "Error adding calories"))
+}
+
+/// The calories of `nutrients`, whole as Connect wants them, if what it has can be logged.
+pub(crate) fn check_quick_add(nutrients: &FoodNutrients) -> Result<u32, String> {
+    let FoodNutrients {
+        calories,
+        protein,
+        carbs,
+        fat,
+    } = nutrients;
+    let valid = |value: f64| (0.0..=MAX_QUICK_ADD).contains(&value);
+    let calories = calories
+        .map(f64::round)
+        .filter(|c| *c > 0.0 && valid(*c))
+        .ok_or("Invalid calories")?;
+    if [protein, carbs, fat]
+        .into_iter()
+        .flatten()
+        .all(|v| valid(*v))
+    {
+        Ok(calories as u32)
+    } else {
+        Err("Invalid macronutrients".into())
+    }
 }
 
 /// Changes in Connect the servings of the food logged as `log_id` on the day at `date`.

@@ -1817,6 +1817,12 @@ food_serving:
 food_amount:
   en: Amount
   es: Cantidad
+quick_add:
+  en: Quick add
+  es: Añadido rápido
+quick_add_calories_hint:
+  en: Worked out from the macros unless you type them
+  es: Se calculan con los macros si no las escribes
 quick_calories:
   en: Calories without a food
   es: Calorías sin alimento

@@ -4,9 +4,11 @@ import { useLoadingTask } from "@/hooks/useLoadingTask";
 import { BackendClient } from "@/utils/backend/client";
 import { Food, FoodDay, FoodMeal } from "@/utils/backend/models";
 import { FoodUtils } from "@/utils/FoodUtils";
+import { Button } from "@mui/material";
 import { useContext, useState } from "react";
 import { FoodAmount } from "../FoodAmount";
 import { FoodPicker } from "../FoodPicker";
+import { QuickAddForm } from "../QuickAddForm";
 
 type Props = {
     /** Local midnight of the day, Unix seconds */
@@ -17,16 +19,15 @@ type Props = {
     onAdded: (day: FoodDay | null) => void;
 };
 
-/** Searches the food database of Connect, or picks a usual food or a recipe, to log it in a meal. */
+/** Searches the food database of Connect, or picks a usual food or a recipe, to log it in a meal, or some calories without a food. */
 export function AddFoodModal({ date, meal, onClose, onAdded }: Props) {
     const { translate } = useContext(I18nSettingsContext);
     const withLoading = useLoadingTask();
     const [food, setFood] = useState<Food>();
+    const [quick, setQuick] = useState(false);
 
-    const add = (chosen: Food, serving: string, quantity: number) => {
-        withLoading(
-            BackendClient.logFood(date, meal.id, chosen, serving, quantity),
-        ).then((day) => {
+    const add = (logged: Promise<FoodDay | null>) => {
+        withLoading(logged).then((day) => {
             onAdded(day);
             onClose();
         });
@@ -42,6 +43,13 @@ export function AddFoodModal({ date, meal, onClose, onAdded }: Props) {
                     {FoodUtils.mealName(meal, translate)}
                 </span>
             }
+            actions={
+                food || quick ? undefined : (
+                    <Button onClick={() => setQuick(true)}>
+                        {translate("quick_add")}
+                    </Button>
+                )
+            }
             body={
                 <>
                     {food && (
@@ -49,12 +57,35 @@ export function AddFoodModal({ date, meal, onClose, onAdded }: Props) {
                             food={food}
                             onBack={() => setFood(undefined)}
                             onAdd={(serving, quantity) =>
-                                add(food, serving, quantity)
+                                add(
+                                    BackendClient.logFood(
+                                        date,
+                                        meal.id,
+                                        food,
+                                        serving,
+                                        quantity,
+                                    ),
+                                )
+                            }
+                        />
+                    )}
+                    {quick && (
+                        <QuickAddForm
+                            onBack={() => setQuick(false)}
+                            onAdd={(name, nutrients) =>
+                                add(
+                                    BackendClient.quickAddFood(
+                                        date,
+                                        meal.id,
+                                        name,
+                                        nutrients,
+                                    ),
+                                )
                             }
                         />
                     )}
                     {/* Kept, to go back to the same search */}
-                    <div hidden={food !== undefined}>
+                    <div hidden={food !== undefined || quick}>
                         <FoodPicker
                             log={{ date, meal: meal.id }}
                             onSelect={setFood}

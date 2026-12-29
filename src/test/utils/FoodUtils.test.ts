@@ -120,4 +120,29 @@ describe("FoodUtils", () => {
             "Merienda",
         );
     });
+
+    it("works out the calories of a quick add unless typed", () => {
+        const form = { calories: "", protein: "10", carbs: "20,5", fat: "" };
+        expect(FoodUtils.parseQuickAdd(form)).toEqual({
+            calories: 122,
+            protein: 10,
+            carbs: 20.5,
+            fat: null,
+        });
+        expect(
+            FoodUtils.parseQuickAdd({ ...form, calories: "300" }).calories,
+        ).toBe(300);
+        const empty = { calories: "", protein: "", carbs: "", fat: "" };
+        expect(FoodUtils.parseQuickAdd(empty).calories).toBeUndefined();
+        for (const text of ["0", "-5", "abc", "10001"]) {
+            expect(
+                FoodUtils.parseQuickAdd({ ...form, calories: text }).calories,
+            ).toBeUndefined();
+        }
+        for (const text of ["-1", "abc", "10001"]) {
+            expect(
+                FoodUtils.parseQuickAdd({ ...form, protein: text }).protein,
+            ).toBeUndefined();
+        }
+    });
 });

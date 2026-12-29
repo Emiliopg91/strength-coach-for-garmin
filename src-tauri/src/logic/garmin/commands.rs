@@ -5,7 +5,7 @@ use crate::{
     ConnectHandle, MtpLock, SettingsLock,
     dto::{
         devices::DeviceListItem,
-        foods::{Food, FoodDay, FoodPage, Recipe, RecipeSummary, UsualFoods},
+        foods::{Food, FoodDay, FoodNutrients, FoodPage, Recipe, RecipeSummary, UsualFoods},
     },
     logic::garmin,
 };
@@ -236,6 +236,29 @@ pub async fn log_food(
     quantity: f64,
 ) -> Result<Option<FoodDay>, String> {
     let log = garmin::log_food(&settings, &connect, date, meal, &food, serving, quantity).await?;
+    Ok(match log {
+        Some(log) => Some(garmin::show_food_log(&pool, &app, date, log).await),
+        None => None,
+    })
+}
+
+/// Logs in Connect the calories of `nutrients`, with its macronutrients if any, in the meal `meal` of
+/// the day at `date` (Unix seconds) without a food, `name` telling what they are. Returns the day as it
+/// is left, `null` if it has to be asked. On failure, shows a persistent error notification and rejects
+/// with the message.
+#[tauri_rs_ts_ipc::command]
+#[allow(clippy::too_many_arguments)]
+pub async fn quick_add_food(
+    app: AppHandle,
+    pool: State<'_, DatabasePool>,
+    settings: State<'_, SettingsLock>,
+    connect: State<'_, ConnectHandle>,
+    date: u32,
+    meal: u64,
+    name: Option<&str>,
+    nutrients: FoodNutrients,
+) -> Result<Option<FoodDay>, String> {
+    let log = garmin::quick_add_food(&settings, &connect, date, meal, name, &nutrients).await?;
     Ok(match log {
         Some(log) => Some(garmin::show_food_log(&pool, &app, date, log).await),
         None => None,
