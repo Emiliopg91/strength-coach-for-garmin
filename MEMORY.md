@@ -155,3 +155,6 @@ or remove those that stop being true. Nothing personal about the user goes here.
   week and repeat its notices and the login prompt each time.
 - **The total of a food log may add two sources**: on a day, 2848 kcal were the 2180 of its food plus the 668 of the
   `consumedValue` of the summary (December 2026), which have no macros. They seem to be those of MyFitnessPal.
+- **No known endpoint tells whether the account has Connect+** (looked for in December 2026): none in `python-garminconnect`
+  or `garth`. Guessing paths without a session proves nothing: Connect answers 404 also in services that exist. To find it,
+  look at the requests of the web app signed in.
