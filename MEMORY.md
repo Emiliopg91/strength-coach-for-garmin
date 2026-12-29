@@ -167,3 +167,8 @@ or remove those that stop being true. Nothing personal about the user goes here.
 - **No known endpoint tells whether the account has Connect+** (looked for in December 2026): none in `python-garminconnect`
   or `garth`. Guessing paths without a session proves nothing: Connect answers 404 also in services that exist. To find it,
   look at the requests of the web app signed in.
+- **Changing the meals of Connect** (`PUT /nutrition-service/meals/<day>`, seen in December 2026): naming, enabling or
+  disabling them needs the header `version: 2` and exactly the 7 meals of `/meals/range?enabledOnly=false`, with
+  `editable`. It answered 409 until `handleFutureLoggedFoodDeletion` was true, even with no food logged from that day on;
+  by its name it may delete food, so check there is none first. It applies from that day on, but the name of a custom
+  meal changes in the days before too.
