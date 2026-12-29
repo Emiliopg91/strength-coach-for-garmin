@@ -83,6 +83,8 @@ pub struct ConnectClient {
     /// Held while logging in or out or refreshing the token, so concurrent calls needing it share a
     /// single refresh, or a single login prompt, instead of starting one each
     auth: tokio::sync::Mutex<()>,
+    /// Held while reading or changing the favorite foods, as changing one takes it out for a moment
+    favorites: tokio::sync::Mutex<()>,
     /// Whether Connect is reachable, kept up to date in the background
     connectivity: Arc<Connectivity>,
 }
@@ -111,6 +113,7 @@ impl ConnectClient {
             prompter: Arc::new(prompter),
             session: RwLock::new(session),
             auth: tokio::sync::Mutex::new(()),
+            favorites: tokio::sync::Mutex::new(()),
             connectivity,
         }
     }

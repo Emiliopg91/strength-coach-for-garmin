@@ -5,7 +5,7 @@ use crate::{
     dao::body::{health::Health, nutrition::Nutrition},
     dto::{
         body::NutritionItem,
-        foods::{FoodDay, FoodNutrients},
+        foods::{FoodDay, FoodNutrients, FoodPortion},
     },
     garmin::connect::{
         client::{DailySummaries, NutritionLog, QuickAddItem},
@@ -483,6 +483,35 @@ fn finds_the_foods_however_they_are_wrapped() {
         .map(|f| f.id)
         .collect();
     assert_eq!(favorites, ["66"]);
+}
+
+#[test]
+fn reads_the_portion_to_suggest_of_a_favorite() {
+    let last = |serving: serde_json::Value, quantity: serde_json::Value| {
+        let favorite = serde_json::json!({
+            "type": "FOOD",
+            "isFavorite": true,
+            "foodMetaData": {"foodId": "66", "foodName": "Pechuga", "source": "FATSECRET"},
+            "nutritionContents": [
+                {"servingId": "64", "servingUnit": "g", "numberOfUnits": 100},
+                {"servingId": "65", "servingUnit": "filete", "numberOfUnits": 1}
+            ],
+            "selectedNutritionContent": {"servingId": serving},
+            "servingQty": quantity
+        });
+        parse_favorites(&[favorite]).remove(0).last
+    };
+    assert_eq!(
+        last("65".into(), 1.5.into()),
+        Some(FoodPortion {
+            serving: "65".into(),
+            quantity: 1.5
+        })
+    );
+    assert_eq!(last("65".into(), 0.into()), None);
+    assert_eq!(last("65".into(), serde_json::Value::Null), None);
+    assert_eq!(last("99".into(), 1.into()), None);
+    assert_eq!(last(serde_json::Value::Null, 1.into()), None);
 }
 
 #[test]

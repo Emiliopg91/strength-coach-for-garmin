@@ -1886,6 +1886,9 @@ error_deleting_recipe:
 error_favorite_food:
   en: Error changing the favorites in Garmin Connect
   es: Error cambiando los favoritos en Garmin Connect
+error_favorite_lost:
+  en: A food is no longer a favorite in Garmin Connect, star it again
+  es: Un alimento ha dejado de ser favorito en Garmin Connect, márcalo de nuevo
 error_deleting_food:
   en: Error deleting the food from Garmin Connect
   es: Error eliminando el alimento de Garmin Connect

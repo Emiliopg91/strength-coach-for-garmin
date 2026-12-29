@@ -780,6 +780,7 @@ fn tells_the_food_of_a_day() {
         region: None,
         language: None,
         servings: vec![serving("g", 100.0)],
+        last: None,
     };
     assert_eq!(
         serde_json::to_value(FoodOut::from(&food)).unwrap(),

@@ -94,6 +94,8 @@ or remove those that stop being true. Nothing personal about the user goes here.
 - **Favorite foods aren't edited**, only starred and unstarred, in a tab of their own when adding food. *Why*: the user
   wants them to find a food quickly. The custom meals and foods of Connect are left out, and the coach doesn't manage
   favorites nor recipes for now.
+- **The last portion logged of a food is kept in its Connect favorite**, only for the favorites. Rejected: a local table.
+  *Why*: the user wants it in the mobile app too.
 - **A recipe with an ingredient not understood isn't opened**, instead of leaving it out. *Why*: recipes are saved whole, so
   it would be lost. Connect identifies them by their `foodId`, not their `recipeId`, still tells the ingredients taken
   out (`isInactive`) and wants those to take out with `deleteIngredient` (from `python-garminconnect`).
@@ -151,6 +153,9 @@ or remove those that stop being true. Nothing personal about the user goes here.
   The last food log is kept in memory to change it without asking for it first, and the answer to a change is taken for
   the new log only if it's whole and has the change (`is_log_after`); otherwise the day is asked again. *Why*: each
   request takes 150-250 ms, and what Connect answers isn't documented.
+- **A favorite food of Connect can't be changed**: adding it again with another serving or `servingQty` is a 400 ("already
+  in your favorites", seen in December 2026), so it's taken out and added again. The list does tell both, in
+  `servingQty` and `selectedNutritionContent`.
 - **The refresh every 5 minutes asks for little and stays quiet**: only today, each activity tried once per run, download
   errors just logged, and a rejected session asks to log in once. *Why*: repeated as the sync is, it would download a
   week and repeat its notices and the login prompt each time.

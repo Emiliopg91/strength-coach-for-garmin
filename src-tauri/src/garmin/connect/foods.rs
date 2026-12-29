@@ -8,7 +8,9 @@ use tauri_plugin_log::log::{debug, warn};
 
 use super::{ConnectClient, FoodLocale, log_error, with_retry};
 use crate::{
-    dto::foods::{Food, FoodDay, FoodMeal, FoodNutrients, FoodPage, FoodServing, LoggedFood},
+    dto::foods::{
+        Food, FoodDay, FoodMeal, FoodNutrients, FoodPage, FoodPortion, FoodServing, LoggedFood,
+    },
     garmin::connect::{
         client::{
             FavoriteFoodRequest, FoodContent, FoodLogItem, FoodLogRequest, FoodMetaData,
@@ -144,6 +146,11 @@ impl ConnectClient {
 
     /// Foods the user marked as favorites.
     pub async fn favorite_foods(&self) -> Result<Vec<Food>> {
+        let _favorites = self.favorites.lock().await;
+        self.fetch_favorites().await
+    }
+
+    async fn fetch_favorites(&self) -> Result<Vec<Food>> {
         let path = format!("{FAVORITES_PATH}?includeContent=true&");
         Ok(parse_favorites(
             &self
@@ -154,29 +161,78 @@ impl ConnectClient {
 
     /// Marks `food` as a favorite, with its serving `serving` as the one to suggest.
     pub async fn add_favorite_food(&self, food: &Food, serving: &str) -> Result<()> {
+        let _favorites = self.favorites.lock().await;
         let locale = self.food_locale().await?;
-        let body = FavoriteFoodRequest {
-            food_id: food.id.clone(),
-            serving_id: serving.to_string(),
-            source: food.source.clone(),
-            serving_qty: 1.0,
-            region_code: food.region.clone().or(locale.region),
-            language_code: food.language.clone().or(locale.language),
+        let portion = FoodPortion {
+            serving: serving.to_string(),
+            quantity: 1.0,
         };
         self.api_client()
             .await?
-            .put_json(&format!("{FAVORITES_PATH}/food"), &body)
+            .put_json(
+                &format!("{FAVORITES_PATH}/food"),
+                &favorite_request(food, &portion, locale),
+            )
             .await
             .map_err(foods_error("Error adding a favorite food"))
     }
 
     /// Takes the food `id` out of the favorites.
     pub async fn remove_favorite_food(&self, id: &str) -> Result<()> {
+        let _favorites = self.favorites.lock().await;
         self.api_client()
             .await?
-            .delete(&format!("{FAVORITES_PATH}/food/{}", encode(id)))
+            .delete(&favorite_path(id))
             .await
             .map_err(foods_error("Error removing a favorite food"))
+    }
+
+    /// Leaves `portion` as the one to suggest of the food `id`, if it's a favorite. Connect rejects
+    /// changing a favorite, so it's taken out and added again. Only fails if that loses it: any other
+    /// failure is just logged.
+    pub async fn update_favorite_portion(&self, id: &str, portion: &FoodPortion) -> Result<()> {
+        let _favorites = self.favorites.lock().await;
+        // All that is needed is asked before taking it out
+        let (Ok(favorites), Ok(locale), Ok(client)) = (
+            self.fetch_favorites().await,
+            self.food_locale().await,
+            self.api_client().await,
+        ) else {
+            return Ok(());
+        };
+        let Some(favorite) = favorites.into_iter().find(|f| f.id == id) else {
+            return Ok(());
+        };
+        if favorite.last.as_ref() == Some(portion)
+            || !favorite.servings.iter().any(|s| s.id == portion.serving)
+        {
+            return Ok(());
+        }
+
+        let path = favorite_path(id);
+        if let Err(e) = with_retry(|| client.delete(&path)).await {
+            // It may have been applied, so it's added anyway: Connect rejects it if it's still there
+            warn!("Error taking out a favorite food to change it: {e}");
+        }
+        let path = format!("{FAVORITES_PATH}/food");
+        let add = async |portion: &FoodPortion| {
+            let body = favorite_request(&favorite, portion, locale.clone());
+            match with_retry(|| client.put_json(&path, &body)).await {
+                Err(e) if is_already_favorite(&e) => Ok(()),
+                res => res,
+            }
+        };
+        let Err(e) = add(portion).await else {
+            return Ok(());
+        };
+        warn!("Error changing a favorite food, leaving it as it was: {e}");
+        let before = favorite.last.clone().unwrap_or_else(|| FoodPortion {
+            serving: favorite.servings[0].id.clone(),
+            quantity: 1.0,
+        });
+        add(&before)
+            .await
+            .map_err(foods_error("Error adding back a favorite food"))
     }
 
     /// Logs `quantity` servings of `food` in the meal `meal` of `date`. Returns the food log it
@@ -392,6 +448,27 @@ impl ConnectClient {
     }
 }
 
+fn favorite_path(id: &str) -> String {
+    format!("{FAVORITES_PATH}/food/{}", encode(id))
+}
+
+fn favorite_request(food: &Food, portion: &FoodPortion, locale: FoodLocale) -> FavoriteFoodRequest {
+    FavoriteFoodRequest {
+        food_id: food.id.clone(),
+        serving_id: portion.serving.clone(),
+        source: food.source.clone(),
+        serving_qty: portion.quantity,
+        region_code: food.region.clone().or(locale.region),
+        language_code: food.language.clone().or(locale.language),
+    }
+}
+
+/// Whether Connect rejected adding a favorite food because it's one already.
+fn is_already_favorite(error: &GarminError) -> bool {
+    matches!(error, GarminError::Api { status: 400, .. })
+        && error.to_string().contains("already in your favorites")
+}
+
 /// Time to log food at in `meal`: `now` (`HH:MM:SS`) if it falls within it or it has no hours of its
 /// own, or else when it starts, as Connect rejects some meals at the time of others.
 pub fn meal_time(meal: &NutritionMeal, now: &str) -> String {
@@ -592,15 +669,33 @@ pub fn parse_foods(answer: &Value) -> Vec<Food> {
     foods
 }
 
-/// The foods of the `favorites`, without those of the meals of the user, which are favorites too.
+/// The foods of the `favorites` with the portion to suggest, without those of the meals of the user,
+/// which are favorites too.
 pub fn parse_favorites(favorites: &[Value]) -> Vec<Food> {
     let mut foods = Vec::new();
     for favorite in favorites {
         if favorite["customMealId"].is_null() {
+            let known = foods.len();
             collect_foods(favorite, &mut foods);
+            for food in &mut foods[known..] {
+                food.last = favorite_portion(favorite, food);
+            }
         }
     }
     foods
+}
+
+/// The portion of `favorite` to suggest, `None` if it isn't one of `food`.
+fn favorite_portion(favorite: &Value, food: &Food) -> Option<FoodPortion> {
+    let serving = favorite["selectedNutritionContent"]["servingId"].as_str()?;
+    let quantity = favorite["servingQty"].as_f64().filter(|q| *q > 0.0)?;
+    food.servings
+        .iter()
+        .any(|s| s.id == serving)
+        .then(|| FoodPortion {
+            serving: serving.to_string(),
+            quantity,
+        })
 }
 
 fn collect_foods(value: &Value, foods: &mut Vec<Food>) {
@@ -637,6 +732,7 @@ pub(super) fn parse_food(value: &Value) -> Option<Food> {
         region: meta.region_code,
         language: meta.language_code,
         servings,
+        last: None,
     })
 }
 

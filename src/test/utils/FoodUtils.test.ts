@@ -1,4 +1,4 @@
-import { FoodServing } from "@/utils/backend/models";
+import { Food, FoodPortion, FoodServing } from "@/utils/backend/models";
 import { FoodUtils } from "@/utils/FoodUtils";
 import { describe, expect, it } from "vitest";
 
@@ -15,6 +15,30 @@ describe("FoodUtils", () => {
         const grams = serving("g", 100);
         expect(FoodUtils.defaultServing([spoon, grams])).toBe(grams);
         expect(FoodUtils.defaultServing([spoon])).toBe(spoon);
+    });
+
+    it("suggests the last portion only of the favorites", () => {
+        const food = (id: string, last: FoodPortion | null = null): Food => ({
+            id,
+            name: id,
+            brand: null,
+            source: "FATSECRET",
+            region: null,
+            language: null,
+            servings: [serving("g", 100)],
+            last,
+        });
+        const last = { serving: "g", quantity: 1.5 };
+        const favorites = [
+            food("a", last),
+            food("b"),
+            food("c", { serving: "cucharada", quantity: 2 }),
+        ];
+        expect(FoodUtils.lastPortion(food("a"), favorites)).toEqual(last);
+        for (const id of ["b", "c", "d"]) {
+            expect(FoodUtils.lastPortion(food(id), favorites)).toBeUndefined();
+        }
+        expect(FoodUtils.lastPortion(food("a"), undefined)).toBeUndefined();
     });
 
     it("parses the servings with either decimal separator", () => {
@@ -51,6 +75,7 @@ describe("FoodUtils", () => {
             source: "FATSECRET",
             region: null,
             language: null,
+            last: null,
             servings: [serving("taza", 1), serving("g", 100)],
         };
         const ingredients = [

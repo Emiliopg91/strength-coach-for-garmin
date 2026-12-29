@@ -2,7 +2,7 @@ import { Modal } from "@/components/Dialogs/Modal";
 import { I18nSettingsContext } from "@/context/I18nSettingsContext";
 import { useLoadingTask } from "@/hooks/useLoadingTask";
 import { BackendClient } from "@/utils/backend/client";
-import { Food, FoodDay, FoodMeal } from "@/utils/backend/models";
+import { Food, FoodDay, FoodMeal, FoodPortion } from "@/utils/backend/models";
 import { FoodUtils } from "@/utils/FoodUtils";
 import { Button } from "@mui/material";
 import { useContext, useState } from "react";
@@ -23,7 +23,8 @@ type Props = {
 export function AddFoodModal({ date, meal, onClose, onAdded }: Props) {
     const { translate } = useContext(I18nSettingsContext);
     const withLoading = useLoadingTask();
-    const [food, setFood] = useState<Food>();
+    const [chosen, setChosen] = useState<{ food: Food; last?: FoodPortion }>();
+    const food = chosen?.food;
     const [quick, setQuick] = useState(false);
 
     const add = (logged: Promise<FoodDay | null>) => {
@@ -55,7 +56,8 @@ export function AddFoodModal({ date, meal, onClose, onAdded }: Props) {
                     {food && (
                         <FoodAmount
                             food={food}
-                            onBack={() => setFood(undefined)}
+                            initial={chosen.last}
+                            onBack={() => setChosen(undefined)}
                             onAdd={(serving, quantity) =>
                                 add(
                                     BackendClient.logFood(
@@ -88,7 +90,7 @@ export function AddFoodModal({ date, meal, onClose, onAdded }: Props) {
                     <div hidden={food !== undefined || quick}>
                         <FoodPicker
                             log={{ date, meal: meal.id }}
-                            onSelect={setFood}
+                            onSelect={(food, last) => setChosen({ food, last })}
                         />
                     </div>
                 </>

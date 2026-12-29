@@ -26,6 +26,17 @@ pub struct FoodServing {
     pub nutrients: FoodNutrients,
 }
 
+/// Some servings of a food.
+#[tauri_rs_ts_ipc::model]
+#[derive(Clone, Debug, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct FoodPortion {
+    /// Id of one of the servings of the food
+    pub serving: String,
+    /// How many of them
+    pub quantity: f64,
+}
+
 /// A food of the database of Connect.
 #[tauri_rs_ts_ipc::model]
 #[derive(Clone, Debug, PartialEq)]
@@ -40,6 +51,8 @@ pub struct Food {
     pub language: Option<String>,
     /// At least one
     pub servings: Vec<FoodServing>,
+    /// What to suggest logging of it, only known in the favorites: what was last logged from the app
+    pub last: Option<FoodPortion>,
 }
 
 /// A page of the foods found by a search.

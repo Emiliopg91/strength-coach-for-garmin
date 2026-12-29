@@ -326,6 +326,7 @@ export interface Food {
   brand: string | null;
   id: string;
   language: string | null;
+  last: FoodPortion | null;
   name: string;
   region: string | null;
   servings: FoodServing[];
@@ -360,6 +361,12 @@ export interface FoodPage {
   count: number;
   foods: Food[];
   more: boolean;
+}
+
+// From src-tauri/src/dto/foods.rs
+export interface FoodPortion {
+  quantity: number;
+  serving: string;
 }
 
 // From src-tauri/src/dto/foods.rs

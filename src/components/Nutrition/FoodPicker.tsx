@@ -1,7 +1,7 @@
 import { I18nSettingsContext } from "@/context/I18nSettingsContext";
 import { useLoadingTask } from "@/hooks/useLoadingTask";
 import { BackendClient } from "@/utils/backend/client";
-import { Food, FoodPage } from "@/utils/backend/models";
+import { Food, FoodPage, FoodPortion } from "@/utils/backend/models";
 import { FoodUtils } from "@/utils/FoodUtils";
 import { openableRow } from "@/utils/RowUtils";
 import StarIcon from "@mui/icons-material/Star";
@@ -110,8 +110,8 @@ type Props = {
      * the meal and the recipes can be chosen too, and not only the favorites.
      */
     log?: { date: number; meal: number };
-    /** Without it, the foods are only shown, to mark the favorites */
-    onSelect?: (food: Food) => void;
+    /** With the portion last logged of a favorite. Without it, the foods are only shown, to mark the favorites */
+    onSelect?: (food: Food, last?: FoodPortion) => void;
 };
 
 /** Searches the food database of Connect, or shows the foods the user usually takes. */
@@ -213,6 +213,11 @@ export function FoodPicker({ log, onSelect }: Props) {
         );
     };
 
+    const select =
+        onSelect &&
+        ((chosen: Food) =>
+            onSelect(chosen, FoodUtils.lastPortion(chosen, foods.favorites)));
+
     const showList = (chosen: List) => {
         setList(chosen);
         // Only asked for when wanted, as they take longer
@@ -258,7 +263,7 @@ export function FoodPicker({ log, onSelect }: Props) {
                     <FoodOptions
                         foods={results.foods}
                         favorites={foods.favorites}
-                        onSelect={onSelect}
+                        onSelect={select}
                         onFavorite={setFavorite}
                     />
                     {results.more && (
@@ -291,7 +296,7 @@ export function FoodPicker({ log, onSelect }: Props) {
                         <FoodOptions
                             foods={shown}
                             favorites={foods.favorites}
-                            onSelect={onSelect}
+                            onSelect={select}
                             onFavorite={
                                 list === "recipes" ? undefined : setFavorite
                             }

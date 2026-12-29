@@ -1,6 +1,8 @@
 import {
+    Food,
     FoodMeal,
     FoodNutrients,
+    FoodPortion,
     FoodServing,
     RecipeIngredient,
 } from "./backend/models";
@@ -51,6 +53,17 @@ export class FoodUtils {
             servings.find((s) => ["g", "ml"].includes(s.unit.toLowerCase())) ??
             servings[0]
         );
+    }
+
+    /** The portion of `food` to suggest, the one last logged, if it's one of the `favorites`. */
+    public static lastPortion(
+        food: Food,
+        favorites: Food[] | undefined,
+    ): FoodPortion | undefined {
+        const last = favorites?.find((f) => f.id === food.id)?.last;
+        return last && food.servings.some((s) => s.id === last.serving)
+            ? last
+            : undefined;
     }
 
     /** `serving` as shown to choose it, like "100 g", "100g" or "1 cucharada". */

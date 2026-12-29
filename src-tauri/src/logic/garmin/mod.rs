@@ -14,7 +14,9 @@ use crate::{
     dao::{activities::pending::ActivityPending, devices::Device, workouts::device::DeviceStatus},
     dto::{
         devices::DeviceListItem,
-        foods::{Food, FoodDay, FoodNutrients, FoodPage, Recipe, RecipeSummary, UsualFoods},
+        foods::{
+            Food, FoodDay, FoodNutrients, FoodPage, FoodPortion, Recipe, RecipeSummary, UsualFoods,
+        },
     },
     garmin::{
         DownloadedFiles,
@@ -468,8 +470,36 @@ pub async fn log_food(
             .await
             .map_err(|e| e.to_string())
     };
-    res.await
-        .map_err(|e| report_error(e, settings, "error_logging_food", "Error logging food"))
+    let log = res
+        .await
+        .map_err(|e| report_error(e, settings, "error_logging_food", "Error logging food"))?;
+    let portion = FoodPortion {
+        serving: serving.to_string(),
+        quantity,
+    };
+    spawn_favorite_update(settings, connect, food, portion);
+    Ok(log)
+}
+
+/// Leaves `portion` in the background as the one to suggest of `food`, if it's a favorite in Connect.
+fn spawn_favorite_update(
+    settings: &SettingsLock,
+    connect: &ConnectHandle,
+    food: &Food,
+    portion: FoodPortion,
+) {
+    let (settings, connect) = (settings.clone(), connect.clone());
+    let (id, name) = (food.id.clone(), food.name.clone());
+    tauri::async_runtime::spawn(async move {
+        if let Err(e) = connect.update_favorite_portion(&id, &portion).await {
+            report_error(
+                format!("{name}: {e}"),
+                &settings,
+                "error_favorite_lost",
+                "Favorite food lost",
+            );
+        }
+    });
 }
 
 /// Logs in Connect the calories of `nutrients`, with its macronutrients if any, in the meal `meal` of
