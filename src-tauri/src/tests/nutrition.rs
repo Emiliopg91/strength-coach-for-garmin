@@ -10,8 +10,8 @@ use crate::{
     garmin::connect::{
         client::{DailySummaries, NutritionLog},
         foods::{
-            food_day, is_log_after, meal_time, parse_favorites, parse_foods, parse_suggestions,
-            updated_item,
+            barcode, food_day, is_log_after, meal_time, parse_favorites, parse_foods,
+            parse_suggestions, updated_item,
         },
         nutrition::{DownloadedNutrition, merge_nutrition},
     },
@@ -425,4 +425,26 @@ async fn updates_the_totals_only_of_the_days_downloaded() {
             ..day
         }]
     );
+}
+
+#[test]
+fn a_search_of_only_digits_is_a_barcode() {
+    for (query, code) in [
+        ("5000112686333", "5000112686333"),
+        // As printed, and with a leading zero
+        (" 8 480000 123456 ", "8480000123456"),
+        ("01234565", "01234565"),
+    ] {
+        assert_eq!(barcode(query).as_deref(), Some(code));
+    }
+    for query in [
+        "",
+        "12345",
+        "123456789012345",
+        "50001x2686333",
+        "arroz 1000000",
+        "５０００１１２",
+    ] {
+        assert_eq!(barcode(query), None, "{query}");
+    }
 }

@@ -34,8 +34,8 @@ pub(super) struct FoodLogParams {
 
 #[derive(Deserialize, schemars::JsonSchema)]
 pub(super) struct SearchFoodsParams {
-    /// Name of the food, with its brand if known, in the language of the user. Only that: nothing
-    /// about the user
+    /// Name of the food, with its brand if known, in the language of the user, or only the digits of
+    /// its barcode if they give it. Only that: nothing about the user
     query: String,
     /// Results to skip, to get the next page: the `nextStart` of the previous one
     start: Option<u32>,

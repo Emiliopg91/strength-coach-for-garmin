@@ -1794,8 +1794,8 @@ add_food:
   en: Add food
   es: Añadir alimento
 search_food:
-  en: Search food
-  es: Buscar alimento
+  en: Search food or barcode
+  es: Buscar alimento o código de barras
 no_foods_found:
   en: No food found
   es: No se ha encontrado ningún alimento

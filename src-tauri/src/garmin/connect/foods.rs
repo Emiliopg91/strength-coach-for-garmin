@@ -1,7 +1,9 @@
+use std::ops::RangeInclusive;
+
 use chrono::{Local, NaiveDate, SecondsFormat, Utc};
 use reqwest::Method;
 use serde_json::Value;
-use tauri_plugin_log::log::debug;
+use tauri_plugin_log::log::{debug, warn};
 
 use super::{ConnectClient, FoodLocale, log_error, with_retry};
 use crate::{
@@ -19,6 +21,8 @@ use crate::{
 const FOOD_LOGS_PATH: &str = "/nutrition-service/food/logs";
 const FAVORITES_PATH: &str = "/nutrition-service/favorite";
 const FOODS_PER_PAGE: u32 = 20;
+/// Digits of a barcode, from the short UPC-E and EAN-8 to the GTIN-14 of a box.
+const BARCODE_DIGITS: RangeInclusive<usize> = 6..=14;
 const FAVORITES_PER_PAGE: usize = 50;
 /// Most items of the lists asked whole.
 const MAX_LISTED: usize = 500;
@@ -74,8 +78,12 @@ impl ConnectClient {
         Ok(find(&log).map(|found| (log, found)))
     }
 
-    /// Page of the foods that match `query`, from the one at `start` on.
+    /// Page of the foods that match `query`, from the one at `start` on, or those with that barcode
+    /// if it's one.
     pub async fn search_foods(&self, query: &str, start: u32) -> Result<FoodPage> {
+        if let Some(code) = barcode(query) {
+            return self.foods_by_barcode(&code).await;
+        }
         let path = format!(
             "/nutrition-service/food/search?searchExpression={}{}&start={start}&limit={FOODS_PER_PAGE}",
             encode(query),
@@ -89,8 +97,34 @@ impl ConnectClient {
         })
     }
 
-    /// Searches suggested for the partly typed `query`.
+    /// The foods with the barcode `code`, in a single page: none if Connect doesn't know it.
+    async fn foods_by_barcode(&self, code: &str) -> Result<FoodPage> {
+        let path = format!(
+            "/nutrition-service/food/search/barCode?barCode={code}{}",
+            self.food_locale_params().await?
+        );
+        let client = self.api_client().await?;
+        let answer = match with_retry(|| client.get_json_or_default(&path)).await {
+            Err(GarminError::NotFound(_)) => Value::Null,
+            answer => answer.map_err(foods_error("Error looking up a barcode"))?,
+        };
+        let foods = parse_foods(&answer);
+        // Its shape isn't documented
+        if foods.is_empty() && !answer.is_null() {
+            warn!("No food in the answer to a barcode: {answer}");
+        }
+        Ok(FoodPage {
+            count: foods.len() as u32,
+            foods,
+            more: false,
+        })
+    }
+
+    /// Searches suggested for the partly typed `query`, none for a barcode.
     pub async fn suggest_foods(&self, query: &str) -> Result<Vec<String>> {
+        if barcode(query).is_some() {
+            return Ok(Vec::new());
+        }
         let path = format!(
             "/nutrition-service/food/search/autocomplete?searchExpression={}{}",
             encode(query),
@@ -460,6 +494,13 @@ fn serving(content: &FoodContent) -> Option<FoodServing> {
         units: content.number_of_units.filter(|u| *u > 0.0).unwrap_or(1.0),
         nutrients: nutrients(&content.nutrients),
     })
+}
+
+/// The barcode in `query`, without the spaces it may be printed with; `None` if it isn't one.
+pub fn barcode(query: &str) -> Option<String> {
+    let code: String = query.split_whitespace().collect();
+    (BARCODE_DIGITS.contains(&code.len()) && code.bytes().all(|b| b.is_ascii_digit()))
+        .then_some(code)
 }
 
 /// The foods of an answer of Connect, wherever they are, each once: the search, the recent foods and
