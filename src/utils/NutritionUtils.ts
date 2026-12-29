@@ -99,8 +99,8 @@ export class NutritionUtils {
     }
 
     /**
-     * Calories burned on the day at `date` (Unix seconds): the basal rate scaled by how much the user
-     * moves, plus `trainingCalories`, the active ones of its activities. With the last weight up to
+     * Calories burned on the day at `date` (Unix seconds): the basal rate scaled by the movement of
+     * a usual day, plus `trainingCalories`, the active ones of its activities. With the last weight up to
      * that day, or the first one if they are all later. `undefined` without the data it needs.
      */
     private static estimatedCalories(
@@ -119,11 +119,7 @@ export class NutritionUtils {
             return undefined;
         }
         const caloriesTotal = Math.round(
-            BodyCompositionUtils.maintenance(
-                bmr,
-                user.dailyActivity,
-                trainingCalories,
-            ),
+            BodyCompositionUtils.maintenance(bmr, trainingCalories),
         );
         // As in Connect, all but those at rest
         return {

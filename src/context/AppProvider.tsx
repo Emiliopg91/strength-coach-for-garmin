@@ -3,8 +3,6 @@ import { BackendListener } from "@/utils/backend/listener";
 import {
     AppEnvironment,
     CatalogExercise,
-    DailyActivity,
-    WeightGoal,
     UserData,
 } from "@/utils/backend/models";
 import { useContext, useEffect, useEffectEvent, useState } from "react";
@@ -26,8 +24,6 @@ export function AppProvider({
         gender: null,
         birthDate: null,
         height: null,
-        dailyActivity: DailyActivity.Light,
-        weightGoal: WeightGoal.Maintain,
     });
     const [userLoaded, setUserLoaded] = useState(false);
     const [backendNotified, setBackendNotified] = useState(false);

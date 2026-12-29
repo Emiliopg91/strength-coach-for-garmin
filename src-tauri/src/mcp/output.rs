@@ -52,11 +52,6 @@ impl Units {
         if self.pounds { value / KG_TO_LB } else { value }
     }
 
-    /// Whether loads are in pounds.
-    pub fn pounds(&self) -> bool {
-        self.pounds
-    }
-
     pub fn weight_unit(&self) -> &'static str {
         if self.pounds { "lb" } else { "kg" }
     }
@@ -419,8 +414,6 @@ pub(super) struct ProfileOut {
     pub birth_date: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub height_cm: Option<u16>,
-    pub daily_activity: String,
-    pub weight_goal: String,
 }
 
 #[derive(Serialize)]

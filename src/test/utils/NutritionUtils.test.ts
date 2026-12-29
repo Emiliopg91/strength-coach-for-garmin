@@ -2,10 +2,8 @@ import { describe, expect, it } from "vitest";
 import {
     ActivityListItem,
     BodyCompositionItem,
-    DailyActivity,
     NutritionItem,
     UserData,
-    WeightGoal,
 } from "@/utils/backend/models";
 import { NutritionUtils } from "@/utils/NutritionUtils";
 
@@ -17,8 +15,6 @@ const user: UserData = {
     gender: null,
     birthDate: null,
     height: null,
-    dailyActivity: DailyActivity.Light,
-    weightGoal: WeightGoal.Maintain,
 };
 const item = (overrides: Partial<NutritionItem>): NutritionItem => ({
     date: at(12, 28),

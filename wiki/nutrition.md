@@ -54,7 +54,7 @@ Enter the grams of protein, carbohydrates and fat in the details of the day, wit
 
 ## Calories burned without Connect
 
-On the days without data from Connect, they are estimated and marked with ≈: the basal metabolic rate times the factor of your [daily activity](profiles.md#user-data), plus the active calories of the activities of that day. The basal rate is worked out with Katch-McArdle if the weigh-in has body fat, otherwise with Mifflin-St Jeor, from your last weight up to that day, so it needs a weight and either the body fat or the gender, height and date of birth of the profile. Those of today are already for the whole day.
+On the days without data from Connect, they are estimated and marked with ≈: the basal metabolic rate times 1.35, for a day on foot at times, plus the active calories of the activities of that day. The basal rate is worked out with Katch-McArdle if the weigh-in has body fat, otherwise with Mifflin-St Jeor, from your last weight up to that day, so it needs a weight and either the body fat or the gender, height and date of birth of the profile. Those of today are already for the whole day.
 
 ---
 

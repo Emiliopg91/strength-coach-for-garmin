@@ -30,8 +30,6 @@ impl ConnectClient {
 impl From<UserSettingsData> for UserData {
     fn from(data: UserSettingsData) -> Self {
         Self {
-            daily_activity: Default::default(),
-            weight_goal: Default::default(),
             gender: match data.gender.as_deref() {
                 Some("MALE") => Some(Gender::Male),
                 Some("FEMALE") => Some(Gender::Female),

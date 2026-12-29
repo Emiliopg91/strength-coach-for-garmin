@@ -33,3 +33,6 @@ ALTER TABLE DAILY_HEALTH DROP COLUMN carbs;
 ALTER TABLE DAILY_HEALTH DROP COLUMN fat;
 
 ALTER TABLE DAILY_HEALTH RENAME TO HEALTH;
+
+-- The weight goal and the daily activity of the user are gone
+DELETE FROM USER WHERE name IN ('WeightGoal', 'DailyActivity');

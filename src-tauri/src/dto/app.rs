@@ -102,11 +102,7 @@ impl Settings {
                 UserKey::AutoSync => settings.auto_sync = value == "true",
                 UserKey::Language => settings.language = Languages::from(value),
                 // Those of `UserData`
-                UserKey::BirthDate
-                | UserKey::DailyActivity
-                | UserKey::Gender
-                | UserKey::Height
-                | UserKey::WeightGoal => {}
+                UserKey::BirthDate | UserKey::Gender | UserKey::Height => {}
             }
         }
         settings
@@ -120,11 +116,7 @@ impl Settings {
             UserKey::SyncOnStart => Some(self.sync_on_start.to_string()),
             UserKey::AutoSync => Some(self.auto_sync.to_string()),
             UserKey::Language => Some(self.language.to_string()),
-            UserKey::BirthDate
-            | UserKey::DailyActivity
-            | UserKey::Gender
-            | UserKey::Height
-            | UserKey::WeightGoal => None,
+            UserKey::BirthDate | UserKey::Gender | UserKey::Height => None,
         }
     }
 }

@@ -6,8 +6,8 @@ use rusqlite_orm::database::DatabasePool;
 use crate::{
     SettingsLock,
     dao::user::{
-        DailyActivity, DistanceUnit, Gender, User, UserKey, UserRepository, WeightGoal, WeightUnit,
-        parse_birth_date, parse_height,
+        DistanceUnit, Gender, User, UserKey, UserRepository, WeightUnit, parse_birth_date,
+        parse_height,
     },
     dto::{app::Settings, user::UserData},
     logic::user::update_user_value,
@@ -101,24 +101,6 @@ async fn invalid_stored_settings_fall_back_to_defaults() {
 }
 
 #[tokio::test]
-async fn the_daily_activity_is_light_until_chosen() {
-    let db = common::test_db().await;
-    assert_eq!(User::get(&db).await.daily_activity, DailyActivity::Light);
-
-    set_user_value(&db, UserKey::DailyActivity, "Active").await;
-    assert_eq!(User::get(&db).await.daily_activity, DailyActivity::Active);
-}
-
-#[tokio::test]
-async fn the_weight_goal_is_stored_and_maintains_by_default() {
-    let db = common::test_db().await;
-    assert_eq!(User::get(&db).await.weight_goal, WeightGoal::Maintain);
-
-    set_user_value(&db, UserKey::WeightGoal, "LoseQuarter").await;
-    assert_eq!(User::get(&db).await.weight_goal, WeightGoal::LoseQuarter);
-}
-
-#[tokio::test]
 async fn updating_a_setting_persists_that_one_alone() {
     let db = common::test_db().await;
     let mut in_memory = Settings::load(&db).await;
@@ -170,8 +152,6 @@ async fn the_user_data_fills_only_what_is_unset() {
     set_user_value(&db, UserKey::Height, "170").await;
 
     let data = UserData {
-        daily_activity: Default::default(),
-        weight_goal: Default::default(),
         gender: Some(Gender::Male),
         height: Some(178),
         birth_date: Some("1991-08-27".to_string()),
@@ -184,8 +164,6 @@ async fn the_user_data_fills_only_what_is_unset() {
     assert_eq!(
         filled,
         UserData {
-            daily_activity: Default::default(),
-            weight_goal: Default::default(),
             gender: Some(Gender::Male),
             height: None,
             birth_date: Some("1991-08-27".to_string()),

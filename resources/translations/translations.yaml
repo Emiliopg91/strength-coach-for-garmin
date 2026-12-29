@@ -1273,33 +1273,6 @@ gender_male:
 gender_female:
   en: Female
   es: Mujer
-weight_goal:
-  en: Goal
-  es: Objetivo
-weight_goal_lose:
-  en: Lose {} a week
-  es: Perder {} a la semana
-weight_goal_maintain:
-  en: Keep my weight
-  es: Mantener el peso
-weight_goal_gain:
-  en: Gain {} a week
-  es: Ganar {} a la semana
-daily_activity:
-  en: Daily activity
-  es: Actividad diaria
-daily_activity_sedentary:
-  en: Sitting most of the day (1.2)
-  es: Sentado casi todo el día (1,2)
-daily_activity_light:
-  en: On foot at times (1.35)
-  es: De pie o andando a ratos (1,35)
-daily_activity_active:
-  en: On foot most of the day (1.5)
-  es: De pie casi todo el día (1,5)
-daily_activity_physical:
-  en: Physical job (1.7)
-  es: Trabajo físico (1,7)
 profile_name_invalid:
   en: Use only letters, numbers, dots, dashes and underscores, without a leading dot
   es: Usa solo letras, números, puntos, guiones y guiones bajos, sin un punto al principio

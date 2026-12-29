@@ -180,14 +180,6 @@ export interface CatalogExercise {
   zones: number[];
 }
 
-// From src-tauri/src/dao/user/mod.rs
-export enum DailyActivity {
-	Sedentary = "Sedentary",
-	Light = "Light",
-	Active = "Active",
-	Physical = "Physical",
-}
-
 // From src-tauri/src/dto/devices.rs
 export interface DeviceListItem {
   connectRegistered: boolean;
@@ -644,23 +636,19 @@ export enum StepType {
 // From src-tauri/src/dto/user.rs
 export interface UserData {
   birthDate: string | null;
-  dailyActivity: DailyActivity;
   gender: Gender | null;
   height: number | null;
-  weightGoal: WeightGoal;
 }
 
 // From src-tauri/src/dao/user/mod.rs
 export enum UserKey {
 	AutoSync = "AutoSync",
 	BirthDate = "BirthDate",
-	DailyActivity = "DailyActivity",
 	DistanceUnit = "DistanceUnit",
 	Gender = "Gender",
 	Height = "Height",
 	Language = "Language",
 	SyncOnStart = "SyncOnStart",
-	WeightGoal = "WeightGoal",
 	WeightUnit = "WeightUnit",
 }
 
@@ -668,17 +656,6 @@ export enum UserKey {
 export interface UsualFoods {
   favorites: Food[];
   recent: Food[];
-}
-
-// From src-tauri/src/dao/user/mod.rs
-export enum WeightGoal {
-	LoseHalf = "LoseHalf",
-	LoseQuarter = "LoseQuarter",
-	LoseEighth = "LoseEighth",
-	Maintain = "Maintain",
-	GainEighth = "GainEighth",
-	GainQuarter = "GainQuarter",
-	GainHalf = "GainHalf",
 }
 
 // From src-tauri/src/dao/user/mod.rs

@@ -2,15 +2,12 @@ import { AppContext } from "@/context/AppContext";
 import { I18nSettingsContext } from "@/context/I18nSettingsContext";
 import { useLoadingTask } from "@/hooks/useLoadingTask";
 import {
-    DailyActivity,
     DistanceUnit,
     Gender,
     Languages,
     UserKey,
-    WeightGoal,
     WeightUnit,
 } from "@/utils/backend/models";
-import { BodyCompositionUtils } from "@/utils/BodyCompositionUtils";
 import { BackendClient } from "@/utils/backend/client";
 import { KeyboardEvent, useContext, useEffect, useState } from "react";
 import {
@@ -40,14 +37,8 @@ const MAX_HEIGHT = 2.5;
 const PROFILE_NAME_PATTERN = /^[A-Za-z0-9_-][A-Za-z0-9._-]*$/;
 
 export function Profiles({ onClose }: Props) {
-    const {
-        translate,
-        formatNumber,
-        getWeightUnit,
-        settings,
-        updateSettings,
-        refreshTranslations,
-    } = useContext(I18nSettingsContext);
+    const { translate, settings, updateSettings, refreshTranslations } =
+        useContext(I18nSettingsContext);
     const { user, updateUser, connectUser } = useContext(AppContext);
     const withLoading = useLoadingTask();
 
@@ -151,35 +142,6 @@ export function Profiles({ onClose }: Props) {
         withLoading(BackendClient.updateUserValue(UserKey.Gender, gender)).then(
             () => updateUser({ gender }),
         );
-    };
-
-    const updateWeightGoal = (weightGoal: WeightGoal) => {
-        withLoading(
-            BackendClient.updateUserValue(UserKey.WeightGoal, weightGoal),
-        ).then(() => updateUser({ weightGoal }));
-    };
-
-    // Half a kg or a pound a week, a quarter or an eighth, in the weight unit of the settings
-    const weightGoalLabel = (goal: WeightGoal) => {
-        const change = BodyCompositionUtils.weeklyChange(
-            goal,
-            settings.weightUnit,
-        );
-        if (change == 0) {
-            return translate("weight_goal_maintain");
-        }
-        const abs = Math.abs(change);
-        const decimals = abs.toString().split(".")[1]?.length ?? 0;
-        const amount = `${formatNumber(abs, decimals)} ${getWeightUnit()}`;
-        return translate(change < 0 ? "weight_goal_lose" : "weight_goal_gain", [
-            amount,
-        ]);
-    };
-
-    const updateDailyActivity = (dailyActivity: DailyActivity) => {
-        withLoading(
-            BackendClient.updateUserValue(UserKey.DailyActivity, dailyActivity),
-        ).then(() => updateUser({ dailyActivity }));
     };
 
     const [currentName, setCurrentName] = useState("");
@@ -523,58 +485,6 @@ export function Profiles({ onClose }: Props) {
                                                 {translate("apply")}
                                             </Button>
                                         </div>
-                                    </td>
-                                </tr>
-                                <tr>
-                                    <td>{translate("weight_goal")}</td>
-                                    <td>
-                                        <Select
-                                            size="small"
-                                            fullWidth
-                                            value={user.weightGoal}
-                                            onChange={(e) =>
-                                                updateWeightGoal(e.target.value)
-                                            }
-                                        >
-                                            {Object.values(WeightGoal).map(
-                                                (goal) => (
-                                                    <MenuItem
-                                                        key={goal}
-                                                        value={goal}
-                                                    >
-                                                        {weightGoalLabel(goal)}
-                                                    </MenuItem>
-                                                ),
-                                            )}
-                                        </Select>
-                                    </td>
-                                </tr>
-                                <tr>
-                                    <td>{translate("daily_activity")}</td>
-                                    <td>
-                                        <Select
-                                            size="small"
-                                            fullWidth
-                                            value={user.dailyActivity}
-                                            onChange={(e) =>
-                                                updateDailyActivity(
-                                                    e.target.value,
-                                                )
-                                            }
-                                        >
-                                            {Object.values(DailyActivity).map(
-                                                (level) => (
-                                                    <MenuItem
-                                                        key={level}
-                                                        value={level}
-                                                    >
-                                                        {translate(
-                                                            `daily_activity_${level.toLowerCase()}`,
-                                                        )}
-                                                    </MenuItem>
-                                                ),
-                                            )}
-                                        </Select>
                                     </td>
                                 </tr>
                             </tbody>

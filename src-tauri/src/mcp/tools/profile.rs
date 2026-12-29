@@ -9,17 +9,14 @@ use serde_json::json as value;
 use tauri_rs_ts_ipc::TsEvent;
 
 use crate::{
-    dao::user::{DailyActivity, Gender, User, UserKey, WeightGoal, parse_birth_date, parse_height},
+    dao::user::{Gender, User, UserKey, parse_birth_date, parse_height},
     logic::user,
     mcp::{
         confirm::{Change, NONE, detail},
         output::{ProfileOut, Units},
         server::{CoachServer, declined, failed, invalid, json},
     },
-    utils::{
-        events::UserChanged,
-        translations::{translate, translate_and_replace},
-    },
+    utils::{events::UserChanged, translations::translate},
 };
 
 #[derive(Deserialize, schemars::JsonSchema)]
@@ -31,20 +28,13 @@ pub(super) struct UserParams {
     birth_date: Option<String>,
     /// In centimeters, 50-250; 0 clears it
     height_cm: Option<u16>,
-    /// Sedentary (sitting most of the day), Light (on foot at times), Active (on foot most of the
-    /// day) or Physical (physical job)
-    daily_activity: Option<String>,
-    /// Change of body weight a week aimed at: LoseHalf, LoseQuarter, LoseEighth, Maintain,
-    /// GainEighth, GainQuarter or GainHalf. A half is 0.5 kg, or 1 lb with the weight in pounds
-    weight_goal: Option<String>,
 }
 
 #[tool_router(router = profile_router, vis = "pub(crate)")]
 impl CoachServer {
     #[tool(
         annotations(read_only_hint = true),
-        description = "The user of the profile (gender, birth date, height, daily activity, weight \
-                       goal) and the weight unit of every load."
+        description = "The user of the profile (gender, birth date, height) and the weight unit of every load."
     )]
     async fn get_profile(&self) -> Result<CallToolResult, McpError> {
         let user = User::get(&self.pool).await;
@@ -55,15 +45,12 @@ impl CoachServer {
             gender: user.gender.map(|g| g.to_string()),
             birth_date: user.birth_date,
             height_cm: user.height,
-            daily_activity: user.daily_activity.to_string(),
-            weight_goal: user.weight_goal.to_string(),
         })
     }
 
     #[tool(
-        description = "Changes the data of the user that `get_profile` gives: gender, birth date, \
-                       height, daily activity and weight goal; \
-                       what is left out stays as it is. The user confirms it in the app first."
+        description = "Changes the data of the user that `get_profile` gives: gender, birth date \
+                       and height; what is left out stays as it is. The user confirms it in the app first."
     )]
     async fn update_user(
         &self,
@@ -116,31 +103,6 @@ impl CoachServer {
                 ));
             }
         }
-        if let Some(value) = &params.daily_activity {
-            let activity = value.trim().parse::<DailyActivity>().map_err(invalid)?;
-            if current.daily_activity != activity {
-                let text = |a: DailyActivity| {
-                    units.text(&format!("daily_activity_{}", a.to_string().to_lowercase()))
-                };
-                changes.push(Change::new(
-                    units.text("daily_activity"),
-                    text(current.daily_activity),
-                    text(activity),
-                ));
-                values.push((UserKey::DailyActivity, activity.to_string()));
-            }
-        }
-        if let Some(value) = &params.weight_goal {
-            let goal = value.trim().parse::<WeightGoal>().map_err(invalid)?;
-            if current.weight_goal != goal {
-                changes.push(Change::new(
-                    units.text("weight_goal"),
-                    goal_text(&units, current.weight_goal),
-                    goal_text(&units, goal),
-                ));
-                values.push((UserKey::WeightGoal, goal.to_string()));
-            }
-        }
         if values.is_empty() {
             return Err(invalid("Nothing to change".into()));
         }
@@ -164,28 +126,4 @@ impl CoachServer {
 /// A gender as the app shows it.
 fn gender_text(units: &Units, gender: Gender) -> String {
     units.text(&format!("gender_{}", gender.to_string().to_lowercase()))
-}
-
-/// A weight goal as the app shows it: what changes a week, in the weight unit of the profile.
-fn goal_text(units: &Units, goal: WeightGoal) -> String {
-    // A half is 0.5 kg or 1 lb
-    let halves: f32 = match goal {
-        WeightGoal::LoseHalf => -1.0,
-        WeightGoal::LoseQuarter => -0.5,
-        WeightGoal::LoseEighth => -0.25,
-        WeightGoal::Maintain => return units.text("weight_goal_maintain"),
-        WeightGoal::GainEighth => 0.25,
-        WeightGoal::GainQuarter => 0.5,
-        WeightGoal::GainHalf => 1.0,
-    };
-    let amount = if units.pounds() { halves } else { halves / 2.0 };
-    translate_and_replace(
-        if amount < 0.0 {
-            "weight_goal_lose"
-        } else {
-            "weight_goal_gain"
-        },
-        &[&format!("{} {}", amount.abs(), units.weight_unit())],
-        units.lang,
-    )
 }

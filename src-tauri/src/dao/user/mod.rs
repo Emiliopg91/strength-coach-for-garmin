@@ -21,13 +21,11 @@ use crate::dto::user::UserData;
 pub enum UserKey {
     AutoSync,
     BirthDate,
-    DailyActivity,
     DistanceUnit,
     Gender,
     Height,
     Language,
     SyncOnStart,
-    WeightGoal,
     WeightUnit,
 }
 
@@ -37,13 +35,11 @@ impl UserKey {
         match self {
             UserKey::AutoSync => "AutoSync",
             UserKey::BirthDate => "BirthDate",
-            UserKey::DailyActivity => "DailyActivity",
             UserKey::DistanceUnit => "DistanceUnit",
             UserKey::Gender => "Gender",
             UserKey::Height => "Height",
             UserKey::Language => "Language",
             UserKey::SyncOnStart => "SyncOnStart",
-            UserKey::WeightGoal => "WeightGoal",
             UserKey::WeightUnit => "WeightUnit",
         }
     }
@@ -56,13 +52,11 @@ impl std::str::FromStr for UserKey {
         match value {
             "AutoSync" => Ok(UserKey::AutoSync),
             "BirthDate" => Ok(UserKey::BirthDate),
-            "DailyActivity" => Ok(UserKey::DailyActivity),
             "DistanceUnit" => Ok(UserKey::DistanceUnit),
             "Gender" => Ok(UserKey::Gender),
             "Height" => Ok(UserKey::Height),
             "Language" => Ok(UserKey::Language),
             "SyncOnStart" => Ok(UserKey::SyncOnStart),
-            "WeightGoal" => Ok(UserKey::WeightGoal),
             "WeightUnit" => Ok(UserKey::WeightUnit),
             other => Err(format!("Invalid UserKey '{other}'")),
         }
@@ -129,10 +123,7 @@ impl User {
         data: &UserData,
     ) -> rusqlite_orm::errors::Result<UserData> {
         let stored = UserData::from(UserRepository::select().fetch_in(conn).await?);
-        // The daily activity and the weight goal are only ever chosen by the user
         let filled = UserData {
-            daily_activity: DailyActivity::default(),
-            weight_goal: WeightGoal::default(),
             gender: data.gender.filter(|_| stored.gender.is_none()),
             height: data.height.filter(|_| stored.height.is_none()),
             birth_date: data
@@ -156,14 +147,7 @@ impl From<Vec<User>> for UserData {
             match name {
                 UserKey::Gender => data.gender = value.as_str().parse::<Gender>().ok(),
                 UserKey::BirthDate => data.birth_date = parse_birth_date(&value).ok().flatten(),
-                UserKey::DailyActivity => {
-                    data.daily_activity =
-                        value.as_str().parse::<DailyActivity>().unwrap_or_default()
-                }
                 UserKey::Height => data.height = parse_height(&value).ok().flatten(),
-                UserKey::WeightGoal => {
-                    data.weight_goal = value.as_str().parse::<WeightGoal>().unwrap_or_default()
-                }
                 // Those of `Settings`
                 UserKey::AutoSync
                 | UserKey::DistanceUnit
@@ -201,94 +185,6 @@ impl fmt::Display for Gender {
         let s = match self {
             Gender::Male => "Male",
             Gender::Female => "Female",
-        };
-        write!(f, "{s}")
-    }
-}
-
-/// How much the user moves through the day, training aside, for the maintenance calories.
-#[tauri_rs_ts_ipc::model]
-#[derive(Debug, Default, Clone, Copy, PartialEq)]
-pub enum DailyActivity {
-    /// Sitting most of the day, factor 1.2
-    Sedentary,
-    /// On their feet or walking at times, factor 1.35
-    #[default]
-    Light,
-    /// On their feet most of the day, factor 1.5
-    Active,
-    /// Physical job, factor 1.7
-    Physical,
-}
-
-impl std::str::FromStr for DailyActivity {
-    type Err = String;
-
-    fn from_str(value: &str) -> Result<Self, Self::Err> {
-        match value {
-            "Sedentary" => Ok(DailyActivity::Sedentary),
-            "Light" => Ok(DailyActivity::Light),
-            "Active" => Ok(DailyActivity::Active),
-            "Physical" => Ok(DailyActivity::Physical),
-            other => Err(format!("Invalid DailyActivity '{other}'")),
-        }
-    }
-}
-
-impl fmt::Display for DailyActivity {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        let s = match self {
-            DailyActivity::Sedentary => "Sedentary",
-            DailyActivity::Light => "Light",
-            DailyActivity::Active => "Active",
-            DailyActivity::Physical => "Physical",
-        };
-        write!(f, "{s}")
-    }
-}
-
-/// Change of the body weight per week the user aims at, for the target calories. A half is 0.5 kg,
-/// or 1 lb with the weight in pounds, a quarter half of it and an eighth a quarter of it.
-#[tauri_rs_ts_ipc::model]
-#[derive(Debug, Default, Clone, Copy, PartialEq)]
-pub enum WeightGoal {
-    LoseHalf,
-    LoseQuarter,
-    LoseEighth,
-    #[default]
-    Maintain,
-    GainEighth,
-    GainQuarter,
-    GainHalf,
-}
-
-impl std::str::FromStr for WeightGoal {
-    type Err = String;
-
-    fn from_str(value: &str) -> Result<Self, Self::Err> {
-        match value {
-            "LoseHalf" => Ok(WeightGoal::LoseHalf),
-            "LoseQuarter" => Ok(WeightGoal::LoseQuarter),
-            "LoseEighth" => Ok(WeightGoal::LoseEighth),
-            "Maintain" => Ok(WeightGoal::Maintain),
-            "GainEighth" => Ok(WeightGoal::GainEighth),
-            "GainQuarter" => Ok(WeightGoal::GainQuarter),
-            "GainHalf" => Ok(WeightGoal::GainHalf),
-            other => Err(format!("Invalid WeightGoal '{other}'")),
-        }
-    }
-}
-
-impl fmt::Display for WeightGoal {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        let s = match self {
-            WeightGoal::LoseHalf => "LoseHalf",
-            WeightGoal::LoseQuarter => "LoseQuarter",
-            WeightGoal::LoseEighth => "LoseEighth",
-            WeightGoal::Maintain => "Maintain",
-            WeightGoal::GainEighth => "GainEighth",
-            WeightGoal::GainQuarter => "GainQuarter",
-            WeightGoal::GainHalf => "GainHalf",
         };
         write!(f, "{s}")
     }

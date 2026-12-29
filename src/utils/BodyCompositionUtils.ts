@@ -1,49 +1,15 @@
-import {
-    DailyActivity,
-    Gender,
-    UserData,
-    WeightGoal,
-    WeightUnit,
-} from "@/utils/backend/models";
+import { Gender, UserData } from "@/utils/backend/models";
 
-const DAILY_ACTIVITY_FACTORS: Record<DailyActivity, number> = {
-    [DailyActivity.Sedentary]: 1.2,
-    [DailyActivity.Light]: 1.35,
-    [DailyActivity.Active]: 1.5,
-    [DailyActivity.Physical]: 1.7,
-};
-
-// Weekly change of each goal, in steps of half a kg, or of a pound with the weight in pounds
-const WEIGHT_GOAL_HALVES: Record<WeightGoal, number> = {
-    [WeightGoal.LoseHalf]: -1,
-    [WeightGoal.LoseQuarter]: -0.5,
-    [WeightGoal.LoseEighth]: -0.25,
-    [WeightGoal.Maintain]: 0,
-    [WeightGoal.GainEighth]: 0.25,
-    [WeightGoal.GainQuarter]: 0.5,
-    [WeightGoal.GainHalf]: 1,
-};
+// On foot at times through the day
+const DAILY_ACTIVITY_FACTOR = 1.35;
 
 export class BodyCompositionUtils {
     /**
-     * Change of the body weight per week aimed at by `goal`, in `unit`: half a kg or a pound,
-     * a quarter or an eighth, negative to lose.
+     * Maintenance calories, in kcal per day: the basal rate scaled by the movement of a
+     * usual day, training aside, plus the daily calories of the training.
      */
-    public static weeklyChange(goal: WeightGoal, unit: WeightUnit): number {
-        const half = unit == WeightUnit.Pounds ? 1 : 0.5;
-        return WEIGHT_GOAL_HALVES[goal] * half;
-    }
-
-    /**
-     * Maintenance calories, in kcal per day: the basal rate scaled by how much the user moves
-     * training aside, plus the daily calories of the training.
-     */
-    public static maintenance(
-        bmr: number,
-        dailyActivity: DailyActivity,
-        trainingCalories: number,
-    ): number {
-        return bmr * DAILY_ACTIVITY_FACTORS[dailyActivity] + trainingCalories;
+    public static maintenance(bmr: number, trainingCalories: number): number {
+        return bmr * DAILY_ACTIVITY_FACTOR + trainingCalories;
     }
 
     /**

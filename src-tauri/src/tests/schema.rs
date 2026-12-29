@@ -9,7 +9,7 @@ use crate::{
             step::{ActivityStep, ActivityStepRepository},
         },
         body::composition::BodyComposition,
-        user::{DistanceUnit, Gender, User, WeightGoal, WeightUnit},
+        user::{DistanceUnit, Gender, User, WeightUnit},
         workouts::{Workout, WorkoutRepository},
     },
     dto::{app::Settings, user::UserData},
@@ -271,8 +271,6 @@ async fn the_settings_move_to_the_table_of_the_user() {
     assert_eq!(
         User::get(&db).await,
         UserData {
-            daily_activity: Default::default(),
-            weight_goal: Default::default(),
             gender: Some(Gender::Female),
             birth_date: None,
             height: Some(175),
@@ -297,51 +295,27 @@ async fn the_settings_move_to_the_table_of_the_user() {
 }
 
 #[tokio::test]
-async fn the_target_weight_becomes_a_weight_goal() {
-    let goal_of = async |name: &str, target: &str, weight: Option<u32>| {
-        let db = rusqlite_orm::database::builder::DatabaseConnectionBuilder::default()
-            .enable_foreign_keys()
-            .build(name)
-            .unwrap();
-        let ddls = schema_ddls();
-        db.create_schema(&ddls[..10]).await.unwrap();
-        let target = target.to_string();
-        db.run_in_connection(async move |conn| {
-            conn.execute(
-                "INSERT INTO USER (name, value) VALUES ('TargetWeight', ?1)",
-                [target],
-            )?;
-            if let Some(weight) = weight {
-                conn.execute(
-                    "INSERT INTO BODY_METRIC (date, weight, fat_ratio, water_ratio)
-                         VALUES (1, 900, 0, 0), (2, ?1, 0, 0)",
-                    [weight],
-                )?;
-            }
-            Ok(())
-        })
-        .await
+async fn the_weight_goal_and_daily_activity_are_taken_out() {
+    let db = rusqlite_orm::database::builder::DatabaseConnectionBuilder::default()
+        .enable_foreign_keys()
+        .build("goal_and_activity")
         .unwrap();
-        db.create_schema(&ddls).await.unwrap();
-        User::get(&db).await.weight_goal
-    };
+    let ddls = schema_ddls();
+    db.create_schema(&ddls[..19]).await.unwrap();
+    db.run_in_connection(async move |conn| {
+        conn.execute_batch(
+            "INSERT INTO USER (name, value) VALUES
+                 ('WeightGoal', 'GainQuarter'), ('DailyActivity', 'Active'), ('Height', '175');",
+        )?;
+        Ok(())
+    })
+    .await
+    .unwrap();
 
-    assert_eq!(
-        goal_of("goal_cut", "77", Some(800)).await,
-        WeightGoal::LoseHalf
-    );
-    assert_eq!(
-        goal_of("goal_bulk", "85", Some(800)).await,
-        WeightGoal::GainQuarter
-    );
-    assert_eq!(
-        goal_of("goal_keep", "80.3", Some(800)).await,
-        WeightGoal::Maintain
-    );
-    assert_eq!(
-        goal_of("goal_unmeasured", "77", None).await,
-        WeightGoal::Maintain
-    );
+    db.create_schema(&ddls).await.unwrap();
+
+    // Left there, their unknown names would make the rest unreadable
+    assert_eq!(User::get(&db).await.height, Some(175));
 }
 
 #[tokio::test]

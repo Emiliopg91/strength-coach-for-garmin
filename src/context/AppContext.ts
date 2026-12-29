@@ -1,4 +1,4 @@
-import { DailyActivity, WeightGoal, UserData } from "@/utils/backend/models";
+import { UserData } from "@/utils/backend/models";
 import { createContext } from "react";
 
 export type ExerciseOption = {
@@ -64,8 +64,6 @@ const defaultValue: AppContexType = {
         gender: null,
         birthDate: null,
         height: null,
-        dailyActivity: DailyActivity.Light,
-        weightGoal: WeightGoal.Maintain,
     },
     updateUser: () => {
         /** */
