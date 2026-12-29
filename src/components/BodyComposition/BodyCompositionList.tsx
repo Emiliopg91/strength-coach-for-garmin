@@ -1,5 +1,5 @@
 import { BackendClient } from "@/utils/backend/client";
-import { Fragment, useContext, useState } from "react";
+import { useContext, useState } from "react";
 import { useBackendEvent } from "@/hooks/useBackendEvent";
 import { useBackendList } from "@/hooks/useBackendList";
 import { AppContext } from "@/context/AppContext";
@@ -17,9 +17,8 @@ import { AddBodyCompositionMenu } from "./menus/AddBodyCompositionMenu";
 import "@/styles/BodyComposition/BodyComposition.css";
 
 export function BodyCompositionList() {
-    const { translate, formatNumber, settings } =
-        useContext(I18nSettingsContext);
-    const { user, activitiesVersion } = useContext(AppContext);
+    const { translate } = useContext(I18nSettingsContext);
+    const { user } = useContext(AppContext);
 
     const [bodyComposition, , refreshList, , refreshQuietly] = useBackendList(
         BackendClient.getBodyComposition,
@@ -36,50 +35,6 @@ export function BodyCompositionList() {
             BodyCompositionUtils.ffmi(weight, fatRatio, user.height) !=
             undefined,
     );
-    // The list comes newest first
-    const latest = bodyComposition.at(0);
-    const bmr =
-        latest &&
-        BodyCompositionUtils.bmr(
-            latest.weight,
-            latest.fatRatio,
-            latest.date,
-            user,
-        );
-    // A single value, or none until loaded
-    const [trainingCalories] = useBackendList(
-        () =>
-            BackendClient.getActivities(null).then((activities) => [
-                BodyCompositionUtils.dailyTrainingCalories(
-                    activities,
-                    Date.now(),
-                ),
-            ]),
-        [activitiesVersion],
-    );
-    const caloriesOf = (bmr: number): [string, number][] => {
-        const maintenance = BodyCompositionUtils.maintenance(
-            bmr,
-            user.dailyActivity,
-            trainingCalories.at(0) ?? 0,
-        );
-        const values: [string, number][] = [
-            ["basal_metabolic_rate", bmr],
-            ["maintenance_calories", maintenance],
-        ];
-        const weeklyKg = BodyCompositionUtils.weeklyChangeKg(
-            user.weightGoal,
-            settings.weightUnit,
-        );
-        if (weeklyKg != 0) {
-            values.push([
-                "target_calories",
-                BodyCompositionUtils.target(bmr, maintenance, weeklyKg),
-            ]);
-        }
-        return values;
-    };
-    const calories = bmr == undefined ? undefined : caloriesOf(bmr);
     const [addingNew, setAddingNew] = useState(false);
     const [details, setDetails] = useState<BodyCompositionItem | undefined>(
         undefined,
@@ -119,17 +74,6 @@ export function BodyCompositionList() {
     return (
         <>
             <div className="list-header">
-                {calories && (
-                    <p className="daily-calories">
-                        {calories.map(([key, kcal], idx) => (
-                            <Fragment key={key}>
-                                {idx > 0 && " · "}
-                                {translate(key)}:{" "}
-                                <strong>{formatNumber(kcal, 0)} kcal</strong>
-                            </Fragment>
-                        ))}
-                    </p>
-                )}
                 <div className="list-actions">
                     {toCompare.length >= 2 && (
                         <Button variant="outlined" onClick={goToCompare}>

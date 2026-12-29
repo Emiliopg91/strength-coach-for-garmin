@@ -17,7 +17,7 @@ Plug in your watch and your activities are imported, analyzed and turned into yo
 | ![Workouts and planning calendar](resources/screenshots/screenshot5.png) | ![Workout detail: muscles, structure and loads](resources/screenshots/screenshot9.png) |
 | ![Exercises with personal records and 1RM](resources/screenshots/screenshot6.png) | ![Exercise detail with a progression suggestion and its history](resources/screenshots/screenshot7.png) |
 | ![Health metrics with the HRV chart](resources/screenshots/screenshot16.png) | ![The coach answering about the bench press](resources/screenshots/screenshot19.png) |
-| ![Body composition and daily calories](resources/screenshots/screenshot8.png) | ![Equipment: adjustable dumbbells and the weights they can be set to](resources/screenshots/screenshot11.png) |
+| ![Body composition](resources/screenshots/screenshot8.png) | ![Equipment: adjustable dumbbells and the weights they can be set to](resources/screenshots/screenshot11.png) |
 
 All the data in the screenshots, including locations, routes and maps, is fictitious.
 
@@ -27,7 +27,7 @@ All the data in the screenshots, including locations, routes and maps, is fictit
 - **[Workouts](wiki/workouts.md)**: An editor with estimated duration, supersets and notes, a planning calendar and delivery to the watch over USB or Garmin Connect.
 - **[Equipment](wiki/equipment.md)**: Your bars, dumbbells, plates, bands and ballast in each place you train at, turned into notes that tell what to load for every set.
 - **[Analysis](wiki/home.md)**: Training load as Garmin computes it, intensity and performance of every set, muscle body maps, heatmaps, activity comparison and a printable progression report.
-- **[Body and health](wiki/health.md)**: Weight, body composition, [body measurements](wiki/body-measurements.md) and calorie targets, your sleep, HRV, stress and steps from Garmin Connect, and your [nutrition](wiki/nutrition.md): calories consumed and burned, with the macros entered by you or logged in Connect. With Connect+, search its food database, log your meals and manage your favorite foods and recipes.
+- **[Body and health](wiki/health.md)**: Weight, body composition and [body measurements](wiki/body-measurements.md), your sleep, HRV, stress and steps from Garmin Connect, and your [nutrition](wiki/nutrition.md): calories consumed and burned, with the macros entered by you or logged in Connect. With Connect+, search its food database, log your meals and manage your favorite foods and recipes.
 - **[Coach](wiki/assistant.md)**: An optional AI chat, through Claude Code, Codex or GitHub Copilot, that reads your training data and, only after you confirm, changes it: it edits your workouts, applies progressions or registers a session you did without the watch. It can also search the internet when you ask for it, after you allow it.
 - **[Sync](wiki/sync.md)**: USB import when the watch is plugged in, optional Garmin Connect sync, FIT import and export, and strength activities [registered by hand](wiki/activities.md#registering-an-activity-by-hand).
 - **[Your data](wiki/profiles.md)**: Several profiles, each with its own local SQLite database, backups to a file and restore from them.

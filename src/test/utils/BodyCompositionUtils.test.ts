@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { BodyCompositionUtils } from "@/utils/BodyCompositionUtils";
 import {
-    ActivityListItem,
     DailyActivity,
     Gender,
     WeightGoal,
@@ -42,31 +41,6 @@ describe("BodyCompositionUtils", () => {
         expect(BodyCompositionUtils.bmr(80, 0, at(15), user)).toBe(1780);
     });
 
-    it("averages the training over the days recorded, up to 28", () => {
-        const day = 24 * 60 * 60;
-        const activity = (timestamp: number) =>
-            ({ timestamp, activeCalories: 280 }) as ActivityListItem;
-        const average = (days: number[]) =>
-            BodyCompositionUtils.dailyTrainingCalories(
-                days.map((d) => activity(d * day)),
-                50 * day * 1000,
-            );
-        expect(average([])).toBe(0);
-        expect(average([40, 45])).toBeCloseTo(56, 2);
-        expect(average([2, 30, 40])).toBeCloseTo(20, 2);
-        // One without calories doesn't start the days recorded
-        expect(
-            BodyCompositionUtils.dailyTrainingCalories(
-                [
-                    { ...activity(30 * day), activeCalories: 0 },
-                    activity(40 * day),
-                    activity(45 * day),
-                ],
-                50 * day * 1000,
-            ),
-        ).toBeCloseTo(56, 2);
-    });
-
     it("adds the training to the basal rate scaled by the daily activity", () => {
         expect(
             BodyCompositionUtils.maintenance(2000, DailyActivity.Light, 20),
@@ -74,35 +48,14 @@ describe("BodyCompositionUtils", () => {
     });
 
     it("changes half a kilo or a pound a week, or a quarter or an eighth of them", () => {
-        const kg = (goal: WeightGoal, unit: WeightUnit) =>
-            BodyCompositionUtils.weeklyChangeKg(goal, unit);
-        expect(kg(WeightGoal.LoseHalf, WeightUnit.Kilograms)).toBe(-0.5);
-        expect(kg(WeightGoal.GainQuarter, WeightUnit.Kilograms)).toBe(0.25);
-        expect(kg(WeightGoal.LoseEighth, WeightUnit.Kilograms)).toBe(-0.125);
-        expect(kg(WeightGoal.Maintain, WeightUnit.Pounds)).toBe(0);
-        expect(kg(WeightGoal.GainHalf, WeightUnit.Pounds)).toBeCloseTo(
-            0.4536,
-            4,
+        const change = (goal: WeightGoal, unit: WeightUnit) =>
+            BodyCompositionUtils.weeklyChange(goal, unit);
+        expect(change(WeightGoal.LoseHalf, WeightUnit.Kilograms)).toBe(-0.5);
+        expect(change(WeightGoal.LoseEighth, WeightUnit.Kilograms)).toBe(
+            -0.125,
         );
-        expect(
-            BodyCompositionUtils.weeklyChange(
-                WeightGoal.LoseQuarter,
-                WeightUnit.Pounds,
-            ),
-        ).toBe(-0.5);
-        expect(
-            BodyCompositionUtils.weeklyChange(
-                WeightGoal.GainEighth,
-                WeightUnit.Pounds,
-            ),
-        ).toBe(0.25);
-    });
-
-    it("adds or takes the calories of the weekly change, down to the basal rate", () => {
-        expect(BodyCompositionUtils.target(1750, 2500, -0.5)).toBe(1950);
-        expect(BodyCompositionUtils.target(1750, 2500, 0.25)).toBe(2775);
-        expect(BodyCompositionUtils.target(1750, 2500, 0)).toBe(2500);
-        expect(BodyCompositionUtils.target(2200, 2500, -0.5)).toBe(2200);
+        expect(change(WeightGoal.Maintain, WeightUnit.Pounds)).toBe(0);
+        expect(change(WeightGoal.GainHalf, WeightUnit.Pounds)).toBe(1);
     });
 
     it("has none without the height or the body fat", () => {

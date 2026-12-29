@@ -445,21 +445,12 @@ fat_ratio:
 ffmi:
   en: FFMI
   es: FFMI
-basal_metabolic_rate:
-  en: Basal metabolic rate
-  es: Metabolismo basal
-maintenance_calories:
-  en: Maintenance
-  es: Mantenimiento
 calorie_balance:
   en: Calorie balance
   es: Balance calórico
 calorie_balance_average:
   en: Balance, 7-day average
   es: Balance, media de 7 días
-target_calories:
-  en: Target
-  es: Objetivo
 muscle_mass:
   en: Muscle mass
   es: Masa muscular

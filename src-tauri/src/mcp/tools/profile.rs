@@ -62,7 +62,7 @@ impl CoachServer {
 
     #[tool(
         description = "Changes the data of the user that `get_profile` gives: gender, birth date, \
-                       height, daily activity and weight goal, which set the target calories; \
+                       height, daily activity and weight goal; \
                        what is left out stays as it is. The user confirms it in the app first."
     )]
     async fn update_user(

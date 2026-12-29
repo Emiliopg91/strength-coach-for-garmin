@@ -1,12 +1,10 @@
 import {
-    ActivityListItem,
     DailyActivity,
     Gender,
     UserData,
     WeightGoal,
     WeightUnit,
 } from "@/utils/backend/models";
-import { KG_TO_LB } from "@/context/I18nSettingsContext";
 
 const DAILY_ACTIVITY_FACTORS: Record<DailyActivity, number> = {
     [DailyActivity.Sedentary]: 1.2,
@@ -14,9 +12,6 @@ const DAILY_ACTIVITY_FACTORS: Record<DailyActivity, number> = {
     [DailyActivity.Active]: 1.5,
     [DailyActivity.Physical]: 1.7,
 };
-
-// Most days of activities averaged into the maintenance calories
-const MAINTENANCE_DAYS = 28;
 
 // Weekly change of each goal, in steps of half a kg, or of a pound with the weight in pounds
 const WEIGHT_GOAL_HALVES: Record<WeightGoal, number> = {
@@ -28,7 +23,6 @@ const WEIGHT_GOAL_HALVES: Record<WeightGoal, number> = {
     [WeightGoal.GainQuarter]: 0.5,
     [WeightGoal.GainHalf]: 1,
 };
-const KCAL_PER_KG = 7700;
 
 export class BodyCompositionUtils {
     /**
@@ -38,52 +32,6 @@ export class BodyCompositionUtils {
     public static weeklyChange(goal: WeightGoal, unit: WeightUnit): number {
         const half = unit == WeightUnit.Pounds ? 1 : 0.5;
         return WEIGHT_GOAL_HALVES[goal] * half;
-    }
-
-    /**
-     * `weeklyChange` of `goal` in `unit`, in kg.
-     */
-    public static weeklyChangeKg(goal: WeightGoal, unit: WeightUnit): number {
-        const change = BodyCompositionUtils.weeklyChange(goal, unit);
-        return unit == WeightUnit.Pounds ? change / KG_TO_LB : change;
-    }
-
-    /**
-     * Calories per day to change the body weight by `weeklyKg` a week, from the `maintenance`
-     * ones. A cut never goes below the basal rate.
-     */
-    public static target(
-        bmr: number,
-        maintenance: number,
-        weeklyKg: number,
-    ): number {
-        const kcal = maintenance + (weeklyKg * KCAL_PER_KG) / 7;
-        return weeklyKg < 0 ? Math.max(bmr, kcal) : kcal;
-    }
-
-    /**
-     * Average active calories per day of `activities` at `now`, in ms: over the days recorded
-     * since the first one, up to the last 28. Those without calories, registered by hand, don't count.
-     */
-    public static dailyTrainingCalories(
-        activities: ActivityListItem[],
-        now: number,
-    ): number {
-        const measured = activities.filter((a) => a.activeCalories > 0);
-        if (measured.length == 0) {
-            return 0;
-        }
-        const day = 24 * 60 * 60;
-        const seconds = now / 1000;
-        const first = Math.min(...measured.map(({ timestamp }) => timestamp));
-        const days = Math.min(
-            MAINTENANCE_DAYS,
-            Math.max(1, Math.ceil((seconds - first) / day)),
-        );
-        const total = measured
-            .filter(({ timestamp }) => timestamp >= seconds - days * day)
-            .reduce((sum, { activeCalories }) => sum + activeCalories, 0);
-        return total / days;
     }
 
     /**
