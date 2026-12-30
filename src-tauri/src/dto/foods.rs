@@ -1,5 +1,7 @@
 //! Food of the database of Garmin Connect and food logged there. None of it is stored.
 
+use rmcp::schemars;
+
 /// Totals of a meal or of a serving, or the goals of a day or of a meal, each `None` when Connect doesn't tell it.
 #[tauri_rs_ts_ipc::model]
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -73,6 +75,95 @@ pub struct FoodPage {
 pub struct UsualFoods {
     pub recent: Vec<Food>,
     pub favorites: Vec<Food>,
+}
+
+/// What a serving has besides its calories and macronutrients, each `None` when not known. Named as in Connect.
+#[tauri_rs_ts_ipc::model]
+#[derive(Clone, Debug, Default, PartialEq, schemars::JsonSchema)]
+#[serde(rename_all = "camelCase")]
+pub struct OtherNutrients {
+    /// In grams
+    pub fiber: Option<f64>,
+    /// In grams
+    pub sugar: Option<f64>,
+    /// In grams
+    pub added_sugars: Option<f64>,
+    /// In grams
+    pub saturated_fat: Option<f64>,
+    /// In grams
+    pub monounsaturated_fat: Option<f64>,
+    /// In grams
+    pub polyunsaturated_fat: Option<f64>,
+    /// In grams
+    pub trans_fat: Option<f64>,
+    /// In milligrams
+    pub cholesterol: Option<f64>,
+    /// In milligrams: salt has 400 per gram
+    pub sodium: Option<f64>,
+    /// In milligrams
+    pub potassium: Option<f64>,
+    /// In milligrams
+    pub calcium: Option<f64>,
+    /// In milligrams
+    pub iron: Option<f64>,
+    /// In micrograms
+    pub vitamin_a: Option<f64>,
+    /// In milligrams
+    pub vitamin_c: Option<f64>,
+    /// In micrograms
+    pub vitamin_d: Option<f64>,
+}
+
+impl OtherNutrients {
+    /// Each one with the key of its name and its unit.
+    pub fn values(&self) -> [(&'static str, &'static str, Option<f64>); 15] {
+        [
+            ("fiber", "g", self.fiber),
+            ("sugar", "g", self.sugar),
+            ("added_sugars", "g", self.added_sugars),
+            ("saturated_fat", "g", self.saturated_fat),
+            ("monounsaturated_fat", "g", self.monounsaturated_fat),
+            ("polyunsaturated_fat", "g", self.polyunsaturated_fat),
+            ("trans_fat", "g", self.trans_fat),
+            ("cholesterol", "mg", self.cholesterol),
+            ("sodium", "mg", self.sodium),
+            ("potassium", "mg", self.potassium),
+            ("calcium", "mg", self.calcium),
+            ("iron", "mg", self.iron),
+            ("vitamin_a", "µg", self.vitamin_a),
+            ("vitamin_c", "mg", self.vitamin_c),
+            ("vitamin_d", "µg", self.vitamin_d),
+        ]
+    }
+}
+
+/// A food created by the user in Connect.
+#[tauri_rs_ts_ipc::model]
+#[derive(Clone, Debug, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct CustomFood {
+    /// Its first serving is the one that can be changed
+    pub food: Food,
+    /// Of its first serving
+    pub other: OtherNutrients,
+}
+
+/// A food of the user to create or change.
+#[tauri_rs_ts_ipc::model]
+#[derive(Clone, Debug, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct CustomFoodValues {
+    /// `None` for a new one
+    pub id: Option<String>,
+    pub name: String,
+    pub brand: Option<String>,
+    /// One of those Connect allows, such as `g`
+    pub unit: String,
+    /// Units in the serving, such as 100 with grams
+    pub units: f64,
+    /// Of the serving
+    pub nutrients: FoodNutrients,
+    pub other: OtherNutrients,
 }
 
 /// A recipe of the user, in the list of them.

@@ -127,7 +127,7 @@ export function NutritionList() {
                         connectUser != null && (
                             <div className="list-actions">
                                 <Button onClick={() => setLibraryOpen(true)}>
-                                    {translate("favorites_and_recipes")}
+                                    {translate("my_foods")}
                                 </Button>
                                 <Button variant="contained" onClick={sync}>
                                     {translate("sync_health")}

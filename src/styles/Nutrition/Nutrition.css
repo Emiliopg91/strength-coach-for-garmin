@@ -171,6 +171,20 @@
   }
 }
 
+/* The size of the serving and its unit, on a line */
+.custom-food-serving {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+
+.other-nutrients.MuiAccordionDetails-root {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+  padding-top: 16px;
+}
+
 /* What a serving of a recipe has, on a line */
 .recipe-serving {
   display: flex;

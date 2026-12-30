@@ -4,6 +4,7 @@ import { BackendClient } from "@/utils/backend/client";
 import { Food, FoodPage, FoodPortion } from "@/utils/backend/models";
 import { FoodUtils } from "@/utils/FoodUtils";
 import { openableRow } from "@/utils/RowUtils";
+import AddIcon from "@mui/icons-material/Add";
 import StarIcon from "@mui/icons-material/Star";
 import StarBorderIcon from "@mui/icons-material/StarBorder";
 import {
@@ -15,6 +16,7 @@ import {
     TextField,
 } from "@mui/material";
 import { useContext, useEffect, useState } from "react";
+import { CustomFoodModal } from "./modals/CustomFoodModal";
 import { Nutrients } from "./Nutrients";
 
 /** Letters typed from which searches are suggested. */
@@ -24,6 +26,7 @@ const MIN_QUERY = 2;
 const LISTS = {
     recent: ["recent_foods", "no_recent_foods"],
     favorites: ["favorite_foods", "no_favorite_foods"],
+    custom: ["custom_foods", "no_custom_foods"],
     recipes: ["recipes", "no_recipes"],
 } as const;
 
@@ -107,7 +110,7 @@ function FoodOptions({
 type Props = {
     /**
      * Where the food is going to be logged, with the local midnight of the day in Unix seconds: the recent foods of
-     * the meal and the recipes can be chosen too, and not only the favorites.
+     * the meal and the recipes can be chosen too, and not only the favorites and the foods of the user.
      */
     log?: { date: number; meal: number };
     /** With the portion last logged of a favorite. Without it, the foods are only shown, to mark the favorites */
@@ -125,12 +128,15 @@ export function FoodPicker({ log, onSelect }: Props) {
         options: string[];
     }>();
     const lists: List[] = log
-        ? ["recent", "favorites", "recipes"]
-        : ["favorites"];
+        ? ["recent", "favorites", "custom", "recipes"]
+        : onSelect
+          ? ["favorites", "custom"]
+          : ["favorites"];
     const [list, setList] = useState(lists[0]);
     // Each one missing until it's known
     const [foods, setFoods] = useState<Partial<Record<List, Food[]>>>({});
     const shown = foods[list];
+    const [creating, setCreating] = useState(false);
     const [results, setResults] = useState<FoodPage & { query: string }>();
     const typed = query.trim();
 
@@ -218,8 +224,33 @@ export function FoodPicker({ log, onSelect }: Props) {
         ((chosen: Food) =>
             onSelect(chosen, FoodUtils.lastPortion(chosen, foods.favorites)));
 
+    const loadCustom = () => {
+        withLoading(BackendClient.getCustomFoods()).then((custom) =>
+            setFoods((known) => ({
+                ...known,
+                custom: custom.map((c) => c.food),
+            })),
+        );
+    };
+
+    /** Shows the food just created with the others, and chooses it. */
+    const addCustom = (created: Food | null) => {
+        if (created) {
+            setFoods((known) => ({
+                ...known,
+                custom: [created, ...(known.custom ?? [])],
+            }));
+            onSelect?.(created);
+        } else {
+            loadCustom();
+        }
+    };
+
     const showList = (chosen: List) => {
         setList(chosen);
+        if (chosen === "custom" && !foods.custom) {
+            loadCustom();
+        }
         // Only asked for when wanted, as they take longer
         if (chosen === "recipes" && !foods.recipes) {
             withLoading(BackendClient.getRecipes()).then((recipes) =>
@@ -302,7 +333,23 @@ export function FoodPicker({ log, onSelect }: Props) {
                             }
                         />
                     )}
+                    {list === "custom" && (
+                        <div className="food-actions">
+                            <Button
+                                startIcon={<AddIcon />}
+                                onClick={() => setCreating(true)}
+                            >
+                                {translate("new_custom_food")}
+                            </Button>
+                        </div>
+                    )}
                 </>
+            )}
+            {creating && (
+                <CustomFoodModal
+                    onClose={() => setCreating(false)}
+                    onSaved={addCustom}
+                />
             )}
         </div>
     );

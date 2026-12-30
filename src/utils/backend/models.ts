@@ -180,6 +180,23 @@ export interface CatalogExercise {
   zones: number[];
 }
 
+// From src-tauri/src/dto/foods.rs
+export interface CustomFood {
+  food: Food;
+  other: OtherNutrients;
+}
+
+// From src-tauri/src/dto/foods.rs
+export interface CustomFoodValues {
+  brand: string | null;
+  id: string | null;
+  name: string;
+  nutrients: FoodNutrients;
+  other: OtherNutrients;
+  unit: string;
+  units: number;
+}
+
 // From src-tauri/src/dto/devices.rs
 export interface DeviceListItem {
   connectRegistered: boolean;
@@ -524,6 +541,25 @@ export interface NutritionItem {
   macrosEntered: boolean;
   pending: boolean;
   protein: number | null;
+}
+
+// From src-tauri/src/dto/foods.rs
+export interface OtherNutrients {
+  addedSugars: number | null;
+  calcium: number | null;
+  cholesterol: number | null;
+  fiber: number | null;
+  iron: number | null;
+  monounsaturatedFat: number | null;
+  polyunsaturatedFat: number | null;
+  potassium: number | null;
+  saturatedFat: number | null;
+  sodium: number | null;
+  sugar: number | null;
+  transFat: number | null;
+  vitaminA: number | null;
+  vitaminC: number | null;
+  vitaminD: number | null;
 }
 
 // From src-tauri/src/dto/workouts.rs

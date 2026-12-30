@@ -29,7 +29,7 @@ The list has a row per day, at least the last 90 even without data, with the cal
 
 With Connect+, the details of a day also show its meals, as you have set them up in Garmin Connect, with the food logged in each one. The calories and macros of the day and of each meal are shown next to their goals in Garmin Connect, with bars of the progress, where what goes over the goal is hatched (or, without goals for the macros, a bar of how the calories are split among them), those of the day adjusted to its activity if you chose so there.
 
-- **Add** a food with the **+** of a meal: search the food database of Garmin Connect, which suggests searches as you type, or by the digits of a barcode, typed or read with a USB scanner, or choose one from the **Recent**, **Favorites** and **Recipes** tabs. Then choose the serving and how many of them, such as 0.5 of 100 g for 50 g, with its calories and macros shown before adding it. A favorite starts with the serving and the amount you last logged of it.
+- **Add** a food with the **+** of a meal: search the food database of Garmin Connect, which suggests searches as you type, or by the digits of a barcode, typed or read with a USB scanner, or choose one from the **Recent**, **Favorites**, **Foods** and **Recipes** tabs. In **Foods**, those you have created, you can create the one you miss. Then choose the serving and how many of them, such as 0.5 of 100 g for 50 g, with its calories and macros shown before adding it. A favorite starts with the serving and the amount you last logged of it.
 - **Quick add**, in the same dialog, logs macros or calories without choosing a food, with a name if you want. The calories are worked out from the macros, at 4 kcal per gram of protein and carbohydrates and 9 per gram of fat, unless you type them. To change them, delete them and add them again.
 - **Star** a food, in the search or in the tabs, to have it in **Favorites**, or unstar it to take it out. They are those of Garmin Connect; your favorite meals there aren't shown. The amount last logged of each one is kept in Garmin Connect too: logging another one from the app takes the favorite out and stars it again, as it can't be changed.
 - **Copy** the food of a meal to a meal of the same or another day, up to today: the copy button of a meal copies its food to another one, and the paste button brings that of another one to it. All of it is ticked; untick what you don't want to copy. It is added to what the meal already has.
@@ -38,11 +38,12 @@ With Connect+, the details of a day also show its meals, as you have set them up
 
 The changes are made in Garmin Connect right away. The app doesn't store the food, only the totals of the day, so the meals aren't shown while offline or signed out. Macros [entered by hand](#macros) prevail over the meals.
 
-## Favorites and recipes
+## My foods
 
-While signed in, **Favorites and recipes**, above the chart, shows those you have in Garmin Connect (with Connect+):
+While signed in, **My foods**, above the chart, shows what you have in Garmin Connect (with Connect+):
 
 - **Favorites**: unstar a food to take it out, or search others to star them.
+- **Foods**: those you have created, for what isn't in the food database. Click one to change it, or create a new one with its name, brand, serving, calories and macros, and the rest of its label, such as fiber, sugars, saturated fat or sodium, under **Other nutrients**. The calories are worked out from the macros unless you type them. If a food has several servings, only the first one can be changed here. Deleting a food can't be undone.
 - **Recipes**: click one to see it and change its name, the servings it makes, its ingredients and its notes, or create a new one. The calories and macros of each serving are worked out from the ingredients as you change them. Deleting a recipe can't be undone.
 
 ## Macros

@@ -4,6 +4,7 @@ import {
     FoodNutrients,
     FoodPortion,
     FoodServing,
+    OtherNutrients,
     RecipeIngredient,
 } from "./backend/models";
 
@@ -27,6 +28,32 @@ const RECIPE_UNIT = "SERVING";
 /** Most units of a food that can be logged. */
 const MAX_AMOUNT = 10000;
 
+/** Most of a nutrient a serving can have, when measured in milligrams or micrograms. */
+const MAX_MILLIGRAMS = 1000000;
+
+/** What a food has besides its calories and macronutrients, with the translation key of its name. */
+export const OTHER_NUTRIENTS: {
+    key: keyof OtherNutrients;
+    label: string;
+    unit: "g" | "mg" | "µg";
+}[] = [
+    { key: "fiber", label: "fiber", unit: "g" },
+    { key: "sugar", label: "sugar", unit: "g" },
+    { key: "addedSugars", label: "added_sugars", unit: "g" },
+    { key: "saturatedFat", label: "saturated_fat", unit: "g" },
+    { key: "monounsaturatedFat", label: "monounsaturated_fat", unit: "g" },
+    { key: "polyunsaturatedFat", label: "polyunsaturated_fat", unit: "g" },
+    { key: "transFat", label: "trans_fat", unit: "g" },
+    { key: "cholesterol", label: "cholesterol", unit: "mg" },
+    { key: "sodium", label: "sodium", unit: "mg" },
+    { key: "potassium", label: "potassium", unit: "mg" },
+    { key: "calcium", label: "calcium", unit: "mg" },
+    { key: "iron", label: "iron", unit: "mg" },
+    { key: "vitaminA", label: "vitamin_a", unit: "µg" },
+    { key: "vitaminC", label: "vitamin_c", unit: "mg" },
+    { key: "vitaminD", label: "vitamin_d", unit: "µg" },
+];
+
 export class FoodUtils {
     public static mealName(
         meal: Pick<FoodMeal, "name">,
@@ -38,7 +65,7 @@ export class FoodUtils {
 
     /** The unit of `serving`, set apart from the amount when it starts with a number, like "2 × 100g". */
     public static unit(
-        serving: FoodServing,
+        serving: Pick<FoodServing, "unit">,
         translate: (key: string) => string,
     ): string {
         if (serving.unit === RECIPE_UNIT) {
@@ -121,40 +148,98 @@ export class FoodUtils {
         return value > 0 && Number.isFinite(value) ? value : undefined;
     }
 
+    /** Units of a serving typed, with either decimal separator; undefined when not valid. */
+    public static parseUnits(text: string): number | undefined {
+        const units = FoodUtils.parsePositive(text);
+        return units !== undefined && units <= MAX_AMOUNT ? units : undefined;
+    }
+
+    /** The unit to suggest among `units`: grams, if possible. */
+    public static defaultUnit(units: string[]): string {
+        return units.find((u) => u.toLowerCase() === "g") ?? units[0] ?? "";
+    }
+
+    /** What was typed of a nutrient: null if nothing, undefined when not valid. */
+    private static parseNutrient(
+        text: string,
+        max = MAX_AMOUNT,
+    ): number | null | undefined {
+        if (text.trim() === "") {
+            return null;
+        }
+        const value = Number(text.trim().replace(",", "."));
+        return value >= 0 && value <= max ? value : undefined;
+    }
+
     /**
-     * What was typed to add calories without a food; undefined for each value not valid. Without calories, those of
-     * the macronutrients, which may be left out.
+     * What was typed of the nutrients of a food; undefined for each value not valid. Without calories, those of the
+     * macronutrients, which may be left out: undefined if they all are.
      */
-    public static parseQuickAdd(
+    public static parseFoodNutrients(
         form: Record<keyof FoodNutrients, string>,
     ): Record<keyof FoodNutrients, number | null | undefined> {
-        const macro = (text: string) => {
-            if (text.trim() === "") {
-                return null;
-            }
-            const value = Number(text.trim().replace(",", "."));
-            return value >= 0 && value <= MAX_AMOUNT ? value : undefined;
-        };
         const macros = {
-            protein: macro(form.protein),
-            carbs: macro(form.carbs),
-            fat: macro(form.fat),
+            protein: FoodUtils.parseNutrient(form.protein),
+            carbs: FoodUtils.parseNutrient(form.carbs),
+            fat: FoodUtils.parseNutrient(form.fat),
         };
-        const calories = Math.round(
-            form.calories.trim() === ""
-                ? MACROS.reduce(
+        const workedOut = MACROS.some((key) => macros[key] != null)
+            ? Math.round(
+                  MACROS.reduce(
                       (sum, key) =>
                           sum + (macros[key] ?? 0) * KCAL_PER_GRAM[key],
                       0,
-                  )
-                : (FoodUtils.parsePositive(form.calories) ?? 0),
-        );
+                  ),
+              )
+            : undefined;
+        const calories =
+            form.calories.trim() === ""
+                ? workedOut
+                : FoodUtils.parseNutrient(form.calories);
         return {
             ...macros,
-            // Connect wants them whole
             calories:
-                calories > 0 && calories <= MAX_AMOUNT ? calories : undefined,
+                calories != null && calories <= MAX_AMOUNT
+                    ? calories
+                    : undefined,
         };
+    }
+
+    /** What was typed to add calories without a food, as {@link parseFoodNutrients}. */
+    public static parseQuickAdd(
+        form: Record<keyof FoodNutrients, string>,
+    ): Record<keyof FoodNutrients, number | null | undefined> {
+        const parsed = FoodUtils.parseFoodNutrients(form);
+        // Connect wants them whole, and there has to be some
+        const calories = Math.round(parsed.calories ?? 0);
+        return { ...parsed, calories: calories > 0 ? calories : undefined };
+    }
+
+    /** What was typed of the nutrient `key`: null if nothing, undefined when not valid. */
+    public static parseOtherNutrient(
+        key: keyof OtherNutrients,
+        text = "",
+    ): number | null | undefined {
+        const unit = OTHER_NUTRIENTS.find((n) => n.key === key)?.unit;
+        return FoodUtils.parseNutrient(
+            text,
+            unit === "g" ? MAX_AMOUNT : MAX_MILLIGRAMS,
+        );
+    }
+
+    /** What was typed of the rest of nutrients, undefined if any isn't valid. */
+    public static parseOtherNutrients(
+        form: Partial<Record<keyof OtherNutrients, string>>,
+    ): OtherNutrients | undefined {
+        const values: Partial<OtherNutrients> = {};
+        for (const { key } of OTHER_NUTRIENTS) {
+            const value = FoodUtils.parseOtherNutrient(key, form[key]);
+            if (value === undefined) {
+                return undefined;
+            }
+            values[key] = value;
+        }
+        return values as OtherNutrients;
     }
 
     /** Units, like the grams, that `quantity` servings are, without the noise of the decimals. */

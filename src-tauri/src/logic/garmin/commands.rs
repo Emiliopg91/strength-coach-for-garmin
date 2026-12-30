@@ -5,7 +5,10 @@ use crate::{
     ConnectHandle, MtpLock, SettingsLock,
     dto::{
         devices::DeviceListItem,
-        foods::{Food, FoodDay, FoodNutrients, FoodPage, Recipe, RecipeSummary, UsualFoods},
+        foods::{
+            CustomFood, CustomFoodValues, Food, FoodDay, FoodNutrients, FoodPage, Recipe,
+            RecipeSummary, UsualFoods,
+        },
     },
     logic::garmin,
 };
@@ -204,6 +207,48 @@ pub async fn delete_recipe(
     id: &str,
 ) -> Result<(), String> {
     garmin::delete_recipe(&settings, &connect, id).await
+}
+
+/// The foods the user created in Connect, by name.
+/// On failure, shows a persistent error notification and rejects with the message.
+#[tauri_rs_ts_ipc::command]
+pub async fn get_custom_foods(
+    settings: State<'_, SettingsLock>,
+    connect: State<'_, ConnectHandle>,
+) -> Result<Vec<CustomFood>, String> {
+    garmin::get_custom_foods(&settings, &connect).await
+}
+
+/// Units the serving of a food created by the user can be measured in.
+/// On failure, shows a persistent error notification and rejects with the message.
+#[tauri_rs_ts_ipc::command]
+pub async fn get_custom_food_units(
+    settings: State<'_, SettingsLock>,
+    connect: State<'_, ConnectHandle>,
+) -> Result<Vec<String>, String> {
+    garmin::get_custom_food_units(&settings, &connect).await
+}
+
+/// Creates `food` in Connect, or changes it if it has an id. Resolves to the food to log, `null` if Connect
+/// doesn't tell it. On failure, shows a persistent error notification and rejects with the message.
+#[tauri_rs_ts_ipc::command]
+pub async fn save_custom_food(
+    settings: State<'_, SettingsLock>,
+    connect: State<'_, ConnectHandle>,
+    food: CustomFoodValues,
+) -> Result<Option<Food>, String> {
+    garmin::save_custom_food(&settings, &connect, food).await
+}
+
+/// Deletes from Connect the food `id` created by the user.
+/// On failure, shows a persistent error notification and rejects with the message.
+#[tauri_rs_ts_ipc::command]
+pub async fn delete_custom_food(
+    settings: State<'_, SettingsLock>,
+    connect: State<'_, ConnectHandle>,
+    id: &str,
+) -> Result<(), String> {
+    garmin::delete_custom_food(&settings, &connect, id).await
 }
 
 /// Marks `food` as a favorite of the user in Connect, suggesting its serving `serving`, or takes it out of

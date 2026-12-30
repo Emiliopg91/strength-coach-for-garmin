@@ -22,6 +22,7 @@ mod connectivity;
 mod copilot;
 mod create_activity;
 mod credentials;
+mod custom_foods;
 mod device_sync;
 mod dto;
 mod health;

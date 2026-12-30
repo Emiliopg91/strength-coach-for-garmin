@@ -2,7 +2,7 @@
 
 import { Channel, invoke, InvokeArgs } from "@tauri-apps/api/core";
 
-import { ActivityDetails, ActivityDraft, ActivityListItem, ActivityUpdate, AiProviderInfo, AppEnvironment, AssistantExchange, AssistantMemoryItem, AssistantReply, AssistantStreamEvent, BodyCompositionItem, BodyMeasurementsItem, CatalogExercise, DeviceListItem, Effort, EquipmentItem, EquipmentUpdate, EquipmentZoneItem, ExerciseDetails, ExerciseListItem, ExerciseLoading, Food, FoodDay, FoodNutrients, FoodPage, HealthItem, HelpPage, LoadingIssue, MuscleSets, NewActivity, NutritionItem, PercentLoadBase, ProgressionSuggestion, ProviderId, Recipe, RecipeSummary, ReportData, Settings, UserData, UserKey, UsualFoods, Workout, WorkoutDetails, WorkoutListItem, WorkoutLoadingIssues, WorkoutPlanListItem, WorkoutStep } from "./models";
+import { ActivityDetails, ActivityDraft, ActivityListItem, ActivityUpdate, AiProviderInfo, AppEnvironment, AssistantExchange, AssistantMemoryItem, AssistantReply, AssistantStreamEvent, BodyCompositionItem, BodyMeasurementsItem, CatalogExercise, CustomFood, CustomFoodValues, DeviceListItem, Effort, EquipmentItem, EquipmentUpdate, EquipmentZoneItem, ExerciseDetails, ExerciseListItem, ExerciseLoading, Food, FoodDay, FoodNutrients, FoodPage, HealthItem, HelpPage, LoadingIssue, MuscleSets, NewActivity, NutritionItem, PercentLoadBase, ProgressionSuggestion, ProviderId, Recipe, RecipeSummary, ReportData, Settings, UserData, UserKey, UsualFoods, Workout, WorkoutDetails, WorkoutListItem, WorkoutLoadingIssues, WorkoutPlanListItem, WorkoutStep } from "./models";
 
 export class BackendClient {
 
@@ -128,6 +128,12 @@ export class BackendClient {
 	}
 	
 
+	// From src-tauri/src/logic/garmin/commands.rs
+	public static deleteCustomFood(id: string): Promise<void> {
+	  return BackendClient.inner_invoke("delete_custom_food", { id }); 
+	}
+	
+
 	// From src-tauri/src/logic/equipment/commands.rs
 	public static deleteEquipment(id: number): Promise<void> {
 	  return BackendClient.inner_invoke("delete_equipment", { id }); 
@@ -245,6 +251,18 @@ export class BackendClient {
 	// From src-tauri/src/logic/body/commands.rs
 	public static getBodyMeasurements(): Promise<BodyMeasurementsItem[]> {
 	  return BackendClient.inner_invoke("get_body_measurements"); 
+	}
+	
+
+	// From src-tauri/src/logic/garmin/commands.rs
+	public static getCustomFoodUnits(): Promise<string[]> {
+	  return BackendClient.inner_invoke("get_custom_food_units"); 
+	}
+	
+
+	// From src-tauri/src/logic/garmin/commands.rs
+	public static getCustomFoods(): Promise<CustomFood[]> {
+	  return BackendClient.inner_invoke("get_custom_foods"); 
 	}
 	
 
@@ -575,6 +593,12 @@ export class BackendClient {
 	// From src-tauri/src/logic/body/commands.rs
 	public static saveBodyMeasurements(measurements: BodyMeasurementsItem): Promise<void> {
 	  return BackendClient.inner_invoke("save_body_measurements", { measurements }); 
+	}
+	
+
+	// From src-tauri/src/logic/garmin/commands.rs
+	public static saveCustomFood(food: CustomFoodValues): Promise<Food | null> {
+	  return BackendClient.inner_invoke("save_custom_food", { food }); 
 	}
 	
 

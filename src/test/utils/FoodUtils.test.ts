@@ -183,4 +183,45 @@ describe("FoodUtils", () => {
         );
         expect(FoodUtils.sum([])).toEqual(food(null, null));
     });
+
+    it("reads the nutrients of a food, with the calories of the macros unless typed", () => {
+        const form = { protein: "10", carbs: "", fat: "1,5", calories: "" };
+        expect(FoodUtils.parseFoodNutrients(form)).toEqual({
+            protein: 10,
+            carbs: null,
+            fat: 1.5,
+            calories: 54,
+        });
+        expect(
+            FoodUtils.parseFoodNutrients({ ...form, calories: "52,5" })
+                .calories,
+        ).toBe(52.5);
+        const water = { protein: "", carbs: "", fat: "", calories: "0" };
+        expect(FoodUtils.parseFoodNutrients(water).calories).toBe(0);
+        // Nothing to work them out from
+        expect(
+            FoodUtils.parseFoodNutrients({ ...water, calories: "" }).calories,
+        ).toBeUndefined();
+        expect(
+            FoodUtils.parseFoodNutrients({ ...form, fat: "a" }).fat,
+        ).toBeUndefined();
+    });
+
+    it("reads the rest of nutrients, within what fits in their unit", () => {
+        const other = FoodUtils.parseOtherNutrients({
+            fiber: "2,5",
+            sodium: "38000",
+        });
+        expect(other).toMatchObject({ fiber: 2.5, sodium: 38000, iron: null });
+        expect(FoodUtils.parseOtherNutrients({ fiber: "38000" })).toBe(
+            undefined,
+        );
+        expect(FoodUtils.parseOtherNutrients({ iron: "-1" })).toBe(undefined);
+    });
+
+    it("suggests grams for a new food", () => {
+        expect(FoodUtils.defaultUnit(["oz", "G"])).toBe("G");
+        expect(FoodUtils.defaultUnit(["oz"])).toBe("oz");
+        expect(FoodUtils.defaultUnit([])).toBe("");
+    });
 });

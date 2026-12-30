@@ -1066,6 +1066,9 @@ food:
 confirm_food:
   en: "Log food in Garmin Connect on {}:"
   es: "Registrar un alimento en Garmin Connect el {}:"
+confirm_custom_food:
+  en: "Create a food in Garmin Connect:"
+  es: "Crear un alimento en Garmin Connect:"
 confirm_food_update:
   en: "Change {} of {} in Garmin Connect:"
   es: "Cambiar {} del {} en Garmin Connect:"
@@ -1826,9 +1829,84 @@ error_copying_food:
 error_logging_food:
   en: Error logging the food in Garmin Connect
   es: Error registrando el alimento en Garmin Connect
-favorites_and_recipes:
-  en: Favorites and recipes
-  es: Favoritos y recetas
+my_foods:
+  en: My foods
+  es: Mis alimentos
+custom_foods:
+  en: Foods
+  es: Alimentos
+no_custom_foods:
+  en: No foods of your own yet
+  es: Aún no hay alimentos propios
+new_custom_food:
+  en: New food
+  es: Nuevo alimento
+delete_custom_food:
+  en: Delete food
+  es: Eliminar alimento
+food_brand:
+  en: Brand
+  es: Marca
+food_unit:
+  en: Unit
+  es: Unidad
+other_nutrients:
+  en: Other nutrients
+  es: Otros nutrientes
+fiber:
+  en: Fiber
+  es: Fibra
+sugar:
+  en: Sugars
+  es: Azúcares
+added_sugars:
+  en: Added sugars
+  es: Azúcares añadidos
+saturated_fat:
+  en: Saturated fat
+  es: Grasas saturadas
+monounsaturated_fat:
+  en: Monounsaturated fat
+  es: Grasas monoinsaturadas
+polyunsaturated_fat:
+  en: Polyunsaturated fat
+  es: Grasas poliinsaturadas
+trans_fat:
+  en: Trans fat
+  es: Grasas trans
+cholesterol:
+  en: Cholesterol
+  es: Colesterol
+sodium:
+  en: Sodium
+  es: Sodio
+potassium:
+  en: Potassium
+  es: Potasio
+calcium:
+  en: Calcium
+  es: Calcio
+iron:
+  en: Iron
+  es: Hierro
+vitamin_a:
+  en: Vitamin A
+  es: Vitamina A
+vitamin_c:
+  en: Vitamin C
+  es: Vitamina C
+vitamin_d:
+  en: Vitamin D
+  es: Vitamina D
+error_getting_custom_foods:
+  en: Error getting your foods from Garmin Connect
+  es: Error obteniendo tus alimentos de Garmin Connect
+error_saving_custom_food:
+  en: Error saving the food in Garmin Connect
+  es: Error guardando el alimento en Garmin Connect
+error_deleting_custom_food:
+  en: Error deleting the food from Garmin Connect
+  es: Error eliminando el alimento de Garmin Connect
 recipes:
   en: Recipes
   es: Recetas
@@ -1859,7 +1937,7 @@ food_serving_unit:
 delete_recipe:
   en: Delete recipe
   es: Eliminar receta
-confirm_delete_recipe:
+confirm_delete_from_connect:
   en: "'{}' will be deleted from Garmin Connect. This can't be undone."
   es: "'{}' se eliminará de Garmin Connect. No se puede deshacer."
 error_getting_favorites:

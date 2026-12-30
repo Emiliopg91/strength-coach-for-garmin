@@ -15,7 +15,8 @@ use crate::{
     dto::{
         devices::DeviceListItem,
         foods::{
-            Food, FoodDay, FoodNutrients, FoodPage, FoodPortion, Recipe, RecipeSummary, UsualFoods,
+            CustomFood, CustomFoodValues, Food, FoodDay, FoodNutrients, FoodPage, FoodPortion,
+            Recipe, RecipeSummary, UsualFoods,
         },
     },
     garmin::{
@@ -53,6 +54,12 @@ use crate::{
 const MAX_QUICK_ADD: f64 = 10_000.0;
 /// Characters Connect allows in the name of what is added without a food.
 const MAX_QUICK_ADD_NAME: usize = 100;
+/// Characters allowed in the name and the brand of a food of the user.
+const MAX_FOOD_NAME: usize = 100;
+/// Most units, calories or grams of a serving of a food of the user, as in the app.
+const MAX_SERVING: f64 = 10_000.0;
+/// As [`MAX_SERVING`], for what is measured in milligrams or micrograms.
+const MAX_SERVING_MG: f64 = 1_000_000.0;
 
 /// Time between the refreshes from Connect in the background.
 const REFRESH_INTERVAL: Duration = Duration::from_mins(5);
@@ -425,6 +432,118 @@ pub async fn delete_recipe(
             settings,
             "error_deleting_recipe",
             "Error deleting a recipe",
+        )
+    })
+}
+
+/// The foods the user created in Connect, by name.
+pub async fn get_custom_foods(
+    settings: &SettingsLock,
+    connect: &ConnectHandle,
+) -> Result<Vec<CustomFood>, String> {
+    connect.custom_foods().await.map_err(|e| {
+        report_error(
+            e,
+            settings,
+            "error_getting_custom_foods",
+            "Error getting the custom foods",
+        )
+    })
+}
+
+/// Units the serving of a food created by the user can be measured in.
+pub async fn get_custom_food_units(
+    settings: &SettingsLock,
+    connect: &ConnectHandle,
+) -> Result<Vec<String>, String> {
+    connect.custom_food_units().await.map_err(|e| {
+        report_error(
+            e,
+            settings,
+            "error_getting_custom_foods",
+            "Error getting the units of the custom foods",
+        )
+    })
+}
+
+/// Creates `food` in Connect, or changes it if it has an id. Returns it as a food to log, `None` if
+/// Connect doesn't tell it.
+pub async fn save_custom_food(
+    settings: &SettingsLock,
+    connect: &ConnectHandle,
+    food: CustomFoodValues,
+) -> Result<Option<Food>, String> {
+    let res = async {
+        connect
+            .save_custom_food(&check_custom_food(food)?)
+            .await
+            .map_err(|e| e.to_string())
+    };
+    res.await.map_err(|e| {
+        report_error(
+            e,
+            settings,
+            "error_saving_custom_food",
+            "Error saving a custom food",
+        )
+    })
+}
+
+/// `food` with its texts trimmed, if what it has is valid.
+pub(crate) fn check_custom_food(mut food: CustomFoodValues) -> Result<CustomFoodValues, String> {
+    food.name = food.name.trim().to_string();
+    food.brand = food
+        .brand
+        .map(|b| b.trim().to_string())
+        .filter(|b| !b.is_empty());
+    let fits = |text: &str| text.chars().count() <= MAX_FOOD_NAME;
+    if food.name.is_empty() || !fits(&food.name) || !food.brand.as_deref().is_none_or(fits) {
+        return Err(format!(
+            "A food needs a name, and it and the brand can have up to {MAX_FOOD_NAME} characters"
+        ));
+    }
+    if food.unit.trim().is_empty() || !(food.units > 0.0 && food.units <= MAX_SERVING) {
+        return Err("Invalid serving".into());
+    }
+    let FoodNutrients {
+        calories,
+        protein,
+        carbs,
+        fat,
+    } = food.nutrients;
+    if calories.is_none() {
+        return Err("A food needs its calories".into());
+    }
+    let valid = |value: Option<f64>, max: f64| value.is_none_or(|v| (0.0..=max).contains(&v));
+    let main = [calories, protein, carbs, fat];
+    if main.into_iter().all(|v| valid(v, MAX_SERVING))
+        && food.other.values().into_iter().all(|(_, unit, value)| {
+            let max = if unit == "g" {
+                MAX_SERVING
+            } else {
+                MAX_SERVING_MG
+            };
+            valid(value, max)
+        })
+    {
+        Ok(food)
+    } else {
+        Err("Invalid nutrients".into())
+    }
+}
+
+/// Deletes from Connect the food `id` created by the user.
+pub async fn delete_custom_food(
+    settings: &SettingsLock,
+    connect: &ConnectHandle,
+    id: &str,
+) -> Result<(), String> {
+    connect.delete_custom_food(id).await.map_err(|e| {
+        report_error(
+            e,
+            settings,
+            "error_deleting_custom_food",
+            "Error deleting a custom food",
         )
     })
 }
