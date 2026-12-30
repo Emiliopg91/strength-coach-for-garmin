@@ -73,11 +73,6 @@ or remove those that stop being true. Nothing personal about the user goes here.
   on the new day instead of moving it.
 - **No code graph (graphify)**. *Why*: tried in December 2026 and reverted; Claude ignored it unless told to use it, the
   answers were no better than with `grep`, and it missed many calls to Rust methods and all those through the IPC.
-- **Screenshots on the demo database** (`resources/demo/`, restored with `demo-database.py`), never on a real
-  profile nor on newly made-up data. *Why*: they must be consistent between versions. Only the database is kept in
-  the repository, not scripts that take the screenshots: rejected. Take them on an instance of the app visible on the
-  desktop, with a `HOME` and an `XDG_RUNTIME_DIR` of its own (another instance would close the one of the user), not on a
-  virtual compositor nor with WebKitWebDriver, which hang.
 - **The macros entered by hand prevail over Connect**, and with the three given the calories consumed are worked out from
   them, also over those of MyFitnessPal. *Why*: the user wants them editable always. A check
   of the macros against those calories, within 8 kcal, was tried and removed by the user.
@@ -96,13 +91,41 @@ or remove those that stop being true. Nothing personal about the user goes here.
   them. The coach doesn't manage favorites nor recipes for now.
 - **The foods and meals the user creates in Connect (`customFood`, `customMeal`) are supported**, reversing the decision
   to leave them out. All online, nothing in the database. The coach finds, logs and creates them, the foods only with
-  the figures the user gives, but doesn't change nor delete them. A meal is logged as separate foods, not grouped. Setting up the meals of the day (`meals`) was
-  left out by the user.
+  the figures the user gives, but doesn't change nor delete them. A meal is logged as separate foods, not
+  grouped. Setting up the meals of the day (`meals`) was left out by the user.
 - **The last portion logged of a food is kept in its Connect favorite**, only for the favorites. Rejected: a local table.
   *Why*: the user wants it in the mobile app too.
 - **A recipe with an ingredient not understood isn't opened**, instead of leaving it out. *Why*: recipes are saved whole, so
   it would be lost. Connect identifies them by their `foodId`, not their `recipeId`, still tells the ingredients taken
   out (`isInactive`) and wants those to take out with `deleteIngredient` (from `python-garminconnect`).
+
+## Screenshots of the wiki
+
+How those of `resources/screenshots/` were taken in December 2026 (`9f84d9d5`), on KDE Wayland:
+
+- **On the demo database** (`resources/demo/`, restored with `demo-database.py`), never on a real profile nor on newly
+  made-up data. *Why*: they must be consistent between versions. If a migration adds data they show, fill it in the
+  stored database first.
+- **No scripts in the repository**, only the database: rejected. They are written each time in the scratchpad.
+- **A visible instance of the debug binary, isolated**: `HOME` and `XDG_RUNTIME_DIR` (mode 700) of its own in the
+  scratchpad, `WAYLAND_DISPLAY` as the absolute path of the real socket, `ST4G_PROFILE=Demo`, `LANG` and `LC_ALL`
+  `en_US.UTF-8`, `XDG_{DATA,CONFIG,CACHE}_HOME` unset, under `dbus-run-session`. *Why*: sharing the runtime folder would
+  close the instance of the user. A virtual compositor and WebKitWebDriver were tried, and hang.
+- **The frontend served by a Vite of its own** on port 1420, with a config in the scratchpad that extends the one of the
+  repository (`--configLoader runner`, no HMR) and injects a script in the page. Its `cacheDir` has to be under a
+  `node_modules` folder: otherwise the React Compiler transforms the dependencies and the hooks fail.
+- **What the injected script and the config fake**: the clock, at 15:40 of the day; the signed-in user of Connect, the
+  providers and replies of the coach, by intercepting `invoke` in `client.ts`; and the tiles of the map, a made-up street
+  grid. *Why*: nothing is sent to a provider, and no real place or account shows.
+- **Driven from the page**: the script polls the Vite server for JavaScript to run (click, type, scroll) and sends back the
+  result. The confirmations of the coach are shown by emitting `prompt_requested`.
+- **Taken with `spectacle -b -n -a -e`**, which takes the active window: activate that of the app with a KWin script
+  (`qdbus6`) and check by its pid that it's the active one before each shot. *Why*: once it took another window of the
+  user.
+- **Finished at 1100x920**: the transparent pixels of the rounded corners filled with the color beside them, then scaled down
+  (Lanczos), as the screen has a scale factor. Check them all in a montage before replacing the old ones.
+- **At the end**, stop only the processes whose `HOME` is that of the scratchpad, and unload the KWin scripts.
+- The published wiki links them at the tag of the last release, so the new ones show up with the next one.
 
 ## Coach
 
