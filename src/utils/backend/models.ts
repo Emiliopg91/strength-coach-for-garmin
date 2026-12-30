@@ -345,6 +345,12 @@ export interface ExerciseLoading {
 }
 
 // From src-tauri/src/dto/foods.rs
+export interface Favorites {
+  foods: Food[];
+  meals: CustomMealSummary[];
+}
+
+// From src-tauri/src/dto/foods.rs
 export interface Food {
   brand: string | null;
   id: string;
@@ -705,7 +711,7 @@ export enum UserKey {
 
 // From src-tauri/src/dto/foods.rs
 export interface UsualFoods {
-  favorites: Food[];
+  favorites: Favorites;
   recent: Food[];
 }
 

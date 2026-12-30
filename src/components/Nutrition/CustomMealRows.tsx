@@ -11,7 +11,8 @@ export function CustomMealRows({
     action,
 }: {
     meals: CustomMealSummary[];
-    onSelect: (meal: CustomMealSummary) => void;
+    /** Without it, they are only shown */
+    onSelect?: (meal: CustomMealSummary) => void;
     /** What else can be done with each one */
     action?: (meal: CustomMealSummary) => ReactNode;
 }) {
@@ -20,9 +21,11 @@ export function CustomMealRows({
             {meals.map((meal) => (
                 <div
                     key={meal.id}
-                    role="button"
                     className="food-row"
-                    {...openableRow(() => onSelect(meal))}
+                    {...(onSelect && {
+                        role: "button",
+                        ...openableRow(() => onSelect(meal)),
+                    })}
                 >
                     <span className="food-name">
                         {meal.name}

@@ -6,11 +6,11 @@ use serde::Serialize;
 use serde_json::Value;
 use tauri_plugin_log::log::{debug, warn};
 
-use super::{ConnectClient, FoodLocale, log_error, with_retry};
+use super::{ConnectClient, FoodLocale, custom_meals::parse_meal_summary, log_error, with_retry};
 use crate::{
     dto::foods::{
-        Food, FoodDay, FoodMeal, FoodNutrients, FoodPage, FoodPortion, FoodServing, LoggedFood,
-        RecipeIngredient,
+        CustomMealSummary, Favorites, Food, FoodDay, FoodMeal, FoodNutrients, FoodPage,
+        FoodPortion, FoodServing, LoggedFood, RecipeIngredient,
     },
     garmin::connect::{
         client::{
@@ -146,19 +146,35 @@ impl ConnectClient {
         Ok(parse_foods(&self.get_foods(&path).await?))
     }
 
-    /// Foods the user marked as favorites.
-    pub async fn favorite_foods(&self) -> Result<Vec<Food>> {
-        let _favorites = self.favorites.lock().await;
-        self.fetch_favorites().await
+    /// Foods and meals the user marked as favorites.
+    pub async fn favorites(&self) -> Result<Favorites> {
+        let items = {
+            let _favorites = self.favorites.lock().await;
+            self.fetch_favorites().await?
+        };
+        Ok(Favorites {
+            foods: parse_favorites(&items),
+            meals: self.with_foods(parse_favorite_meals(&items)).await,
+        })
     }
 
-    async fn fetch_favorites(&self) -> Result<Vec<Food>> {
+    async fn fetch_favorites(&self) -> Result<Vec<Value>> {
         let path = format!("{FAVORITES_PATH}?includeContent=true&");
-        Ok(parse_favorites(
-            &self
-                .get_all_foods(&path, "consumables", FAVORITES_PER_PAGE)
-                .await?,
-        ))
+        self.get_all_foods(&path, "consumables", FAVORITES_PER_PAGE)
+            .await
+    }
+
+    /// Marks the meal `id` of the user as a favorite, or takes it out of them.
+    pub async fn set_favorite_meal(&self, id: u64, favorite: bool) -> Result<()> {
+        let _favorites = self.favorites.lock().await;
+        self.api_client()
+            .await?
+            .put_json(
+                &format!("{FAVORITES_PATH}/meal"),
+                &serde_json::json!({ "customMealId": id, "isFavorite": favorite }),
+            )
+            .await
+            .map_err(foods_error("Error changing a favorite meal"))
     }
 
     /// Marks `food` as a favorite, with its serving `serving` as the one to suggest.
@@ -202,7 +218,7 @@ impl ConnectClient {
         ) else {
             return Ok(());
         };
-        let Some(favorite) = favorites.into_iter().find(|f| f.id == id) else {
+        let Some(favorite) = parse_favorites(&favorites).into_iter().find(|f| f.id == id) else {
             return Ok(());
         };
         if favorite.last.as_ref() == Some(portion)
@@ -787,7 +803,7 @@ pub fn parse_foods(answer: &Value) -> Vec<Food> {
 pub fn parse_favorites(favorites: &[Value]) -> Vec<Food> {
     let mut foods = Vec::new();
     for favorite in favorites {
-        if favorite["customMealId"].is_null() {
+        if favorite_meal(favorite).is_none() {
             let known = foods.len();
             collect_foods(favorite, &mut foods);
             for food in &mut foods[known..] {
@@ -796,6 +812,24 @@ pub fn parse_favorites(favorites: &[Value]) -> Vec<Food> {
         }
     }
     foods
+}
+
+/// The meals of the user among the `favorites`. Without a name, or without foods, if they don't tell it.
+pub fn parse_favorite_meals(favorites: &[Value]) -> Vec<CustomMealSummary> {
+    favorites
+        .iter()
+        .filter_map(|favorite| parse_meal_summary(favorite_meal(favorite)?))
+        .collect()
+}
+
+/// The meal of the user `favorite` is, itself or in it; `None` if it's a food.
+fn favorite_meal(favorite: &Value) -> Option<&Value> {
+    let inner = &favorite["customMeal"];
+    if !inner["customMealId"].is_null() {
+        Some(inner)
+    } else {
+        (!favorite["customMealId"].is_null()).then_some(favorite)
+    }
 }
 
 /// The portion of `favorite` to suggest, `None` if it isn't one of `food`.

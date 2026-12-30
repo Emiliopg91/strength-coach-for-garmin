@@ -30,22 +30,30 @@ impl ConnectClient {
                 CUSTOM_MEALS_PER_PAGE,
             )
             .await?;
-        let mut meals: Vec<CustomMealSummary> =
-            stream::iter(items.iter().filter_map(parse_meal_summary))
-                .map(async |mut meal| {
-                    // The list may not tell them
-                    if meal.foods.is_none()
-                        && let Ok(whole) = self.custom_meal(meal.id).await
-                    {
-                        meal.foods = Some(whole.foods);
-                    }
-                    meal
-                })
-                .buffered(PARALLEL_REQUESTS)
-                .collect()
-                .await;
+        let mut meals = self
+            .with_foods(items.iter().filter_map(parse_meal_summary).collect())
+            .await;
         meals.sort_by_key(|m| m.name.to_lowercase());
         Ok(meals)
+    }
+
+    /// `meals` with the foods and the name each list didn't tell, asked one by one. Those left without a
+    /// name are taken out.
+    pub(super) async fn with_foods(&self, meals: Vec<CustomMealSummary>) -> Vec<CustomMealSummary> {
+        stream::iter(meals)
+            .map(async |mut meal| {
+                if (meal.foods.is_none() || meal.name.is_empty())
+                    && let Ok(whole) = self.custom_meal(meal.id).await
+                {
+                    meal.name = whole.name;
+                    meal.foods = Some(whole.foods);
+                }
+                meal
+            })
+            .buffered(PARALLEL_REQUESTS)
+            .filter(|meal| std::future::ready(!meal.name.is_empty()))
+            .collect()
+            .await
     }
 
     /// The meal `id` of the user, with its foods.

@@ -15,7 +15,7 @@ use crate::{
     dto::{
         devices::DeviceListItem,
         foods::{
-            CustomFood, CustomFoodValues, CustomMeal, CustomMealSummary, Food, FoodDay,
+            CustomFood, CustomFoodValues, CustomMeal, CustomMealSummary, Favorites, Food, FoodDay,
             FoodNutrients, FoodPage, FoodPortion, Recipe, RecipeIngredient, RecipeSummary,
             UsualFoods,
         },
@@ -339,7 +339,7 @@ pub async fn get_usual_foods(
 ) -> Result<UsualFoods, String> {
     let (recent, favorites) = futures_util::join!(
         connect.recent_foods(day_at(date)?, meal),
-        connect.favorite_foods()
+        connect.favorites()
     );
     Ok(UsualFoods {
         recent: recent.unwrap_or_default(),
@@ -347,17 +347,17 @@ pub async fn get_usual_foods(
     })
 }
 
-/// The favorite foods of the user in Connect, notifying a failure.
-pub async fn get_favorite_foods(
+/// The favorite foods and meals of the user in Connect, notifying a failure.
+pub async fn get_favorites(
     settings: &SettingsLock,
     connect: &ConnectHandle,
-) -> Result<Vec<Food>, String> {
-    connect.favorite_foods().await.map_err(|e| {
+) -> Result<Favorites, String> {
+    connect.favorites().await.map_err(|e| {
         report_error(
             e,
             settings,
             "error_getting_favorites",
-            "Error getting the favorite foods",
+            "Error getting the favorites",
         )
     })
 }
@@ -683,6 +683,23 @@ pub async fn set_favorite_food(
             settings,
             "error_favorite_food",
             "Error changing a favorite food",
+        )
+    })
+}
+
+/// Marks the meal `id` of the user in Connect as a favorite, or takes it out of them.
+pub async fn set_favorite_meal(
+    settings: &SettingsLock,
+    connect: &ConnectHandle,
+    id: u64,
+    favorite: bool,
+) -> Result<(), String> {
+    connect.set_favorite_meal(id, favorite).await.map_err(|e| {
+        report_error(
+            e,
+            settings,
+            "error_favorite_food",
+            "Error changing a favorite meal",
         )
     })
 }

@@ -68,13 +68,22 @@ pub struct FoodPage {
     pub more: bool,
 }
 
+/// What the user marked as a favorite in Connect.
+#[tauri_rs_ts_ipc::model]
+#[derive(Clone, Debug, Default, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct Favorites {
+    pub foods: Vec<Food>,
+    pub meals: Vec<CustomMealSummary>,
+}
+
 /// The foods to choose from without searching.
 #[tauri_rs_ts_ipc::model]
 #[derive(Clone, Debug, Default, PartialEq)]
 #[serde(rename_all = "camelCase")]
 pub struct UsualFoods {
     pub recent: Vec<Food>,
-    pub favorites: Vec<Food>,
+    pub favorites: Favorites,
 }
 
 /// What a serving has besides its calories and macronutrients, each `None` when not known. Named as in Connect.

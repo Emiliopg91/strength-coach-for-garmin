@@ -6,6 +6,7 @@ use crate::{
         custom_meals::{
             changed_custom_meal, new_custom_meal, parse_custom_meal, parse_meal_summary,
         },
+        foods::{parse_favorite_meals, parse_favorites},
     },
     logic::garmin::check_custom_meal,
 };
@@ -129,4 +130,38 @@ fn checks_a_custom_meal_before_sending_it() {
     assert!(check_custom_meal(nothing).is_err());
     meal.foods.clear();
     assert!(check_custom_meal(meal).is_err());
+}
+
+#[test]
+fn tells_apart_the_favorite_meals_and_foods() {
+    let favorites = [
+        stored(),
+        json!({"isFavorite": true, "customMeal": stored()}),
+        json!({"customMealId": 7}),
+        json!({
+            "customMealId": null,
+            "foodMetaData": {"foodId": "66", "foodName": "Pechuga", "source": "FATSECRET"},
+            "nutritionContents": [{"servingId": "64", "servingUnit": "g"}]
+        }),
+    ];
+    let meals = parse_favorite_meals(&favorites);
+    let found: Vec<_> = meals
+        .iter()
+        .map(|m| (m.id, m.name.as_str(), m.foods.as_ref().map(Vec::len)))
+        .collect();
+    // What the last one lacks is asked for
+    assert_eq!(
+        found,
+        [
+            (303246, "Desayuno", Some(2)),
+            (303246, "Desayuno", Some(2)),
+            (7, "", None)
+        ]
+    );
+    // Without the foods of the meals
+    let foods: Vec<_> = parse_favorites(&favorites)
+        .into_iter()
+        .map(|f| f.id)
+        .collect();
+    assert_eq!(foods, ["66"]);
 }

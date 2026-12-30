@@ -260,4 +260,20 @@ describe("FoodUtils", () => {
             FoodUtils.mealNutrients([...portions, ...portions]),
         ).toMatchObject({ calories: 200, protein: 10, fat: null });
     });
+
+    it("marks and unmarks a favorite meal", () => {
+        const meal = (id: number) => ({ id, name: `${id}`, foods: null });
+        const marked = FoodUtils.withFavoriteMeal([meal(1)], meal(2), true);
+        expect(marked.map((m) => m.id)).toEqual([2, 1]);
+        // Once
+        expect(FoodUtils.withFavoriteMeal(marked, meal(2), true)).toEqual(
+            marked,
+        );
+        expect(FoodUtils.withFavoriteMeal(marked, meal(2), false)).toEqual([
+            meal(1),
+        ]);
+        expect(FoodUtils.withFavoriteMeal(undefined, meal(1), true)).toEqual([
+            meal(1),
+        ]);
+    });
 });

@@ -637,7 +637,7 @@ impl CoachServer {
             .map_err(failed)?;
         json(&value!({
             "recent": self.remember_foods(usual.recent),
-            "favorites": self.remember_foods(usual.favorites),
+            "favorites": self.remember_foods(usual.favorites.foods),
         }))
     }
 

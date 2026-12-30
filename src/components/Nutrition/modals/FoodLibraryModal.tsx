@@ -19,6 +19,7 @@ import DeleteIcon from "@mui/icons-material/Delete";
 import { Button, IconButton, Tab, Tabs } from "@mui/material";
 import { useContext, useEffect, useEffectEvent, useState } from "react";
 import { CustomMealRows } from "../CustomMealRows";
+import { FavoriteButton } from "../FavoriteButton";
 import { FoodPicker } from "../FoodPicker";
 import { Nutrients } from "../Nutrients";
 import { CustomFoodModal } from "./CustomFoodModal";
@@ -210,11 +211,16 @@ function CustomMeals() {
     const { translate } = useContext(I18nSettingsContext);
     const withLoading = useLoadingTask();
     const [meals, setMeals] = useState<CustomMealSummary[]>();
+    // Undefined until they are known
+    const [favorites, setFavorites] = useState<CustomMealSummary[]>();
     const [editing, setEditing] = useState<{ meal?: CustomMeal }>();
     const [deleting, setDeleting] = useState<CustomMealSummary>();
 
     const load = () => {
         withLoading(BackendClient.getCustomMeals()).then(setMeals);
+        BackendClient.getFavorites()
+            .then(({ meals }) => setFavorites(meals))
+            .catch(() => console.warn("Could not get the favorite meals"));
     };
     const loadFirst = useEffectEvent(load);
     useEffect(() => loadFirst(), []);
@@ -224,6 +230,14 @@ function CustomMeals() {
     const open = (id: number) => {
         withLoading(BackendClient.getCustomMeal(id)).then((meal) =>
             setEditing({ meal }),
+        );
+    };
+
+    const setFavorite = (meal: CustomMealSummary, favorite: boolean) => {
+        withLoading(BackendClient.setFavoriteMeal(meal.id, favorite)).then(() =>
+            setFavorites((known) =>
+                FoodUtils.withFavoriteMeal(known, meal, favorite),
+            ),
         );
     };
 
@@ -242,18 +256,30 @@ function CustomMeals() {
                     meals={meals}
                     onSelect={(meal) => open(meal.id)}
                     action={(meal) => (
-                        <IconButton
-                            size="small"
-                            title={translate("delete_custom_meal")}
-                            aria-label={translate("delete_custom_meal")}
-                            onClick={(e) => {
-                                // Not to open it too
-                                e.stopPropagation();
-                                setDeleting(meal);
-                            }}
-                        >
-                            <DeleteIcon fontSize="small" />
-                        </IconButton>
+                        <>
+                            {favorites && (
+                                <FavoriteButton
+                                    favorite={favorites.some(
+                                        (m) => m.id === meal.id,
+                                    )}
+                                    onChange={(favorite) =>
+                                        setFavorite(meal, favorite)
+                                    }
+                                />
+                            )}
+                            <IconButton
+                                size="small"
+                                title={translate("delete_custom_meal")}
+                                aria-label={translate("delete_custom_meal")}
+                                onClick={(e) => {
+                                    // Not to open it too
+                                    e.stopPropagation();
+                                    setDeleting(meal);
+                                }}
+                            >
+                                <DeleteIcon fontSize="small" />
+                            </IconButton>
+                        </>
                     )}
                 />
             )}

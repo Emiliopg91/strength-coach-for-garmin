@@ -91,9 +91,9 @@ or remove those that stop being true. Nothing personal about the user goes here.
   notice; only what the user asks for (searching, logging, changing, deleting) notifies its errors.
 - **Totals of the food log only update days already downloaded**. *Why*: a new row would be taken for a sync and make the
   next one skip the days before it.
-- **Favorite foods aren't edited**, only starred and unstarred, in a tab of their own when adding food. *Why*: the user
-  wants them to find a food quickly. The coach doesn't manage favorites nor recipes for
-  now.
+- **Favorites aren't edited**, only starred and unstarred, in a tab of their own when adding food. *Why*: the user
+  wants them to find a food quickly. The meals the user creates have a star too, and are shown with
+  them. The coach doesn't manage favorites nor recipes for now.
 - **The foods and meals the user creates in Connect (`customFood`, `customMeal`) are supported**, reversing the decision
   to leave them out. All online, nothing in the database. The coach finds, logs and creates them, the foods only with
   the figures the user gives, but doesn't change nor delete them. A meal is logged as separate foods, not grouped. Setting up the meals of the day (`meals`) was

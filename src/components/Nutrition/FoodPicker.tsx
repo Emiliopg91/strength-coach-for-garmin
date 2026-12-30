@@ -7,22 +7,15 @@ import {
     Food,
     FoodPage,
     FoodPortion,
+    UsualFoods,
 } from "@/utils/backend/models";
 import { FoodUtils } from "@/utils/FoodUtils";
 import { openableRow } from "@/utils/RowUtils";
 import AddIcon from "@mui/icons-material/Add";
-import StarIcon from "@mui/icons-material/Star";
-import StarBorderIcon from "@mui/icons-material/StarBorder";
-import {
-    Autocomplete,
-    Button,
-    IconButton,
-    Tab,
-    Tabs,
-    TextField,
-} from "@mui/material";
+import { Autocomplete, Button, Tab, Tabs, TextField } from "@mui/material";
 import { useContext, useEffect, useState } from "react";
 import { CustomMealRows } from "./CustomMealRows";
+import { FavoriteButton } from "./FavoriteButton";
 import { CustomFoodModal } from "./modals/CustomFoodModal";
 import { Nutrients } from "./Nutrients";
 
@@ -64,9 +57,6 @@ function FoodOptions({
             {foods.map((food) => {
                 const serving = FoodUtils.defaultServing(food.servings);
                 const favorite = favorites?.some((f) => f.id === food.id);
-                const favoriteLabel = translate(
-                    favorite ? "remove_favorite" : "add_favorite",
-                );
                 return (
                     <div
                         key={food.id}
@@ -93,23 +83,10 @@ function FoodOptions({
                         </span>
                         <Nutrients nutrients={serving.nutrients} />
                         {onFavorite && favorite !== undefined && (
-                            <IconButton
-                                size="small"
-                                className={favorite ? "food-favorite" : ""}
-                                title={favoriteLabel}
-                                aria-label={favoriteLabel}
-                                onClick={(e) => {
-                                    // Not to choose the food too
-                                    e.stopPropagation();
-                                    onFavorite(food, !favorite);
-                                }}
-                            >
-                                {favorite ? (
-                                    <StarIcon fontSize="small" />
-                                ) : (
-                                    <StarBorderIcon fontSize="small" />
-                                )}
-                            </IconButton>
+                            <FavoriteButton
+                                favorite={favorite}
+                                onChange={(marked) => onFavorite(food, marked)}
+                            />
                         )}
                     </div>
                 );
@@ -151,6 +128,15 @@ export function FoodPicker({ log, onSelect, onSelectMeal, recipes }: Props) {
     // Each one missing until it's known
     const [foods, setFoods] = useState<Partial<Record<FoodList, Food[]>>>({});
     const [meals, setMeals] = useState<CustomMealSummary[]>();
+    // Undefined until they are known, or where a meal can't be chosen
+    const [favoriteMeals, setFavoriteMeals] = useState<CustomMealSummary[]>();
+    const showsMeals = log !== undefined || onSelect === undefined;
+    const shownMeals =
+        list === "meals"
+            ? meals
+            : list === "favorites" && showsMeals
+              ? favoriteMeals
+              : undefined;
     const shown = list === "meals" ? undefined : foods[list];
     const [creating, setCreating] = useState(false);
     const [results, setResults] = useState<FoodPage & { query: string }>();
@@ -160,16 +146,21 @@ export function FoodPicker({ log, onSelect, onSelectMeal, recipes }: Props) {
     const meal = log?.meal;
     useEffect(() => {
         let current = true;
-        const usual =
+        const usual: Promise<Partial<UsualFoods>> =
             date !== undefined && meal !== undefined
                 ? BackendClient.getUsualFoods(date, meal)
-                : BackendClient.getFavoriteFoods().then((favorites) => ({
+                : BackendClient.getFavorites().then((favorites) => ({
                       favorites,
                   }));
         usual
-            .then((found) => {
+            .then(({ recent, favorites }) => {
                 if (current) {
-                    setFoods((known) => ({ ...known, ...found }));
+                    setFoods((known) => ({
+                        ...known,
+                        recent,
+                        favorites: favorites?.foods,
+                    }));
+                    setFavoriteMeals(favorites?.meals);
                 }
             })
             .catch(() => console.warn("Could not get the usual foods"));
@@ -232,6 +223,15 @@ export function FoodPicker({ log, onSelect, onSelectMeal, recipes }: Props) {
                     favorites: favorite ? [chosen, ...others] : others,
                 };
             }),
+        );
+    };
+
+    const setFavoriteMeal = (chosen: CustomMealSummary, favorite: boolean) => {
+        withLoading(BackendClient.setFavoriteMeal(chosen.id, favorite)).then(
+            () =>
+                setFavoriteMeals((known) =>
+                    FoodUtils.withFavoriteMeal(known, chosen, favorite),
+                ),
         );
     };
 
@@ -345,9 +345,11 @@ export function FoodPicker({ log, onSelect, onSelectMeal, recipes }: Props) {
                             ))}
                         </Tabs>
                     )}
-                    {(list === "meals" ? meals : shown)?.length === 0 && (
-                        <span>{translate(LISTS[list][1])}</span>
-                    )}
+                    {(shown || shownMeals) &&
+                        !shown?.length &&
+                        !shownMeals?.length && (
+                            <span>{translate(LISTS[list][1])}</span>
+                        )}
                     {shown && (
                         <FoodOptions
                             foods={shown}
@@ -358,10 +360,24 @@ export function FoodPicker({ log, onSelect, onSelectMeal, recipes }: Props) {
                             }
                         />
                     )}
-                    {list === "meals" && meals && (
+                    {shownMeals && (
                         <CustomMealRows
-                            meals={meals}
-                            onSelect={(meal) => selectMeal(meal.id)}
+                            meals={shownMeals}
+                            onSelect={
+                                onSelectMeal && ((meal) => selectMeal(meal.id))
+                            }
+                            action={(meal) =>
+                                favoriteMeals && (
+                                    <FavoriteButton
+                                        favorite={favoriteMeals.some(
+                                            (m) => m.id === meal.id,
+                                        )}
+                                        onChange={(favorite) =>
+                                            setFavoriteMeal(meal, favorite)
+                                        }
+                                    />
+                                )
+                            }
                         />
                     )}
                     {list === "custom" && (

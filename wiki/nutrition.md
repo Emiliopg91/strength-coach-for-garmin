@@ -33,7 +33,7 @@ With Connect+, the details of a day also show its meals, as you have set them up
 - **Log a meal of yours** at once from the **Meals** tab: its foods are shown with their amounts and the total, all ticked; untick what you didn't have. They are logged as separate foods, so you can change or delete each one later.
 - **Save a meal** of the day as one of yours, to log it again, with the bookmark button of the meal: give it a name and adjust its foods before saving it. The calories of a **Quick add** aren't a food, so they are left out.
 - **Quick add**, in the same dialog, logs macros or calories without choosing a food, with a name if you want. The calories are worked out from the macros, at 4 kcal per gram of protein and carbohydrates and 9 per gram of fat, unless you type them. To change them, delete them and add them again.
-- **Star** a food, in the search or in the tabs, to have it in **Favorites**, or unstar it to take it out. They are those of Garmin Connect; your favorite meals there aren't shown. The amount last logged of each one is kept in Garmin Connect too: logging another one from the app takes the favorite out and stars it again, as it can't be changed.
+- **Star** a food, in the search or in the tabs, or a meal of yours, in **Meals**, to have it in **Favorites**, or unstar it to take it out. They are those of Garmin Connect. The amount last logged of each food is kept in Garmin Connect too: logging another one from the app takes the favorite out and stars it again, as it can't be changed.
 - **Copy** the food of a meal to a meal of the same or another day, up to today: the copy button of a meal copies its food to another one, and the paste button brings that of another one to it. All of it is ticked; untick what you don't want to copy. It is added to what the meal already has.
 - **Click a food** to change its amount or delete it.
 - **Tell the [coach](assistant.md#what-it-can-change)** what you ate, and it logs it once you confirm.
@@ -44,9 +44,9 @@ The changes are made in Garmin Connect right away. The app doesn't store the foo
 
 While signed in, **My foods**, above the chart, shows what you have in Garmin Connect (with Connect+):
 
-- **Favorites**: unstar a food to take it out, or search others to star them.
+- **Favorites**: your favorite foods and meals. Unstar one to take it out, or search other foods to star them.
 - **Foods**: those you have created, for what isn't in the food database. Click one to change it, or create a new one with its name, brand, serving, calories and macros, and the rest of its label, such as fiber, sugars, saturated fat or sodium, under **Other nutrients**. The calories are worked out from the macros unless you type them. If a food has several servings, only the first one can be changed here. Deleting a food can't be undone.
-- **Meals**: some foods with their amounts and a name, to log them at once. Click one to change it, or create a new one from the food database, your favorites, your foods and your recipes. They have nothing to do with the meals of the day, such as lunch. One with a food the app doesn't understand is listed but not opened nor logged, so as not to lose it. Deleting a meal can't be undone.
+- **Meals**: some foods with their amounts and a name, to log them at once. Click one to change it, star it to have it in **Favorites**, or create a new one from the food database, your favorites, your foods and your recipes. They have nothing to do with the meals of the day, such as lunch. One with a food the app doesn't understand is listed but not opened nor logged, so as not to lose it. Deleting a meal can't be undone.
 - **Recipes**: click one to see it and change its name, the servings it makes, its ingredients and its notes, or create a new one. The calories and macros of each serving are worked out from the ingredients as you change them. Deleting a recipe can't be undone.
 
 ## Macros

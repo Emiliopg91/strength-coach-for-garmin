@@ -6,7 +6,7 @@ use crate::{
     dto::{
         devices::DeviceListItem,
         foods::{
-            CustomFood, CustomFoodValues, CustomMeal, CustomMealSummary, Food, FoodDay,
+            CustomFood, CustomFoodValues, CustomMeal, CustomMealSummary, Favorites, Food, FoodDay,
             FoodNutrients, FoodPage, Recipe, RecipeIngredient, RecipeSummary, UsualFoods,
         },
     },
@@ -156,14 +156,14 @@ pub async fn get_usual_foods(
     garmin::get_usual_foods(&connect, date, meal).await
 }
 
-/// Favorite foods of the user in Connect.
+/// Favorite foods and meals of the user in Connect.
 /// On failure, shows a persistent error notification and rejects with the message.
 #[tauri_rs_ts_ipc::command]
-pub async fn get_favorite_foods(
+pub async fn get_favorites(
     settings: State<'_, SettingsLock>,
     connect: State<'_, ConnectHandle>,
-) -> Result<Vec<Food>, String> {
-    garmin::get_favorite_foods(&settings, &connect).await
+) -> Result<Favorites, String> {
+    garmin::get_favorites(&settings, &connect).await
 }
 
 /// Recipes of the user in Connect, by name.
@@ -305,6 +305,18 @@ pub async fn set_favorite_food(
     favorite: bool,
 ) -> Result<(), String> {
     garmin::set_favorite_food(&settings, &connect, &food, serving, favorite).await
+}
+
+/// Marks the meal `id` of the user in Connect as a favorite, or takes it out of them. On failure, shows a
+/// persistent error notification and rejects with the message.
+#[tauri_rs_ts_ipc::command]
+pub async fn set_favorite_meal(
+    settings: State<'_, SettingsLock>,
+    connect: State<'_, ConnectHandle>,
+    id: u64,
+    favorite: bool,
+) -> Result<(), String> {
+    garmin::set_favorite_meal(&settings, &connect, id, favorite).await
 }
 
 /// Logs in Connect `quantity` servings of `food`, of its serving `serving`, in the meal `meal` of the

@@ -1785,8 +1785,8 @@ no_recent_foods:
   en: No food logged lately in this meal
   es: No hay alimentos registrados últimamente en esta comida
 no_favorite_foods:
-  en: No favorites yet. Mark a food with its star to find it here
-  es: Aún no hay favoritos. Marca un alimento con su estrella para encontrarlo aquí
+  en: No favorites yet. Mark a food or a meal with its star to find it here
+  es: Aún no hay favoritos. Marca un alimento o una comida con su estrella para encontrarlos aquí
 add_favorite:
   en: Add to favorites
   es: Añadir a favoritos

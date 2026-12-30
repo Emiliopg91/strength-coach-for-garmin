@@ -1,4 +1,5 @@
 import {
+    CustomMealSummary,
     Food,
     FoodMeal,
     FoodNutrients,
@@ -92,6 +93,16 @@ export class FoodUtils {
         return last && food.servings.some((s) => s.id === last.serving)
             ? last
             : undefined;
+    }
+
+    /** The `favorites` with `meal` marked as one of them, or without it. */
+    public static withFavoriteMeal(
+        favorites: CustomMealSummary[] | undefined,
+        meal: CustomMealSummary,
+        favorite: boolean,
+    ): CustomMealSummary[] {
+        const others = (favorites ?? []).filter((m) => m.id !== meal.id);
+        return favorite ? [meal, ...others] : others;
     }
 
     /** `serving` as shown to choose it, like "100 g", "100g" or "1 cucharada". */
