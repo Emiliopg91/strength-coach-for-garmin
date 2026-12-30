@@ -106,7 +106,7 @@
   gap: 2px;
 }
 
-/* The totals of a meal, with the buttons to copy it and add food at the end */
+/* The totals of a meal, with the buttons to add food and the rest of actions at the end */
 .food-meal-header {
   display: flex;
   align-items: center;
