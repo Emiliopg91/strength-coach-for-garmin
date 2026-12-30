@@ -46,20 +46,7 @@ export function HealthDetailsModal({ day, onClose }: Props) {
             "stress",
             [
                 ["health_stress_average", value(day.stress)],
-                ["body_battery_at_wake", value(day.bodyBatteryAtWake)],
-                ["body_battery_latest", value(day.bodyBatteryLatest)],
-                [
-                    "body_battery_charged",
-                    day.bodyBatteryCharged == null
-                        ? NONE
-                        : `+${value(day.bodyBatteryCharged)}`,
-                ],
-                [
-                    "body_battery_drained",
-                    day.bodyBatteryDrained == null
-                        ? NONE
-                        : `−${value(day.bodyBatteryDrained)}`,
-                ],
+                ["body_battery", HealthUtils.bodyBattery(day, value)],
             ],
         ],
         [

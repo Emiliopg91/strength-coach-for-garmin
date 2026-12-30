@@ -105,11 +105,6 @@ const SERIES: Record<HealthChartView, Series[]> = {
             color: "--health-resting-hr-color",
         },
         { key: "stress", label: "stress", color: "--health-stress-color" },
-        {
-            key: "bodyBatteryAtWake",
-            label: "body_battery",
-            color: "--health-body-battery-color",
-        },
     ],
     steps: [
         {

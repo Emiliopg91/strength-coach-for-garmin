@@ -2081,18 +2081,6 @@ health_activity:
 health_stress_average:
   en: Average stress
   es: Estrés medio
-body_battery_at_wake:
-  en: Body Battery at wake
-  es: Body Battery al despertar
-body_battery_latest:
-  en: Latest Body Battery
-  es: Última Body Battery
-body_battery_charged:
-  en: Body Battery charged
-  es: Body Battery recargada
-body_battery_drained:
-  en: Body Battery drained
-  es: Body Battery consumida
 moderate_minutes:
   en: Moderate intensity
   es: Intensidad moderada

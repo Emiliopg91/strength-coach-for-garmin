@@ -73,8 +73,6 @@ fn merges_the_health_endpoints_by_day() {
                 resting_hr: Some(57),
                 body_battery_charged: Some(53),
                 body_battery_drained: Some(53),
-                // Last level logged before the end of the sleep
-                body_battery_at_wake: Some(57),
                 body_battery_latest: Some(5),
                 moderate_minutes: Some(28),
                 vigorous_minutes: Some(30),
@@ -186,8 +184,7 @@ fn downloads_what_is_missing_and_at_least_the_latest_days() {
 #[tokio::test]
 async fn keeps_the_battery_levels_connect_no_longer_has() {
     let db = test_db().await;
-    let with_battery = |day: Health, at_wake, latest| Health {
-        body_battery_at_wake: at_wake,
+    let with_battery = |day: Health, latest| Health {
         body_battery_latest: latest,
         ..day
     };
@@ -196,18 +193,15 @@ async fn keeps_the_battery_levels_connect_no_longer_has() {
     store_health(
         &db,
         Ok(vec![
-            with_battery(old(), Some(70), None),
-            with_battery(recent(), Some(60), Some(30)),
+            with_battery(old(), Some(40)),
+            with_battery(recent(), Some(30)),
         ]),
     )
     .await
     .unwrap();
-    store_health(
-        &db,
-        Ok(vec![old(), with_battery(recent(), Some(61), Some(20))]),
-    )
-    .await
-    .unwrap();
+    store_health(&db, Ok(vec![old(), with_battery(recent(), Some(20))]))
+        .await
+        .unwrap();
 
     let stored = db
         .run_in_connection(async |conn| Ok(Health::get_by_range(conn, None).await?))
@@ -216,8 +210,8 @@ async fn keeps_the_battery_levels_connect_no_longer_has() {
     assert_eq!(
         stored,
         vec![
-            with_battery(recent(), Some(61), Some(20)),
-            with_battery(old(), Some(70), None),
+            with_battery(recent(), Some(20)),
+            with_battery(old(), Some(40)),
         ]
     );
 }

@@ -415,7 +415,6 @@ export enum Gender {
 // From src-tauri/src/dto/body.rs
 export interface HealthItem {
   awakeSeconds: number | null;
-  bodyBatteryAtWake: number | null;
   bodyBatteryCharged: number | null;
   bodyBatteryDrained: number | null;
   bodyBatteryLatest: number | null;

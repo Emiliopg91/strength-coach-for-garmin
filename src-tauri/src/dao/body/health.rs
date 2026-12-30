@@ -39,7 +39,6 @@ pub struct Health {
     pub resting_hr: Option<u8>,
     pub body_battery_charged: Option<u8>,
     pub body_battery_drained: Option<u8>,
-    pub body_battery_at_wake: Option<u8>,
     /// The last level of the day, or up to the download while it is pending
     pub body_battery_latest: Option<u8>,
     pub moderate_minutes: Option<u16>,

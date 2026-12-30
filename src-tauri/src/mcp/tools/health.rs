@@ -43,7 +43,7 @@ impl CoachServer {
                        the times of falling asleep and waking up: hrvMs is its average, to compare \
                        with the balanced baseline of the user (hrvBaselineLowMs to \
                        hrvBaselineHighMs) rather than with fixed values. Stress levels go from 0 \
-                       to 100; bodyBatteryAtWake is the Body Battery on waking up. A pending day \
+                       to 100; bodyBatteryLatest is the last level of the Body Battery of the day. A pending day \
                        wasn't over when downloaded, so its totals (steps, stress, Body Battery, \
                        intensity minutes, calories) are partial. stepsGoal is the goal of steps of \
                        that day. caloriesConsumedKcal is what the \

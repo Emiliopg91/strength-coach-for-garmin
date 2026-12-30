@@ -114,8 +114,6 @@ pub fn merge_health(
         }
     }
 
-    // End of the sleep of each day, to read the Body Battery at wake time
-    let mut sleep_ends: BTreeMap<&str, i64> = BTreeMap::new();
     for s in sleeps {
         if let Some(row) = day_row(&mut days, &s.calendar_date) {
             row.sleep_score = to_int(s.sleep_scores.overall.value);
@@ -127,9 +125,6 @@ pub fn merge_health(
                 .sleep_end_timestamp_gmt
                 .and_then(|ms| u32::try_from(ms / 1000).ok());
             sleep_stages(row, s);
-            if let Some(end) = s.sleep_end_timestamp_gmt {
-                sleep_ends.insert(&s.calendar_date, end);
-            }
         }
     }
 
@@ -146,10 +141,7 @@ pub fn merge_health(
         if let Some(row) = day_row(&mut days, &b.date) {
             row.body_battery_charged = to_int(b.charged);
             row.body_battery_drained = to_int(b.drained);
-            row.body_battery_at_wake = sleep_ends
-                .get(b.date.as_str())
-                .and_then(|end| level_at(&b.body_battery_values_array, *end));
-            row.body_battery_latest = level_at(&b.body_battery_values_array, i64::MAX);
+            row.body_battery_latest = latest_level(&b.body_battery_values_array);
         }
     }
 
@@ -208,13 +200,11 @@ fn day_row<'a>(days: &'a mut BTreeMap<NaiveDate, Health>, date: &str) -> Option<
     }))
 }
 
-/// Body Battery level at `time` (epoch milliseconds): the last one logged up to then. The values
-/// are only sent when the level changes, so the last before waking up is the level on waking.
-fn level_at(values: &[Vec<Option<f64>>], time: i64) -> Option<u8> {
+/// Last Body Battery level logged among `values`, pairs of time and level.
+fn latest_level(values: &[Vec<Option<f64>>]) -> Option<u8> {
     values
         .iter()
         .filter_map(|pair| Some((pair.first().copied()??, pair.get(1).copied()??)))
-        .filter(|(ts, _)| *ts as i64 <= time)
         .max_by(|a, b| a.0.total_cmp(&b.0))
         .and_then(|(_, level)| to_int(Some(level)))
 }

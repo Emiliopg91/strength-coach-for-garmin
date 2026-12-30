@@ -105,8 +105,7 @@ How those of `resources/screenshots/` were taken in December 2026 (`9f84d9d5`), 
 
 - **On the demo database** (`resources/demo/`, restored with `demo-database.py`), never on a real profile nor on newly
   made-up data. *Why*: they must be consistent between versions. If a migration adds data they show, fill it in the
-  stored database first. It's at migration 020: if that
-  one changes before its release, apply the change to it too.
+  stored database first.
 - **No scripts in the repository**, only the database: rejected. They are written each time in the scratchpad.
 - **A visible instance of the debug binary, isolated**: `HOME` and `XDG_RUNTIME_DIR` (mode 700) of its own in the
   scratchpad, `WAYLAND_DISPLAY` as the absolute path of the real socket, `ST4G_PROFILE=Demo`, `LANG` and `LC_ALL`

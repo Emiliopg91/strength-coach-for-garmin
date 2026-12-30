@@ -88,8 +88,8 @@ pub(crate) async fn store_health(
     res
 }
 
-/// Fills in `days` what is stored and Connect doesn't tell: the Body Battery levels along the
-/// day after some months.
+/// Fills in `days` what is stored and Connect doesn't tell: the last Body Battery level
+/// of the day after some months.
 async fn keep_stored(conn: &Connection, days: &mut [Health]) -> rusqlite_orm::errors::Result<()> {
     let dates = || days.iter().map(|day| day.date);
     let Some(range) = dates().min().zip(dates().max()) else {
@@ -102,7 +102,6 @@ async fn keep_stored(conn: &Connection, days: &mut [Health]) -> rusqlite_orm::er
         .collect();
     for day in days {
         if let Some(stored) = stored.get(&day.date) {
-            day.body_battery_at_wake = day.body_battery_at_wake.or(stored.body_battery_at_wake);
             day.body_battery_latest = day.body_battery_latest.or(stored.body_battery_latest);
         }
     }

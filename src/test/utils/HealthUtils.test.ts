@@ -14,7 +14,6 @@ const day = (overrides: Partial<ChartDay>): ChartDay => ({
     restingHr: null,
     bodyBatteryCharged: null,
     bodyBatteryDrained: null,
-    bodyBatteryAtWake: null,
     bodyBatteryLatest: null,
     moderateMinutes: null,
     vigorousMinutes: null,
@@ -40,6 +39,19 @@ describe("HealthUtils", () => {
         expect(HealthUtils.sleepTime(21600)).toBe("6:00");
         expect(HealthUtils.sleepTime(3570)).toBe("1:00");
         expect(HealthUtils.sleepTime(300)).toBe("0:05");
+    });
+
+    it("tells the Body Battery with the charged and the drained", () => {
+        const text = (overrides: Partial<ChartDay>) =>
+            HealthUtils.bodyBattery(day(overrides), (v) =>
+                v == null ? "-" : `${v}`,
+            );
+        const level = { bodyBatteryLatest: 35 };
+        expect(
+            text({ ...level, bodyBatteryCharged: 65, bodyBatteryDrained: 56 }),
+        ).toBe("35 (+65 / −56)");
+        expect(text(level)).toBe("35");
+        expect(text({})).toBe("-");
     });
 
     it("adds up the stages of the sleep into the time asleep", () => {
@@ -149,7 +161,6 @@ describe("HealthUtils", () => {
                 remSleepSeconds: 3600,
                 sleepStress: 13,
                 stress: 42,
-                bodyBatteryAtWake: 65,
                 steps: 14965,
                 stepsGoal: 11100,
                 caloriesActive: 615,
@@ -170,7 +181,6 @@ describe("HealthUtils", () => {
                 sleepHours: 6.25,
                 sleepStress: 13,
                 stress: 42,
-                bodyBatteryAtWake: 65,
                 steps: 14965,
                 stepsGoal: 11100,
                 caloriesActive: 615,
@@ -189,7 +199,6 @@ describe("HealthUtils", () => {
                 sleepHours: undefined,
                 sleepStress: undefined,
                 stress: undefined,
-                bodyBatteryAtWake: undefined,
                 steps: undefined,
             },
         ]);

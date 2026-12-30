@@ -24,7 +24,6 @@ export type HealthChartPoint = {
     sleepHours?: number;
     sleepStress?: number;
     stress?: number;
-    bodyBatteryAtWake?: number;
     steps?: number;
     stepsGoal?: number;
     caloriesConsumed?: number;
@@ -81,7 +80,6 @@ const METRICS = [
     "sleepHours",
     "sleepStress",
     "stress",
-    "bodyBatteryAtWake",
     "steps",
     "stepsGoal",
     "caloriesConsumed",
@@ -192,6 +190,21 @@ export class HealthUtils {
 
     private static hours(seconds: number | undefined): number | undefined {
         return seconds === undefined ? undefined : seconds / 3600;
+    }
+
+    /** The latest level of the Body Battery of a day, with the charged and the drained if known. */
+    public static bodyBattery(
+        day: ChartDay,
+        format: (value: number | null) => string,
+    ): string {
+        const latest = day.bodyBatteryLatest ?? null;
+        const charged = day.bodyBatteryCharged ?? null;
+        const drained = day.bodyBatteryDrained ?? null;
+        const changes =
+            charged != null || drained != null
+                ? ` (+${format(charged)} / −${format(drained)})`
+                : "";
+        return format(latest) + changes;
     }
 
     /** The HRV of the night against its baseline, undefined without either. */
@@ -370,7 +383,6 @@ export class HealthUtils {
             sleepHours: HealthUtils.hours(HealthUtils.sleepSeconds(day)),
             sleepStress: day.sleepStress ?? undefined,
             stress: day.stress ?? undefined,
-            bodyBatteryAtWake: day.bodyBatteryAtWake ?? undefined,
             steps: day.steps ?? undefined,
             stepsGoal: day.stepsGoal ?? undefined,
             caloriesConsumed: day.caloriesConsumed ?? undefined,
