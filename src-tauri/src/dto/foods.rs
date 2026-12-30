@@ -53,7 +53,7 @@ pub struct Food {
     pub language: Option<String>,
     /// At least one
     pub servings: Vec<FoodServing>,
-    /// What to suggest logging of it, only known in the favorites: what was last logged from the app
+    /// What to suggest logging of it, only known in the favorites and the recent foods: what was last logged
     pub last: Option<FoodPortion>,
 }
 
@@ -77,10 +77,19 @@ pub struct Favorites {
     pub meals: Vec<CustomMealSummary>,
 }
 
-/// The foods to choose from without searching.
+/// What the user has created in Connect as foods to log, each list `None` if it can't be known.
 #[tauri_rs_ts_ipc::model]
 #[derive(Clone, Debug, Default, PartialEq)]
 #[serde(rename_all = "camelCase")]
+pub struct FoodLibrary {
+    pub custom: Option<Vec<Food>>,
+    pub meals: Option<Vec<CustomMealSummary>>,
+    /// Without those Connect doesn't tell what they have
+    pub recipes: Option<Vec<Food>>,
+}
+
+/// The foods to choose from without searching.
+#[derive(Clone, Debug, Default, PartialEq)]
 pub struct UsualFoods {
     pub recent: Vec<Food>,
     pub favorites: Favorites,

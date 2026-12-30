@@ -13,7 +13,7 @@ use crate::{
             DownloadedNutrition,
             foods::{
                 barcode, copy_request, food_day, is_log_after, is_log_after_quick_add, meal_time,
-                parse_favorites, parse_foods, parse_suggestions, updated_item,
+                parse_favorites, parse_foods, parse_suggestions, set_last_portions, updated_item,
             },
             merge_nutrition,
         },
@@ -567,10 +567,53 @@ fn reads_the_portion_to_suggest_of_a_favorite() {
             quantity: 1.5
         })
     );
+    let noisy = last("64".into(), 0.8700000047683716.into());
+    assert_eq!(noisy.map(|p| p.quantity), Some(0.87));
     assert_eq!(last("65".into(), 0.into()), None);
     assert_eq!(last("65".into(), serde_json::Value::Null), None);
     assert_eq!(last("99".into(), 1.into()), None);
     assert_eq!(last(serde_json::Value::Null, 1.into()), None);
+}
+
+#[test]
+fn recent_foods_take_the_portion_last_logged() {
+    let log = |foods: &[(&str, &str, &str, f64)]| -> NutritionLog {
+        let foods: Vec<_> = foods
+            .iter()
+            .map(|(id, time, serving, quantity)| {
+                serde_json::json!({
+                    "logTimestamp": time, "servingQty": quantity,
+                    "foodMetaData": {"foodId": id}, "nutritionContent": {"servingId": serving}
+                })
+            })
+            .collect();
+        serde_json::from_value(serde_json::json!({"mealDetails": [{"loggedFoods": foods}]}))
+            .unwrap()
+    };
+    let food = |id: &str| {
+        serde_json::json!({
+            "foodMetaData": {"foodId": id, "foodName": id, "source": "FATSECRET"},
+            "nutritionContents": [{"servingId": "g", "servingUnit": "g", "numberOfUnits": 100}]
+        })
+    };
+    let mut foods = parse_foods(&serde_json::json!([food("a"), food("b"), food("c")]));
+    let logs = [
+        log(&[
+            ("a", "2026-12-20T20:00:00Z", "g", 0.8700000047683716),
+            ("a", "2026-12-20T08:00:00Z", "g", 2.0),
+            ("b", "2026-12-20T08:00:00Z", "unknown", 3.0),
+        ]),
+        log(&[
+            ("a", "2026-12-19T20:00:00Z", "g", 4.0),
+            ("b", "2026-12-19T08:00:00Z", "g", 1.5),
+        ]),
+    ];
+    set_last_portions(&mut foods, &logs);
+    let quantities: Vec<_> = foods
+        .iter()
+        .map(|f| f.last.as_ref().map(|p| p.quantity))
+        .collect();
+    assert_eq!(quantities, [Some(0.87), Some(1.5), None]);
 }
 
 #[test]

@@ -1,5 +1,6 @@
 import {
     CustomMealSummary,
+    Favorites,
     Food,
     FoodMeal,
     FoodNutrients,
@@ -95,6 +96,24 @@ export class FoodUtils {
             : undefined;
     }
 
+    /** `items` in alphabetical order, with the accented letters in their place. */
+    public static byName<T extends { name: string }>(items: T[]): T[] {
+        return items.toSorted((a, b) => a.name.localeCompare(b.name));
+    }
+
+    /** The `favorites` with `food` marked as one of them, or without it. */
+    public static withFavoriteFood(
+        favorites: Favorites | undefined,
+        food: Food,
+        favorite: boolean,
+    ): Favorites {
+        const others = (favorites?.foods ?? []).filter((f) => f.id !== food.id);
+        return {
+            meals: favorites?.meals ?? [],
+            foods: favorite ? [food, ...others] : others,
+        };
+    }
+
     /** The `favorites` with `meal` marked as one of them, or without it. */
     public static withFavoriteMeal(
         favorites: CustomMealSummary[] | undefined,
@@ -141,6 +160,11 @@ export class FoodUtils {
                   unit: match[2].toLowerCase(),
               }
             : undefined;
+    }
+
+    /** `quantity` servings as typed, without the noise of the decimals Connect adds (0.8700000047683716). */
+    public static quantityText(quantity: number): string {
+        return String(Math.round(quantity * 10000) / 10000);
     }
 
     /** Servings typed, with either decimal separator; undefined when not valid. */

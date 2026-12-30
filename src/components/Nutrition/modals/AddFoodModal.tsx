@@ -1,6 +1,7 @@
 import { Modal } from "@/components/Dialogs/Modal";
 import { I18nSettingsContext } from "@/context/I18nSettingsContext";
 import { useLoadingTask } from "@/hooks/useLoadingTask";
+import { FoodLists } from "@/hooks/useFoodLists";
 import { BackendClient } from "@/utils/backend/client";
 import {
     CustomMeal,
@@ -21,13 +22,27 @@ type Props = {
     /** Local midnight of the day, Unix seconds */
     date: number;
     meal: FoodMeal;
+    /** The foods logged lately in the meal, undefined until they are known */
+    recent?: Food[];
+    /** The other lists already known */
+    lists: FoodLists;
+    /** A food of the user was created */
+    onCreated: () => void;
     onClose: () => void;
     /** With the day as it is left, if known */
     onAdded: (day: FoodDay | null) => void;
 };
 
 /** Searches the food database of Connect, or picks a usual food, one of the user, one of their meals or a recipe, to log it in a meal, or some calories without a food. */
-export function AddFoodModal({ date, meal, onClose, onAdded }: Props) {
+export function AddFoodModal({
+    date,
+    meal,
+    recent,
+    lists,
+    onCreated,
+    onClose,
+    onAdded,
+}: Props) {
     const { translate } = useContext(I18nSettingsContext);
     const withLoading = useLoadingTask();
     const [chosen, setChosen] = useState<{ food: Food; last?: FoodPortion }>();
@@ -118,7 +133,7 @@ export function AddFoodModal({ date, meal, onClose, onAdded }: Props) {
                         }
                     >
                         <FoodPicker
-                            log={{ date, meal: meal.id }}
+                            log={{ recent, lists, onCreated }}
                             onSelect={(food, last) => setChosen({ food, last })}
                             onSelectMeal={setCustom}
                         />

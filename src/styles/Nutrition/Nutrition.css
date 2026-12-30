@@ -204,6 +204,12 @@
   color: var(--data-yellow);
 }
 
+/* The star of a food logged: its place is kept in those without it, and it doesn't make the row taller */
+.food-star {
+  flex: 0 0 30px;
+  margin-block: -4px;
+}
+
 /* Of a fixed width, as the nutrients, so the columns match in all the meals */
 .food-amount {
   flex: 0 0 9em;

@@ -261,6 +261,43 @@ describe("FoodUtils", () => {
         ).toMatchObject({ calories: 200, protein: 10, fat: null });
     });
 
+    it("shows the servings without the noise of the decimals", () => {
+        expect(FoodUtils.quantityText(0.8700000047683716)).toBe("0.87");
+        expect(FoodUtils.quantityText(1)).toBe("1");
+    });
+
+    it("sorts by name, whatever the case and the accents", () => {
+        const items = ["Vuna", "avena", "Ñoquis", "Óleo", "Nata", "pan"];
+        expect(
+            FoodUtils.byName(items.map((name) => ({ name }))).map(
+                (i) => i.name,
+            ),
+        ).toEqual(["avena", "Nata", "Ñoquis", "Óleo", "pan", "Vuna"]);
+    });
+
+    it("marks and unmarks a favorite food, keeping the meals", () => {
+        const food = (id: string): Food => ({
+            id,
+            name: id,
+            brand: null,
+            source: "FATSECRET",
+            region: null,
+            language: null,
+            servings: [serving("g", 100)],
+            last: null,
+        });
+        const known = { foods: [food("a"), food("b")], meals: [] };
+        const marked = FoodUtils.withFavoriteFood(known, food("b"), true);
+        expect(marked.foods.map((f) => f.id)).toEqual(["b", "a"]);
+        expect(
+            FoodUtils.withFavoriteFood(marked, food("b"), false).foods,
+        ).toEqual([food("a")]);
+        expect(FoodUtils.withFavoriteFood(undefined, food("a"), true)).toEqual({
+            foods: [food("a")],
+            meals: [],
+        });
+    });
+
     it("marks and unmarks a favorite meal", () => {
         const meal = (id: number) => ({ id, name: `${id}`, foods: null });
         const marked = FoodUtils.withFavoriteMeal([meal(1)], meal(2), true);

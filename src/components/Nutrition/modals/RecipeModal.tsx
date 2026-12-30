@@ -29,7 +29,9 @@ export function RecipeModal({ recipe = NEW_RECIPE, onClose, onSaved }: Props) {
     const { translate } = useContext(I18nSettingsContext);
     const withLoading = useLoadingTask();
     const [name, setName] = useState(recipe.name);
-    const [servingsText, setServingsText] = useState(String(recipe.servings));
+    const [servingsText, setServingsText] = useState(
+        FoodUtils.quantityText(recipe.servings),
+    );
     const [notes, setNotes] = useState(recipe.notes ?? "");
     const [ingredients, setIngredients] = useState(recipe.ingredients);
     const [picking, setPicking] = useState(false);

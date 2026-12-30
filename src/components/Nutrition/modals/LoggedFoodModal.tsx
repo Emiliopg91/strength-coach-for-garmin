@@ -23,8 +23,7 @@ export function LoggedFoodModal({ date, food, onClose, onChanged }: Props) {
     const { translate } = useContext(I18nSettingsContext);
     const withLoading = useLoadingTask();
     const { serving } = food;
-    // Without the noise of the decimals
-    const initial = String(Math.round(food.quantity * 10000) / 10000);
+    const initial = FoodUtils.quantityText(food.quantity);
     const [text, setText] = useState(initial);
     const quantity = serving
         ? FoodUtils.parseQuantity(text, serving)

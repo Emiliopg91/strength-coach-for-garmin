@@ -369,6 +369,13 @@ export interface FoodDay {
 }
 
 // From src-tauri/src/dto/foods.rs
+export interface FoodLibrary {
+  custom: Food[] | null;
+  meals: CustomMealSummary[] | null;
+  recipes: Food[] | null;
+}
+
+// From src-tauri/src/dto/foods.rs
 export interface FoodMeal {
   foods: LoggedFood[];
   goals: FoodNutrients;
@@ -706,12 +713,6 @@ export enum UserKey {
 	Language = "Language",
 	SyncOnStart = "SyncOnStart",
 	WeightUnit = "WeightUnit",
-}
-
-// From src-tauri/src/dto/foods.rs
-export interface UsualFoods {
-  favorites: Favorites;
-  recent: Food[];
 }
 
 // From src-tauri/src/dao/user/mod.rs

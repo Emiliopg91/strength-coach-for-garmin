@@ -57,7 +57,7 @@ function Recipes() {
         <div className="dialog-fields">
             {recipes?.length === 0 && <span>{translate("no_recipes")}</span>}
             <section>
-                {recipes?.map((recipe) => (
+                {FoodUtils.byName(recipes ?? []).map((recipe) => (
                     <div
                         key={recipe.id}
                         role="button"
@@ -138,47 +138,49 @@ function CustomFoods() {
         <div className="dialog-fields">
             {foods?.length === 0 && <span>{translate("no_custom_foods")}</span>}
             <section>
-                {foods?.map((custom) => {
-                    const { food } = custom;
-                    const serving = food.servings[0];
-                    return (
-                        <div
-                            key={food.id}
-                            role="button"
-                            className="food-row"
-                            {...openableRow(() => setEditing({ custom }))}
-                        >
-                            <span className="food-name">
-                                {food.name}
-                                <small>
-                                    {[
-                                        food.brand,
-                                        FoodUtils.servingName(
-                                            serving,
-                                            formatNumber,
-                                            translate,
-                                        ),
-                                    ]
-                                        .filter(Boolean)
-                                        .join(" · ")}
-                                </small>
-                            </span>
-                            <Nutrients nutrients={serving.nutrients} />
-                            <IconButton
-                                size="small"
-                                title={translate("delete_custom_food")}
-                                aria-label={translate("delete_custom_food")}
-                                onClick={(e) => {
-                                    // Not to open it too
-                                    e.stopPropagation();
-                                    setDeleting(custom);
-                                }}
+                {foods
+                    ?.toSorted((a, b) => a.food.name.localeCompare(b.food.name))
+                    .map((custom) => {
+                        const { food } = custom;
+                        const serving = food.servings[0];
+                        return (
+                            <div
+                                key={food.id}
+                                role="button"
+                                className="food-row"
+                                {...openableRow(() => setEditing({ custom }))}
                             >
-                                <DeleteIcon fontSize="small" />
-                            </IconButton>
-                        </div>
-                    );
-                })}
+                                <span className="food-name">
+                                    {food.name}
+                                    <small>
+                                        {[
+                                            food.brand,
+                                            FoodUtils.servingName(
+                                                serving,
+                                                formatNumber,
+                                                translate,
+                                            ),
+                                        ]
+                                            .filter(Boolean)
+                                            .join(" · ")}
+                                    </small>
+                                </span>
+                                <Nutrients nutrients={serving.nutrients} />
+                                <IconButton
+                                    size="small"
+                                    title={translate("delete_custom_food")}
+                                    aria-label={translate("delete_custom_food")}
+                                    onClick={(e) => {
+                                        // Not to open it too
+                                        e.stopPropagation();
+                                        setDeleting(custom);
+                                    }}
+                                >
+                                    <DeleteIcon fontSize="small" />
+                                </IconButton>
+                            </div>
+                        );
+                    })}
             </section>
             <div className="food-actions">
                 <Button startIcon={<AddIcon />} onClick={() => setEditing({})}>

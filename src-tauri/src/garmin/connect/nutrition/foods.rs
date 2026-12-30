@@ -1,12 +1,13 @@
 use std::ops::RangeInclusive;
 
-use chrono::{Local, NaiveDate, SecondsFormat, Utc};
+use chrono::{Days, Local, NaiveDate, SecondsFormat, Utc};
+use futures_util::{StreamExt, stream};
 use reqwest::Method;
 use serde::Serialize;
 use serde_json::Value;
 use tauri_plugin_log::log::{debug, warn};
 
-use super::custom_meals::parse_meal_summary;
+use super::{custom_meals::parse_meal_summary, recipes::PARALLEL_REQUESTS};
 use crate::{
     dto::foods::{
         CustomMealSummary, Favorites, Food, FoodDay, FoodMeal, FoodNutrients, FoodPage,
@@ -30,6 +31,8 @@ const FAVORITES_PATH: &str = "/nutrition-service/favorite";
 const FOODS_PER_PAGE: u32 = 20;
 /// Digits of a barcode, from the short UPC-E and EAN-8 to the GTIN-14 of a box.
 const BARCODE_DIGITS: RangeInclusive<usize> = 6..=14;
+/// Days the last portion of the recent foods is looked for in, each one a request.
+const PORTION_DAYS: u64 = 7;
 const FAVORITES_PER_PAGE: usize = 50;
 /// Most items of the lists asked whole.
 const MAX_LISTED: usize = 500;
@@ -148,6 +151,41 @@ impl ConnectClient {
         Ok(parse_foods(&self.get_foods(&path).await?))
     }
 
+    /// Foods logged lately in each of the `meals`, up to `date`, with the portion last logged of each one in the
+    /// last days. Empty for a meal that can't be known.
+    pub async fn recent_foods_of_meals(&self, date: NaiveDate, meals: &[u64]) -> Vec<Vec<Food>> {
+        let recent = stream::iter(meals.to_vec())
+            .map(async |meal| self.recent_foods(date, meal).await.unwrap_or_default())
+            .buffered(PARALLEL_REQUESTS)
+            .collect::<Vec<_>>();
+        let (mut recent, logs) = futures_util::join!(recent, self.last_food_logs(date));
+        for foods in &mut recent {
+            set_last_portions(foods, &logs);
+        }
+        recent
+    }
+
+    /// The food logs of the last days up to `date`, from the latest, without those that can't be known.
+    async fn last_food_logs(&self, date: NaiveDate) -> Vec<NutritionLog> {
+        let Ok(client) = self.api_client().await else {
+            return Vec::new();
+        };
+        let client = &client;
+        let days = (0..PORTION_DAYS).filter_map(|n| date.checked_sub_days(Days::new(n)));
+        stream::iter(days)
+            .map(async |day| match self.known_food_log(day) {
+                Some(log) => log,
+                // Not with `food_log`, which would keep it as the last one known
+                None => client
+                    .get_json_or_default(&day_path(day))
+                    .await
+                    .unwrap_or_default(),
+            })
+            .buffered(PARALLEL_REQUESTS)
+            .collect()
+            .await
+    }
+
     /// Foods and meals the user marked as favorites.
     pub async fn favorites(&self) -> Result<Favorites> {
         let items = {
@@ -179,19 +217,15 @@ impl ConnectClient {
             .map_err(foods_error("Error changing a favorite meal"))
     }
 
-    /// Marks `food` as a favorite, with its serving `serving` as the one to suggest.
-    pub async fn add_favorite_food(&self, food: &Food, serving: &str) -> Result<()> {
+    /// Marks `food` as a favorite, with `portion` as the one to suggest.
+    pub async fn add_favorite_food(&self, food: &Food, portion: &FoodPortion) -> Result<()> {
         let _favorites = self.favorites.lock().await;
         let locale = self.food_locale().await?;
-        let portion = FoodPortion {
-            serving: serving.to_string(),
-            quantity: 1.0,
-        };
         self.api_client()
             .await?
             .put_json(
                 &format!("{FAVORITES_PATH}/food"),
-                &favorite_request(food, &portion, locale),
+                &favorite_request(food, portion, locale),
             )
             .await
             .map_err(foods_error("Error adding a favorite food"))
@@ -837,14 +871,36 @@ fn favorite_meal(favorite: &Value) -> Option<&Value> {
 /// The portion of `favorite` to suggest, `None` if it isn't one of `food`.
 fn favorite_portion(favorite: &Value, food: &Food) -> Option<FoodPortion> {
     let serving = favorite["selectedNutritionContent"]["servingId"].as_str()?;
-    let quantity = favorite["servingQty"].as_f64().filter(|q| *q > 0.0)?;
-    food.servings
-        .iter()
-        .any(|s| s.id == serving)
-        .then(|| FoodPortion {
-            serving: serving.to_string(),
-            quantity,
-        })
+    portion_of(food, serving, favorite["servingQty"].as_f64()?)
+}
+
+/// `quantity` of the serving `serving`, `None` if it isn't one of `food`.
+fn portion_of(food: &Food, serving: &str, quantity: f64) -> Option<FoodPortion> {
+    // Without the noise of the decimals (0.8700000047683716), or it would differ from the one logged
+    let quantity = (quantity * 10_000.0).round() / 10_000.0;
+    (quantity > 0.0 && food.servings.iter().any(|s| s.id == serving)).then(|| FoodPortion {
+        serving: serving.to_string(),
+        quantity,
+    })
+}
+
+/// Leaves in each of the `foods` the portion last logged of it in `logs`, those of some days from the latest.
+pub fn set_last_portions(foods: &mut [Food], logs: &[NutritionLog]) {
+    for food in foods {
+        food.last = logs.iter().find_map(|log| {
+            log.meal_details
+                .iter()
+                .flat_map(|meal| &meal.logged_foods)
+                .filter(|entry| entry.food().is_some_and(|f| f.food_id == food.id))
+                .filter_map(|entry| {
+                    let serving = entry.nutrition_content.serving_id.as_deref()?;
+                    let portion = portion_of(food, serving, entry.serving_qty?)?;
+                    Some((&entry.log_timestamp, portion))
+                })
+                .max_by_key(|(time, _)| *time)
+                .map(|(_, portion)| portion)
+        });
+    }
 }
 
 fn collect_foods(value: &Value, foods: &mut Vec<Food>) {

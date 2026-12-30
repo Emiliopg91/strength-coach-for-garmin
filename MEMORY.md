@@ -84,6 +84,9 @@ or remove those that stop being true. Nothing personal about the user goes here.
 - **The food of Connect isn't stored**, only the totals of the day: meals, searches, recent foods and favorites are asked
   each time. *Why*: the user's choice. Without session, network or Connect+, the meals are just not shown, with no
   notice; only what the user asks for (searching, logging, changing, deleting) notifies its errors.
+- **The lists to add a food are asked in the background on opening the details of a day** (`useFoodLists`), with commands
+  of their own that don't notify failures; a list still missing is asked when its tab is opened. The recent foods take
+  their portion from the food logs of the last 7 days. *Why*: the user wants the dialog to open with them ready.
 - **Totals of the food log only update days already downloaded**. *Why*: a new row would be taken for a sync and make the
   next one skip the days before it.
 - **Favorites aren't edited**, only starred and unstarred, in a tab of their own when adding food. *Why*: the user

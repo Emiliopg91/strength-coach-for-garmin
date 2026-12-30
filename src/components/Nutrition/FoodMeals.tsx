@@ -1,10 +1,12 @@
 import { I18nSettingsContext } from "@/context/I18nSettingsContext";
+import { useFoodLists } from "@/hooks/useFoodLists";
 import { FoodDay, FoodMeal, LoggedFood } from "@/utils/backend/models";
 import { FoodUtils } from "@/utils/FoodUtils";
 import { openableRow } from "@/utils/RowUtils";
 import AddIcon from "@mui/icons-material/Add";
 import { IconButton } from "@mui/material";
 import { useContext, useState } from "react";
+import { FavoriteButton } from "./FavoriteButton";
 import { MealActionsMenu } from "./menus/MealActionsMenu";
 import { AddFoodModal } from "./modals/AddFoodModal";
 import { CopyFoodModal } from "./modals/CopyFoodModal";
@@ -24,6 +26,9 @@ type Props = {
 /** The meals of a day with the food logged in Connect, to log more, copy it, change it or delete it. */
 export function FoodMeals({ date, meals, onChanged }: Props) {
     const { translate, formatNumber } = useContext(I18nSettingsContext);
+    // Before adding a food, so they are ready then
+    const { recent, lists, setFavorite, reloadFavorites, reloadLibrary } =
+        useFoodLists(date, meals);
     const [adding, setAdding] = useState<FoodMeal>();
     const [editing, setEditing] = useState<LoggedFood>();
     const [copying, setCopying] = useState<{
@@ -81,6 +86,7 @@ export function FoodMeals({ date, meals, onChanged }: Props) {
                     </header>
                     {meal.foods.map((food) => {
                         const name = food.name || translate("quick_calories");
+                        const known = food.food;
                         const eaten = amount(food) ?? undefined;
                         return (
                             <div
@@ -103,6 +109,31 @@ export function FoodMeals({ date, meals, onChanged }: Props) {
                                     {eaten}
                                 </span>
                                 <Nutrients nutrients={food.nutrients} />
+                                {lists.favorites && (
+                                    <span className="food-star">
+                                        {known && (
+                                            <FavoriteButton
+                                                favorite={lists.favorites.foods.some(
+                                                    (f) => f.id === known.id,
+                                                )}
+                                                onChange={(favorite) =>
+                                                    setFavorite(
+                                                        known,
+                                                        {
+                                                            serving:
+                                                                known
+                                                                    .servings[0]
+                                                                    .id,
+                                                            quantity:
+                                                                food.quantity,
+                                                        },
+                                                        favorite,
+                                                    )
+                                                }
+                                            />
+                                        )}
+                                    </span>
+                                )}
                             </div>
                         );
                     })}
@@ -112,7 +143,14 @@ export function FoodMeals({ date, meals, onChanged }: Props) {
                 <AddFoodModal
                     date={date}
                     meal={adding}
-                    onClose={() => setAdding(undefined)}
+                    recent={recent?.get(adding.id)}
+                    lists={lists}
+                    onCreated={reloadLibrary}
+                    onClose={() => {
+                        setAdding(undefined);
+                        // They can be changed there too
+                        reloadFavorites();
+                    }}
                     onAdded={onChanged}
                 />
             )}
@@ -129,6 +167,7 @@ export function FoodMeals({ date, meals, onChanged }: Props) {
                             : undefined
                     }
                     onClose={() => setSaving(undefined)}
+                    onSaved={reloadLibrary}
                 />
             )}
             {copying && (

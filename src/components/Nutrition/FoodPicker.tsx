@@ -1,19 +1,20 @@
 import { I18nSettingsContext } from "@/context/I18nSettingsContext";
 import { useLoadingTask } from "@/hooks/useLoadingTask";
+import { FoodLists } from "@/hooks/useFoodLists";
 import { BackendClient } from "@/utils/backend/client";
 import {
     CustomMeal,
     CustomMealSummary,
+    Favorites,
     Food,
     FoodPage,
     FoodPortion,
-    UsualFoods,
 } from "@/utils/backend/models";
 import { FoodUtils } from "@/utils/FoodUtils";
 import { openableRow } from "@/utils/RowUtils";
 import AddIcon from "@mui/icons-material/Add";
 import { Autocomplete, Button, Tab, Tabs, TextField } from "@mui/material";
-import { useContext, useEffect, useState } from "react";
+import { useContext, useEffect, useRef, useState } from "react";
 import { CustomMealRows } from "./CustomMealRows";
 import { FavoriteButton } from "./FavoriteButton";
 import { CustomFoodModal } from "./modals/CustomFoodModal";
@@ -32,9 +33,6 @@ const LISTS = {
 } as const;
 
 type List = keyof typeof LISTS;
-
-/** The lists of foods, as the meals of the user aren't one. */
-type FoodList = Exclude<List, "meals">;
 
 /** Some foods to choose from, with a star to mark the favorites. */
 function FoodOptions({
@@ -55,7 +53,11 @@ function FoodOptions({
     return (
         <section>
             {foods.map((food) => {
-                const serving = FoodUtils.defaultServing(food.servings);
+                // Only the favorites and the recent ones have it
+                const last = FoodUtils.lastPortion(food, [food]);
+                const serving =
+                    food.servings.find((s) => s.id === last?.serving) ??
+                    FoodUtils.defaultServing(food.servings);
                 const favorite = favorites?.some((f) => f.id === food.id);
                 return (
                     <div
@@ -71,17 +73,29 @@ function FoodOptions({
                             <small>
                                 {[
                                     food.brand,
-                                    FoodUtils.servingName(
-                                        serving,
-                                        formatNumber,
-                                        translate,
-                                    ),
+                                    last
+                                        ? FoodUtils.amountText(
+                                              serving,
+                                              last.quantity,
+                                              formatNumber,
+                                              translate,
+                                          )
+                                        : FoodUtils.servingName(
+                                              serving,
+                                              formatNumber,
+                                              translate,
+                                          ),
                                 ]
                                     .filter(Boolean)
                                     .join(" · ")}
                             </small>
                         </span>
-                        <Nutrients nutrients={serving.nutrients} />
+                        <Nutrients
+                            nutrients={FoodUtils.nutrients(
+                                serving,
+                                last?.quantity ?? 1,
+                            )}
+                        />
                         {onFavorite && favorite !== undefined && (
                             <FavoriteButton
                                 favorite={favorite}
@@ -97,11 +111,17 @@ function FoodOptions({
 
 type Props = {
     /**
-     * Where the food is going to be logged, with the local midnight of the day in Unix seconds: the recent foods of
-     * the meal and the recipes can be chosen too, and not only the favorites and the foods of the user.
+     * With it, the food is going to be logged in a meal: its recent foods, undefined until they are known, and the
+     * recipes can be chosen too, and not only the favorites and the foods of the user. The `lists` already known aren't
+     * asked again.
      */
-    log?: { date: number; meal: number };
-    /** With the portion last logged of a favorite. Without it, the foods are only shown, to mark the favorites */
+    log?: {
+        recent?: Food[];
+        lists: FoodLists;
+        /** A food of the user was created */
+        onCreated: () => void;
+    };
+    /** With the portion last logged of a favorite or a recent one. Without it, the foods are only shown, to mark the favorites */
     onSelect?: (food: Food, last?: FoodPortion) => void;
     /** A meal of the user was chosen, only with `log` */
     onSelectMeal?: (meal: CustomMeal) => void;
@@ -125,49 +145,51 @@ export function FoodPicker({ log, onSelect, onSelectMeal, recipes }: Props) {
           ? ["favorites", "custom", ...(recipes ? ["recipes" as const] : [])]
           : ["favorites"];
     const [list, setList] = useState(lists[0]);
-    // Each one missing until it's known
-    const [foods, setFoods] = useState<Partial<Record<FoodList, Food[]>>>({});
-    const [meals, setMeals] = useState<CustomMealSummary[]>();
-    // Undefined until they are known, or where a meal can't be chosen
-    const [favoriteMeals, setFavoriteMeals] = useState<CustomMealSummary[]>();
+    // Those asked or changed here, over those already known
+    const [own, setOwn] = useState<FoodLists>({});
+    const known: FoodLists = { ...log?.lists, ...own };
+    const changeFavorites = (change: (known?: Favorites) => Favorites) =>
+        setOwn((mine) => ({
+            ...mine,
+            favorites: change(mine.favorites ?? log?.lists.favorites),
+        }));
+    const { favorites } = known;
+    // Not where a meal can't be chosen
     const showsMeals = log !== undefined || onSelect === undefined;
     const shownMeals =
         list === "meals"
-            ? meals
+            ? known.meals
             : list === "favorites" && showsMeals
-              ? favoriteMeals
+              ? favorites?.meals
               : undefined;
-    const shown = list === "meals" ? undefined : foods[list];
+    const shown = {
+        recent: log?.recent,
+        favorites: favorites?.foods,
+        custom: known.custom,
+        meals: undefined,
+        recipes: known.recipes,
+    }[list];
     const [creating, setCreating] = useState(false);
     const [results, setResults] = useState<FoodPage & { query: string }>();
     const typed = query.trim();
 
-    const date = log?.date;
-    const meal = log?.meal;
+    const asksFavorites = useRef(favorites === undefined);
     useEffect(() => {
+        if (!asksFavorites.current) {
+            return;
+        }
         let current = true;
-        const usual: Promise<Partial<UsualFoods>> =
-            date !== undefined && meal !== undefined
-                ? BackendClient.getUsualFoods(date, meal)
-                : BackendClient.getFavorites().then((favorites) => ({
-                      favorites,
-                  }));
-        usual
-            .then(({ recent, favorites }) => {
+        BackendClient.getFavorites()
+            .then((found) => {
                 if (current) {
-                    setFoods((known) => ({
-                        ...known,
-                        recent,
-                        favorites: favorites?.foods,
-                    }));
-                    setFavoriteMeals(favorites?.meals);
+                    setOwn((mine) => ({ ...mine, favorites: found }));
                 }
             })
-            .catch(() => console.warn("Could not get the usual foods"));
+            .catch(() => console.warn("Could not get the favorites"));
         return () => {
             current = false;
         };
-    }, [date, meal]);
+    }, []);
 
     // Debounced, and only the answer to the latest text counts
     useEffect(() => {
@@ -210,51 +232,59 @@ export function FoodPicker({ log, onSelect, onSelectMeal, recipes }: Props) {
     };
 
     const setFavorite = (chosen: Food, favorite: boolean) => {
-        const serving = FoodUtils.defaultServing(chosen.servings).id;
+        const portion = FoodUtils.lastPortion(chosen, [chosen]) ?? {
+            serving: FoodUtils.defaultServing(chosen.servings).id,
+            quantity: 1,
+        };
         withLoading(
-            BackendClient.setFavoriteFood(chosen, serving, favorite),
+            BackendClient.setFavoriteFood(chosen, portion, favorite),
         ).then(() =>
-            setFoods((known) => {
-                const others = (known.favorites ?? []).filter(
-                    (f) => f.id !== chosen.id,
-                );
-                return {
-                    ...known,
-                    favorites: favorite ? [chosen, ...others] : others,
-                };
-            }),
+            changeFavorites((known) =>
+                FoodUtils.withFavoriteFood(
+                    known,
+                    { ...chosen, last: portion },
+                    favorite,
+                ),
+            ),
         );
     };
 
     const setFavoriteMeal = (chosen: CustomMealSummary, favorite: boolean) => {
         withLoading(BackendClient.setFavoriteMeal(chosen.id, favorite)).then(
             () =>
-                setFavoriteMeals((known) =>
-                    FoodUtils.withFavoriteMeal(known, chosen, favorite),
-                ),
+                changeFavorites((known) => ({
+                    foods: known?.foods ?? [],
+                    meals: FoodUtils.withFavoriteMeal(
+                        known?.meals,
+                        chosen,
+                        favorite,
+                    ),
+                })),
         );
     };
 
     const select =
         onSelect &&
         ((chosen: Food) =>
-            onSelect(chosen, FoodUtils.lastPortion(chosen, foods.favorites)));
+            onSelect(
+                chosen,
+                FoodUtils.lastPortion(chosen, [chosen]) ??
+                    FoodUtils.lastPortion(chosen, favorites?.foods),
+            ));
 
     const loadCustom = () => {
         withLoading(BackendClient.getCustomFoods()).then((custom) =>
-            setFoods((known) => ({
-                ...known,
-                custom: custom.map((c) => c.food),
-            })),
+            setOwn((mine) => ({ ...mine, custom: custom.map((c) => c.food) })),
         );
     };
 
     /** Shows the food just created with the others, and chooses it. */
     const addCustom = (created: Food | null) => {
+        log?.onCreated();
         if (created) {
-            setFoods((known) => ({
-                ...known,
-                custom: [created, ...(known.custom ?? [])],
+            setOwn((mine) => ({
+                ...mine,
+                custom: [created, ...(mine.custom ?? log?.lists.custom ?? [])],
             }));
             onSelect?.(created);
         } else {
@@ -269,17 +299,18 @@ export function FoodPicker({ log, onSelect, onSelectMeal, recipes }: Props) {
 
     const showList = (chosen: List) => {
         setList(chosen);
-        if (chosen === "custom" && !foods.custom) {
+        if (chosen === "custom" && !known.custom) {
             loadCustom();
         }
-        if (chosen === "meals" && !meals) {
-            withLoading(BackendClient.getCustomMeals()).then(setMeals);
+        if (chosen === "meals" && !known.meals) {
+            withLoading(BackendClient.getCustomMeals()).then((meals) =>
+                setOwn((mine) => ({ ...mine, meals })),
+            );
         }
-        // Only asked for when wanted, as they take longer
-        if (chosen === "recipes" && !foods.recipes) {
+        if (chosen === "recipes" && !known.recipes) {
             withLoading(BackendClient.getRecipes()).then((recipes) =>
-                setFoods((known) => ({
-                    ...known,
+                setOwn((mine) => ({
+                    ...mine,
                     recipes: recipes.flatMap((r) => r.food ?? []),
                 })),
             );
@@ -317,7 +348,7 @@ export function FoodPicker({ log, onSelect, onSelectMeal, recipes }: Props) {
                     )}
                     <FoodOptions
                         foods={results.foods}
-                        favorites={foods.favorites}
+                        favorites={favorites?.foods}
                         onSelect={select}
                         onFavorite={setFavorite}
                     />
@@ -352,8 +383,8 @@ export function FoodPicker({ log, onSelect, onSelectMeal, recipes }: Props) {
                         )}
                     {shown && (
                         <FoodOptions
-                            foods={shown}
-                            favorites={foods.favorites}
+                            foods={FoodUtils.byName(shown)}
+                            favorites={favorites?.foods}
                             onSelect={select}
                             onFavorite={
                                 list === "recipes" ? undefined : setFavorite
@@ -367,9 +398,9 @@ export function FoodPicker({ log, onSelect, onSelectMeal, recipes }: Props) {
                                 onSelectMeal && ((meal) => selectMeal(meal.id))
                             }
                             action={(meal) =>
-                                favoriteMeals && (
+                                favorites && (
                                     <FavoriteButton
-                                        favorite={favoriteMeals.some(
+                                        favorite={favorites.meals.some(
                                             (m) => m.id === meal.id,
                                         )}
                                         onChange={(favorite) =>

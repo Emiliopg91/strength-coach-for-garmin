@@ -16,8 +16,8 @@ use crate::{
         devices::DeviceListItem,
         foods::{
             CustomFood, CustomFoodValues, CustomMeal, CustomMealSummary, Favorites, Food, FoodDay,
-            FoodNutrients, FoodPage, FoodPortion, Recipe, RecipeIngredient, RecipeSummary,
-            UsualFoods,
+            FoodLibrary, FoodNutrients, FoodPage, FoodPortion, Recipe, RecipeIngredient,
+            RecipeSummary, UsualFoods,
         },
     },
     garmin::{
@@ -347,6 +347,16 @@ pub async fn get_usual_foods(
     })
 }
 
+/// Foods logged lately in each of the `meals`, with the portion last logged of each one, empty for a meal that
+/// can't be known.
+pub async fn get_recent_foods(
+    connect: &ConnectHandle,
+    date: u32,
+    meals: &[u64],
+) -> Result<Vec<Vec<Food>>, String> {
+    Ok(connect.recent_foods_of_meals(day_at(date)?, meals).await)
+}
+
 /// The favorite foods and meals of the user in Connect, notifying a failure.
 pub async fn get_favorites(
     settings: &SettingsLock,
@@ -359,6 +369,29 @@ pub async fn get_favorites(
             "error_getting_favorites",
             "Error getting the favorites",
         )
+    })
+}
+
+/// The same as [`get_favorites`] in the background: a failure isn't notified, and gives `None`.
+pub async fn preload_favorites(connect: &ConnectHandle) -> Result<Option<Favorites>, String> {
+    Ok(connect.favorites().await.ok())
+}
+
+/// The foods, meals and recipes of the user in Connect, in the background: a failure isn't notified.
+pub async fn preload_food_library(connect: &ConnectHandle) -> Result<FoodLibrary, String> {
+    let (custom, meals, recipes) = futures_util::join!(
+        connect.custom_foods(),
+        connect.custom_meals(),
+        connect.recipes()
+    );
+    Ok(FoodLibrary {
+        custom: custom
+            .ok()
+            .map(|foods| foods.into_iter().map(|f| f.food).collect()),
+        meals: meals.ok(),
+        recipes: recipes
+            .ok()
+            .map(|recipes| recipes.into_iter().filter_map(|r| r.food).collect()),
     })
 }
 
@@ -664,16 +697,16 @@ pub async fn log_custom_meal(
     })
 }
 
-/// Marks `food` in Connect as a favorite, suggesting its serving `serving`, or takes it out of them.
+/// Marks `food` in Connect as a favorite, suggesting `portion`, or takes it out of them.
 pub async fn set_favorite_food(
     settings: &SettingsLock,
     connect: &ConnectHandle,
     food: &Food,
-    serving: &str,
+    portion: &FoodPortion,
     favorite: bool,
 ) -> Result<(), String> {
     let res = if favorite {
-        connect.add_favorite_food(food, serving).await
+        connect.add_favorite_food(food, portion).await
     } else {
         connect.remove_favorite_food(&food.id).await
     };

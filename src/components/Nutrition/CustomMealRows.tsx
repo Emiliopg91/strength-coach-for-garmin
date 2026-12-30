@@ -4,7 +4,7 @@ import { openableRow } from "@/utils/RowUtils";
 import { ReactNode } from "react";
 import { Nutrients } from "./Nutrients";
 
-/** The meals of the user, to choose one. */
+/** The meals of the user by name, to choose one. */
 export function CustomMealRows({
     meals,
     onSelect,
@@ -18,7 +18,7 @@ export function CustomMealRows({
 }) {
     return (
         <section>
-            {meals.map((meal) => (
+            {FoodUtils.byName(meals).map((meal) => (
                 <div
                     key={meal.id}
                     className="food-row"

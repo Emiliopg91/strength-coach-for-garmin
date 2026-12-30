@@ -7,7 +7,8 @@ use crate::{
         devices::DeviceListItem,
         foods::{
             CustomFood, CustomFoodValues, CustomMeal, CustomMealSummary, Favorites, Food, FoodDay,
-            FoodNutrients, FoodPage, Recipe, RecipeIngredient, RecipeSummary, UsualFoods,
+            FoodLibrary, FoodNutrients, FoodPage, FoodPortion, Recipe, RecipeIngredient,
+            RecipeSummary,
         },
     },
     logic::garmin,
@@ -145,15 +146,15 @@ pub async fn suggest_foods(
     garmin::suggest_foods(&connect, query).await
 }
 
-/// Foods logged lately in the meal `meal`, up to the day at `date` (Unix seconds), and favorites of
-/// the user in Connect; none on failure.
+/// Foods logged lately in each of the `meals`, up to the day at `date` (Unix seconds), with the portion last
+/// logged of each one if known; none on failure.
 #[tauri_rs_ts_ipc::command]
-pub async fn get_usual_foods(
+pub async fn get_recent_foods(
     connect: State<'_, ConnectHandle>,
     date: u32,
-    meal: u64,
-) -> Result<UsualFoods, String> {
-    garmin::get_usual_foods(&connect, date, meal).await
+    meals: Vec<u64>,
+) -> Result<Vec<Vec<Food>>, String> {
+    garmin::get_recent_foods(&connect, date, &meals).await
 }
 
 /// Favorite foods and meals of the user in Connect.
@@ -164,6 +165,24 @@ pub async fn get_favorites(
     connect: State<'_, ConnectHandle>,
 ) -> Result<Favorites, String> {
     garmin::get_favorites(&settings, &connect).await
+}
+
+/// Favorite foods and meals of the user in Connect, to have them ready: `null` on failure, without a
+/// notification.
+#[tauri_rs_ts_ipc::command]
+pub async fn preload_favorites(
+    connect: State<'_, ConnectHandle>,
+) -> Result<Option<Favorites>, String> {
+    garmin::preload_favorites(&connect).await
+}
+
+/// Foods, meals and recipes of the user in Connect, to have them ready: each `null` on failure, without a
+/// notification.
+#[tauri_rs_ts_ipc::command]
+pub async fn preload_food_library(
+    connect: State<'_, ConnectHandle>,
+) -> Result<FoodLibrary, String> {
+    garmin::preload_food_library(&connect).await
 }
 
 /// Recipes of the user in Connect, by name.
@@ -294,17 +313,17 @@ pub async fn delete_custom_meal(
     garmin::delete_custom_meal(&settings, &connect, id).await
 }
 
-/// Marks `food` as a favorite of the user in Connect, suggesting its serving `serving`, or takes it out of
+/// Marks `food` as a favorite of the user in Connect, suggesting `portion`, or takes it out of
 /// them. On failure, shows a persistent error notification and rejects with the message.
 #[tauri_rs_ts_ipc::command]
 pub async fn set_favorite_food(
     settings: State<'_, SettingsLock>,
     connect: State<'_, ConnectHandle>,
     food: Food,
-    serving: &str,
+    portion: FoodPortion,
     favorite: bool,
 ) -> Result<(), String> {
-    garmin::set_favorite_food(&settings, &connect, &food, serving, favorite).await
+    garmin::set_favorite_food(&settings, &connect, &food, &portion, favorite).await
 }
 
 /// Marks the meal `id` of the user in Connect as a favorite, or takes it out of them. On failure, shows a

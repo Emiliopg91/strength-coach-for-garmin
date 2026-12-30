@@ -26,7 +26,9 @@ export function FoodAmount({
             food.servings.find((s) => s.id === initial?.serving) ??
             FoodUtils.defaultServing(food.servings),
     );
-    const [text, setText] = useState(String(initial?.quantity ?? 1));
+    const [text, setText] = useState(
+        FoodUtils.quantityText(initial?.quantity ?? 1),
+    );
     const quantity = FoodUtils.parseQuantity(text, serving);
 
     return (
