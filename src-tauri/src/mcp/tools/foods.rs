@@ -13,8 +13,8 @@ use crate::{
     ConnectHandle,
     dao::body::nutrition::Nutrition,
     dto::foods::{
-        CustomFoodValues, Food, FoodDay, FoodMeal, FoodNutrients, FoodServing, LoggedFood,
-        OtherNutrients,
+        CustomFoodValues, CustomMeal, Food, FoodDay, FoodMeal, FoodNutrients, FoodServing,
+        LoggedFood, OtherNutrients, RecipeIngredient,
     },
     garmin::connect::client::NutritionLog,
     logic::garmin,
@@ -89,6 +89,40 @@ pub(super) struct CreateFoodParams {
     /// The rest the user tells, if any
     #[serde(default)]
     other: OtherNutrients,
+}
+
+#[derive(Deserialize, schemars::JsonSchema)]
+#[serde(rename_all = "camelCase")]
+pub(super) struct LogCustomMealParams {
+    /// The day, as YYYY-MM-DD. Defaults to today
+    date: Option<String>,
+    /// Id of the meal of the day to log it in, from `get_food_log`
+    meal_id: u64,
+    /// Id of the meal of the user, from `get_custom_meals`
+    custom_meal_id: u64,
+}
+
+#[derive(Deserialize, schemars::JsonSchema)]
+#[serde(rename_all = "camelCase")]
+struct MealFoodParams {
+    /// Id of the food, from `search_foods`, `get_usual_foods` or `get_custom_foods`
+    food_id: String,
+    /// Id of one of the servings of the food
+    serving_id: String,
+    /// In the unit of the serving, as in `log_food`
+    amount: f64,
+}
+
+#[derive(Deserialize, schemars::JsonSchema)]
+#[serde(rename_all = "camelCase")]
+pub(super) struct CreateCustomMealParams {
+    name: String,
+    /// Its foods. Leave it out to take those of `fromMealId`
+    foods: Option<Vec<MealFoodParams>>,
+    /// Id of a meal of a day, from `get_food_log`, to take the foods logged in it instead of `foods`
+    from_meal_id: Option<u64>,
+    /// The day of `fromMealId`, as YYYY-MM-DD. Defaults to today
+    from_date: Option<String>,
 }
 
 #[derive(Deserialize, schemars::JsonSchema)]
@@ -319,6 +353,69 @@ fn nutrient_texts(of: &FoodNutrients, quantity: f64) -> [(&'static str, Option<S
     ]
 }
 
+/// What was logged as `food`, `None` without a food.
+fn logged_portion(food: &LoggedFood) -> Option<RecipeIngredient> {
+    let of = food.food.clone()?;
+    Some(RecipeIngredient {
+        serving: of.servings.first()?.id.clone(),
+        quantity: food.quantity,
+        food: of,
+    })
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+struct MealFoodOut {
+    name: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    brand: Option<String>,
+    amount: f64,
+    unit: String,
+}
+
+/// The serving `item` is measured in.
+fn serving_of(item: &RecipeIngredient) -> Option<&FoodServing> {
+    item.food.servings.iter().find(|s| s.id == item.serving)
+}
+
+/// What `foods` have together, each `None` when none of them tells it.
+pub(crate) fn total_nutrients(foods: &[RecipeIngredient]) -> FoodNutrients {
+    let total = |of: fn(&FoodNutrients) -> Option<f64>| {
+        foods
+            .iter()
+            .filter_map(|item| Some(of(&serving_of(item)?.nutrients)? * item.quantity))
+            .reduce(|a, b| a + b)
+    };
+    FoodNutrients {
+        calories: total(|n| n.calories),
+        protein: total(|n| n.protein),
+        carbs: total(|n| n.carbs),
+        fat: total(|n| n.fat),
+    }
+}
+
+/// `foods` with their amounts and what they have together.
+fn meal_changes(units: &Units, foods: &[RecipeIngredient]) -> Vec<Change> {
+    let mut changes: Vec<_> = foods
+        .iter()
+        .map(|item| {
+            Change::added(
+                full_name(&item.food.name, item.food.brand.as_deref()),
+                serving_of(item).map_or_else(
+                    || NONE.to_string(),
+                    |s| amount_text(s, units_of(s, item.quantity)),
+                ),
+            )
+        })
+        .collect();
+    changes.extend(
+        nutrient_texts(&total_nutrients(foods), 1.0)
+            .into_iter()
+            .filter_map(|(key, text)| Some(Change::added(units.text(key), text?))),
+    );
+    changes
+}
+
 /// All that `food` has, with its figures as they are.
 fn custom_food_changes(units: &Units, food: &CustomFoodValues) -> Vec<Change> {
     let number = |value: f64| (value * 100.0).round() / 100.0;
@@ -426,6 +523,36 @@ impl CoachServer {
         }
         self.changed(app).await;
         Ok(())
+    }
+
+    /// The food `id`, if the tools found it.
+    fn known_food(&self, id: &str) -> Result<Food, McpError> {
+        self.foods.lock().unwrap().get(id).cloned().ok_or_else(|| {
+            invalid(format!(
+                "Unknown food {id}: get it from `search_foods`, `get_usual_foods` or `get_custom_foods` \
+                 first"
+            ))
+        })
+    }
+
+    /// `amount` units of the serving `serving` of the food `food`, if the tools found it.
+    fn food_portion(
+        &self,
+        food: &str,
+        serving: &str,
+        amount: f64,
+    ) -> Result<RecipeIngredient, McpError> {
+        let food = self.known_food(food)?;
+        let chosen = food
+            .servings
+            .iter()
+            .find(|s| s.id == serving)
+            .ok_or_else(|| invalid(format!("{} has no such serving", food.name)))?;
+        Ok(RecipeIngredient {
+            quantity: servings_of(chosen, amount).map_err(invalid)?,
+            serving: serving.to_string(),
+            food,
+        })
     }
 
     /// Remembers `foods`, to log them later, and returns them as the model gets them.
@@ -583,6 +710,143 @@ impl CoachServer {
     }
 
     #[tool(
+        annotations(read_only_hint = true),
+        description = "The meals the user saved in Garmin Connect+: some foods with a name, to log them at once, \
+                       with what each has in all. They aren't the meals of a day, which `get_food_log` gives. \
+                       Those without foods have some the app doesn't understand and can't be logged."
+    )]
+    async fn get_custom_meals(&self) -> Result<CallToolResult, McpError> {
+        let meals = garmin::get_custom_meals(&self.settings, &self.food_connect()?)
+            .await
+            .map_err(failed)?;
+        let meals: Vec<_> = meals
+            .into_iter()
+            .map(|meal| {
+                let foods = meal.foods.as_ref().map(|foods| {
+                    foods
+                        .iter()
+                        .filter_map(|item| {
+                            let serving = serving_of(item)?;
+                            Some(MealFoodOut {
+                                name: item.food.name.clone(),
+                                brand: item.food.brand.clone(),
+                                amount: units_of(serving, item.quantity),
+                                unit: serving.unit.clone(),
+                            })
+                        })
+                        .collect::<Vec<_>>()
+                });
+                let total = meal.foods.as_deref().map(total_nutrients);
+                value!({
+                    "customMealId": meal.id,
+                    "name": meal.name,
+                    "foods": foods,
+                    "total": total.as_ref().map(NutrientsOut::from),
+                })
+            })
+            .collect();
+        json(&value!({ "customMeals": meals }))
+    }
+
+    #[tool(
+        description = "Logs in Garmin Connect+ all the foods of a meal the user saved, in a meal of a day, when \
+                       they say they had it. If they left out some of its food or had another amount, \
+                       log its foods with `log_food` instead, or change them after it with \
+                       `update_logged_food`. The user confirms it in the app first. If it fails, check \
+                       `get_food_log` before trying again, as it may have been logged."
+    )]
+    async fn log_custom_meal(
+        &self,
+        Parameters(params): Parameters<LogCustomMealParams>,
+    ) -> Result<CallToolResult, McpError> {
+        let day = day_of(&params.date)?;
+        let connect = self.food_connect()?;
+        let custom = garmin::get_custom_meal(&self.settings, &connect, params.custom_meal_id)
+            .await
+            .map_err(failed)?;
+        let log = self.food_day(day).await?;
+        let meal = find_meal(&log, params.meal_id)?;
+
+        let units = self.units();
+        let header = translate_and_replace(
+            "confirm_custom_meal_log",
+            &[
+                &bold(&custom.name),
+                &bold(&meal_name(&units, meal)),
+                &bold(&date(day)),
+            ],
+            units.lang,
+        );
+        let changes = meal_changes(&units, &custom.foods);
+        let Some(app) = self.confirm(detail(&units, header, &changes)).await else {
+            return Ok(declined());
+        };
+
+        let log = garmin::log_custom_meal(
+            &self.settings,
+            &connect,
+            day,
+            meal.id,
+            params.custom_meal_id,
+            &custom.foods,
+        )
+        .await
+        .map_err(failed)?;
+        self.food_changed(&app, day, log).await?;
+        json(&value!({ "logged": custom.foods.len(), "date": date(day) }))
+    }
+
+    #[tool(
+        description = "Saves in Garmin Connect+ some foods as a meal of the user with a name, when they ask for \
+                       it, to log them at once later with `log_custom_meal`: either the foods and amounts they tell or \
+                       those logged in a meal of a day. It logs nothing. Check first with `get_custom_meals` that it doesn't \
+                       exist. It can't be changed nor deleted from here: the user does it in the app. The user \
+                       confirms it in the app first. If it fails, check `get_custom_meals` before trying \
+                       again, as it may have been created."
+    )]
+    async fn create_custom_meal(
+        &self,
+        Parameters(params): Parameters<CreateCustomMealParams>,
+    ) -> Result<CallToolResult, McpError> {
+        // Calories logged without a food can't be in it
+        let mut left_out = 0;
+        let foods = match (params.foods, params.from_meal_id) {
+            (Some(foods), None) => foods
+                .iter()
+                .map(|f| self.food_portion(&f.food_id, &f.serving_id, f.amount))
+                .collect::<Result<Vec<_>, _>>()?,
+            (None, Some(id)) => {
+                let log = self.food_day(day_of(&params.from_date)?).await?;
+                let meal = find_meal(&log, id)?;
+                let foods: Vec<_> = meal.foods.iter().filter_map(logged_portion).collect();
+                left_out = meal.foods.len() - foods.len();
+                foods
+            }
+            _ => return Err(invalid("Give either `foods` or `fromMealId`".into())),
+        };
+        let meal = garmin::check_custom_meal(CustomMeal {
+            id: None,
+            name: params.name,
+            foods,
+        })
+        .map_err(invalid)?;
+
+        let units = self.units();
+        let header = translate_and_replace("confirm_custom_meal", &[&bold(&meal.name)], units.lang);
+        let changes = meal_changes(&units, &meal.foods);
+        let Some(app) = self.confirm(detail(&units, header, &changes)).await else {
+            return Ok(declined());
+        };
+
+        let count = meal.foods.len();
+        garmin::save_custom_meal(&self.settings, &self.food_connect()?, meal)
+            .await
+            .map_err(failed)?;
+        self.changed(&app).await;
+        json(&value!({ "created": true, "foods": count, "leftOutWithoutFood": left_out }))
+    }
+
+    #[tool(
         description = "Logs in Garmin Connect+ a food the user ate, one per call. Only what they say they ate, \
                        and in the amount they tell: ask for it if they don't, never guess it. If it isn't \
                        clear which food or meal it is, ask too. With Connect+, prefer it to `save_macros`. The user confirms it in \
@@ -594,16 +858,10 @@ impl CoachServer {
         Parameters(params): Parameters<LogFoodParams>,
     ) -> Result<CallToolResult, McpError> {
         let day = day_of(&params.date)?;
-        let food = self.foods.lock().unwrap().get(&params.food_id).cloned();
-        let food = food.ok_or_else(|| {
-            invalid("Unknown food: get it from `search_foods`, `get_usual_foods` or `get_custom_foods` first".into())
-        })?;
-        let serving = food
-            .servings
-            .iter()
-            .find(|s| s.id == params.serving_id)
-            .ok_or_else(|| invalid(format!("{} has no such serving", food.name)))?;
-        let quantity = servings_of(serving, params.amount).map_err(invalid)?;
+        let portion = self.food_portion(&params.food_id, &params.serving_id, params.amount)?;
+        let RecipeIngredient { food, quantity, .. } = &portion;
+        let quantity = *quantity;
+        let serving = serving_of(&portion).ok_or_else(|| invalid("Unknown serving".into()))?;
         let log = self.food_day(day).await?;
         let meal = find_meal(&log, params.meal_id)?;
 
@@ -634,7 +892,7 @@ impl CoachServer {
             &self.food_connect()?,
             day,
             meal.id,
-            &food,
+            food,
             &serving.id,
             quantity,
         )

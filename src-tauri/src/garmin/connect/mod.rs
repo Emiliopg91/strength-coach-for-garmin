@@ -5,6 +5,7 @@ pub mod errors;
 pub mod activities;
 pub(crate) mod credentials;
 pub mod custom_foods;
+pub mod custom_meals;
 pub mod foods;
 pub mod health;
 pub mod nutrition;

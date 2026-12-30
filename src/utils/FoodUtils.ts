@@ -4,6 +4,7 @@ import {
     FoodNutrients,
     FoodPortion,
     FoodServing,
+    LoggedFood,
     OtherNutrients,
     RecipeIngredient,
 } from "./backend/models";
@@ -309,13 +310,7 @@ export class FoodUtils {
         ingredients: RecipeIngredient[],
         servings: number,
     ): FoodNutrients {
-        const eaten = ingredients.map((ingredient) =>
-            FoodUtils.nutrients(
-                FoodUtils.ingredientServing(ingredient),
-                ingredient.quantity,
-            ),
-        );
-        const total = FoodUtils.sum(eaten);
+        const total = FoodUtils.mealNutrients(ingredients);
         const share = (value: number | null) =>
             value == null ? null : value / servings;
         return {
@@ -324,6 +319,25 @@ export class FoodUtils {
             carbs: share(total.carbs),
             fat: share(total.fat),
         };
+    }
+
+    /** What some amounts of foods have together; null what none of them tells. */
+    public static mealNutrients(foods: RecipeIngredient[]): FoodNutrients {
+        return FoodUtils.sum(
+            foods.map((item) =>
+                FoodUtils.nutrients(
+                    FoodUtils.ingredientServing(item),
+                    item.quantity,
+                ),
+            ),
+        );
+    }
+
+    /** What was logged as `foods`, to make a meal of the user of it: without the calories added without a food. */
+    public static loggedPortions(foods: LoggedFood[]): RecipeIngredient[] {
+        return foods.flatMap(({ food, quantity }) =>
+            food ? [{ food, serving: food.servings[0].id, quantity }] : [],
+        );
     }
 
     /** What several foods have together; null what none of them tells. */

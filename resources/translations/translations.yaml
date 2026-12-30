@@ -1066,6 +1066,12 @@ food:
 confirm_food:
   en: "Log food in Garmin Connect on {}:"
   es: "Registrar un alimento en Garmin Connect el {}:"
+confirm_custom_meal:
+  en: "Save {} in Garmin Connect as a meal of yours, with:"
+  es: "Guardar {} en Garmin Connect como comida propia, con:"
+confirm_custom_meal_log:
+  en: "Log {} in Garmin Connect in {} on {}:"
+  es: "Registrar {} en Garmin Connect en {} el {}:"
 confirm_custom_food:
   en: "Create a food in Garmin Connect:"
   es: "Crear un alimento en Garmin Connect:"
@@ -1838,6 +1844,39 @@ custom_foods:
 no_custom_foods:
   en: No foods of your own yet
   es: Aún no hay alimentos propios
+custom_meals:
+  en: Meals
+  es: Comidas
+no_custom_meals:
+  en: No meals of your own yet
+  es: Aún no hay comidas propias
+new_custom_meal:
+  en: New meal
+  es: Nueva comida
+delete_custom_meal:
+  en: Delete meal
+  es: Eliminar comida
+save_as_custom_meal:
+  en: Save as a meal of yours
+  es: Guardar como comida propia
+custom_meal_foods:
+  en: Foods
+  es: Alimentos
+remove_food:
+  en: Remove food
+  es: Quitar alimento
+quick_calories_left_out:
+  en: The calories logged without a food can't be part of a meal, so they are left out
+  es: Las calorías registradas sin alimento no pueden formar parte de una comida, así que se quedan fuera
+error_getting_custom_meals:
+  en: Error getting your meals from Garmin Connect
+  es: Error obteniendo tus comidas de Garmin Connect
+error_saving_custom_meal:
+  en: Error saving the meal in Garmin Connect
+  es: Error guardando la comida en Garmin Connect
+error_deleting_custom_meal:
+  en: Error deleting the meal from Garmin Connect
+  es: Error eliminando la comida de Garmin Connect
 new_custom_food:
   en: New food
   es: Nuevo alimento

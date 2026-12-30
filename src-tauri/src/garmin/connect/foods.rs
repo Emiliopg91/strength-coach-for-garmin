@@ -10,6 +10,7 @@ use super::{ConnectClient, FoodLocale, log_error, with_retry};
 use crate::{
     dto::foods::{
         Food, FoodDay, FoodMeal, FoodNutrients, FoodPage, FoodPortion, FoodServing, LoggedFood,
+        RecipeIngredient,
     },
     garmin::connect::{
         client::{
@@ -246,24 +247,46 @@ impl ConnectClient {
         serving: &str,
         quantity: f64,
     ) -> Result<Option<NutritionLog>> {
-        let (log, time) = self.time_to_log(date, meal).await?;
-        let item = FoodLogItem {
-            log_id: None,
-            log_timestamp: Utc::now().to_rfc3339_opts(SecondsFormat::Millis, true),
-            log_source: "GCW",
-            log_category: "REGULAR_LOG".into(),
-            meal_time: Some(time),
-            action: "ADD",
-            meal_id: meal,
-            food_id: food.id.clone(),
-            serving_id: serving.to_string(),
-            source: food.source.clone(),
-            region_code: food.region.clone(),
-            language_code: food.language.clone(),
-            serving_qty: quantity,
-            custom_meal_id: None,
+        let eaten = RecipeIngredient {
+            food: food.clone(),
+            serving: serving.to_string(),
+            quantity,
         };
-        self.put_food(date, &log, item).await
+        self.log_foods(date, meal, &[eaten], None, &FoodLocale::default())
+            .await
+    }
+
+    /// As [`Self::log_food`], with several foods at once: those of the meal `custom_meal` of the user, if
+    /// any. `locale` is for those that don't tell theirs.
+    pub(super) async fn log_foods(
+        &self,
+        date: NaiveDate,
+        meal: u64,
+        foods: &[RecipeIngredient],
+        custom_meal: Option<u64>,
+        locale: &FoodLocale,
+    ) -> Result<Option<NutritionLog>> {
+        let (log, time) = self.time_to_log(date, meal).await?;
+        let items = foods
+            .iter()
+            .map(|eaten| FoodLogItem {
+                log_id: None,
+                log_timestamp: Utc::now().to_rfc3339_opts(SecondsFormat::Millis, true),
+                log_source: "GCW",
+                log_category: "REGULAR_LOG".into(),
+                meal_time: Some(time.clone()),
+                action: "ADD",
+                meal_id: meal,
+                food_id: eaten.food.id.clone(),
+                serving_id: eaten.serving.clone(),
+                source: eaten.food.source.clone(),
+                region_code: eaten.food.region.clone().or(locale.region.clone()),
+                language_code: eaten.food.language.clone().or(locale.language.clone()),
+                serving_qty: eaten.quantity,
+                custom_meal_id: custom_meal.map(Value::from),
+            })
+            .collect();
+        self.put_foods(date, &log, items).await
     }
 
     /// Logs `calories` without a food in the meal `meal` of `date`, with the macronutrients of
@@ -331,7 +354,7 @@ impl ConnectClient {
                     "The food is no longer logged",
                 ))
             })?;
-        self.put_food(date, &log, item).await
+        self.put_foods(date, &log, vec![item]).await
     }
 
     /// Deletes what was logged as `log_id` on `date`.
@@ -375,19 +398,18 @@ impl ConnectClient {
         Ok(())
     }
 
-    async fn put_food(
+    async fn put_foods(
         &self,
         date: NaiveDate,
         before: &NutritionLog,
-        item: FoodLogItem,
+        items: Vec<FoodLogItem>,
     ) -> Result<Option<NutritionLog>> {
         let body = FoodLogRequest {
             meal_date: date,
-            food_log_items: [item],
+            food_log_items: items,
         };
-        let [item] = &body.food_log_items;
         self.put_log(date, FOOD_LOGS_PATH, &body, |log| {
-            is_log_after(log, before, item)
+            is_log_after(log, before, &body.food_log_items)
         })
         .await
     }
@@ -580,12 +602,13 @@ pub fn updated_item(log: &NutritionLog, log_id: &str, quantity: f64) -> Option<F
     })
 }
 
-/// Whether `answer`, the one of Connect to `item`, is the whole food log of the day with it applied,
+/// Whether `answer`, the one of Connect to `items`, is the whole food log of the day with them applied,
 /// `before` being the log until then. What it answers isn't documented, so nothing is taken for granted.
-pub fn is_log_after(answer: &NutritionLog, before: &NutritionLog, item: &FoodLogItem) -> bool {
+pub fn is_log_after(answer: &NutritionLog, before: &NutritionLog, items: &[FoodLogItem]) -> bool {
     let known = entries(before);
-    keeps_log(answer, before)
-        && foods_of(answer, item.meal_id).any(|f| {
+    let added = items.iter().filter(|item| item.log_id.is_none()).count();
+    let is_applied = |item: &FoodLogItem| {
+        foods_of(answer, item.meal_id).any(|f| {
             let same = match &item.log_id {
                 Some(id) => f.log_id == *id,
                 None => {
@@ -597,6 +620,10 @@ pub fn is_log_after(answer: &NutritionLog, before: &NutritionLog, item: &FoodLog
                 .serving_qty
                 .is_some_and(|quantity| (quantity - item.serving_qty).abs() < 0.01)
         })
+    };
+    keeps_log(answer, before)
+        && entries(answer).len() >= known.len() + added
+        && items.iter().all(is_applied)
 }
 
 /// As [`is_log_after`], for some calories added without a food.
@@ -709,8 +736,26 @@ fn logged_food(entry: LoggedFoodEntry) -> LoggedFood {
             fat: total(of_serving.fat),
         },
         serving: entry.food().and(serving(content)),
+        food: entry
+            .food()
+            .filter(|food| !food.source.is_empty())
+            .and_then(|food| logged_as(food, content)),
         log_id: entry.log_id,
     }
+}
+
+/// The food logged, only with the serving it was logged with.
+fn logged_as(food: &FoodMetaData, content: &FoodContent) -> Option<Food> {
+    Some(Food {
+        id: food.food_id.clone(),
+        name: food.food_name.clone(),
+        brand: food.brand_name.clone(),
+        source: food.source.clone(),
+        region: food.region_code.clone(),
+        language: food.language_code.clone(),
+        servings: vec![serving(content)?],
+        last: None,
+    })
 }
 
 fn serving(content: &FoodContent) -> Option<FoodServing> {

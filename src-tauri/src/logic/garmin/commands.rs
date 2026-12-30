@@ -6,8 +6,8 @@ use crate::{
     dto::{
         devices::DeviceListItem,
         foods::{
-            CustomFood, CustomFoodValues, Food, FoodDay, FoodNutrients, FoodPage, Recipe,
-            RecipeSummary, UsualFoods,
+            CustomFood, CustomFoodValues, CustomMeal, CustomMealSummary, Food, FoodDay,
+            FoodNutrients, FoodPage, Recipe, RecipeIngredient, RecipeSummary, UsualFoods,
         },
     },
     logic::garmin,
@@ -251,6 +251,49 @@ pub async fn delete_custom_food(
     garmin::delete_custom_food(&settings, &connect, id).await
 }
 
+/// The meals of the user in Connect, by name.
+/// On failure, shows a persistent error notification and rejects with the message.
+#[tauri_rs_ts_ipc::command]
+pub async fn get_custom_meals(
+    settings: State<'_, SettingsLock>,
+    connect: State<'_, ConnectHandle>,
+) -> Result<Vec<CustomMealSummary>, String> {
+    garmin::get_custom_meals(&settings, &connect).await
+}
+
+/// The meal `id` of the user in Connect, with its foods.
+/// On failure, shows a persistent error notification and rejects with the message.
+#[tauri_rs_ts_ipc::command]
+pub async fn get_custom_meal(
+    settings: State<'_, SettingsLock>,
+    connect: State<'_, ConnectHandle>,
+    id: u64,
+) -> Result<CustomMeal, String> {
+    garmin::get_custom_meal(&settings, &connect, id).await
+}
+
+/// Creates `meal` in Connect, or changes it if it has an id.
+/// On failure, shows a persistent error notification and rejects with the message.
+#[tauri_rs_ts_ipc::command]
+pub async fn save_custom_meal(
+    settings: State<'_, SettingsLock>,
+    connect: State<'_, ConnectHandle>,
+    meal: CustomMeal,
+) -> Result<(), String> {
+    garmin::save_custom_meal(&settings, &connect, meal).await
+}
+
+/// Deletes the meal `id` of the user from Connect.
+/// On failure, shows a persistent error notification and rejects with the message.
+#[tauri_rs_ts_ipc::command]
+pub async fn delete_custom_meal(
+    settings: State<'_, SettingsLock>,
+    connect: State<'_, ConnectHandle>,
+    id: u64,
+) -> Result<(), String> {
+    garmin::delete_custom_meal(&settings, &connect, id).await
+}
+
 /// Marks `food` as a favorite of the user in Connect, suggesting its serving `serving`, or takes it out of
 /// them. On failure, shows a persistent error notification and rejects with the message.
 #[tauri_rs_ts_ipc::command]
@@ -281,6 +324,28 @@ pub async fn log_food(
     quantity: f64,
 ) -> Result<Option<FoodDay>, String> {
     let log = garmin::log_food(&settings, &connect, date, meal, &food, serving, quantity).await?;
+    Ok(match log {
+        Some(log) => Some(garmin::show_food_log(&pool, &app, date, log).await),
+        None => None,
+    })
+}
+
+/// Logs in Connect `foods`, those eaten of the meal `id` of the user, in the meal `meal` of the day at
+/// `date` (Unix seconds). Returns the day as it is left, `null` if it has to be asked. On failure, shows a
+/// persistent error notification and rejects with the message.
+#[tauri_rs_ts_ipc::command]
+#[allow(clippy::too_many_arguments)]
+pub async fn log_custom_meal(
+    app: AppHandle,
+    pool: State<'_, DatabasePool>,
+    settings: State<'_, SettingsLock>,
+    connect: State<'_, ConnectHandle>,
+    date: u32,
+    meal: u64,
+    id: u64,
+    foods: Vec<RecipeIngredient>,
+) -> Result<Option<FoodDay>, String> {
+    let log = garmin::log_custom_meal(&settings, &connect, date, meal, id, &foods).await?;
     Ok(match log {
         Some(log) => Some(garmin::show_food_log(&pool, &app, date, log).await),
         None => None,

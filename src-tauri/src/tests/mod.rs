@@ -23,6 +23,7 @@ mod copilot;
 mod create_activity;
 mod credentials;
 mod custom_foods;
+mod custom_meals;
 mod device_sync;
 mod dto;
 mod health;

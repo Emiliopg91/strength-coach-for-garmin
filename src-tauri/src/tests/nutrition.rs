@@ -347,30 +347,57 @@ fn changes_only_the_quantity_of_a_logged_food() {
 fn takes_an_answer_for_the_food_log_only_if_whole_and_changed() {
     let before = food_log();
     let update = updated_item(&before, "a", 1.5).unwrap();
-    assert!(!is_log_after(&before, &before, &update));
-    assert!(!is_log_after(&NutritionLog::default(), &before, &update));
+    assert!(!is_log_after(
+        &before,
+        &before,
+        std::slice::from_ref(&update)
+    ));
+    assert!(!is_log_after(
+        &NutritionLog::default(),
+        &before,
+        std::slice::from_ref(&update)
+    ));
 
     let mut after = food_log();
     after.meal_details[0].logged_foods[0].serving_qty = Some(1.5);
-    assert!(is_log_after(&after, &before, &update));
+    assert!(is_log_after(&after, &before, std::slice::from_ref(&update)));
 
     // Without the other meal, or the other food
     let mut partial = after.clone();
     partial.meal_details.pop();
-    assert!(!is_log_after(&partial, &before, &update));
+    assert!(!is_log_after(
+        &partial,
+        &before,
+        std::slice::from_ref(&update)
+    ));
     let mut partial = after.clone();
     partial.meal_details[0].logged_foods.pop();
-    assert!(!is_log_after(&partial, &before, &update));
+    assert!(!is_log_after(
+        &partial,
+        &before,
+        std::slice::from_ref(&update)
+    ));
 
     // The same food again, in the same amount as the one already logged
     let mut add = updated_item(&before, "a", 0.6).unwrap();
     add.log_id = None;
-    assert!(!is_log_after(&before, &before, &add));
+    assert!(!is_log_after(&before, &before, std::slice::from_ref(&add)));
     let mut after = food_log();
     let mut entry = after.meal_details[0].logged_foods[0].clone();
     entry.log_id = "c".into();
     after.meal_details[0].logged_foods.push(entry);
-    assert!(is_log_after(&after, &before, &add));
+    assert!(is_log_after(&after, &before, std::slice::from_ref(&add)));
+
+    // Several at once, as the foods of a meal of the user: all of them have to be there
+    let mut other = updated_item(&before, "a", 2.0).unwrap();
+    other.log_id = None;
+    let items = [add, other];
+    assert!(!is_log_after(&after, &before, &items));
+    let mut entry = after.meal_details[0].logged_foods[0].clone();
+    entry.log_id = "d".into();
+    entry.serving_qty = Some(2.0);
+    after.meal_details[0].logged_foods.push(entry);
+    assert!(is_log_after(&after, &before, &items));
 }
 
 #[test]

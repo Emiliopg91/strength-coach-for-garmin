@@ -18,8 +18,8 @@ const RECIPES_PATH: &str = "/nutrition-service/recipes";
 const RECIPES_PER_PAGE: usize = 20;
 /// Unit of the servings of a recipe, as the web of Connect creates them.
 const SERVING_UNIT: &str = "SERVING";
-/// Recipes asked at a time.
-const PARALLEL_REQUESTS: usize = 4;
+/// Recipes, or meals of the user, asked at a time.
+pub(super) const PARALLEL_REQUESTS: usize = 4;
 
 /// Of the recipe with the food id `id`.
 fn recipe_path(id: &str) -> String {
@@ -178,10 +178,16 @@ fn parse_ingredients(recipe: &Value) -> Option<Vec<RecipeIngredient>> {
         .collect()
 }
 
-fn parse_ingredient(value: &Value) -> Option<RecipeIngredient> {
+/// A food of a recipe, or of a meal of the user.
+pub(super) fn parse_ingredient(value: &Value) -> Option<RecipeIngredient> {
     let selected = first([
         &value["selectedNutritionContent"],
         &value["nutritionContent"],
+        // Nothing to choose from
+        match value["nutritionContents"].as_array().map(Vec::as_slice) {
+            Some([only]) => only,
+            _ => &Value::Null,
+        },
     ]);
     let chosen = first([&value["servingId"], &selected["servingId"]]).as_str()?;
     let mut whole = with_food_data(value, &Value::Null, &Value::Null)?;
@@ -205,35 +211,44 @@ fn parse_ingredient(value: &Value) -> Option<RecipeIngredient> {
         })
 }
 
-/// The ingredients to send, each food once per serving, as Connect rejects it twice.
+/// `ingredients` with each food once per serving, as Connect rejects it twice in a recipe.
+pub(super) fn merge_ingredients(ingredients: &[RecipeIngredient]) -> Vec<RecipeIngredient> {
+    let mut merged: Vec<RecipeIngredient> = Vec::new();
+    for ingredient in ingredients {
+        match merged
+            .iter_mut()
+            .find(|i| i.food.id == ingredient.food.id && i.serving == ingredient.serving)
+        {
+            Some(known) => known.quantity += ingredient.quantity,
+            None => merged.push(ingredient.clone()),
+        }
+    }
+    merged
+}
+
+/// The ingredients to send.
 fn ingredient_items(
     ingredients: &[RecipeIngredient],
     locale: &FoodLocale,
 ) -> Vec<RecipeIngredientItem> {
-    let mut items: Vec<RecipeIngredientItem> = Vec::new();
-    for ingredient in ingredients {
-        let RecipeIngredient {
-            food,
-            serving,
-            quantity,
-        } = ingredient;
-        match items
-            .iter_mut()
-            .find(|i| i.food_id == food.id && i.serving_id == *serving)
-        {
-            Some(item) => item.serving_qty += quantity,
-            None => items.push(RecipeIngredientItem {
-                food_id: food.id.clone(),
-                serving_id: serving.clone(),
-                serving_qty: *quantity,
-                food_source: food.source.clone(),
-                region_code: food.region.clone().or(locale.region.clone()),
-                language_code: food.language.clone().or(locale.language.clone()),
+    merge_ingredients(ingredients)
+        .into_iter()
+        .map(
+            |RecipeIngredient {
+                 food,
+                 serving,
+                 quantity,
+             }| RecipeIngredientItem {
+                food_id: food.id,
+                serving_id: serving,
+                serving_qty: quantity,
+                food_source: food.source,
+                region_code: food.region.or(locale.region.clone()),
+                language_code: food.language.or(locale.language.clone()),
                 delete_ingredient: false,
-            }),
-        }
-    }
-    items
+            },
+        )
+        .collect()
 }
 
 /// What to send to create `recipe`.

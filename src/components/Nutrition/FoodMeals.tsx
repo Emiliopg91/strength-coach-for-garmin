@@ -3,12 +3,14 @@ import { FoodDay, FoodMeal, LoggedFood } from "@/utils/backend/models";
 import { FoodUtils } from "@/utils/FoodUtils";
 import { openableRow } from "@/utils/RowUtils";
 import AddIcon from "@mui/icons-material/Add";
+import BookmarkAddIcon from "@mui/icons-material/BookmarkAdd";
 import ContentCopyIcon from "@mui/icons-material/ContentCopy";
 import ContentPasteIcon from "@mui/icons-material/ContentPaste";
 import { IconButton } from "@mui/material";
 import { useContext, useState } from "react";
 import { AddFoodModal } from "./modals/AddFoodModal";
 import { CopyFoodModal } from "./modals/CopyFoodModal";
+import { CustomMealModal } from "./modals/CustomMealModal";
 import { LoggedFoodModal } from "./modals/LoggedFoodModal";
 import { NutrientBars } from "./NutrientBars";
 import { Nutrients } from "./Nutrients";
@@ -30,6 +32,8 @@ export function FoodMeals({ date, meals, onChanged }: Props) {
         meal: FoodMeal;
         direction: "to" | "from";
     }>();
+
+    const [saving, setSaving] = useState<FoodMeal>();
 
     const amount = ({ serving, quantity }: LoggedFood) =>
         serving &&
@@ -63,6 +67,16 @@ export function FoodMeals({ date, meals, onChanged }: Props) {
                                 }
                             >
                                 <ContentCopyIcon fontSize="small" />
+                            </IconButton>
+                        )}
+                        {meal.foods.some((f) => f.food) && (
+                            <IconButton
+                                size="small"
+                                title={translate("save_as_custom_meal")}
+                                aria-label={translate("save_as_custom_meal")}
+                                onClick={() => setSaving(meal)}
+                            >
+                                <BookmarkAddIcon fontSize="small" />
                             </IconButton>
                         )}
                         <IconButton
@@ -119,6 +133,21 @@ export function FoodMeals({ date, meals, onChanged }: Props) {
                     meal={adding}
                     onClose={() => setAdding(undefined)}
                     onAdded={onChanged}
+                />
+            )}
+            {saving && (
+                <CustomMealModal
+                    meal={{
+                        id: null,
+                        name: "",
+                        foods: FoodUtils.loggedPortions(saving.foods),
+                    }}
+                    hint={
+                        saving.foods.some((f) => !f.food)
+                            ? translate("quick_calories_left_out")
+                            : undefined
+                    }
+                    onClose={() => setSaving(undefined)}
                 />
             )}
             {copying && (

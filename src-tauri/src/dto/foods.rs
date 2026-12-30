@@ -191,7 +191,29 @@ pub struct Recipe {
     pub ingredients: Vec<RecipeIngredient>,
 }
 
-/// A food in a recipe.
+/// A meal of the user: some foods with a name, to log them at once. Not one of the meals of a day.
+#[tauri_rs_ts_ipc::model]
+#[derive(Clone, Debug, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct CustomMeal {
+    /// `None` for a new one
+    pub id: Option<u64>,
+    pub name: String,
+    pub foods: Vec<RecipeIngredient>,
+}
+
+/// A meal of the user, in the list of them.
+#[tauri_rs_ts_ipc::model]
+#[derive(Clone, Debug, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct CustomMealSummary {
+    pub id: u64,
+    pub name: String,
+    /// `None` when any of them isn't understood
+    pub foods: Option<Vec<RecipeIngredient>>,
+}
+
+/// A food in a recipe, or in a meal of the user.
 #[tauri_rs_ts_ipc::model]
 #[derive(Clone, Debug, PartialEq)]
 #[serde(rename_all = "camelCase")]
@@ -199,7 +221,7 @@ pub struct RecipeIngredient {
     pub food: Food,
     /// Id of the one of its servings it is measured in
     pub serving: String,
-    /// Servings in the whole recipe
+    /// Servings in all of it
     pub quantity: f64,
 }
 
@@ -215,6 +237,8 @@ pub struct LoggedFood {
     pub quantity: f64,
     /// `None` for calories added without a food, which can only be deleted
     pub serving: Option<FoodServing>,
+    /// The food itself, only with that serving, to add it to a meal of the user
+    pub food: Option<Food>,
     /// Of all that was eaten
     pub nutrients: FoodNutrients,
 }

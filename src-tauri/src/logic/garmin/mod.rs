@@ -15,8 +15,9 @@ use crate::{
     dto::{
         devices::DeviceListItem,
         foods::{
-            CustomFood, CustomFoodValues, Food, FoodDay, FoodNutrients, FoodPage, FoodPortion,
-            Recipe, RecipeSummary, UsualFoods,
+            CustomFood, CustomFoodValues, CustomMeal, CustomMealSummary, Food, FoodDay,
+            FoodNutrients, FoodPage, FoodPortion, Recipe, RecipeIngredient, RecipeSummary,
+            UsualFoods,
         },
     },
     garmin::{
@@ -544,6 +545,121 @@ pub async fn delete_custom_food(
             settings,
             "error_deleting_custom_food",
             "Error deleting a custom food",
+        )
+    })
+}
+
+/// The meals of the user in Connect, by name.
+pub async fn get_custom_meals(
+    settings: &SettingsLock,
+    connect: &ConnectHandle,
+) -> Result<Vec<CustomMealSummary>, String> {
+    connect.custom_meals().await.map_err(|e| {
+        report_error(
+            e,
+            settings,
+            "error_getting_custom_meals",
+            "Error getting the custom meals",
+        )
+    })
+}
+
+/// The meal `id` of the user in Connect, with its foods.
+pub async fn get_custom_meal(
+    settings: &SettingsLock,
+    connect: &ConnectHandle,
+    id: u64,
+) -> Result<CustomMeal, String> {
+    connect.custom_meal(id).await.map_err(|e| {
+        report_error(
+            e,
+            settings,
+            "error_getting_custom_meals",
+            "Error getting a custom meal",
+        )
+    })
+}
+
+/// Creates `meal` in Connect, or changes it if it has an id.
+pub async fn save_custom_meal(
+    settings: &SettingsLock,
+    connect: &ConnectHandle,
+    meal: CustomMeal,
+) -> Result<(), String> {
+    let res = async {
+        connect
+            .save_custom_meal(&check_custom_meal(meal)?)
+            .await
+            .map_err(|e| e.to_string())
+    };
+    res.await.map_err(|e| {
+        report_error(
+            e,
+            settings,
+            "error_saving_custom_meal",
+            "Error saving a custom meal",
+        )
+    })
+}
+
+/// `meal` with its name trimmed, if what it has is valid.
+pub(crate) fn check_custom_meal(mut meal: CustomMeal) -> Result<CustomMeal, String> {
+    meal.name = meal.name.trim().to_string();
+    if meal.name.is_empty() || meal.name.chars().count() > MAX_FOOD_NAME {
+        return Err(format!(
+            "A meal needs a name of up to {MAX_FOOD_NAME} characters"
+        ));
+    }
+    check_foods(&meal.foods)?;
+    Ok(meal)
+}
+
+fn check_foods(foods: &[RecipeIngredient]) -> Result<(), String> {
+    if foods.is_empty() {
+        return Err("A meal needs foods".into());
+    }
+    foods.iter().try_for_each(|f| check_quantity(f.quantity))
+}
+
+/// Deletes the meal `id` of the user from Connect.
+pub async fn delete_custom_meal(
+    settings: &SettingsLock,
+    connect: &ConnectHandle,
+    id: u64,
+) -> Result<(), String> {
+    connect.delete_custom_meal(id).await.map_err(|e| {
+        report_error(
+            e,
+            settings,
+            "error_deleting_custom_meal",
+            "Error deleting a custom meal",
+        )
+    })
+}
+
+/// Logs in Connect `foods`, those eaten of the meal `id` of the user, in the meal `meal` of the day at
+/// `date`. Returns the food log it leaves, `None` if Connect doesn't tell it.
+pub async fn log_custom_meal(
+    settings: &SettingsLock,
+    connect: &ConnectHandle,
+    date: u32,
+    meal: u64,
+    id: u64,
+    foods: &[RecipeIngredient],
+) -> Result<Option<NutritionLog>, String> {
+    let res = async {
+        check_foods(foods)?;
+        connect
+            .log_custom_meal(day_at(date)?, meal, id, foods)
+            .await
+            .map_err(|e| e.to_string())
+    };
+    res.await.map_err(|e| {
+        report_error(
+            e,
+            settings,
+            "error_logging_food",
+            "Error logging a custom meal",
         )
     })
 }

@@ -171,6 +171,12 @@
   }
 }
 
+/* So the five lists fit */
+.food-tabs .MuiTab-root {
+  min-width: 0;
+  padding-inline: 8px;
+}
+
 /* The size of the serving and its unit, on a line */
 .custom-food-serving {
   display: grid;

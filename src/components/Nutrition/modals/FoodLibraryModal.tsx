@@ -5,16 +5,24 @@ import { useBackendEvent } from "@/hooks/useBackendEvent";
 import { useLoadingTask } from "@/hooks/useLoadingTask";
 import { BackendClient } from "@/utils/backend/client";
 import { BackendListener } from "@/utils/backend/listener";
-import { CustomFood, Recipe, RecipeSummary } from "@/utils/backend/models";
+import {
+    CustomFood,
+    CustomMeal,
+    CustomMealSummary,
+    Recipe,
+    RecipeSummary,
+} from "@/utils/backend/models";
 import { FoodUtils } from "@/utils/FoodUtils";
 import { openableRow } from "@/utils/RowUtils";
 import AddIcon from "@mui/icons-material/Add";
 import DeleteIcon from "@mui/icons-material/Delete";
 import { Button, IconButton, Tab, Tabs } from "@mui/material";
 import { useContext, useEffect, useEffectEvent, useState } from "react";
+import { CustomMealRows } from "../CustomMealRows";
 import { FoodPicker } from "../FoodPicker";
 import { Nutrients } from "../Nutrients";
 import { CustomFoodModal } from "./CustomFoodModal";
+import { CustomMealModal } from "./CustomMealModal";
 import { RecipeModal } from "./RecipeModal";
 
 /** The recipes of the user, to open them, create them or delete them. */
@@ -197,12 +205,90 @@ function CustomFoods() {
     );
 }
 
-/** The favorite foods, those created and the recipes the user has in Connect, to manage them. */
+/** The meals of the user, some foods to log at once, to open them, create them or delete them. */
+function CustomMeals() {
+    const { translate } = useContext(I18nSettingsContext);
+    const withLoading = useLoadingTask();
+    const [meals, setMeals] = useState<CustomMealSummary[]>();
+    const [editing, setEditing] = useState<{ meal?: CustomMeal }>();
+    const [deleting, setDeleting] = useState<CustomMealSummary>();
+
+    const load = () => {
+        withLoading(BackendClient.getCustomMeals()).then(setMeals);
+    };
+    const loadFirst = useEffectEvent(load);
+    useEffect(() => loadFirst(), []);
+    // The coach may create one
+    useBackendEvent<void>(BackendListener.onDataChanged, load);
+
+    const open = (id: number) => {
+        withLoading(BackendClient.getCustomMeal(id)).then((meal) =>
+            setEditing({ meal }),
+        );
+    };
+
+    const remove = (id: number) => {
+        setDeleting(undefined);
+        withLoading(BackendClient.deleteCustomMeal(id)).then(() =>
+            setMeals((current) => current?.filter((m) => m.id !== id)),
+        );
+    };
+
+    return (
+        <div className="dialog-fields">
+            {meals?.length === 0 && <span>{translate("no_custom_meals")}</span>}
+            {meals && (
+                <CustomMealRows
+                    meals={meals}
+                    onSelect={(meal) => open(meal.id)}
+                    action={(meal) => (
+                        <IconButton
+                            size="small"
+                            title={translate("delete_custom_meal")}
+                            aria-label={translate("delete_custom_meal")}
+                            onClick={(e) => {
+                                // Not to open it too
+                                e.stopPropagation();
+                                setDeleting(meal);
+                            }}
+                        >
+                            <DeleteIcon fontSize="small" />
+                        </IconButton>
+                    )}
+                />
+            )}
+            <div className="food-actions">
+                <Button startIcon={<AddIcon />} onClick={() => setEditing({})}>
+                    {translate("new_custom_meal")}
+                </Button>
+            </div>
+            {editing && (
+                <CustomMealModal
+                    meal={editing.meal}
+                    onClose={() => setEditing(undefined)}
+                    onSaved={load}
+                />
+            )}
+            {deleting && (
+                <ConfirmDialog
+                    title="delete_custom_meal"
+                    message="confirm_delete_from_connect"
+                    messageValues={[deleting.name]}
+                    confirmLabel="delete"
+                    onConfirm={() => remove(deleting.id)}
+                    onCancel={() => setDeleting(undefined)}
+                />
+            )}
+        </div>
+    );
+}
+
+/** The favorite foods, the foods and meals created and the recipes the user has in Connect, to manage them. */
 export function FoodLibraryModal({ onClose }: { onClose: () => void }) {
     const { translate } = useContext(I18nSettingsContext);
-    const [tab, setTab] = useState<"favorites" | "custom" | "recipes">(
-        "favorites",
-    );
+    const [tab, setTab] = useState<
+        "favorites" | "custom" | "meals" | "recipes"
+    >("favorites");
 
     return (
         <Modal
@@ -221,10 +307,12 @@ export function FoodLibraryModal({ onClose }: { onClose: () => void }) {
                             label={translate("favorite_foods")}
                         />
                         <Tab value="custom" label={translate("custom_foods")} />
+                        <Tab value="meals" label={translate("custom_meals")} />
                         <Tab value="recipes" label={translate("recipes")} />
                     </Tabs>
                     {tab === "favorites" && <FoodPicker />}
                     {tab === "custom" && <CustomFoods />}
+                    {tab === "meals" && <CustomMeals />}
                     {tab === "recipes" && <Recipes />}
                 </div>
             }

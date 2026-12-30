@@ -197,6 +197,20 @@ export interface CustomFoodValues {
   units: number;
 }
 
+// From src-tauri/src/dto/foods.rs
+export interface CustomMeal {
+  foods: RecipeIngredient[];
+  id: number | null;
+  name: string;
+}
+
+// From src-tauri/src/dto/foods.rs
+export interface CustomMealSummary {
+  foods: RecipeIngredient[] | null;
+  id: number;
+  name: string;
+}
+
 // From src-tauri/src/dto/devices.rs
 export interface DeviceListItem {
   connectRegistered: boolean;
@@ -469,6 +483,7 @@ export enum LoadingIssueKind {
 // From src-tauri/src/dto/foods.rs
 export interface LoggedFood {
   brand: string | null;
+  food: Food | null;
   logId: string;
   name: string;
   nutrients: FoodNutrients;

@@ -44,12 +44,13 @@ use crate::{
 };
 
 /// The tools that change something, the memories of the assistant included.
-const WRITE_TOOLS: [&str; 31] = [
+const WRITE_TOOLS: [&str; 33] = [
     "add_body_composition",
     "apply_progression_suggestion",
     "copy_meal",
     "create_activity",
     "create_custom_food",
+    "create_custom_meal",
     "delete_activity",
     "delete_body_composition",
     "delete_body_measurements",
@@ -57,6 +58,7 @@ const WRITE_TOOLS: [&str; 31] = [
     "delete_equipment_zone",
     "delete_logged_food",
     "forget",
+    "log_custom_meal",
     "log_food",
     "remember",
     "reschedule_workout",
@@ -755,6 +757,7 @@ fn tells_the_food_of_a_day() {
                 brand: None,
                 quantity: 0.6,
                 serving: Some(serving("g", 100.0)),
+                food: None,
                 nutrients: FoodNutrients {
                     calories: Some(66.6),
                     ..Default::default()

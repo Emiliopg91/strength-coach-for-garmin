@@ -94,9 +94,9 @@ or remove those that stop being true. Nothing personal about the user goes here.
 - **Favorite foods aren't edited**, only starred and unstarred, in a tab of their own when adding food. *Why*: the user
   wants them to find a food quickly. The coach doesn't manage favorites nor recipes for
   now.
-- **The foods the user creates in Connect (`customFood`) are supported**, reversing the decision to leave them out; the
-  custom meals (`customMeal`) come next. All online, nothing in the database. The coach finds, logs and creates them,
-  only with the figures the user gives, but doesn't change nor delete them. Setting up the meals of the day (`meals`) was
+- **The foods and meals the user creates in Connect (`customFood`, `customMeal`) are supported**, reversing the decision
+  to leave them out. All online, nothing in the database. The coach finds, logs and creates them, the foods only with
+  the figures the user gives, but doesn't change nor delete them. A meal is logged as separate foods, not grouped. Setting up the meals of the day (`meals`) was
   left out by the user.
 - **The last portion logged of a food is kept in its Connect favorite**, only for the favorites. Rejected: a local table.
   *Why*: the user wants it in the mobile app too.

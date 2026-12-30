@@ -224,4 +224,40 @@ describe("FoodUtils", () => {
         expect(FoodUtils.defaultUnit(["oz"])).toBe("oz");
         expect(FoodUtils.defaultUnit([])).toBe("");
     });
+
+    it("makes a meal of what was logged, without the calories of no food", () => {
+        const serving = {
+            id: "s1",
+            unit: "g",
+            units: 100,
+            nutrients: { calories: 200, protein: 10, carbs: null, fat: null },
+        };
+        const food = {
+            id: "a",
+            name: "a",
+            brand: null,
+            source: "GARMIN",
+            region: null,
+            language: null,
+            servings: [serving],
+            last: null,
+        };
+        const logged = {
+            logId: "1",
+            name: "a",
+            brand: null,
+            quantity: 0.5,
+            serving,
+            food,
+            nutrients: serving.nutrients,
+        };
+        const portions = FoodUtils.loggedPortions([
+            logged,
+            { ...logged, logId: "2", serving: null, food: null },
+        ]);
+        expect(portions).toEqual([{ food, serving: "s1", quantity: 0.5 }]);
+        expect(
+            FoodUtils.mealNutrients([...portions, ...portions]),
+        ).toMatchObject({ calories: 200, protein: 10, fat: null });
+    });
 });

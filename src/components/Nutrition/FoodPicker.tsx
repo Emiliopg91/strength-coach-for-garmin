@@ -1,7 +1,13 @@
 import { I18nSettingsContext } from "@/context/I18nSettingsContext";
 import { useLoadingTask } from "@/hooks/useLoadingTask";
 import { BackendClient } from "@/utils/backend/client";
-import { Food, FoodPage, FoodPortion } from "@/utils/backend/models";
+import {
+    CustomMeal,
+    CustomMealSummary,
+    Food,
+    FoodPage,
+    FoodPortion,
+} from "@/utils/backend/models";
 import { FoodUtils } from "@/utils/FoodUtils";
 import { openableRow } from "@/utils/RowUtils";
 import AddIcon from "@mui/icons-material/Add";
@@ -16,6 +22,7 @@ import {
     TextField,
 } from "@mui/material";
 import { useContext, useEffect, useState } from "react";
+import { CustomMealRows } from "./CustomMealRows";
 import { CustomFoodModal } from "./modals/CustomFoodModal";
 import { Nutrients } from "./Nutrients";
 
@@ -27,10 +34,14 @@ const LISTS = {
     recent: ["recent_foods", "no_recent_foods"],
     favorites: ["favorite_foods", "no_favorite_foods"],
     custom: ["custom_foods", "no_custom_foods"],
+    meals: ["custom_meals", "no_custom_meals"],
     recipes: ["recipes", "no_recipes"],
 } as const;
 
 type List = keyof typeof LISTS;
+
+/** The lists of foods, as the meals of the user aren't one. */
+type FoodList = Exclude<List, "meals">;
 
 /** Some foods to choose from, with a star to mark the favorites. */
 function FoodOptions({
@@ -115,10 +126,14 @@ type Props = {
     log?: { date: number; meal: number };
     /** With the portion last logged of a favorite. Without it, the foods are only shown, to mark the favorites */
     onSelect?: (food: Food, last?: FoodPortion) => void;
+    /** A meal of the user was chosen, only with `log` */
+    onSelectMeal?: (meal: CustomMeal) => void;
+    /** Whether the recipes can be chosen even without `log` */
+    recipes?: boolean;
 };
 
 /** Searches the food database of Connect, or shows the foods the user usually takes. */
-export function FoodPicker({ log, onSelect }: Props) {
+export function FoodPicker({ log, onSelect, onSelectMeal, recipes }: Props) {
     const { translate } = useContext(I18nSettingsContext);
     const withLoading = useLoadingTask();
     const [query, setQuery] = useState("");
@@ -128,14 +143,15 @@ export function FoodPicker({ log, onSelect }: Props) {
         options: string[];
     }>();
     const lists: List[] = log
-        ? ["recent", "favorites", "custom", "recipes"]
+        ? ["recent", "favorites", "custom", "meals", "recipes"]
         : onSelect
-          ? ["favorites", "custom"]
+          ? ["favorites", "custom", ...(recipes ? ["recipes" as const] : [])]
           : ["favorites"];
     const [list, setList] = useState(lists[0]);
     // Each one missing until it's known
-    const [foods, setFoods] = useState<Partial<Record<List, Food[]>>>({});
-    const shown = foods[list];
+    const [foods, setFoods] = useState<Partial<Record<FoodList, Food[]>>>({});
+    const [meals, setMeals] = useState<CustomMealSummary[]>();
+    const shown = list === "meals" ? undefined : foods[list];
     const [creating, setCreating] = useState(false);
     const [results, setResults] = useState<FoodPage & { query: string }>();
     const typed = query.trim();
@@ -246,10 +262,18 @@ export function FoodPicker({ log, onSelect }: Props) {
         }
     };
 
+    /** Asked again, as it's told whole or not at all. */
+    const selectMeal = (id: number) => {
+        withLoading(BackendClient.getCustomMeal(id)).then(onSelectMeal);
+    };
+
     const showList = (chosen: List) => {
         setList(chosen);
         if (chosen === "custom" && !foods.custom) {
             loadCustom();
+        }
+        if (chosen === "meals" && !meals) {
+            withLoading(BackendClient.getCustomMeals()).then(setMeals);
         }
         // Only asked for when wanted, as they take longer
         if (chosen === "recipes" && !foods.recipes) {
@@ -307,6 +331,7 @@ export function FoodPicker({ log, onSelect }: Props) {
                 <>
                     {lists.length > 1 && (
                         <Tabs
+                            className="food-tabs"
                             variant="fullWidth"
                             value={list}
                             onChange={(_, value) => showList(value)}
@@ -320,7 +345,7 @@ export function FoodPicker({ log, onSelect }: Props) {
                             ))}
                         </Tabs>
                     )}
-                    {shown?.length === 0 && (
+                    {(list === "meals" ? meals : shown)?.length === 0 && (
                         <span>{translate(LISTS[list][1])}</span>
                     )}
                     {shown && (
@@ -331,6 +356,12 @@ export function FoodPicker({ log, onSelect }: Props) {
                             onFavorite={
                                 list === "recipes" ? undefined : setFavorite
                             }
+                        />
+                    )}
+                    {list === "meals" && meals && (
+                        <CustomMealRows
+                            meals={meals}
+                            onSelect={(meal) => selectMeal(meal.id)}
                         />
                     )}
                     {list === "custom" && (

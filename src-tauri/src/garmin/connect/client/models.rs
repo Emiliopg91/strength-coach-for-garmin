@@ -547,7 +547,7 @@ pub struct NutritionSettings {
 #[serde(rename_all = "camelCase")]
 pub struct FoodLogRequest {
     pub meal_date: NaiveDate,
-    pub food_log_items: [FoodLogItem; 1],
+    pub food_log_items: Vec<FoodLogItem>,
 }
 
 /// A food to log, or already logged to change it
