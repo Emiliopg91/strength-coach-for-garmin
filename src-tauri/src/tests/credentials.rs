@@ -1,4 +1,4 @@
-use crate::garmin::connect::credentials::parts::{
+use crate::garmin::connect::auth::credentials::parts::{
     MAX_PART_SIZE, MAX_VALUE_SIZE, count, join, split,
 };
 

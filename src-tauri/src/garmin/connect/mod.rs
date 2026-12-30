@@ -3,16 +3,10 @@ pub mod client;
 pub mod errors;
 
 pub mod activities;
-pub(crate) mod credentials;
-pub mod custom_foods;
-pub mod custom_meals;
-pub mod foods;
-pub mod health;
+pub(crate) mod auth;
+pub mod body;
 pub mod nutrition;
 mod profile;
-pub mod recipes;
-mod session;
-mod weight;
 pub mod workouts;
 
 use std::{
@@ -24,7 +18,7 @@ use chrono::NaiveDate;
 use tauri_plugin_log::log::{error, warn};
 
 pub use activities::{ActivityEffort, ConnectActivityEdits};
-pub use session::ConnectPrompter;
+pub use auth::session::ConnectPrompter;
 
 use crate::garmin::connect::{
     client::{

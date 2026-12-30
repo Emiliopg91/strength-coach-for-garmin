@@ -4,7 +4,9 @@ use crate::{
     dto::foods::{CustomFoodValues, FoodNutrients, OtherNutrients},
     garmin::connect::{
         FoodLocale,
-        custom_foods::{changed_custom_food, new_custom_food, parse_custom_food, parse_units},
+        nutrition::custom_foods::{
+            changed_custom_food, new_custom_food, parse_custom_food, parse_units,
+        },
     },
     logic::garmin::check_custom_food,
 };

@@ -5,13 +5,11 @@ use reqwest::Method;
 use serde_json::{Map, Value, json};
 use tauri_plugin_log::log::warn;
 
-use super::{
-    ConnectClient, FoodLocale,
-    client::GarminError,
-    errors::Result,
-    foods::{encode, foods_error, parse_food},
+use super::foods::{encode, foods_error, parse_food};
+use crate::{
+    dto::foods::{CustomFood, CustomFoodValues, Food},
+    garmin::connect::{ConnectClient, FoodLocale, client::GarminError, errors::Result},
 };
-use crate::dto::foods::{CustomFood, CustomFoodValues, Food};
 
 const CUSTOM_FOODS_PATH: &str = "/nutrition-service/customFood";
 const UNITS_PATH: &str = "/nutrition-service/metadata/customFoodServingUnits";

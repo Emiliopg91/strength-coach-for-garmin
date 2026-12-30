@@ -2,7 +2,7 @@ use serde_json::{Value, json};
 
 use crate::garmin::connect::{
     FoodLocale,
-    recipes::{changed_recipe, new_recipe, parse_recipe, parse_summary},
+    nutrition::recipes::{changed_recipe, new_recipe, parse_recipe, parse_summary},
 };
 
 fn locale() -> FoodLocale {

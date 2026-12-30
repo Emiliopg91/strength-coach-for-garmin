@@ -1,3 +1,11 @@
+//! What the user eats: the totals of each day here, and the food log of Connect+ in the rest, with its
+//! foods, meals and recipes.
+
+pub mod custom_foods;
+pub mod custom_meals;
+pub mod foods;
+pub mod recipes;
+
 use std::collections::BTreeMap;
 
 use chrono::NaiveDate;
@@ -6,7 +14,7 @@ use tauri_plugin_log::log::{info, warn};
 
 use super::{
     ConnectClient,
-    health::{day_chunks, to_int},
+    body::health::{day_chunks, to_int},
     log_error, with_retry,
 };
 use crate::{

@@ -9,13 +9,17 @@ use serde_json::{Value, json};
 use tauri_plugin_log::log::warn;
 
 use super::{
-    ConnectClient, FoodLocale,
-    client::{GarminError, NutritionLog},
-    errors::Result,
     foods::foods_error,
     recipes::{PARALLEL_REQUESTS, merge_ingredients, parse_ingredient},
 };
-use crate::dto::foods::{CustomMeal, CustomMealSummary, RecipeIngredient};
+use crate::{
+    dto::foods::{CustomMeal, CustomMealSummary, RecipeIngredient},
+    garmin::connect::{
+        ConnectClient, FoodLocale,
+        client::{GarminError, NutritionLog},
+        errors::Result,
+    },
+};
 
 const CUSTOM_MEALS_PATH: &str = "/nutrition-service/customMeal";
 const CUSTOM_MEALS_PER_PAGE: usize = 20;

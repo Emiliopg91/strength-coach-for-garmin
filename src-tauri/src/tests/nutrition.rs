@@ -9,11 +9,14 @@ use crate::{
     },
     garmin::connect::{
         client::{DailySummaries, NutritionLog, QuickAddItem},
-        foods::{
-            barcode, copy_request, food_day, is_log_after, is_log_after_quick_add, meal_time,
-            parse_favorites, parse_foods, parse_suggestions, updated_item,
+        nutrition::{
+            DownloadedNutrition,
+            foods::{
+                barcode, copy_request, food_day, is_log_after, is_log_after_quick_add, meal_time,
+                parse_favorites, parse_foods, parse_suggestions, updated_item,
+            },
+            merge_nutrition,
         },
-        nutrition::{DownloadedNutrition, merge_nutrition},
     },
     logic::garmin::{
         check_quick_add,

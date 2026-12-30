@@ -4,8 +4,8 @@ use rusqlite_orm::database::DatabasePool;
 use crate::{
     dao::body::health::Health,
     garmin::connect::{
+        body::health::merge_health,
         client::{BodyBatteryReport, DailySummaries, HrvSummaries, SleepSummary},
-        health::merge_health,
     },
     logic::garmin::helpers::connect::health::{
         REFRESHED_DAYS, SYNCED_DAYS, first_day_to_fetch, store_health,

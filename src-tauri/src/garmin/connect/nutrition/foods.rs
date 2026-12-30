@@ -6,13 +6,14 @@ use serde::Serialize;
 use serde_json::Value;
 use tauri_plugin_log::log::{debug, warn};
 
-use super::{ConnectClient, FoodLocale, custom_meals::parse_meal_summary, log_error, with_retry};
+use super::custom_meals::parse_meal_summary;
 use crate::{
     dto::foods::{
         CustomMealSummary, Favorites, Food, FoodDay, FoodMeal, FoodNutrients, FoodPage,
         FoodPortion, FoodServing, LoggedFood, RecipeIngredient,
     },
     garmin::connect::{
+        ConnectClient, FoodLocale,
         client::{
             FavoriteFoodRequest, FoodContent, FoodCopyItem, FoodCopyRequest, FoodLogItem,
             FoodLogRequest, FoodMetaData, GarminError, LoggedFoodEntry, NutritionContent,
@@ -20,6 +21,7 @@ use crate::{
             QuickAddRequest,
         },
         errors::{ConnectError, Result},
+        log_error, with_retry,
     },
 };
 

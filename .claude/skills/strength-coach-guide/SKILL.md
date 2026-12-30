@@ -24,7 +24,7 @@ fit together and the conventions the code follows.
 | `src-tauri/src/ai/` | AI providers of the assistant, each running a command installed on the computer, in `providers/`: `claude_code.rs`, and `codex.rs` and `copilot.rs` over JSON-RPC (`json_rpc.rs`); `registry.rs` builds them and caches their models |
 | `src-tauri/src/mcp/` | MCP server the assistant reads and changes the profile's data through: `server.rs` holds `CoachServer` and what the tools share (confirming a change, telling the views to reload, errors); `tools/<domain>.rs` one file per domain with its tools, params, helpers and router, read-only tools annotated `read_only_hint`; `output.rs` the JSON they return, `confirm.rs` the Markdown of the confirmations |
 | `src-tauri/src/mtp/`, `udev/` | USB device access and udev rules |
-| `src-tauri/src/connect/` | Garmin Connect client — own code; HTTP through the shared reqwest client in `utils/http.rs` |
+| `src-tauri/src/garmin/connect/` | Garmin Connect client — own code; HTTP through the shared reqwest client in `utils/http.rs`. A folder per domain (`auth/`, `body/`, `nutrition/`), or a file when one is enough (`activities.rs`, `workouts.rs`, `profile.rs`); `client/` has the requests and their models |
 | `src-tauri/src/tests/` | Backend tests (`#[cfg(test)] mod tests` in `lib.rs`) |
 | `src/components/<Area>/` | React UI per tab: Home, Activities, Exercises, Workouts, BodyComposition, BodyMeasurements, Health, Nutrition, Profiles, Report |
 | `src/context/` | Providers: App, Device, I18nSettings, Loading |
@@ -107,7 +107,7 @@ Extra entry points: `workout.html`/`src/workout.tsx` (printable workout),
   workflow. What differs is behind `#[cfg(target_os = "linux")]` / `#[cfg(windows)]` in the module
   that needs it, with the same function on both sides: `utils/constants.rs` (folders, locale),
   `utils/single_instance.rs`, `utils/{pdf,notifications}.rs`, `logic/app/helpers/profiles.rs`
-  (restart) and `garmin/connect/credentials.rs` (the Windows keyring limits each entry to 2560
+  (restart) and `garmin/connect/auth/credentials.rs` (the Windows keyring limits each entry to 2560
   bytes, so values are split). udev and the AppImage only exist on Linux. Dependencies of one
   platform go in its `[target.…]` table of `Cargo.toml`, and the Windows bundle in
   `tauri.windows.conf.json`.

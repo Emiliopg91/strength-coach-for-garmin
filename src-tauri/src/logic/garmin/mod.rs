@@ -22,7 +22,7 @@ use crate::{
     },
     garmin::{
         DownloadedFiles,
-        connect::{client::NutritionLog, errors::ConnectError, foods::food_day},
+        connect::{client::NutritionLog, errors::ConnectError, nutrition::foods::food_day},
     },
     logic::{
         activities::helpers::import::{finish_activity_import, import_pending_activities},

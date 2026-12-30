@@ -3,7 +3,7 @@ use std::collections::BTreeMap;
 use chrono::{Days, NaiveDate};
 use tauri_plugin_log::log::info;
 
-use super::{ConnectClient, log_error, with_retry};
+use crate::garmin::connect::{ConnectClient, log_error, with_retry};
 use crate::{
     dao::body::health::Health,
     garmin::connect::{
@@ -80,7 +80,7 @@ impl ConnectClient {
 
 /// First and last day of each request from `from` (or the last `HEALTH_HISTORY_DAYS` without it) to
 /// `today`, both included.
-pub(super) fn day_chunks(
+pub(in crate::garmin::connect) fn day_chunks(
     from: Option<NaiveDate>,
     today: NaiveDate,
 ) -> impl Iterator<Item = (NaiveDate, NaiveDate)> {

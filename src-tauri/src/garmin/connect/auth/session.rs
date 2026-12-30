@@ -2,11 +2,11 @@ use futures_util::future::BoxFuture;
 use serde::{Serialize, de::DeserializeOwned};
 use tauri_plugin_log::log::{info, warn};
 
-use super::{ConnectClient, Session, log_error, with_retry};
+use super::credentials::Credential;
+use crate::garmin::connect::{ConnectClient, Session, log_error, with_retry};
 use crate::{
     garmin::connect::{
         client::{GarminError, SsoClient},
-        credentials::Credential,
         errors::{ConnectError, Result},
     },
     utils::{constants, isolation::is_isolated},
@@ -14,9 +14,9 @@ use crate::{
 
 /// Keyring keys, stored prefixed with the profile name (see `keyring_entry`). Before profiles they
 /// were stored as is.
-pub(super) const KEYRING_EMAIL: &str = "garmin-email";
-pub(super) const KEYRING_OAUTH1: &str = "garmin-oauth1";
-pub(super) const KEYRING_OAUTH2: &str = "garmin-oauth2";
+pub(in crate::garmin::connect) const KEYRING_EMAIL: &str = "garmin-email";
+pub(in crate::garmin::connect) const KEYRING_OAUTH1: &str = "garmin-oauth1";
+pub(in crate::garmin::connect) const KEYRING_OAUTH2: &str = "garmin-oauth2";
 
 /// Asks the user for the inputs a Garmin Connect login needs. Each future resolves to `None` if
 /// the user cancels.
@@ -36,7 +36,7 @@ impl Session {
     /// Session stored in the keyring of the current profile. Each read opens its own connection to
     /// the keyring and the app waits for them to start, so the tokens are read at once; after the
     /// email, as a locked keyring is unlocked by the first read and must not ask the user twice.
-    pub(super) fn load() -> Self {
+    pub(in crate::garmin::connect) fn load() -> Self {
         let email = ConnectClient::read_keyring(KEYRING_EMAIL).unwrap_or(None);
         let (oauth1, oauth2) = std::thread::scope(|scope| {
             let oauth1 =
@@ -148,7 +148,7 @@ impl ConnectClient {
 
     /// Gets a new token, asking for a new login if the session was rejected. Must be called with
     /// `auth` held.
-    pub(super) async fn refresh_token(&self) -> Result<()> {
+    pub(in crate::garmin::connect) async fn refresh_token(&self) -> Result<()> {
         // Never logged in: the login is only started on demand from the settings
         let oauth1 = self.session.read().unwrap().oauth1.clone();
         let Some(oauth1) = &oauth1 else {
@@ -192,7 +192,7 @@ impl ConnectClient {
     /// Moves the pre-profiles keyring entries to the current profile's keys, unless it already
     /// has its own. Runs once per entry: the legacy one is deleted after the copy. Returns whether
     /// any was moved.
-    pub(super) fn migrate_legacy_keyring() -> bool {
+    pub(in crate::garmin::connect) fn migrate_legacy_keyring() -> bool {
         if is_isolated() {
             return false;
         }
@@ -320,7 +320,9 @@ impl ConnectClient {
             })
     }
 
-    pub(super) fn read_keyring<T: DeserializeOwned>(key: &str) -> Result<Option<T>> {
+    pub(in crate::garmin::connect) fn read_keyring<T: DeserializeOwned>(
+        key: &str,
+    ) -> Result<Option<T>> {
         if is_isolated() {
             return Ok(None);
         }

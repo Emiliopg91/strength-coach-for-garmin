@@ -73,8 +73,8 @@ Keep verification light: run the minimal relevant check, not the full lint+test+
   `tauri-rs-ts-ipc/`.
 - `dto/` — types crossing the IPC, annotated `#[tauri_rs_ts_ipc::model]` with `#[serde(rename_all = "camelCase")]`.
 - `fit/` — FIT parser (activities in) and writer (workouts/schedules out).
-- `garmin/connect/` (own Garmin Connect client, HTTP via the shared reqwest client in `utils/http.rs`) and
-  `garmin/mtp/` (USB); `udev/` for udev rules.
+- `garmin/connect/` (own Garmin Connect client, HTTP via the shared reqwest client in `utils/http.rs`, with a folder per
+  domain that needs several files) and `garmin/mtp/` (USB); `udev/` for udev rules.
 - `utils/events.rs` — one `#[derive(TsEvent)]` type per backend→frontend event.
 - `lib.rs` — the `tauri_rs_ts_ipc::ipc!` macro lists every command and event; `schema_ddls()` registers migrations.
 

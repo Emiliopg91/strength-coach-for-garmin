@@ -5,13 +5,15 @@ use futures_util::{StreamExt, stream};
 use reqwest::Method;
 use serde_json::{Value, json};
 
-use super::{
-    ConnectClient, FoodLocale,
-    client::{GarminError, RecipeIngredientItem, RecipeRequest},
-    errors::Result,
-    foods::{encode, foods_error, parse_food},
+use super::foods::{encode, foods_error, parse_food};
+use crate::{
+    dto::foods::{Food, Recipe, RecipeIngredient, RecipeSummary},
+    garmin::connect::{
+        ConnectClient, FoodLocale,
+        client::{GarminError, RecipeIngredientItem, RecipeRequest},
+        errors::Result,
+    },
 };
-use crate::dto::foods::{Food, Recipe, RecipeIngredient, RecipeSummary};
 
 const RECIPES_PATH: &str = "/nutrition-service/recipes";
 /// The most Connect allows.

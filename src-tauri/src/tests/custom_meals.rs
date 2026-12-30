@@ -3,10 +3,12 @@ use serde_json::{Value, json};
 use crate::{
     garmin::connect::{
         FoodLocale,
-        custom_meals::{
-            changed_custom_meal, new_custom_meal, parse_custom_meal, parse_meal_summary,
+        nutrition::{
+            custom_meals::{
+                changed_custom_meal, new_custom_meal, parse_custom_meal, parse_meal_summary,
+            },
+            foods::{parse_favorite_meals, parse_favorites},
         },
-        foods::{parse_favorite_meals, parse_favorites},
     },
     logic::garmin::check_custom_meal,
 };

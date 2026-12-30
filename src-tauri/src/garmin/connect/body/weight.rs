@@ -1,6 +1,6 @@
 use tauri_plugin_log::log::info;
 
-use super::{ConnectClient, log_error, with_retry};
+use crate::garmin::connect::{ConnectClient, log_error, with_retry};
 use crate::{
     dao::body::composition::BodyComposition,
     garmin::connect::{

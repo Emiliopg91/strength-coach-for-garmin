@@ -2,8 +2,8 @@ use chrono::{DateTime, Local, NaiveDate};
 use rusqlite_orm::database::DatabasePool;
 
 use crate::{
-    dao::body::nutrition::Nutrition, garmin::connect::client::NutritionLog,
-    garmin::connect::health::to_int,
+    dao::body::nutrition::Nutrition, garmin::connect::body::health::to_int,
+    garmin::connect::client::NutritionLog,
 };
 
 /// Local day at `date`, Unix seconds.
