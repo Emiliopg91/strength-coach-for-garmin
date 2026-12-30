@@ -28,6 +28,8 @@ Weeks and months are counted back from today. All but the daily chart leave out 
 
 ## Days
 
+![Every health metric of a day](../resources/screenshots/screenshot18.png)
+
 The list has a row per day, with the HRV colored by whether it is below, within or above your baseline. The Body Battery is the level the day ended with, or the latest one downloaded for today, with the charged and the drained in parentheses. The steps are followed by the goal of that day. Click a day to see all its metrics, including the sleep stages, the Body Battery charged and drained and the intensity minutes. The calories, consumed and burned, are in [Nutrition](nutrition.md).
 
 ---

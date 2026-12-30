@@ -18,6 +18,7 @@ Plug in your watch and your activities are imported, analyzed and turned into yo
 | ![Exercises with personal records and 1RM](resources/screenshots/screenshot6.png) | ![Exercise detail with a progression suggestion and its history](resources/screenshots/screenshot7.png) |
 | ![Health metrics with the HRV chart](resources/screenshots/screenshot16.png) | ![The coach answering about the bench press](resources/screenshots/screenshot19.png) |
 | ![Body composition](resources/screenshots/screenshot8.png) | ![Equipment: adjustable dumbbells and the weights they can be set to](resources/screenshots/screenshot11.png) |
+| ![Nutrition: calories consumed and burned each day](resources/screenshots/screenshot17.png) | ![The meals of a day, with their goals and food](resources/screenshots/screenshot27.png) |
 
 All the data in the screenshots, including locations, routes and maps, is fictitious.
 

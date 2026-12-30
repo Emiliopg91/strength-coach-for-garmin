@@ -14,7 +14,7 @@ Changed workouts are sent the next time the watch is plugged in or through Garmi
 
 ### A step has no plate notes
 
-Check that the exercise has equipment assigned, that the workout has **automatic notes** on, and that the weight can be built with your equipment; otherwise the workout lists it as a loading issue.
+Check that the exercise has equipment assigned, that the workout has the [zone](equipment.md#training-zones) of that equipment, and that the weight can be built with your equipment; otherwise the workout lists it as a loading issue.
 
 ### No progression is suggested
 
@@ -27,6 +27,10 @@ Edit its sets in the activity detail; records, 1RM and progression follow the ed
 ### There is no Health tab
 
 It only appears while you are signed in to Garmin Connect, from **Profiles**.
+
+### The details of a day in Nutrition don't show its meals
+
+They need a session in Garmin Connect, an internet connection and Connect+, as the app doesn't store the food. The calories and macros of the day are shown anyway.
 
 ### The coach says its provider is not installed, or doesn't list it
 
