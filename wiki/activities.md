@@ -36,7 +36,7 @@ Along with its times, calories, training load and training effect, each activity
 - **Editing**: fix the exercise, weight or reps of any set, as the watch often gets them wrong. Edits are also sent to Garmin Connect when the activity came from there.
 - **Perceived effort** (1–10, from *Very light* to *Maximum*) and **feeling** (from *Very weak* to *Very strong*).
 - **Notes** for the whole activity.
-- **Worked muscles** on the body map, with the exercises that worked each one as a primary or secondary muscle when hovering it, and heart rate. In the activities imported from version 7.1.0 on, the heart rate chart also tells the set of each moment.
+- **Worked muscles** on the body map, with the exercises that worked each one as a primary or secondary muscle when hovering it, and heart rate. In the activities imported from version 7.1.0 on, the heart rate chart also tells the set of each moment and leaves the pauses out.
 - **Records**: a gold trophy marks the sets that are a personal record, and a silver one those that were when you did them but have been beaten since.
 
 ## Intensity and performance

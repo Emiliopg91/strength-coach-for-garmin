@@ -420,11 +420,11 @@ describe("ActivityUtils.detailsFromBackend - heart rate", () => {
         );
 
         expect(details.hrBreathData).toEqual([
-            { idx: 0, time: 0, hr: 100, avg: 144, zone: 1, set: null },
-            { idx: 1, time: 1, hr: 125, avg: 144, zone: 2, set: null },
-            { idx: 2, time: 2, hr: 150, avg: 144, zone: 3, set: null },
-            { idx: 3, time: 3, hr: 165, avg: 144, zone: 4, set: null },
-            { idx: 4, time: 4, hr: 180, avg: 144, zone: 5, set: null },
+            { idx: 0, time: 0, pos: 0, hr: 100, avg: 144, zone: 1, set: null },
+            { idx: 1, time: 1, pos: 1, hr: 125, avg: 144, zone: 2, set: null },
+            { idx: 2, time: 2, pos: 2, hr: 150, avg: 144, zone: 3, set: null },
+            { idx: 3, time: 3, pos: 3, hr: 165, avg: 144, zone: 4, set: null },
+            { idx: 4, time: 4, pos: 4, hr: 180, avg: 144, zone: 5, set: null },
         ]);
     });
 
@@ -444,13 +444,29 @@ describe("ActivityUtils.detailsFromBackend - heart rate", () => {
             kgToKg,
         );
 
-        const recorded = details.hrBreathData.filter((d) =>
-            [0, 5, 40].includes(d.time),
-        );
-        expect(recorded.map((d) => d.set)).toEqual([null, 0, 3]);
+        expect(details.hrBreathData.map((d) => d.set)).toEqual([null, 0, 3]);
     });
 
-    it("fills the gaps between recorded samples every second, with no set", () => {
+    it("leaves the pauses out of the chart, but not of the times", () => {
+        const details = ActivityUtils.detailsFromBackend(
+            makeDetails({
+                timerTime: 70,
+                heartRates: [100, 110, 120, 130, 140],
+                recordTimes: [0, 60, 1000, 1005, 2000],
+            }),
+            kgToKg,
+        );
+
+        expect(details.hrBreathData.map((d) => [d.time, d.pos])).toEqual([
+            [0, 0],
+            [60, 60],
+            [1000, 61],
+            [1005, 66],
+            [2000, 67],
+        ]);
+    });
+
+    it("keeps only the recorded samples, without filling the gaps between them", () => {
         const details = ActivityUtils.detailsFromBackend(
             makeDetails({
                 timerTime: 10,
@@ -465,13 +481,9 @@ describe("ActivityUtils.detailsFromBackend - heart rate", () => {
             details.hrBreathData.map((d) => [d.idx, d.time, d.hr, d.set]),
         ).toEqual([
             [0, 0, 100, 0],
-            [1, 1, 110, null],
-            [2, 2, 120, null],
-            [3, 3, 130, null],
-            [4, 4, 140, 0],
-            // Not across an invalid sample
-            [5, 6, 0, 0],
-            [6, 9, 150, 0],
+            [1, 4, 140, 0],
+            // The one at 6, without heart rate, is left out
+            [2, 9, 150, 0],
         ]);
     });
 

@@ -11,6 +11,10 @@ const SEMICIRCLE_TO_DEGREES = 180.0 / 2 ** 31;
 /** Max heart rate assumed for activities without the zones of the device. */
 const DEFAULT_MAX_HR = 189;
 
+/// Seconds without heart rate from which the chart leaves the time out, as a pause: while recording,
+/// the watches rarely take more than a minute between samples
+const HR_PAUSE_SECONDS = 60;
+
 const startOfDay = (d: Date) =>
     new Date(d.getFullYear(), d.getMonth(), d.getDate());
 
@@ -86,6 +90,8 @@ export interface ActivityFrontDetails extends ActivityDetails {
         /** Seconds since the start of the activity: the recorded one, or spread evenly over the
          * timer time in activities imported before the times were stored. */
         time: number;
+        /** Place in the chart: `time` without the pauses. */
+        pos: number;
         hr: number;
         avg: number;
         /** Heart rate zone, from 1 to 5. */
@@ -387,38 +393,28 @@ export class ActivityUtils {
                           .sort((a, b) => a.start - b.start)
                     : [];
                 let next = 0;
-
-                const push = (time: number, hr: number, set: number | null) =>
-                    details.hrBreathData.push({
-                        idx: details.hrBreathData.length,
-                        time,
-                        hr,
-                        avg: details.hrRanges[1],
-                        zone: zoneOf(hr) + 1,
-                        set,
-                    });
+                let paused = 0;
 
                 validHrs.forEach((hr, idx) => {
+                    // Without heart rate, left out: the line joins the samples at both sides
+                    if (hr === 0) return;
                     const time = timeOf(idx);
-                    // The recorded samples come at an irregular pace: the gaps between two valid
-                    // ones are filled every second along the line joining them, with no set, as
-                    // none was recorded there
                     const prev = details.hrBreathData.at(-1);
-                    if (recorded && prev && prev.hr > 0 && hr > 0) {
-                        for (let t = prev.time + 1; t < time; t++) {
-                            const fraction =
-                                (t - prev.time) / (time - prev.time);
-                            push(
-                                t,
-                                Math.round(prev.hr + (hr - prev.hr) * fraction),
-                                null,
-                            );
-                        }
+                    if (prev && time - prev.time > HR_PAUSE_SECONDS) {
+                        paused += time - prev.time - 1;
                     }
                     while (next < starts.length && starts[next].start <= time) {
                         next++;
                     }
-                    push(time, hr, next > 0 ? starts[next - 1].set : null);
+                    details.hrBreathData.push({
+                        idx: details.hrBreathData.length,
+                        time,
+                        pos: time - paused,
+                        hr,
+                        avg: details.hrRanges[1],
+                        zone: zoneOf(hr) + 1,
+                        set: next > 0 ? starts[next - 1].set : null,
+                    });
                 });
             }
         }

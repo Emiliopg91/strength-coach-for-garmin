@@ -20,6 +20,7 @@ type Props = {
     hrBreathData: {
         idx: number;
         time: number;
+        pos: number;
         hr: number;
         avg: number;
         zone: number;
@@ -80,12 +81,12 @@ export function ActivityHeartRateChart({
         useContext(I18nSettingsContext);
 
     // Two stops per run of the same zone, not per sample: there can be thousands of samples. Placed
-    // by time, as the x axis, since samples aren't evenly spaced
-    const first = hrBreathData[0].time;
-    const span = hrBreathData[hrBreathData.length - 1].time - first || 1;
+    // by position, as the x axis, since samples aren't evenly spaced
+    const first = hrBreathData[0].pos;
+    const span = hrBreathData[hrBreathData.length - 1].pos - first || 1;
     const toOffset = (idx: number) => {
         const sample = hrBreathData[Math.min(idx, hrBreathData.length - 1)];
-        return `${((sample.time - first) / span) * 100}%`;
+        return `${((sample.pos - first) / span) * 100}%`;
     };
     const hrGradientStops = ActivityUtils.zoneRuns(hrBreathData).flatMap(
         ({ start, end, zone }) => [
@@ -151,7 +152,7 @@ export function ActivityHeartRateChart({
                     />
                     <CartesianGrid stroke="transparent" />
                     <XAxis
-                        dataKey="time"
+                        dataKey="pos"
                         type="number"
                         domain={["dataMin", "dataMax"]}
                         tick={false}
