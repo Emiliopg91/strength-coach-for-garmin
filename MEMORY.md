@@ -150,8 +150,9 @@ How those of `resources/screenshots/` were taken in December 2026 (`9f84d9d5`), 
   the user's `config.json`. *Why*: it saves every session, uploads them to the GitHub account unless told not to, and
   applies the user's setup. The sign-in is in the system keyring, and `config.json` tells the account. Its own
   instructions, about coding, can't be taken out: those of the app go in as an agent.
-- **The coach logs only foods its tools found**, remembered in the MCP session of the conversation. *Why*: what the user
-  confirms (name, calories) must come from Connect, not from the model.
+- **The coach logs only foods its tools found**, remembered in the `Conversation`, not in `CoachServer`. *Why*: what the
+  user confirms (name, calories) must come from Connect, not from the model; and MCP 2026-07-28 has no sessions, so
+  `rmcp` makes a server for each call and what it keeps is lost (no food could be logged, January 2027).
 - **Codex and Copilot tell their models, not a list in the code**: they change often and may depend on the account.
 - **No images in the replies**: the app has no CSP, so showing one would download it without permission.
 

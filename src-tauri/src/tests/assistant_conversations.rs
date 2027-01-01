@@ -3,6 +3,7 @@ use std::sync::Arc;
 use hyper::{Request, http::request::Parts};
 
 use crate::{
+    dto::foods::Food,
     logic::assistant::helpers::{
         context::memory_changes,
         state::{Assistant, MemoryChange},
@@ -29,6 +30,31 @@ fn conversations_are_apart_and_kept_until_closed() {
     assert!(assistant.conversation(1).is_none());
     assert!(assistant.conversation(2).is_some());
     assert_eq!(assistant.open(1).answer_all(), None);
+}
+
+#[test]
+fn the_foods_found_last_between_calls_of_the_conversation() {
+    let assistant = Assistant::default();
+    assistant.open(1);
+    assistant.open(2);
+    let food = Food {
+        id: "72038740".into(),
+        name: "Queso Curado".into(),
+        brand: None,
+        source: "FATSECRET".into(),
+        region: None,
+        language: None,
+        servings: vec![],
+        last: None,
+    };
+
+    // Each call takes the conversation again, by its id
+    let call = |id| assistant.conversation(id).unwrap();
+    call(1).remember_foods(vec![food.clone()]);
+    call(1).remember_foods(vec![]);
+    assert_eq!(call(1).food("72038740"), Some(food));
+    assert_eq!(call(1).food("1"), None);
+    assert_eq!(call(2).food("72038740"), None);
 }
 
 fn saved(id: u32, text: &str) -> MemoryChange {

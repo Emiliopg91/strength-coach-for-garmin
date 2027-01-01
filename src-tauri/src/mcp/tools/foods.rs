@@ -527,7 +527,7 @@ impl CoachServer {
 
     /// The food `id`, if the tools found it.
     fn known_food(&self, id: &str) -> Result<Food, McpError> {
-        self.foods.lock().unwrap().get(id).cloned().ok_or_else(|| {
+        self.conversation().and_then(|c| c.food(id)).ok_or_else(|| {
             invalid(format!(
                 "Unknown food {id}: get it from `search_foods`, `get_usual_foods` or `get_custom_foods` \
                  first"
@@ -558,10 +558,9 @@ impl CoachServer {
     /// Remembers `foods`, to log them later, and returns them as the model gets them.
     fn remember_foods(&self, foods: Vec<Food>) -> Vec<FoodOut> {
         let out = foods.iter().map(FoodOut::from).collect();
-        self.foods
-            .lock()
-            .unwrap()
-            .extend(foods.into_iter().map(|food| (food.id.clone(), food)));
+        if let Some(conversation) = self.conversation() {
+            conversation.remember_foods(foods);
+        }
         out
     }
 }

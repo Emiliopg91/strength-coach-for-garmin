@@ -1,9 +1,17 @@
 use std::{
     net::{Ipv4Addr, TcpListener as StdTcpListener},
-    sync::atomic::{AtomicU32, Ordering},
+    sync::{
+        Arc,
+        atomic::{AtomicU32, Ordering},
+    },
 };
 
-use rmcp::ServerHandler;
+use hyper::http::request::Parts;
+use rmcp::{
+    ErrorData as McpError, RoleServer, ServerHandler,
+    model::{CallToolRequestParams, CallToolResponse, CallToolResult, ContentBlock},
+    service::RequestContext,
+};
 use serde_json::json;
 
 use crate::{
@@ -22,6 +30,7 @@ use crate::{
     },
     logic::assistant::helpers::state::WebAccess,
     mcp::{
+        CONVERSATION_HEADER,
         confirm::{Change, detail, escape, new_activity_sets, workout_sets},
         more_changes::{MORE_CHANGES_ARG, more_changes, with_more_changes},
         output::{
@@ -29,7 +38,7 @@ use crate::{
             parse_date_time, sets_heart_rate_of,
         },
         serve,
-        server::{CoachServer, unasked_answer},
+        server::{CoachServer, conversation_id, unasked_answer},
         status::{STATUS_ARG, status},
         tools::{
             activities::{NewSetParams, build_new_sets},
@@ -122,6 +131,67 @@ async fn http_server_requires_the_token() {
     let response = post(Some("Bearer secret")).await.unwrap();
     assert_eq!(response.status(), 200);
     assert!(response.text().await.unwrap().contains("protocolVersion"));
+}
+
+/// A server that answers each call with the conversation it comes from.
+struct ConversationServer;
+impl ServerHandler for ConversationServer {
+    async fn call_tool(
+        &self,
+        _: CallToolRequestParams,
+        context: RequestContext<RoleServer>,
+    ) -> Result<CallToolResponse, McpError> {
+        let id = conversation_id(context.extensions.get::<Parts>());
+        Ok(CallToolResult::success(vec![ContentBlock::text(format!("from {id:?}"))]).into())
+    }
+}
+
+#[tokio::test]
+async fn calls_without_session_tell_their_conversation() {
+    let listener = StdTcpListener::bind((Ipv4Addr::LOCALHOST, 0)).unwrap();
+    listener.set_nonblocking(true).unwrap();
+    let url = format!(
+        "http://127.0.0.1:{}/mcp",
+        listener.local_addr().unwrap().port()
+    );
+    let servers = Arc::new(AtomicU32::new(0));
+    let made = servers.clone();
+    tokio::spawn(serve(listener, "secret".into(), move || {
+        made.fetch_add(1, Ordering::Relaxed);
+        ConversationServer
+    }));
+
+    let call = json!({
+        "jsonrpc": "2.0", "id": 1, "method": "tools/call",
+        "params": {
+            "name": "log_food",
+            "arguments": {},
+            "_meta": {
+                "io.modelcontextprotocol/protocolVersion": "2026-07-28",
+                "io.modelcontextprotocol/clientInfo": { "name": "test", "version": "1" },
+                "io.modelcontextprotocol/clientCapabilities": {},
+            },
+        },
+    });
+    for _ in 0..2 {
+        let response = reqwest::Client::new()
+            .post(&url)
+            .header("Authorization", "Bearer secret")
+            .header("Content-Type", "application/json")
+            .header("Accept", "application/json, text/event-stream")
+            .header("MCP-Protocol-Version", "2026-07-28")
+            .header("Mcp-Method", "tools/call")
+            .header("Mcp-Name", "log_food")
+            .header(CONVERSATION_HEADER, "42")
+            .body(call.to_string())
+            .send()
+            .await
+            .unwrap();
+        let body = response.text().await.unwrap();
+        assert!(body.contains("from Some(42)"), "{body}");
+    }
+    // Nothing kept in the server reaches the next call
+    assert_eq!(servers.load(Ordering::Relaxed), 2);
 }
 
 #[test]

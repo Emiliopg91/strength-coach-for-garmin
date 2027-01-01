@@ -2,8 +2,7 @@
 //! logged for the audit. The tools are in [`super::tools`], one file per domain.
 
 use std::{
-    collections::HashMap,
-    sync::{Arc, Mutex, OnceLock},
+    sync::{Arc, OnceLock},
     time::Instant,
 };
 
@@ -27,7 +26,6 @@ use crate::{
     SettingsLock,
     dto::{
         assistant::AssistantStreamEvent,
-        foods::Food,
         prompts::{CONFIRM_ALL, DECLINE_ALL, PromptKind},
     },
     logic::{
@@ -65,11 +63,10 @@ pub(crate) struct CoachServer {
     pub(super) settings: SettingsLock,
     /// The app, which asks the user to confirm the changes and tells its views to reload
     pub(super) app: AppHandle,
-    /// Id of the conversation of the assistant that calls the tools, taken from its first call: each
-    /// one opens its own MCP session. `None` if the calls don't tell it
+    /// Id of the conversation of the assistant that calls the tools, taken from the first call. `None`
+    /// if the calls don't tell it. Since MCP 2026-07-28 there are no sessions and each call gets a
+    /// server of its own, so what has to last between calls goes in the [`Conversation`]
     conversation: OnceLock<Option<u32>>,
-    /// Foods of Connect the tools found, by id, to log them: only the conversation has them
-    pub(super) foods: Arc<Mutex<HashMap<String, Food>>>,
     tool_router: ToolRouter<Self>,
 }
 
@@ -81,7 +78,6 @@ impl CoachServer {
             settings: app.state::<SettingsLock>().inner().clone(),
             app,
             conversation: OnceLock::new(),
-            foods: Arc::default(),
             tool_router: Self::tools(),
         }
     }

@@ -17,7 +17,10 @@ use crate::{
         types::{Message, ProviderId},
     },
     dao::assistant::memory::AssistantMemory,
-    dto::assistant::{AssistantExchange, AssistantStreamEvent},
+    dto::{
+        assistant::{AssistantExchange, AssistantStreamEvent},
+        foods::Food,
+    },
     logic::assistant::helpers::providers,
     mcp::status::Progress,
 };
@@ -100,6 +103,9 @@ pub(crate) struct Conversation {
     answer_all: AtomicU8,
     /// Whether it can go out to the web to answer the current question
     web_access: Mutex<Arc<WebAccess>>,
+    /// Foods of Connect its tools found, by id: the only ones it can log. Kept here as the MCP server
+    /// may be a new one in each call
+    foods: Mutex<HashMap<String, Food>>,
     /// What the panel shows the assistant does in it
     pub(crate) progress: Arc<Progress>,
 }
@@ -196,6 +202,19 @@ impl Conversation {
         {
             warn!("Error sending to the assistant panel: {e}");
         }
+    }
+
+    /// Remembers `foods`, found by the tools, to log them later.
+    pub(crate) fn remember_foods(&self, foods: Vec<Food>) {
+        self.foods
+            .lock()
+            .unwrap()
+            .extend(foods.into_iter().map(|food| (food.id.clone(), food)));
+    }
+
+    /// The food `id`, if the tools found it.
+    pub(crate) fn food(&self, id: &str) -> Option<Food> {
+        self.foods.lock().unwrap().get(id).cloned()
     }
 
     /// The permission to go out to the web for the question being answered.
