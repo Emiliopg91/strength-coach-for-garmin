@@ -152,21 +152,22 @@
   vertical-align: top;
 }
 
-/* Trophy over the intensity and the performance, centered with the fields and narrow enough for the modal */
+/* Trophy over the intensity, the performance and the time, centered with the fields and narrow enough
+   for the modal. Taller than them only with the four */
 .activity-sets-marks {
   display: inline-flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
   width: 34px;
-  height: 40px;
+  min-height: 40px;
   margin-top: 5px;
   vertical-align: top;
   font-size: var(--font-xs);
   line-height: 12px;
   font-variant-numeric: tabular-nums;
 
-  /* As tall as what the two percentages leave free */
+  /* Small enough to be one more line */
   .trophy-icon {
     top: 0 !important;
     font-size: var(--font-md);
@@ -174,6 +175,10 @@
 
   .activity-sets-performance {
     font-weight: bold;
+  }
+
+  .activity-sets-time {
+    opacity: 0.7;
   }
 }
 

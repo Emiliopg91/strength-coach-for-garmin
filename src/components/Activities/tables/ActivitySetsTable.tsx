@@ -9,9 +9,9 @@ import { RepetitionsField } from "@/components/Fields/RepetitionsField";
 import { WeightField } from "@/components/Fields/WeightField";
 import { ActivityUtils } from "@/utils/ActivityUtils";
 
-/** Trophy of the set over its intensity and performance, at the end of its row. */
+/** Trophy of the set over its intensity, performance and time, at the end of its row. */
 function SetMarks({ serie }: { serie: ActivityStepDto }) {
-    const { translate } = useContext(I18nSettingsContext);
+    const { translate, formatDuration } = useContext(I18nSettingsContext);
 
     return (
         <span className="activity-sets-marks">
@@ -28,6 +28,13 @@ function SetMarks({ serie }: { serie: ActivityStepDto }) {
                             </span>
                         </Tooltip>
                     ),
+            )}
+            {!!serie.duration && (
+                <Tooltip title={translate("time")}>
+                    <span className="activity-sets-time">
+                        {formatDuration(serie.duration)}
+                    </span>
+                </Tooltip>
             )}
         </span>
     );
